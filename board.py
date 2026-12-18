@@ -151,6 +151,20 @@ def project_data(pid):
     import atelier
     out["studio"]=atelier.dashboard(pid)
     return out
+def cycle_state():
+    """حالة دورات الاستوديو: القفل وآخر دورة وموعد الاستئناف والمشروع التالي."""
+    f=meter.STATE/"studio"/"cycle.json"
+    if not f.is_file(): return None
+    c=read(f,{})
+    if c.get("version")!=1: raise ValueError("Unknown cycle state")
+    keep=lambda r,ks:{k:r[k] for k in ks.split() if k in r} if r else None
+    return dict(stopped=bool(c.get("stopped")),cycles=num(c.get("cycles")) or 0,
+        running=keep(c.get("lock"),"task project since plannedAt driftSec trigger"),
+        last=keep(c.get("lastCycle"),"id project startedAt plannedAt driftSec trigger endedAt status result"),
+        resumeAt=clean(c.get("resumeAt"),40),
+        nextChoice=keep(c.get("nextChoice"),"project reason chosenBy at"),
+        queue=[{k:x[k] for k in ("id","project","task","priority","status")}
+               for x in c.get("queue",[]) if x.get("status")!="done"][:12])
 def collect():
     d=state()
     d.mkdir(exist_ok=True)
@@ -159,7 +173,7 @@ def collect():
     for pid in ids:
         if (meter.STATE/"usage.sqlite3").exists(): sync(pid)
     return {"schema":2,"demo":False,"at":now().isoformat(),"account":account(read(d/"account.json",{})),
-            "projects":[project_data(p) for p in ids]}
+            "cycle":cycle_state(),"projects":[project_data(p) for p in ids]}
 def summary(data):
     def esc(v):
         return re.sub(r'([|<>*_\[\]()#`])',r'\\\1',str(v)).replace("\n"," ")

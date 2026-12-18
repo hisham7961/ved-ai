@@ -112,8 +112,22 @@ function inbox(p){
  const videos=selection(V,p).filter(v=>v.stage==='review'), tasks=selection(E,p).filter(e=>e.status==='review'&&!e.video);
  return videos.map(v=>btn('video',icon('play',v.p.i,'tiny')+'<div class="grow"><small>'+esc(v.p.name)+' · '+esc(v.version)+'</small><h3>'+esc(v.title)+'</h3><p>'+esc(v.next||'مراجعة النسخة')+'</p></div>',v.i,'item')).join('')+tasks.map(eventRow).join('')||empty('لا توجد قرارات معلّقة')
 }
+const prio={urgent:'عاجل',normal:'عادي'},qst={queued:'بالانتظار',running:'شغّالة',blocked:'متوقفة',done:'منتهية'};
+function cyclePanel(){
+ const c=D.cycle;
+ if(!c) return '';
+ const state=c.stopped?['موقوف بطلبك','red']:c.running?['دورة شغّالة','gold']:['جاهز للاستئناف','green'];
+ const how=r=>r?(r.trigger==='scheduled'?'استأنف تلقائياً':'شُغّلت داخل الجلسة'):'';
+ const when=r=>r&&r.plannedAt?' · المخطط '+stamp(r.plannedAt)+(Number.isFinite(r.driftSec)?' · الفارق '+nice(Math.round(r.driftSec/60))+' د':''):'';
+ const run=c.running?'<div class="item"><b>الآن</b><p>'+esc(c.running.task)+' · '+esc(c.running.project)+'</p><small>بدأت '+stamp(c.running.since)+when(c.running)+' · '+how(c.running)+'</small></div>':'';
+ const last=c.last?'<div class="item"><b>آخر دورة فعلية</b><p>'+esc(c.last.result)+'</p><small>'+esc(c.last.project)+' · بدأت '+stamp(c.last.startedAt)+' · انتهت '+stamp(c.last.endedAt)+when(c.last)+' · '+how(c.last)+'</small></div>':'<div class="item"><b>آخر دورة فعلية</b><p>لم تُسجَّل دورة بعد</p></div>';
+ const next=c.resumeAt&&!c.stopped?'<div class="item"><b>موعد الاستئناف</b><p>'+stamp(c.resumeAt)+'</p><small>بعد ١٥ دقيقة من انتهاء الدورة السابقة</small></div>':'';
+ const pick=c.nextChoice?'<div class="item"><b>المشروع المختار للدورة التالية</b><p>'+esc(c.nextChoice.project)+'</p><small>'+esc(c.nextChoice.reason)+' — '+esc(c.nextChoice.chosenBy)+'</small></div>':'';
+ const q=(c.queue||[]).map(x=>'<div class="row item"><div class="grow"><b>'+esc(x.task)+'</b><p>'+esc(x.project)+'</p></div>'+tag(prio[x.priority]||x.priority,x.priority==='urgent'?'red':'')+tag(qst[x.status]||x.status,x.status==='running'?'gold':'')+'</div>').join('')||empty('الطابور فارغ');
+ return '<section class="card gap">'+sec('حالة الاستوديو',tag(state[0],state[1])+tag('دورات منجزة · '+nice(c.cycles)))+run+last+next+pick+'<h3>طابور العمل</h3>'+q+'</section>';
+}
 function home(){
- return head('المشاريع','راجع حسابات كل مشروع وأبحاث الفريق وما وصل للإنتاج.','<div class="mainActions">'+search('ابحث باسم المشروع')+btn('intake','تعريف مشروع','','btn primary')+'</div>')+'<div class="cards" id="projects">'+P.map(projectCard).join('')+'</div>'+(P.length?'':empty('أضف أول مشروع من محادثة الاستوديو.'))+'<div class="grid"><section class="card">'+sec('آخر أعمال الفريق',btn('go','عرض السجل','activity','quiet'))+feed(E,5)+'</section><div class="gap"><section class="card">'+sec('بانتظار قرارك',ic('review'))+inbox()+'</section><section class="card">'+sec('متابعة المنافسين',btn('go','التفاصيل','rivals','quiet'))+rivalList(R.slice(0,4))+'</section></div></div>'
+ return head('المشاريع','راجع حسابات كل مشروع وأبحاث الفريق وما وصل للإنتاج.','<div class="mainActions">'+search('ابحث باسم المشروع')+btn('intake','تعريف مشروع','','btn primary')+'</div>')+cyclePanel()+'<div class="cards" id="projects">'+P.map(projectCard).join('')+'</div>'+(P.length?'':empty('أضف أول مشروع من محادثة الاستوديو.'))+'<div class="grid"><section class="card">'+sec('آخر أعمال الفريق',btn('go','عرض السجل','activity','quiet'))+feed(E,5)+'</section><div class="gap"><section class="card">'+sec('بانتظار قرارك',ic('review'))+inbox()+'</section><section class="card">'+sec('متابعة المنافسين',btn('go','التفاصيل','rivals','quiet'))+rivalList(R.slice(0,4))+'</section></div></div>'
 }
 function search(t){return '<label class="search">'+ic('search')+'<input type="search" id="find" placeholder="'+esc(t)+'" value="'+esc(q)+'" aria-label="'+esc(t)+'"></label>'}
 const vn={'hero-3d':'هاتف ثلاثي الأبعاد',steps:'شرح بالخطوات',contrast:'مقارنة',counter:'عدّاد',auto:'تلقائي',calm:'هادئ',normal:'متوسط',fast:'سريع',soft:'خفيفة',punch:'قوية',on:'مفعّل',off:'متوقف'};
