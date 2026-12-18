@@ -12,7 +12,7 @@ def checked(project):
     return base
 def filesafe(name):
     key=r'[a-z0-9][a-z0-9_-]{0,59}'
-    return (name in {'MEMORY.md','STYLE.md','board.json','channels.json','usage.json'} or
+    return (name in {'MEMORY.md','STYLE.md','production.json','board.json','channels.json','usage.json'} or
             bool(re.fullmatch('work/'+key+r'\.json',name)) or
             bool(re.fullmatch('receipts/(?!studio-backup/)'+key+r'/[a-z0-9][a-z0-9_-]{0,63}\.(?:mp4|jpg|png|mp3|txt|srt|vtt)\.json',name)))
 def validate(data,project):
@@ -23,6 +23,12 @@ def validate(data,project):
         if not filesafe(n) or not isinstance(t,str):raise ValueError('Invalid checkpoint file')
         board.clean(t,5000000)
         if n.endswith('.json') and not isinstance(json.loads(t),dict):raise ValueError('Invalid JSON object')
+        if n=='production.json':
+            import atelier
+            ledger=json.loads(t)
+            if (ledger.get('project')!=project or ledger.get('version')!=3 or
+                not all(isinstance(ledger.get(k),dict) for k in (*atelier.TABLES,'brand'))):
+                raise ValueError('Production snapshot belongs to a different project or version')
     return m
 def pack(project):
     base=checked(project)

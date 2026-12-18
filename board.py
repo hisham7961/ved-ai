@@ -148,6 +148,8 @@ def project_data(pid):
         out["notes"].append(dict(kind=row["kind"],title=clean(row["title"]),text=clean(row.get("text"),640),
             date=day(row.get("date")),url=url))
     out.update(team.pack(pid,read,clean,day,iso,state))
+    import atelier
+    out["studio"]=atelier.dashboard(pid)
     return out
 def collect():
     d=state()
@@ -213,7 +215,8 @@ def build():
     write(meter.STATE/"OVERVIEW.md",report)
     for p in data["projects"]:
         folder=state()/p["id"]
-        write(folder/"REPORT.md",team.report(p))
+        import atelier
+        write(folder/"REPORT.md",team.report(p)+atelier.report(p))
         landing=folder/"README.md"
         marker="<!-- studio-v2-auto -->"
         if not landing.exists() or (not landing.is_symlink() and landing.read_text(encoding="utf8").startswith(marker)):

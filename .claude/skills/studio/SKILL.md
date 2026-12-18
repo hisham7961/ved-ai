@@ -1,7 +1,7 @@
 ---
 name: studio
-description: "استوديو المحتوى العضوي العربي. بحث وحسابات ومنافسة وصوت حمدان وإنتاج وتسليم خاص."
-argument-hint: "[start|resume|team|research|reel|voice|make|review|board|learn] [project] [video] [brief]"
+description: "استوديو V3 للإخراج العربي. بحث وحسابات ومنافسة وصوت حمدان وإنتاج وتسليم خاص."
+argument-hint: "[start|resume|team|research|reel|reference|voice|direct|make|test|review|board|learn] [project] [video] [brief]"
 disable-model-invocation: true
 ---
 
@@ -13,3 +13,6 @@ $ARGUMENTS
 - `reel` يبني ثلاث افتتاحيات ويحللها مع creative.py وفق docs/Creative.md. سجّل سبب اختيار إحداها. `voice` يتبع START-HERE.md لاختبار حمدان بنص تجريبي مأذون.
 - `make` يراجع docs/Capture.md وdocs/Production.md. `review` يطابق أدلة المنتج والصوت والملف وفق docs/Review.md. `learn` يحفظ تفضيلات المالك ضمن المشروع الصحيح.
 - `board` يصدر اللوحة من المشاريع المستعادة وفق docs/Web.md. بعد كل مرحلة وثّق النتائج والخطوة التالية ثم احفظ التقارير والذاكرة وفق docs/Continuity.md. لا ترسل محتوى خاصاً إلى GitHub العام.
+
+- في V3 افتح `docs/Studio-V3.md`. `reference` لتحليل الفيديو المأذون، `direct` لمقترح الإخراج و`test` لافتتاحيات من نفس المادة. `voice` يقارن عينات مأذونة ويسجل اختيار المالك. `learn` يميّز الذوق عن الأداء. جهّز الملفات بنفسك، ولا تطلب JSON من المالك.
+- `board` وكل نهاية مرحلة تتطلب `python3 board.py build` وإرفاق `.studio-local/dashboard.html` في المحادثة. الرابط الثابت متوقف. لا ترفع اللوحة إلى Drive أو GitHub.

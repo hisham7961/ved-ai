@@ -1,0 +1,642 @@
+{
+  "brand": {
+    "name": "تجربة الاستوديو",
+    "build": "demo-1",
+    "audience": "أصحاب المقاهي",
+    "dialect": "شامية · مثال تدريبي",
+    "fontName": "Cairo",
+    "colors": [
+      "#24133F",
+      "#80F4D3"
+    ],
+    "voice": "ar-AE-HamdanNeural",
+    "settings": {
+      "template": "hero-3d",
+      "pace": "normal",
+      "pointer": "on"
+    },
+    "logo": false,
+    "voiceReason": "حمدان خيار أولي. الفيديو المعروض فيه مؤثرات فقط."
+  },
+  "shots": [
+    {
+      "id": "menu",
+      "feature": "السعر القديم",
+      "build": "demo-1",
+      "seen": "2026-12-18",
+      "focus": [
+        0.062222,
+        0.469863,
+        0.227674,
+        0.057988
+      ],
+      "proof": "نموذج من تصميم الاستوديو",
+      "status": "ready"
+    },
+    {
+      "id": "edit",
+      "feature": "اختيار الصنف",
+      "build": "demo-1",
+      "seen": "2026-12-18",
+      "focus": [
+        0.062222,
+        0.724102,
+        0.875556,
+        0.07375
+      ],
+      "proof": "نموذج من تصميم الاستوديو",
+      "status": "ready"
+    },
+    {
+      "id": "size",
+      "feature": "اختيار الحجم",
+      "build": "demo-1",
+      "seen": "2026-12-18",
+      "focus": [
+        0.365208,
+        0.641602,
+        0.269618,
+        0.06125
+      ],
+      "proof": "نموذج من تصميم الاستوديو",
+      "status": "ready"
+    },
+    {
+      "id": "save",
+      "feature": "تثبيت السعر",
+      "build": "demo-1",
+      "seen": "2026-12-18",
+      "focus": [
+        0.062222,
+        0.712402,
+        0.875556,
+        0.07375
+      ],
+      "proof": "نموذج من تصميم الاستوديو",
+      "status": "ready"
+    },
+    {
+      "id": "check",
+      "feature": "السعر بعد الحفظ",
+      "build": "demo-1",
+      "seen": "2026-12-18",
+      "focus": [
+        0.062222,
+        0.469863,
+        0.223958,
+        0.057988
+      ],
+      "proof": "نموذج من تصميم الاستوديو",
+      "status": "ready"
+    },
+    {
+      "id": "done",
+      "feature": "مراجعة الحساب",
+      "build": "demo-1",
+      "seen": "2026-12-18",
+      "focus": null,
+      "proof": "نموذج من تصميم الاستوديو",
+      "status": "ready"
+    }
+  ],
+  "ideas": [
+    {
+      "id": "latte",
+      "kind": "question",
+      "title": "تعديل سعر القهوة",
+      "angle": "ابدأ بالسعر المعروض",
+      "evidence": "مثال تدريبي عن تغيير سعر اللاتيه",
+      "market": "تجربة",
+      "seen": "2026-12-18",
+      "until": "",
+      "url": "",
+      "rival": "",
+      "reference": "",
+      "expired": false
+    },
+    {
+      "id": "ex2",
+      "kind": "tutorial",
+      "title": "كيف تراجع فاتورة الطلب؟",
+      "angle": "راقب الفرق بين الإضافات والحجم الأساسي",
+      "evidence": "فرضية لفيديو تعليمي تجريبي",
+      "market": "السعودية",
+      "seen": "2026-12-15",
+      "until": "2026-12-17",
+      "expired": true
+    }
+  ],
+  "references": [
+    {
+      "id": "sample",
+      "seconds": 18.0,
+      "cuts": [
+        3.0,
+        6.0,
+        9.0,
+        12.0,
+        15.0
+      ],
+      "median": 3.0,
+      "pace": 16.67,
+      "motion": [
+        4.34,
+        1.06,
+        10.76,
+        9.33,
+        0.65,
+        8.17,
+        11.87,
+        0.74,
+        11.19,
+        9.38,
+        0.92,
+        8.08,
+        11.32,
+        0.94,
+        10.94,
+        9.23,
+        0.76,
+        1.0
+      ],
+      "pauses": [
+        [
+          0.0,
+          0.72
+        ],
+        [
+          0.799,
+          2.891
+        ],
+        [
+          3.144,
+          3.72
+        ],
+        [
+          3.798,
+          5.895
+        ],
+        [
+          6.149,
+          6.72
+        ],
+        [
+          6.799,
+          8.896
+        ],
+        [
+          9.148,
+          9.72
+        ],
+        [
+          9.799,
+          11.896
+        ],
+        [
+          12.148,
+          12.72
+        ],
+        [
+          12.798,
+          14.891
+        ],
+        [
+          15.46,
+          18.005
+        ]
+      ],
+      "reading": {
+        "hook": "سعر قديم على الشاشة وسؤال للمشاهد",
+        "story": "مشكلة ثم تحديد الحجم والسعر ومراجعة النتيجة من جهاز آخر",
+        "transitions": "انتقال جانبي قصير وتكبير حول موضع اللمسة",
+        "adaptation": "جرّب النسخة التالية من منظور الشخص الذي يستلم الفاتورة.",
+        "settings": {
+          "pace": "normal"
+        }
+      }
+    }
+  ],
+  "feedback": [
+    {
+      "id": "example",
+      "video": "price",
+      "run": "hookset-1",
+      "second": 3,
+      "decision": "change",
+      "scope": "video",
+      "note": "مثال توضيحي · خفّف حركة الهاتف وخلي السعر أطول على الشاشة.",
+      "apply": {
+        "motion": "soft",
+        "pace": "calm"
+      }
+    }
+  ],
+  "takes": [],
+  "tests": [
+    {
+      "id": "hookset",
+      "video": "price",
+      "runs": [
+        "hookset-1",
+        "hookset-2",
+        "hookset-3"
+      ],
+      "rates": {},
+      "hypothesis": "هل سؤال الزبون يشد الانتباه أكثر من تنبيه مباشر أو طلب تجربة؟",
+      "counts": {},
+      "status": "waiting",
+      "leader": null
+    }
+  ],
+  "runs": [
+    {
+      "id": "hookset-1",
+      "video": "price",
+      "idea": "latte",
+      "seconds": 18.0,
+      "opening": "غيّرت السعر، شو شاف الزبون؟",
+      "settings": {
+        "pace": "normal",
+        "motion": "normal",
+        "pointer": "on",
+        "effects": "on",
+        "template": "hero-3d"
+      },
+      "why": [
+        "البدء بالسعر المعروض يكشف المشكلة فوراً",
+        "التكبير يحدد موضع التعديل ويحافظ على سياق الشاشة"
+      ],
+      "timeline": [
+        {
+          "shot": "menu",
+          "also": null,
+          "focus": [
+            0.062222,
+            0.469863,
+            0.227674,
+            0.057988
+          ],
+          "offset": 0,
+          "title": "لسّه بـ ١٢ ريال؟",
+          "caption": "غيّرت السعر، شو شاف الزبون؟",
+          "start": 0,
+          "end": 90,
+          "cueStart": 0,
+          "cueEnd": 90,
+          "feature": "السعر القديم"
+        },
+        {
+          "shot": "edit",
+          "also": null,
+          "focus": [
+            0.062222,
+            0.724102,
+            0.875556,
+            0.07375
+          ],
+          "offset": 0,
+          "title": "ابدأ من اللاتيه",
+          "caption": "افتح الصنف من لوحة المنيو.",
+          "start": 90,
+          "end": 180,
+          "cueStart": 90,
+          "cueEnd": 180,
+          "feature": "اختيار الصنف"
+        },
+        {
+          "shot": "size",
+          "also": null,
+          "focus": [
+            0.365208,
+            0.641602,
+            0.269618,
+            0.06125
+          ],
+          "offset": 0,
+          "title": "ركّز على الحجم",
+          "caption": "اختار الحجم اللي تغيّر سعره.",
+          "start": 180,
+          "end": 270,
+          "cueStart": 180,
+          "cueEnd": 270,
+          "feature": "اختيار الحجم"
+        },
+        {
+          "shot": "save",
+          "also": null,
+          "focus": [
+            0.062222,
+            0.712402,
+            0.875556,
+            0.07375
+          ],
+          "offset": 0,
+          "title": "السعر الجديد ١٤",
+          "caption": "عدّل السعر واضغط حفظ.",
+          "start": 270,
+          "end": 360,
+          "cueStart": 270,
+          "cueEnd": 360,
+          "feature": "تثبيت السعر"
+        },
+        {
+          "shot": "check",
+          "also": null,
+          "focus": [
+            0.062222,
+            0.469863,
+            0.223958,
+            0.057988
+          ],
+          "offset": 0,
+          "title": "بعين الزبون",
+          "caption": "افتح المنيو من جوال ثاني.",
+          "start": 360,
+          "end": 450,
+          "cueStart": 360,
+          "cueEnd": 450,
+          "feature": "السعر بعد الحفظ"
+        },
+        {
+          "shot": "done",
+          "also": null,
+          "focus": null,
+          "offset": 0,
+          "title": "آخر خطوة",
+          "caption": "طابق السعر مع الكاشير.",
+          "start": 450,
+          "end": 540,
+          "cueStart": 450,
+          "cueEnd": 540,
+          "feature": "مراجعة الحساب"
+        }
+      ],
+      "engine": "local",
+      "status": "review",
+      "fps": 30
+    },
+    {
+      "id": "hookset-2",
+      "video": "price",
+      "idea": "latte",
+      "seconds": 18.0,
+      "opening": "انتبه لسعر اللاتيه الوسط!",
+      "settings": {
+        "pace": "normal",
+        "motion": "normal",
+        "pointer": "on",
+        "effects": "on",
+        "template": "hero-3d"
+      },
+      "why": [
+        "البدء بالسعر المعروض يكشف المشكلة فوراً",
+        "التكبير يحدد موضع التعديل ويحافظ على سياق الشاشة"
+      ],
+      "timeline": [
+        {
+          "shot": "menu",
+          "also": null,
+          "focus": [
+            0.062222,
+            0.469863,
+            0.227674,
+            0.057988
+          ],
+          "offset": 0,
+          "title": "لسّه بـ ١٢ ريال؟",
+          "caption": "انتبه لسعر اللاتيه الوسط!",
+          "start": 0,
+          "end": 90,
+          "cueStart": 0,
+          "cueEnd": 90,
+          "feature": "السعر القديم"
+        },
+        {
+          "shot": "edit",
+          "also": null,
+          "focus": [
+            0.062222,
+            0.724102,
+            0.875556,
+            0.07375
+          ],
+          "offset": 0,
+          "title": "ابدأ من اللاتيه",
+          "caption": "افتح الصنف من لوحة المنيو.",
+          "start": 90,
+          "end": 180,
+          "cueStart": 90,
+          "cueEnd": 180,
+          "feature": "اختيار الصنف"
+        },
+        {
+          "shot": "size",
+          "also": null,
+          "focus": [
+            0.365208,
+            0.641602,
+            0.269618,
+            0.06125
+          ],
+          "offset": 0,
+          "title": "ركّز على الحجم",
+          "caption": "اختار الحجم اللي تغيّر سعره.",
+          "start": 180,
+          "end": 270,
+          "cueStart": 180,
+          "cueEnd": 270,
+          "feature": "اختيار الحجم"
+        },
+        {
+          "shot": "save",
+          "also": null,
+          "focus": [
+            0.062222,
+            0.712402,
+            0.875556,
+            0.07375
+          ],
+          "offset": 0,
+          "title": "السعر الجديد ١٤",
+          "caption": "عدّل السعر واضغط حفظ.",
+          "start": 270,
+          "end": 360,
+          "cueStart": 270,
+          "cueEnd": 360,
+          "feature": "تثبيت السعر"
+        },
+        {
+          "shot": "check",
+          "also": null,
+          "focus": [
+            0.062222,
+            0.469863,
+            0.223958,
+            0.057988
+          ],
+          "offset": 0,
+          "title": "بعين الزبون",
+          "caption": "افتح المنيو من جوال ثاني.",
+          "start": 360,
+          "end": 450,
+          "cueStart": 360,
+          "cueEnd": 450,
+          "feature": "السعر بعد الحفظ"
+        },
+        {
+          "shot": "done",
+          "also": null,
+          "focus": null,
+          "offset": 0,
+          "title": "آخر خطوة",
+          "caption": "طابق السعر مع الكاشير.",
+          "start": 450,
+          "end": 540,
+          "cueStart": 450,
+          "cueEnd": 540,
+          "feature": "مراجعة الحساب"
+        }
+      ],
+      "status": "planned",
+      "fps": 30
+    },
+    {
+      "id": "hookset-3",
+      "video": "price",
+      "idea": "latte",
+      "seconds": 18.0,
+      "opening": "جرّب طلبك كأنك الزبون.",
+      "settings": {
+        "pace": "normal",
+        "motion": "normal",
+        "pointer": "on",
+        "effects": "on",
+        "template": "hero-3d"
+      },
+      "why": [
+        "البدء بالسعر المعروض يكشف المشكلة فوراً",
+        "التكبير يحدد موضع التعديل ويحافظ على سياق الشاشة"
+      ],
+      "timeline": [
+        {
+          "shot": "menu",
+          "also": null,
+          "focus": [
+            0.062222,
+            0.469863,
+            0.227674,
+            0.057988
+          ],
+          "offset": 0,
+          "title": "لسّه بـ ١٢ ريال؟",
+          "caption": "جرّب طلبك كأنك الزبون.",
+          "start": 0,
+          "end": 90,
+          "cueStart": 0,
+          "cueEnd": 90,
+          "feature": "السعر القديم"
+        },
+        {
+          "shot": "edit",
+          "also": null,
+          "focus": [
+            0.062222,
+            0.724102,
+            0.875556,
+            0.07375
+          ],
+          "offset": 0,
+          "title": "ابدأ من اللاتيه",
+          "caption": "افتح الصنف من لوحة المنيو.",
+          "start": 90,
+          "end": 180,
+          "cueStart": 90,
+          "cueEnd": 180,
+          "feature": "اختيار الصنف"
+        },
+        {
+          "shot": "size",
+          "also": null,
+          "focus": [
+            0.365208,
+            0.641602,
+            0.269618,
+            0.06125
+          ],
+          "offset": 0,
+          "title": "ركّز على الحجم",
+          "caption": "اختار الحجم اللي تغيّر سعره.",
+          "start": 180,
+          "end": 270,
+          "cueStart": 180,
+          "cueEnd": 270,
+          "feature": "اختيار الحجم"
+        },
+        {
+          "shot": "save",
+          "also": null,
+          "focus": [
+            0.062222,
+            0.712402,
+            0.875556,
+            0.07375
+          ],
+          "offset": 0,
+          "title": "السعر الجديد ١٤",
+          "caption": "عدّل السعر واضغط حفظ.",
+          "start": 270,
+          "end": 360,
+          "cueStart": 270,
+          "cueEnd": 360,
+          "feature": "تثبيت السعر"
+        },
+        {
+          "shot": "check",
+          "also": null,
+          "focus": [
+            0.062222,
+            0.469863,
+            0.223958,
+            0.057988
+          ],
+          "offset": 0,
+          "title": "بعين الزبون",
+          "caption": "افتح المنيو من جوال ثاني.",
+          "start": 360,
+          "end": 450,
+          "cueStart": 360,
+          "cueEnd": 450,
+          "feature": "السعر بعد الحفظ"
+        },
+        {
+          "shot": "done",
+          "also": null,
+          "focus": null,
+          "offset": 0,
+          "title": "آخر خطوة",
+          "caption": "طابق السعر مع الكاشير.",
+          "start": 450,
+          "end": 540,
+          "cueStart": 450,
+          "cueEnd": 540,
+          "feature": "مراجعة الحساب"
+        }
+      ],
+      "status": "planned",
+      "fps": 30
+    }
+  ],
+  "reviews": [
+    {
+      "id": "hookset-1",
+      "run": "hookset-1",
+      "warnings": [],
+      "status": "passed",
+      "humanReview": "pending",
+      "width": 540,
+      "height": 960,
+      "fps": 30,
+      "seconds": 18.0
+    }
+  ]
+}

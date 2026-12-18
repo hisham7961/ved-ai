@@ -28,12 +28,19 @@ def safe_plan(plan,brand):
         if op=="hold":
             if type(arg) is not int or not 100<=arg<=10000: raise ValueError("Hold should be 100..10000 ms")
         elif op=="shot": slug(arg)
-        elif op in ("see","click"):
+        elif op in ("see","click","focus"):
             if not isinstance(arg,str) or not arg.strip(): raise ValueError("Expected a locator")
         else: raise ValueError("Unsupported action")
     if "see" not in steps[0] or not any("shot" in s for s in steps):
         raise ValueError("Start with a visible landmark and include a shot.")
     return host
+
+def point(box,viewport):
+    if not box or not viewport:raise ValueError("Focus not visible")
+    x,y,w,h=(box[k] for k in ("x","y","width","height"))
+    a,b=viewport["width"],viewport["height"]
+    if not (0<=x<x+w<=a and 0<=y<y+h<=b):raise ValueError("Focus outside screen")
+    return [round(i,6) for i in (x/a,y/b,w/a,h/b)]
 
 def web(a,p,brand):
     plan=json.loads(Path(a.plan).read_text(encoding="utf-8-sig"))
@@ -68,6 +75,7 @@ def web(a,p,brand):
         page.set_default_timeout(12000)
         try:
             page.goto(plan["url"],wait_until="domcontentloaded")
+            focus=None
             for step in plan["steps"]:
                 if not same(page.url) or len(ctx.pages)!=1: raise ValueError("Unexpected navigation")
                 op,value=next(iter(step.items()))
@@ -76,10 +84,18 @@ def web(a,p,brand):
                 if op=="see": page.locator(value).wait_for(state="visible")
                 if op=="click": page.locator(value).click()
                 if op=="hold": page.wait_for_timeout(value)
+                if op=="focus":
+                    focus=page.locator(value)
+                    focus.wait_for(state="visible")
                 if op=="shot":
                     target=p/(value+".png")
                     if target.exists(): raise ValueError("Duplicate shot id")
+                    rect=point(focus.bounding_box(),page.viewport_size) if focus is not None else None
                     page.screenshot(path=str(target),full_page=False,animations="disabled")
+                    if rect:
+                        with (p/(value+".focus.json")).open("x",encoding="utf8") as j:
+                            json.dump({"focus":rect,"sha256":hashlib.sha256(target.read_bytes()).hexdigest()},j)
+                        focus=None
             if not same(page.url) or len(ctx.pages)!=1: raise ValueError("Unexpected navigation")
         finally:
             ctx.close()

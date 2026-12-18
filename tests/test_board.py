@@ -134,7 +134,7 @@ class Board(unittest.TestCase):
         self.assertIn("من الطاولة إلى المنيو",pending)
     def test_assignment_files(self):
         files=list((ROOT/".claude"/"agents").glob("*.md"))
-        self.assertEqual(len(files),6)
+        self.assertEqual({f.stem for f in files},{'studio-'+role for role in team.ROLES})
         for f in files:
             header=f.read_text(encoding="utf8").split("---")[1]
             self.assertIn("name: "+f.stem,header)
