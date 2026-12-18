@@ -1,0 +1,27 @@
+{
+  "project": "studio-overview",
+  "video": "dashboard",
+  "name": "studio-20261218-4600045b.json",
+  "size": 8758,
+  "mimeType": "application/json",
+  "sha256Checksum": "b227360e871794db20b97278e70cdf5ab36aac702cd935af567c74d21a0e5bbb",
+  "md5Checksum": "41d9a3abf0ccc95d11ad20e0fa084e88",
+  "fileId": "1dnmmLfJfckQ1vhVSegWTpRkpttXGys6z",
+  "folderId": "1uqxH-MrilD9EpfrB5lIBYbj72ekgNLcI",
+  "verifiedBy": [
+    "name",
+    "parent",
+    "byteCount",
+    "fileId"
+  ],
+  "status": "metadata-only",
+  "view": "https://drive.google.com/file/d/1dnmmLfJfckQ1vhVSegWTpRkpttXGys6z/view",
+  "checkedAt": "2026-12-18T00:35:29.198790+00:00",
+  "roundTrip": {
+    "method": "downloaded the stored report back through the Google Drive connector and compared bytes",
+    "sha256": "b227360e871794db20b97278e70cdf5ab36aac702cd935af567c74d21a0e5bbb",
+    "byteIdentical": true,
+    "appsScriptChecks": "reproduced doGet() locally against the Drive copy: filename pattern, size bounds, schema 2, demo false, projects array, parseable date, single template placeholder - all passed, and the page rendered in Chromium with no console errors",
+    "note": "Drive exposed no checksum field, so cloud.py status stays metadata-only."
+  }
+}

@@ -40,3 +40,22 @@
 - 2026-12-18 — المستودع `hisham7961/ved-ai` **عام**. نبّهت المالك إلى أن `docs/Drive.md` و`START-HERE.md` يمنعان وضع الذاكرة والإيصالات في مستودع عام، فاختار إبقاءه عاماً ودفع كل شيء. هذا قراره المعتمد، فلا تعد طرح السؤال.
 - ما يعنيه عملياً: معرّفات ملفات Drive وروابط العرض داخل `studio-state/*/receipts/` مرئية لأي شخص. الرابط وحده لا يمنح صلاحية فتح الملف، لأن المجلدات والملفات في Drive مقيدة بالمالك.
 - ما يبقى ممنوعاً رغم ذلك: الأسرار والتوكنات والوسائط وبيانات العملاء وأي لقطة شاشة لا تزال خارج Git عبر `.gitignore`.
+
+## وجهات Google Drive (معرّفات ثابتة)
+
+كلها في My Drive للمالك وحده، بلا مشاركة بالرابط ولا محررين ولا مشاهدين.
+
+| المجلد | المعرّف |
+|---|---|
+| `Content Studio` | `1VcLrx4vp6BEzWejUjPyCMt9pzpUdkc8B` |
+| `Content Studio/studio-demo/intro-01` | `165kdODvjmivef20pKSMYaK0O74JWuD1G` |
+| `Content Studio/studio-test/connection` | `1sDQ8piAye_YCNvja7e1jPI-XepRC1X7f` |
+| **`Content Studio/studio-overview/dashboard`** | **`1uqxH-MrilD9EpfrB5lIBYbj72ekgNLcI`** ← مجلد تقارير اللوحة |
+
+## رابط اللوحة الثابت
+
+- مجلد التقارير جاهز ومرفوع إليه أول تقرير: `studio-20261218-4600045b.json`، مطابق بايت ببايت بعد التنزيل.
+- `STUDIO_FOLDER_ID` الذي يحتاجه تطبيق Apps Script هو `1uqxH-MrilD9EpfrB5lIBYbj72ekgNLcI`.
+- خطوات Apps Script يؤديها المالك بنفسه في متصفحه: لا وصول لي إلى حسابه على script.google.com.
+- **بعد كل مرحلة:** `python3 board.py build` ثم رفع ملف JSON الجديد إلى المجلد نفسه. الرابط لا يتحدّث بغير ذلك، ولا يكفي إنتاج فيديو.
+- التطبيق يختار الأحدث حسب وقت التعديل، ويرفض المجلد أو الملف إن لم يكن خاصاً بالمالك وحده.
