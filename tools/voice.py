@@ -37,7 +37,10 @@ def eleven(text,voice,model):
 
 async def edge(text,voice):
     import edge_tts
-    request=edge_tts.Communicate(text,voice,rate="+6%",pitch="-1Hz",boundary="SentenceBoundary")
+    # aiohttp ignores the proxy environment variables, so a sandboxed or corporate
+    # network needs it passed in. Absent one, this stays a direct connection.
+    proxy=os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy") or None
+    request=edge_tts.Communicate(text,voice,rate="+6%",pitch="-1Hz",boundary="SentenceBoundary",proxy=proxy)
     audio=bytearray()
     timings=[]
     async for x in request.stream():

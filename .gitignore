@@ -37,3 +37,18 @@ clean/
 export/
 playwright-report/
 test-results/
+# Public source repository. New client state and delivery receipts stay private.
+/studio-state/
+/dashboard.html
+/dashboard.json
+*.ttf
+*.otf
+*.woff*
+*.srt
+*.vtt
+*.flac
+*.m4v
+*.wav
+*.zip
+/creative.json
+/creative-check.json

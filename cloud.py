@@ -38,7 +38,8 @@ def describe(project,video,filename):
     if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}\.[a-z0-9]{1,5}",filename): raise ValueError("Use a short versioned filename, e.g. final-v01.mp4.")
     target=studio.project_dir(project)/"videos"/studio.slug(video)/"export"/filename
     dashboard=project=="studio-overview" and video=="dashboard" and re.fullmatch(r"studio-[0-9]{8}-[a-f0-9]{8}\.(html|json)",filename)
-    types={".html":"text/html",".json":"application/json"} if dashboard else TYPES
+    backup=video=="studio-backup" and re.fullmatch(r"memory-[a-f0-9]{16}\.json",filename)
+    types={".html":"text/html",".json":"application/json"} if dashboard else ({".json":"application/json"} if backup else TYPES)
     if target.suffix not in types or not target.is_file() or target.resolve()!=target.absolute():
         raise ValueError("Use a reviewed regular media file inside this video's export folder.")
     h=hashlib.sha256()

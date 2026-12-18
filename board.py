@@ -9,7 +9,7 @@ from cloud import checkpoint
 
 TZ=dt.timezone(dt.timedelta(hours=3))
 STAGES={"idea":"فكرة","script":"كتابة","capture":"تصوير","edit":"مونتاج","review":"بانتظارك",
-        "revise":"تعديل","ready":"معتمد","scheduled":"مجدول","published":"منشور","hold":"متوقف"}
+        "revise":"تعديل","ready":"معتمد","hold":"متوقف"}
 CATEGORIES=("trend","competitor","plan","asset","lesson")
 def now():
     return dt.datetime.now(TZ).replace(microsecond=0)
@@ -116,9 +116,9 @@ def project_data(pid):
     seen=set()
     videos=list(b.get("videos",[]))
     extras=set(usage)
-    if (p/"receipts").is_dir(): extras.update(x.name for x in (p/"receipts").iterdir() if x.is_dir())
+    if (p/"receipts").is_dir(): extras.update(x.name for x in (p/"receipts").iterdir() if x.is_dir() and x.name!="studio-backup")
     local=studio.project_dir(pid)/"videos"
-    if local.is_dir(): extras.update(x.name for x in local.iterdir() if x.is_dir())
+    if local.is_dir(): extras.update(x.name for x in local.iterdir() if x.is_dir() and x.name!="studio-backup")
     for vid in sorted(extras-{r["id"] for r in videos}):
         videos.append(dict(id=vid,title=vid,stage="hold",next="حدّث بطاقة الفيديو"))
     for row in videos:
@@ -152,7 +152,7 @@ def project_data(pid):
 def collect():
     d=state()
     d.mkdir(exist_ok=True)
-    ids=[p.name for p in sorted(d.iterdir()) if p.is_dir() and p.name not in ["studio-test","studio-overview"] and
+    ids=[p.name for p in sorted(d.iterdir()) if p.is_dir() and p.name not in ["studio-test","studio-overview","studio-demo"] and
          any((p/f).exists() for f in ("MEMORY.md","board.json","receipts","usage.json"))]
     for pid in ids:
         if (meter.STATE/"usage.sqlite3").exists(): sync(pid)
@@ -167,7 +167,7 @@ def summary(data):
         return ["آخر قراءة للحساب بتاريخ "+a["at"][:16]+" | الأسبوع "+(str(a["week"])+"%" if "week" in a else "غير متاح")+" | خمس ساعات "+(str(a["session"])+"%" if "session" in a else "غير متاح"),""]
     if not data["projects"]: lines+=["لا توجد مشاريع مسجّلة بعد.",""]
     for p in data["projects"]:
-        lines.extend([f'## {esc(p["name"])}',"","[سجل الفريق والحسابات والمنافسين](studio-state/"+p["id"]+"/REPORT.md)","",esc(p["goal"]),"","**التالي**  "+esc(p["next"] or "لم يحدّد بعد"),""])
+        lines.extend([f'## {esc(p["name"])}',"","[سجل الفريق والحسابات والمنافسين](../studio-state/"+p["id"]+"/REPORT.md)","",esc(p["goal"]),"","**التالي**  "+esc(p["next"] or "لم يحدّد بعد"),""])
         lines+=["الحسابات المؤكّدة "+str(sum(a["status"]=="verified" for a in p["accounts"]))+" · المنافسون "+("، ".join(esc(r["name"]) for r in p["competitors"]) or "لم يحدّدوا بعد"),""]
         for e in p["events"][:3]:
             lines+=["- "+e["at"][:10]+" · "+team.ROLES[e["role"]]+" · "+esc(e["title"])+" · "+esc((e["result"] or e["next"] or e["status"])[:150])]
@@ -195,7 +195,7 @@ def project_home(p,marker):
         return re.sub(r"([\\\[\]|*`_#])",r"\\\1",html.escape(str(text)))
     parts=[
         marker,"","# "+esc(p["name"]),"",
-        "[تقرير المشروع الكامل](REPORT.md) · [الذاكرة](MEMORY.md) · [كل المشاريع](../../OVERVIEW.md)","",
+        "[تقرير المشروع الكامل](REPORT.md) · [الذاكرة](MEMORY.md) · [كل المشاريع](../../.studio-local/OVERVIEW.md)","",
         esc(p["goal"]),"","**الخطوة التالية**  "+esc(p["next"] or "تحتاج إلى تحديد"),"",
         "## الحسابات والمنافسون","",
         "الحسابات المؤكدة · "+("، ".join(esc(x["platform"]) for x in p["accounts"] if x["status"]=="verified") or "لم يتم تأكيد أي حساب بعد"),"",
@@ -210,7 +210,7 @@ def project_home(p,marker):
 def build():
     data=collect()
     report=summary(data)
-    write(meter.ROOT/"OVERVIEW.md",report)
+    write(meter.STATE/"OVERVIEW.md",report)
     for p in data["projects"]:
         folder=state()/p["id"]
         write(folder/"REPORT.md",team.report(p))

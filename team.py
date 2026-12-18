@@ -6,7 +6,7 @@ from tools import meter
 import studio
 PLATFORMS=["Instagram","TikTok","Facebook","Snapchat","YouTube","X","LinkedIn"]
 ROLES={"director":"مدير التسويق","social":"محلل التواصل","research":"باحث السوق","rivals":"محلل المنافسين",
-       "trends":"راصد الترندات","writer":"كاتب المحتوى","producer":"مدير الإنتاج","editor":"المونتير","reviewer":"مراجع الجودة","analyst":"محلل الأداء","publisher":"مسؤول النشر"}
+       "trends":"راصد الترندات","writer":"كاتب المحتوى","producer":"مدير الإنتاج","editor":"المونتير","reviewer":"مراجع الجودة","analyst":"محلل الأداء","designer":"المصمم"}
 def validate_url(s):
     if not s:return ""
     u=urlsplit(s)
@@ -112,7 +112,7 @@ def report(p):
     def sources(items):
         for r in items:
             lines.extend(["","- "+esc(r["title"] or "مرجع")+ref(r["url"])+" · "+esc(r["date"] or "بلا تاريخ")+"  "+esc(r["observed"])])
-    lines=["# "+esc(p["name"]), "", "[جميع المشاريع](../../OVERVIEW.md) · [ذاكرة المشروع](MEMORY.md)"+
+    lines=["# "+esc(p["name"]), "", "[جميع المشاريع](../../.studio-local/OVERVIEW.md) · [ذاكرة المشروع](MEMORY.md)"+
            ref(p["website"],"الموقع")+ref(p["store"],"المتجر")+ref(p["ios"],"App Store"),""]
     details(p,[("market","السوق"),("goal","الهدف"),("dialect","اللهجة"),("next","الخطوة التالية")])
     lines.extend(["","## قيد المراجعة أو التعطّل",""])

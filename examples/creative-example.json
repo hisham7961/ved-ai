@@ -1,0 +1,29 @@
+{
+  "example": true,
+  "wpm": 150,
+  "hooks": ["غيّرت سعر وجبة وبدك تطبع المنيو كله؟","قدّيش كلّفك آخر تعديل عالمنيو؟","افتح المنيو متل ما بيفتحه زبونك."],
+  "selected": 1,
+  "why": "السؤال يحدّد المشكلة فوراً ويصلح للربط بين قائمة مطبوعة ولقطة هاتف حقيقية.",
+  "visualReview": false,
+  "scenes": [
+    {"line":"غيّرت سعر وجبة وبدك تطبع المنيو كله؟","caption":"غيّرت سعر وجبة وبدك تطبع المنيو كله؟","visual":"قائمة تجريبية طُبع عليها سعر قديم","hold":3},
+    {"line":"قبل ما تعيد الطباعة، جرّب هالاختبار.","visual":"يد تمسك الهاتف بجانب القائمة","hold":3},
+    {"line":"افتح المنيو من تلفون تاني، متل الزبون.","visual":"فتح رابط القائمة المصرح بعرضها من متصفح جديد","hold":4},
+    {"line":"اختار نفس الوجبة ونفس الحجم.","visual":"تكبير اسم الصنف والحجم","hold":3},
+    {"line":"قارن السعر اللي طلع بسعر الكاشير.","visual":"مقارنة بيانات تجريبية لنفس الفرع والصنف","hold":4},
+    {"line":"جرّبها اليوم على أكتر وجبة بتبيعها.","visual":"العودة للصنف نفسه مع نص قصير","hold":3}
+  ],
+  "comparisons": [
+    {
+      "account":"training-only","channel":"Instagram","market":"سوق افتراضي","format":"Reel","ageWindow":"7d","checked":"2026-12-01",
+      "item":{"url":"https://example.org/training/target","organic":true,"views":30000},
+      "baseline":[
+        {"url":"https://example.org/training/a","organic":true,"views":4200},
+        {"url":"https://example.org/training/b","organic":true,"views":4700},
+        {"url":"https://example.org/training/c","organic":true,"views":5000},
+        {"url":"https://example.org/training/d","organic":true,"views":6100},
+        {"url":"https://example.org/training/e","organic":true,"views":7600}
+      ]
+    }
+  ]
+}

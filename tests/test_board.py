@@ -37,6 +37,7 @@ class Board(unittest.TestCase):
         self.assertFalse((self.r/"dashboard.json").exists())
         self.assertTrue((meter.STATE/"dashboard.html").exists())
     def test_provenance_separation_and_dashboard(self):
+        (self.r/"OVERVIEW.md").write_text("original demo",encoding="utf8")
         path=self.record(self.sample())
         board.init("alpha")
         d=self.build()
@@ -48,7 +49,8 @@ class Board(unittest.TestCase):
         self.assertIn("المسح",s)
         self.assertIn("هدف",s)
         self.assertNotIn("Zyda",(self.r/"studio-state"/"alpha"/"REPORT.md").read_text(encoding="utf8"))
-        self.assertIn("studio-state/menu/REPORT.md",(self.r/"OVERVIEW.md").read_text(encoding="utf8"))
+        self.assertIn("../studio-state/menu/REPORT.md",(meter.STATE/"OVERVIEW.md").read_text(encoding="utf8"))
+        self.assertEqual((self.r/"OVERVIEW.md").read_text(encoding="utf8"),"original demo")
         f=next((studio.project_dir("studio-overview")/"videos"/"dashboard"/"export").glob("*.json"))
         self.assertEqual(json.loads(f.read_text(encoding="utf8")),d)
         self.assertEqual(cloud.describe("studio-overview","dashboard",f.name)[1]["mimeType"],"application/json")
