@@ -52,10 +52,9 @@
 | `Content Studio/studio-test/connection` | `1sDQ8piAye_YCNvja7e1jPI-XepRC1X7f` |
 | **`Content Studio/studio-overview/dashboard`** | **`1uqxH-MrilD9EpfrB5lIBYbj72ekgNLcI`** ← مجلد تقارير اللوحة |
 
-## رابط اللوحة الثابت
+## رابط اللوحة الثابت — ملغى بقرار المالك
 
-- مجلد التقارير جاهز ومرفوع إليه أول تقرير: `studio-20261218-4600045b.json`، مطابق بايت ببايت بعد التنزيل.
-- `STUDIO_FOLDER_ID` الذي يحتاجه تطبيق Apps Script هو `1uqxH-MrilD9EpfrB5lIBYbj72ekgNLcI`.
-- خطوات Apps Script يؤديها المالك بنفسه في متصفحه: لا وصول لي إلى حسابه على script.google.com.
-- **بعد كل مرحلة:** `python3 board.py build` ثم رفع ملف JSON الجديد إلى المجلد نفسه. الرابط لا يتحدّث بغير ذلك، ولا يكفي إنتاج فيديو.
-- التطبيق يختار الأحدث حسب وقت التعديل، ويرفض المجلد أو الملف إن لم يكن خاصاً بالمالك وحده.
+- 2026-12-18 — جرّب المالك خطوات Apps Script واختار **إلغاء الرابط**. لا تقترحه عليه مرة أخرى ولا تطلب منه خطوات script.google.com.
+- البديل المعتمد: بعد كل مرحلة شغّل `python3 board.py build` وأرسل له `.studio-local/dashboard.html` في المحادثة مباشرة. ملف واحد مستقل، بلا إعداد وبلا صلاحيات وبلا إنترنت.
+- لم تُمنح صلاحية `drive.readonly` ولم يُنشأ أي تطبيق Apps Script.
+- بقي في Drive مجلد `Content Studio/studio-overview/dashboard` وفيه تقرير `studio-20261218-4600045b.json` مرفوع ومتحقق منه. غير مستعمل الآن وغير ضار. لا تحذفه إلا بطلب المالك، ولا ترفع إليه تقارير جديدة ما دام الرابط ملغى.
