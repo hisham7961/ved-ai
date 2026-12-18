@@ -11,11 +11,11 @@ def run():
     folder=Path(tempfile.mkdtemp(dir=dest,prefix="hamdan-"))
     async def request():
         return await asyncio.wait_for(voice.edge(SAMPLE,VOICE),timeout=55)
-    audio,rows,_=asyncio.run(request())
+    audio,rows,raw=asyncio.run(request())
     if not audio:raise ValueError("No audio received")
     media=folder/"voice.mp3"
     media.write_bytes(audio)
-    (folder/"raw-timing.json").write_text(json.dumps(rows,ensure_ascii=False),encoding='utf8')
+    (folder/"raw-timing.json").write_text(json.dumps(raw or rows,ensure_ascii=False),encoding='utf8')
     info=json.loads(subprocess.check_output(['ffprobe','-v','error','-show_streams','-show_format','-of','json',str(media)],timeout=10))
     duration=float(info['format']['duration'])
     if not 0<duration<90 or not any(s.get("codec_name")=="mp3" for s in info["streams"]):raise ValueError("Unexpected audio")

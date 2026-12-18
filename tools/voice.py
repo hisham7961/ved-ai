@@ -35,6 +35,21 @@ def eleven(text,voice,model):
     except (TypeError,KeyError,ValueError): timings=[]
     return audio,timings,align
 
+PAD=0.25
+
+def tidy(rows):
+    """Trim the fixed pad an engine adds to a reported sentence duration.
+
+    Edge gives each sentence an offset plus a padded duration, so a sentence can
+    end a few hundredths of a second after the next one starts. Pull that end
+    back to the next start, which is where export_cues already puts the frame
+    edge. A wider overlap is not padding, so it stays for export_cues to refuse."""
+    for first,second in zip(rows,rows[1:]):
+        overlap=first["endSec"]-second["startSec"]
+        if 0<overlap<=PAD and first["startSec"]<second["startSec"]:
+            first["endSec"]=second["startSec"]
+    return rows
+
 async def edge(text,voice):
     import edge_tts
     # aiohttp ignores the proxy environment variables, so a sandboxed or corporate
@@ -47,7 +62,7 @@ async def edge(text,voice):
         if x["type"]=="audio": audio.extend(x["data"])
         if x["type"]=="SentenceBoundary":
             timings.append(dict(text=x["text"],startSec=x["offset"]/10000000,endSec=(x["offset"]+x["duration"])/10000000))
-    return audio,timings,None
+    return audio,tidy([dict(t) for t in timings]),timings
 
 def frametime(t): 
     ms=round(t*1000)

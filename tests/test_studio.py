@@ -131,6 +131,22 @@ class Studio(unittest.TestCase):
             audio,rows,_=asyncio.run(voice.edge("جملة","test"))
             self.assertEqual(audio,b"sample")
             self.assertEqual([rows[0]["startSec"],rows[0]["endSec"]],[.1,.6])
+    def test_edge_pad_trimmed(self):
+        import types,asyncio
+        async def fake_stream():
+            yield {"type":"audio","data":b"sample"}
+            yield {"type":"SentenceBoundary","text":"صباح الخير.","offset":1000000,"duration":19981629}
+            yield {"type":"SentenceBoundary","text":"هذي تجربة.","offset":20481629,"duration":42080438}
+        with patch.dict(sys.modules,{"edge_tts":types.SimpleNamespace(Communicate=lambda *a,**k:types.SimpleNamespace(stream=fake_stream))}):
+            audio,rows,raw=asyncio.run(voice.edge("جملة","test"))
+        self.assertAlmostEqual(raw[0]["endSec"]-raw[1]["startSec"],.05,places=6)
+        self.assertEqual(rows[0]["endSec"],rows[1]["startSec"])
+        self.assertEqual(rows[1]["endSec"],raw[1]["endSec"])
+        voice.export_cues(rows,6.312,60,Path(self.tmp.name))
+        self.assertIn("00:00:00,100 --> 00:00:02,048",(Path(self.tmp.name)/"captions.srt").read_text(encoding="utf-8"))
+        wide=voice.tidy([dict(text="أ",startSec=0,endSec=2.9),dict(text="ب",startSec=2,endSec=4)])
+        self.assertEqual(wide[0]["endSec"],2.9)
+        with self.assertRaises(ValueError): voice.export_cues(wide,5,60,Path(self.tmp.name))
     def test_missing_not_zero(self):
         t=int(time.time())
         row=meter.segment(dict(session="same",time=t,usd=2,w=0,wr=t+60),dict(session="same",time=t+10,usd=2,w=0,wr=t+60))
