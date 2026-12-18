@@ -1,0 +1,26 @@
+{
+  "project": "studio-test",
+  "video": "connection",
+  "name": "connection-v1.mp4",
+  "size": 3545,
+  "mimeType": "video/mp4",
+  "sha256Checksum": "617c3939a089182bc434f0163416c86cec2c7a257e04da86afd80d4038b3e385",
+  "md5Checksum": "0daf5029a7b4cc7810021c7ed3b2ad42",
+  "fileId": "1BQ3F48-KDzc9CZJ0lM0MW5UWJ7ozPccB",
+  "folderId": "1sDQ8piAye_YCNvja7e1jPI-XepRC1X7f",
+  "verifiedBy": [
+    "name",
+    "parent",
+    "byteCount",
+    "fileId"
+  ],
+  "status": "metadata-only",
+  "view": "https://drive.google.com/file/d/1BQ3F48-KDzc9CZJ0lM0MW5UWJ7ozPccB/view",
+  "checkedAt": "2026-12-17T23:48:22.211568+00:00",
+  "roundTrip": {
+    "method": "downloaded the stored file back through the Google Drive connector and compared bytes",
+    "sha256": "617c3939a089182bc434f0163416c86cec2c7a257e04da86afd80d4038b3e385",
+    "byteIdentical": true,
+    "note": "Drive returned no sha256Checksum/md5Checksum field, so cloud.py status stays metadata-only. Content equality was proven by this round trip instead."
+  }
+}
