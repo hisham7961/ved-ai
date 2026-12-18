@@ -37,7 +37,9 @@ def probe():
 def describe(project,video,filename):
     if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}\.[a-z0-9]{1,5}",filename): raise ValueError("Use a short versioned filename, e.g. final-v01.mp4.")
     target=studio.project_dir(project)/"videos"/studio.slug(video)/"export"/filename
-    if target.suffix not in TYPES or not target.is_file() or target.resolve()!=target.absolute():
+    dashboard=project=="studio-overview" and video=="dashboard" and re.fullmatch(r"studio-[0-9]{8}-[a-f0-9]{8}\.(html|json)",filename)
+    types={".html":"text/html",".json":"application/json"} if dashboard else TYPES
+    if target.suffix not in types or not target.is_file() or target.resolve()!=target.absolute():
         raise ValueError("Use a reviewed regular media file inside this video's export folder.")
     h=hashlib.sha256()
     md5=hashlib.md5(usedforsecurity=False)
@@ -48,7 +50,7 @@ def describe(project,video,filename):
             md5.update(part)
             n+=len(part)
     if n<1: raise ValueError("Empty output.")
-    info={"project":project,"video":video,"name":filename,"size":n,"mimeType":TYPES[target.suffix],
+    info={"project":project,"video":video,"name":filename,"size":n,"mimeType":types[target.suffix],
           "sha256Checksum":h.hexdigest(),"md5Checksum":md5.hexdigest()}
     return target,info
 

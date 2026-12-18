@@ -1,0 +1,6 @@
+{
+  "timeZone": "Asia/Kuwait",
+  "runtimeVersion": "V8",
+  "oauthScopes": ["https://www.googleapis.com/auth/drive.readonly"],
+  "webapp": {"executeAs": "USER_DEPLOYING", "access": "MYSELF"}
+}

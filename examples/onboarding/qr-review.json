@@ -1,0 +1,41 @@
+{
+  "id": "qr-review",
+  "at": "2026-12-17T17:40:00+03:00",
+  "role": "rivals",
+  "mode": "role",
+  "status": "done",
+  "title": "كيف يعرض Foodics وZyda تجربة الطاولة؟",
+  "executor": "",
+  "question": "ما الذي يمكن للمشاهد فهمه من أول لقطة؟",
+  "action": "مقارنة دليل إعداد QR وصفحة خدمة الأكل داخل المطعم.",
+  "queries": [
+    "Foodics free QR setup menu",
+    "Zyda الطلب من الطاولة"
+  ],
+  "result": "يشرح دليل Foodics عرض القائمة. تعرض Zyda رحلة تشمل الطلب من الطاولة.",
+  "decision": "نعرض مسح الرمز وفتح الطبق من منتجنا فقط.",
+  "next": "طلب لقطة غير مقصوصة من هاتف تجريبي.",
+  "limit": "مرجعان لمنتجين مختلفين. لا نعرف التحويل أو المبيعات، ولا ننسب أي ميزة لمنتجنا دون اختبار.",
+  "rivals": [
+    "foodics",
+    "zyda"
+  ],
+  "sources": [
+    {
+      "title": "دليل Foodics لإعداد رمز QR",
+      "url": "https://help.foodics.com/hc/en-us/articles/25533932204700-How-to-Set-Up-Your-Free-QR",
+      "date": "2026-12-17",
+      "observed": "صفحة إعداد الخيار المجاني تشرح عرض القائمة. لا نعمّم على الباقات الأخرى."
+    },
+    {
+      "title": "تجربة الأكل في المطعم لدى Zyda",
+      "url": "https://zyda.com/ar/dine-in/",
+      "date": "2026-12-17",
+      "observed": "تعرض صفحة الخدمة الطلب من الطاولة وتقسيم الفاتورة."
+    }
+  ],
+  "video": "scan",
+  "research": true,
+  "channel": "",
+  "owner": "مدير الإنتاج"
+}

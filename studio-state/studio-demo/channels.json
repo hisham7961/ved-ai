@@ -1,0 +1,50 @@
+{
+  "website": "",
+  "store": "",
+  "ios": "",
+  "accounts": [
+    {
+      "platform": "Instagram",
+      "status": "none",
+      "url": "",
+      "next": "لا ينطبق: مشروع فحص داخلي بلا حضور على المنصات"
+    },
+    {
+      "platform": "TikTok",
+      "status": "none",
+      "url": "",
+      "next": "لا ينطبق: مشروع فحص داخلي بلا حضور على المنصات"
+    },
+    {
+      "platform": "Facebook",
+      "status": "none",
+      "url": "",
+      "next": "لا ينطبق: مشروع فحص داخلي بلا حضور على المنصات"
+    },
+    {
+      "platform": "Snapchat",
+      "status": "none",
+      "url": "",
+      "next": "لا ينطبق: مشروع فحص داخلي بلا حضور على المنصات"
+    },
+    {
+      "platform": "YouTube",
+      "status": "none",
+      "url": "",
+      "next": "لا ينطبق: مشروع فحص داخلي بلا حضور على المنصات"
+    },
+    {
+      "platform": "X",
+      "status": "none",
+      "url": "",
+      "next": "لا ينطبق: مشروع فحص داخلي بلا حضور على المنصات"
+    },
+    {
+      "platform": "LinkedIn",
+      "status": "none",
+      "url": "",
+      "next": "لا ينطبق: مشروع فحص داخلي بلا حضور على المنصات"
+    }
+  ],
+  "competitors": []
+}

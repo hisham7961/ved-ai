@@ -1,0 +1,113 @@
+{
+  "website": "",
+  "store": "",
+  "ios": "",
+  "accounts": [
+    {
+      "platform": "Instagram",
+      "status": "verified",
+      "url": "https://example.org/menu/instagram",
+      "audience": "ملاك المطاعم ومديرو الفروع",
+      "tone": "سعودية بسيطة وسؤال مباشر في أول ثانيتين.",
+      "topics": "تجربة الزبون وتحديث الأسعار. العينة التوضيحية تضم ٦ مقاطع قصيرة.",
+      "strength": "الناتج يظهر على الهاتف أثناء الشرح.",
+      "gap": "يغيب مثال متصل من المسح إلى اختيار الطبق.",
+      "next": "نجرب لقطة واحدة من زاوية الزبون.",
+      "samples": [
+        {
+          "title": "عينة توضيحية من وصف ريل",
+          "url": "",
+          "observed": "يبدأ بسؤال عن إعادة طباعة قائمة الأسعار.",
+          "date": "2026-12-17"
+        }
+      ],
+      "handle": "@menu_demo",
+      "checked": "2026-12-17"
+    },
+    {
+      "platform": "TikTok",
+      "status": "verified",
+      "url": "https://example.org/menu/tiktok",
+      "audience": "أصحاب المقاهي الجديدة",
+      "tone": "خفيف وسريع",
+      "topics": "مشاكل الطباعة وقوائم الموسم.",
+      "strength": "سؤال الافتتاح مرتبط بتكلفة تشغيلية.",
+      "gap": "تظهر الشاشة في وقت متأخر.",
+      "next": "نقدّم مشهد المسح إلى أول ثانية.",
+      "handle": "@menu_demo",
+      "checked": "2026-12-17"
+    },
+    {
+      "platform": "Facebook",
+      "status": "pending",
+      "url": "",
+      "next": "تأكيد صفحة الفرع الرسمي مع صاحب المشروع."
+    },
+    {
+      "platform": "Snapchat",
+      "status": "unknown",
+      "url": "",
+      "next": "هل للعلامة حساب سناب في السعودية؟"
+    },
+    {
+      "platform": "YouTube",
+      "status": "restricted",
+      "url": "",
+      "next": "طلب رابط فيديو متاح أو عينة منقّحة."
+    },
+    {
+      "platform": "X",
+      "status": "none",
+      "url": ""
+    },
+    {
+      "platform": "LinkedIn",
+      "status": "none",
+      "url": ""
+    }
+  ],
+  "competitors": [
+    {
+      "id": "foodics",
+      "name": "Foodics",
+      "url": "https://www.foodics.com/",
+      "goal": "كيف يشرح إعداد الرمز لأصحاب المطاعم؟",
+      "review": "2026-12-24",
+      "role": "rivals",
+      "market": "السعودية · المطاعم",
+      "type": "منتج مجاور",
+      "strength": "دليل إعداد بخطوات واضحة.",
+      "gap": "نطاق الملاحظة هو العرض المجاني وحده.",
+      "next": "نعرض الخطوات الفعلية في منتجنا على شاشة واحدة.",
+      "channels": [
+        {
+          "title": "دليل Foodics لإعداد رمز QR",
+          "url": "https://help.foodics.com/hc/en-us/articles/25533932204700-How-to-Set-Up-Your-Free-QR",
+          "observed": "صفحة إعداد الخيار المجاني تشرح عرض القائمة. لا نعمّم على الباقات الأخرى.",
+          "date": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "zyda",
+      "name": "Zyda",
+      "url": "https://zyda.com/",
+      "goal": "كيف يشرح رحلة العميل داخل المطعم؟",
+      "review": "2026-12-24",
+      "role": "rivals",
+      "market": "السعودية · المطاعم",
+      "type": "تجربة مشابهة",
+      "strength": "يربط شرح المنتج بتجربة الطاولة.",
+      "gap": "صفحة التسويق لا تكشف عدد الطلبات الفعلية.",
+      "next": "نختبر عرض طبق محدد بعد مسح الرمز.",
+      "channels": [
+        {
+          "title": "تجربة الأكل في المطعم لدى Zyda",
+          "url": "https://zyda.com/ar/dine-in/",
+          "observed": "تعرض صفحة الخدمة الطلب من الطاولة وتقسيم الفاتورة.",
+          "date": "2026-12-17"
+        }
+      ]
+    }
+  ]
+}
