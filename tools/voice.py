@@ -1,6 +1,76 @@
-"""Create a NEW local voice take and timing data from an approved, non-sensitive script."""
-import argparse, asyncio, base64, http.client, json, math, os, re, subprocess, sys
+"""ElevenLabs-only Arabic voice generation. Never send a script from a dry run."""
+import argparse, base64, hashlib, json, math, os, re, shutil, subprocess, sys
 from pathlib import Path
+from urllib import request, error, parse
+
+PROVIDER='ElevenLabs'
+MODELS=('eleven_v3','eleven_multilingual_v2','eleven_v4')
+DEFAULT='eleven_v3'
+def model_id(model=None):
+    name=model or os.environ.get('ELEVENLABS_MODEL_ID') or DEFAULT
+    if name not in MODELS:raise ValueError("Unsupported ElevenLabs model. Choose "+', '.join(MODELS))
+    return name
+
+def voice_id(value=None):
+    v=value
+    if not isinstance(v,str) or not re.fullmatch(r'[A-Za-z0-9_-]{4,100}',v) or v.lower().endswith('neural'):
+        raise ValueError("Select an ElevenLabs voice ID for the project or set ELEVENLABS_VOICE_ID")
+    return v
+
+def secret():
+    key=os.environ.get('ELEVENLABS_API_KEY','').strip()
+    if not key or any(c.isspace() for c in key):raise ValueError("Set ELEVENLABS_API_KEY in private environment secrets")
+    return key
+
+class NoRedirect(request.HTTPRedirectHandler):
+    def redirect_request(self,*args,**kwargs):return None
+
+def api(path,body=None):
+    key=secret()
+    if not path.startswith(('/v1/','/v2/')):raise ValueError('Unexpected API path')
+    payload=json.dumps(body,ensure_ascii=False).encode('utf8') if body is not None else None
+    req=request.Request('https://api.elevenlabs.io'+path,data=payload,
+        headers={'xi-api-key':key,'Content-Type':'application/json','Accept':'application/json'})
+    try:
+        with request.build_opener(NoRedirect()).open(req,timeout=120) as res:
+            value=res.headers.get('character-cost','')
+            content=json.load(res)
+            if not isinstance(content,dict):raise ValueError('Invalid response')
+            return content,int(value) if re.fullmatch(r'\d{1,12}',value) else None
+    except error.HTTPError as exc:
+        hint={401:'key or permissions',402:'plan or balance',403:'scope or access',404:'voice or API path',
+              422:'model, language or input',429:'rate or quota'}.get(exc.code,'request failed')
+        raise ValueError(f'ElevenLabs HTTP {exc.code} ({hint}). No fallback or automatic retry.') from None
+    except (OSError,ValueError,TimeoutError) as exc:
+        raise ValueError('ElevenLabs response unavailable ('+type(exc).__name__+'). Check usage before retrying.') from None
+
+def available(search=''):
+    found=[]
+    token=''
+    for _ in range(10):
+        args={'page_size':50,'include_total_count':'false'}
+        if search:args['search']=search
+        if token:args['next_page_token']=token
+        data,_=api('/v2/voices?'+parse.urlencode(args))
+        for row in data['voices']:
+            labels=row.get('labels') or {}
+            found.append(dict(id=row['voice_id'],name=row['name'],language=labels.get('language'),accent=labels.get('accent')))
+        if not data.get('has_more'):return dict(voices=found,partial=False)
+        token=data.get('next_page_token')
+        if not token:break
+    return dict(voices=found,partial=True)
+
+def balance():
+    r,_=api('/v1/user/subscription')
+    return {k:r.get(k) for k in ('tier','character_count','character_limit','max_credit_limit_extension','next_character_count_reset_unix')}
+
+def synth(text,vid,model):
+    body={'text':text,'model_id':model_id(model)}
+    if model in ('eleven_v3','eleven_v4'):body['language_code']='ar'
+    obj,cost=api('/v1/text-to-speech/'+voice_id(vid)+'/with-timestamps?output_format=mp3_44100_128',body)
+    audio=base64.b64decode(obj['audio_base64'],validate=True)
+    if not audio:raise ValueError('Empty ElevenLabs audio. Check usage before retrying.')
+    return audio,obj.get('alignment') or obj.get('normalized_alignment'),cost
 
 def captions(alignment):
     chars=alignment["characters"]
@@ -16,31 +86,12 @@ def captions(alignment):
             start=i+1
     return cues
 
-def eleven(text,voice,model):
-    if not voice or not re.fullmatch("[A-Za-z0-9_-]{1,100}",voice): raise ValueError("Specify a valid voice ID")
-    key=os.environ.get("ELEVENLABS_API_KEY")
-    if not key: raise ValueError("Set the API key privately in your environment or use the MCP route.")
-    body=json.dumps({"text":text,"model_id":model},ensure_ascii=False).encode("utf-8")
-    c=http.client.HTTPSConnection("api.elevenlabs.io",timeout=120)
-    try:
-        c.request("POST","/v1/text-to-speech/"+voice+"/with-timestamps?output_format=mp3_44100_128",body=body,
-                  headers={"Content-Type":"application/json","xi-api-key":key})
-        response=c.getresponse()
-        if response.status!=200: raise ValueError("Speech service returned HTTP "+str(response.status)+". Check usage before retrying.")
-        obj=json.loads(response.read())
-    finally: c.close()
-    align=obj.get("alignment") or obj.get("normalized_alignment")
-    audio=base64.b64decode(obj["audio_base64"],validate=True)
-    try: timings=captions(align) if align else []
-    except (TypeError,KeyError,ValueError): timings=[]
-    return audio,timings,align
-
 PAD=0.25
 
 def tidy(rows):
     """Trim the fixed pad an engine adds to a reported sentence duration.
 
-    Edge gives each sentence an offset plus a padded duration, so a sentence can
+    Some alignments include a small trailing pad, so a sentence can
     end a few hundredths of a second after the next one starts. Pull that end
     back to the next start, which is where export_cues already puts the frame
     edge. A wider overlap is not padding, so it stays for export_cues to refuse."""
@@ -50,21 +101,7 @@ def tidy(rows):
             first["endSec"]=second["startSec"]
     return rows
 
-async def edge(text,voice):
-    import edge_tts
-    # aiohttp ignores the proxy environment variables, so a sandboxed or corporate
-    # network needs it passed in. Absent one, this stays a direct connection.
-    proxy=os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy") or None
-    request=edge_tts.Communicate(text,voice,rate="+6%",pitch="-1Hz",boundary="SentenceBoundary",proxy=proxy)
-    audio=bytearray()
-    timings=[]
-    async for x in request.stream():
-        if x["type"]=="audio": audio.extend(x["data"])
-        if x["type"]=="SentenceBoundary":
-            timings.append(dict(text=x["text"],startSec=x["offset"]/10000000,endSec=(x["offset"]+x["duration"])/10000000))
-    return audio,tidy([dict(t) for t in timings]),timings
-
-def frametime(t): 
+def frametime(t):
     ms=round(t*1000)
     h,ms=divmod(ms,3600000)
     m,ms=divmod(ms,60000)
@@ -91,31 +128,71 @@ def export_cues(rows,duration,fps,folder):
     (folder/"captions.srt").write_text("\n".join(subs),encoding="utf-8")
     (folder/"timings.json").write_text(json.dumps({"fps":fps,"duration":duration,"cues":rows},indent=2,ensure_ascii=False),encoding="utf-8")
 
-def main():
-    p=argparse.ArgumentParser()
-    p.add_argument("engine",choices=["eleven","edge"])
-    p.add_argument("script",type=Path)
-    p.add_argument("folder",type=Path)
-    p.add_argument("--fps",type=int,choices=(24,25,30,50,60),default=60)
-    p.add_argument("--voice")
-    p.add_argument("--model",default="eleven_multilingual_v2")
-    p.add_argument("--send-approved",action="store_true")
-    a=p.parse_args()
-    text=a.script.read_text(encoding="utf-8-sig").strip()
-    if not text: raise ValueError("Empty script")
-    if not a.send_approved: raise ValueError(f"Preview only. {len(text)} characters. No service contacted. Check budget and approve before --send-approved.")
-    if a.folder.exists(): raise ValueError("Use a NEW take folder")
-    a.folder.mkdir(parents=True)
-    if a.engine=="edge": audio,rows,align=asyncio.run(edge(text,a.voice or "ar-AE-HamdanNeural"))
-    else: audio,rows,align=eleven(text,a.voice,a.model)
-    if not audio: raise ValueError("No audio. Check provider usage.")
-    path=a.folder/"voice.mp3"
-    path.write_bytes(audio)
-    (a.folder/"raw-timing.json").write_text(json.dumps(align or rows,ensure_ascii=False),encoding="utf-8")
-    duration=float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0",str(path)]))
-    export_cues(rows,duration,a.fps,a.folder)
-    print(f"Review voice, pronunciation and timing: {duration:.3f}s, {len(rows)} cues. With a 1s tail: {math.ceil((duration+1)*a.fps)} frames.")
-if __name__=="__main__":
-    try: main()
-    except (ValueError,FileNotFoundError,ModuleNotFoundError) as e: sys.exit(str(e))
-    except Exception as e: sys.exit("Could not finish ("+type(e).__name__+"). Inspect take and provider usage before retrying.")
+def scene_cues(lines,align):
+    """Match the spoken lines against raw characters, regardless of Arabic punctuation inside a line."""
+    chars=align['characters']
+    starts=align['character_start_times_seconds']
+    ends=align['character_end_times_seconds']
+    if not chars or len(chars)!=len(starts) or len(chars)!=len(ends):raise ValueError('Missing character timings')
+    letters=[(c,i) for i,part in enumerate(chars) for c in part if not c.isspace()]
+    def compact(x):return ''.join(x.split())
+    if ''.join(c for c,_ in letters)!=compact(''.join(lines)):raise ValueError('Alignment text differs from script')
+    cues=[]
+    n=0
+    for line in lines:
+        length=len(compact(line))
+        if not length:raise ValueError('Empty line')
+        a=starts[letters[n][1]]
+        n+=length
+        b=ends[letters[n-1][1]]
+        cues.append(dict(text=line,startSec=a,endSec=b))
+    return tidy(cues)
+
+def eleven(text,voice,model):
+    audio,align,_=synth(text,voice,model)
+    try:rows=scene_cues(text.splitlines(),align)
+    except (KeyError,ValueError,IndexError,TypeError):rows=[]
+    return audio,rows,align
+
+def write_json(path,obj):
+    with path.open('x',encoding='utf8') as f:json.dump(obj,f,ensure_ascii=False,indent=2,allow_nan=False)
+
+def fingerprint(lines,vid,model):
+    data=json.dumps([PROVIDER,vid,model,lines],ensure_ascii=False,separators=(',',':'))
+    return hashlib.sha256(data.encode('utf8')).hexdigest()
+
+def generate(folder,lines,vid,model,approved=False,fps=60):
+    folder=Path(folder).absolute()
+    if folder.resolve()!=folder:raise ValueError('Use unlinked private storage')
+    vid=voice_id(vid)
+    model=model_id(model)
+    if not lines or any(not line.strip() or '\n' in line or '\r' in line for line in lines):raise ValueError('One nonempty line per scene')
+    text='\n'.join(lines)
+    if len(text)>5000:raise ValueError('Split long scripts before generation')
+    sig=fingerprint(lines,vid,model)
+    meta=dict(provider=PROVIDER,model=model,characters=len(text),fingerprint=sig)
+    if not approved:return dict(meta,sent=False)
+    secret()
+    if not all(shutil.which(k) for k in ('ffmpeg','ffprobe')):raise ValueError('Install ffmpeg and ffprobe before synthesis')
+    if folder.exists():raise FileExistsError('Take already exists. Reuse it or inspect before trying another take.')
+    folder.mkdir(parents=True)
+    write_json(folder/'request.json',meta)
+    audio,align,cost=synth(text,vid,model)
+    media=folder/'voice.mp3'
+    media.write_bytes(audio)
+    meta.update(credits=cost,digest=hashlib.sha256(audio).hexdigest())
+    write_json(folder/'receipt.json',meta)
+    write_json(folder/'raw-timing.json',align)
+    try:
+        duration=float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',str(media)],timeout=15))
+        if not math.isfinite(duration) or not 0<duration<=600:raise ValueError('Unexpected length')
+        pcm=subprocess.check_output(['ffmpeg','-v','error','-xerror','-i',str(media),'-ac','1','-ar','16000','-f','s16le','-'],timeout=45)
+        if not any(pcm):raise ValueError('Silent recording')
+        cues=scene_cues(lines,align)
+        export_cues(cues,duration,fps,folder)
+    except (ValueError,IndexError,KeyError,TypeError,subprocess.SubprocessError) as exc:
+        raise ValueError('Audio and receipt saved. Inspect the take and correct alignment locally. Do not regenerate. '+type(exc).__name__) from None
+    return dict(meta,sent=True,seconds=duration,cues=len(cues),file=str(media))
+
+if __name__=='__main__':
+    sys.exit('Use v3.py PROJECT speak VIDEO TAKE. Select a narrator for that project first.')

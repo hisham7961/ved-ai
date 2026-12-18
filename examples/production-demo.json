@@ -9,14 +9,25 @@
       "#24133F",
       "#80F4D3"
     ],
-    "voice": "ar-AE-HamdanNeural",
+    "voice": "سامر (مثال)",
     "settings": {
       "template": "hero-3d",
       "pace": "normal",
       "pointer": "on"
     },
     "logo": false,
-    "voiceReason": "حمدان خيار أولي. الفيديو المعروض فيه مؤثرات فقط."
+    "voiceReason": "اختيار افتراضي لتوضيح شكل الحفظ فقط. لا اتصال بحساب فعلي.",
+    "provider": "ElevenLabs",
+    "model": "eleven_v3",
+    "voiceLocked": true,
+    "voiceProfile": {
+      "gender": "رجالي",
+      "tone": "حوارية دافئة",
+      "pace": "طبيعية"
+    },
+    "voiceDialect": "شامية",
+    "voiceSample": "b",
+    "voiceAt": "2026-12-18T03:00:00+03:00"
   },
   "shots": [
     {
@@ -231,7 +242,26 @@
       }
     }
   ],
-  "takes": [],
+  "takes": [
+    {
+      "id": "a",
+      "voice": "ليان (مثال)",
+      "dialect": "شامية",
+      "seconds": 3.2
+    },
+    {
+      "id": "b",
+      "voice": "سامر (مثال)",
+      "dialect": "شامية",
+      "seconds": 3.8
+    },
+    {
+      "id": "c",
+      "voice": "عمر (مثال)",
+      "dialect": "شامية",
+      "seconds": 3.4
+    }
+  ],
   "tests": [
     {
       "id": "hookset",
@@ -638,5 +668,6 @@
       "fps": 30,
       "seconds": 18.0
     }
-  ]
+  ],
+  "narrations": []
 }

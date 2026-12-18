@@ -5,7 +5,7 @@ from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import atelier as lab
 import board, studio
-from tools import meter, reel, draft
+from tools import meter, reel, draft, voice
 
 def test(engine,font,eligible,full,mode):
     # Keep all generated data in a disposable private project. No client data is read.
@@ -27,15 +27,20 @@ def test(engine,font,eligible,full,mode):
         gen('color=c=0x588dd1:s=360x640:d=1','-threads','1','-frames:v','1',library/'test.png')
         gen('testsrc2=s=360x640:d=2:r=30','-c:v','libx264','-pix_fmt','yuv420p',library/'test.mp4')
         gen('sine=f=440:d=1:r=48000','-c:a','libmp3lame',audio/'voice.mp3')
+        # This isolated tone is a test double for a verified recording, never a client asset.
         duration=float(draft.probe(audio/'voice.mp3')['format']['duration'])
         hooks=['فحص بصري','مراجعة عينة','شاهد النتيجة']
         lines=[hooks[0],'نهاية الفحص']
+        board.write(audio/'receipt.json',dict(provider='ElevenLabs',digest=lab.sha(audio/'voice.mp3'),
+            fingerprint=voice.fingerprint(lines,'test-narrator','eleven_v3'),fixture=True))
         board.write(audio/'timings.json',dict(duration=duration,cues=[dict(text=line,startSec=i*.5,endSec=i*.5+.46) for i,line in enumerate(lines)]))
         events=[dict(op='brand',reviewed=True,name='اختبار',build='test',audience='فحص',dialect='عربية',colors=['#171439','#91eae9'],logo='test.png',font=face),
           dict(op='idea',id='intro',title='فيلم فحص',market='عينة',kind='question',angle='فحص الآلة',evidence='رسم هندسي',seen=lab.today())]
         for name,ext in [('first','png'),('next','mp4')]:
             events.append(dict(op='shot',id=name,feature='أشكال',build='test',seen=lab.today(),rightsOK=True,privacyOK=True,
                 focus=[.32,.45,.3,.12],file='test.'+ext,proof='أنماط مولّدة للاختبار'))
+        events.append(dict(op='voice',id='fixture',heard=True,ownerChoice=True,name='عينة اختبار',reason='تجربة معزولة',
+                           voice='test-narrator',model='eleven_v3'))
         lab.update(pid,events)
         scenes=[dict(line=text,visual='بطاقة',shot=k,hold=1,privacyOK=True,rightsOK=True) for text,k in zip(lines,['first','next'])]
         if mode=='contrast':scenes[1]['also']='first'

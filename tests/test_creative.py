@@ -74,15 +74,18 @@ class Creative(unittest.TestCase):
         self.assertFalse(any(pcm))
 
     @unittest.skipUnless(shutil.which('ffmpeg') and shutil.which('ffprobe'),'FFmpeg needed')
-    def test_edge_check_fixtures(self):
+    def test_eleven_check_fixtures(self):
         import check_voice
         signal=subprocess.check_output(['ffmpeg','-loglevel','error','-f','lavfi','-i','sine=frequency=440:duration=1.0','-f','mp3','-'])
-        async def fake(text,name):
-            self.assertEqual(name,'ar-AE-HamdanNeural')
+        import os
+        def fake(text,name,model):
+            self.assertEqual(name,'test-sample')
             self.assertEqual(text,check_voice.SAMPLE)
-            return signal,[dict(startSec=.1,endSec=.9,text='اختبار صوت')],None
-        with patch.object(check_voice.voice,"edge",fake),patch('builtins.print'):
-            folder=check_voice.run()
+            n=len(text)
+            return signal,dict(characters=list(text),character_start_times_seconds=[.1+i*.8/n for i in range(n)],
+                character_end_times_seconds=[.1+(i+1)*.8/n for i in range(n)]),None
+        with patch.dict(os.environ,{'ELEVENLABS_API_KEY':'test-key'}),patch.object(check_voice.voice,"synth",fake),patch('builtins.print'):
+            folder=check_voice.run('test-sample')
         for n in ['voice.mp3','captions.srt','raw-timing.json','timings.json']:
             self.assertTrue((folder/n).exists())
         self.assertEqual(json.loads((folder/'timings.json').read_text())['cues'][0]['startFrame'],6)

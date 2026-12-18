@@ -2,7 +2,7 @@
 import difflib, hashlib, json, re
 from pathlib import Path
 import board, creative, studio, team
-from tools import draft
+from tools import draft, voice
 
 FORMATS = ('hero-3d','steps','contrast','counter')
 SETTINGS = {'pace':('calm','normal','fast'),'motion':('soft','normal','punch'),
@@ -10,7 +10,6 @@ SETTINGS = {'pace':('calm','normal','fast'),'motion':('soft','normal','punch'),
 MOVIES = {'.mp4','.mov','.webm'}
 STILLS = {'.jpg','.jpeg','.png'}
 FONTS = {'.ttf','.otf','.woff','.woff2'}
-HAMDAN = 'ar-AE-HamdanNeural'
 TABLES = ('shots','ideas','feedback','references','takes','runs','tests','results','reviews')
 def require(ok,message):
     if not ok: raise ValueError(message)
@@ -37,9 +36,6 @@ def date(t):
     v=board.day(t)
     require(v and v<=board.now().date().isoformat(),'Use the actual observation date')
     return v
-def voice_id(t):
-    require(re.fullmatch(r'ar-[A-Z]{2}-[A-Za-z]{2,45}Neural',t),'Arabic Edge voice needed')
-    return t
 def normal(t):
     s=' '.join(creative.words(t)).casefold().translate(str.maketrans('أإآىة','ااايه'))
     require(s,'Empty phrase')
@@ -66,6 +62,12 @@ def load(pid):
         data=dict(version=3,project=pid,brand={},**{k:{} for k in TABLES})
     require(data.get('version')==3 and data.get('project')==pid,'Wrong ledger identity')
     require(all(isinstance(data.get(k),dict) for k in (*TABLES,'brand')),'Unknown ledger format')
+    # Upgrade V3 preferences lazily. Keep historical runs and samples for audit.
+    b=data['brand']
+    if b and b.get('provider')!=voice.PROVIDER:
+        for key in ['voice','voiceReason','voiceLabel','model']:b.pop(key,None)
+        b['provider']=voice.PROVIDER
+    require(isinstance(data.setdefault('narrations',{}),dict),'Invalid narration records')
     result=Ledger(data)
     result.revision=revision
     return result
@@ -119,9 +121,11 @@ def ingest(d,r):
         require(len(colors)==2 and all(re.fullmatch('#[0-9A-Fa-f]{6}',c) for c in colors),'Two hex colors needed')
         new=dict(name=short(r['name'],32),build=short(r['build'],64),audience=short(r['audience']),
                  dialect=short(r['dialect'],60),colors=colors,settings=settings(r.get('settings',{})),
-                 fontName=short(r.get('fontName','Cairo'),60),voice=b.get('voice',HAMDAN),
+                 fontName=short(r.get('fontName','Cairo'),60),provider=voice.PROVIDER,
                  font=upload_meta(root,r['font'],FONTS))
         if r.get('logo'):new['logo']=upload_meta(root,r['logo'],STILLS)
+        for field in ('voice','voiceLabel','model','voiceReason','voiceProfile','voiceLocked','voiceAt','voiceDialect','voiceSample'):
+            if field in b:new[field]=b[field]
         d['brand']=new
         return
     key=studio.slug(r['id'])
@@ -183,11 +187,32 @@ def ingest(d,r):
         require(not row.get('reading') and r.get('inspected') is True,'Inspect the actual reference and frames first')
         row['reading']={k:short(r[k],360) for k in ('hook','story','transitions','adaptation')}
         row['reading']['settings']=settings(r.get('settings',{}))
-    elif op=='choose':
-        take=item(d,'takes',key)
-        require(b and r.get('heard') is True and r.get('ownerChoice') is True,'Use an auditioned owner choice')
-        b.update(voice=take['voice'],dialect=take['dialect'])
-        b['voiceReason']=short(r['reason'])
+
+    elif op in ('voice','choose'):
+        require(b and r.get('ownerChoice') is True and r.get('heard') is True,
+                'The owner must hear and select a narrator for this project.')
+        if b.get('voiceLocked'):
+            require(r.get('replace') is True,'Voice locked. Change only on explicit owner request.')
+        if op=='choose':
+            t=item(d,'takes',key)
+            require(t.get('provider')==voice.PROVIDER,'Choose an ElevenLabs audition for this project')
+            chosen=t['voice']
+            label=t['label']
+            dialect=t['dialect']
+            model=t['model']
+        else:
+            chosen=r['voice']
+            label=short(r['name'],70)
+            dialect=short(r.get('dialect') or b['dialect'],60)
+            model=r.get('model')
+        require(bool(chosen),'An explicit project voice is required')
+        profile={k:short(r[k],100) for k in ('gender','tone','pace') if r.get(k)}
+        if r.get('pronunciation'):profile['pronunciation']=short(r['pronunciation'],320)
+        if b.get('voiceLocked'):
+            d.setdefault('voiceHistory',[]).append({k:b[k] for k in ('voice','model','voiceLabel','voiceAt','voiceProfile','voiceDialect') if k in b})
+        b.update(provider=voice.PROVIDER,voice=voice.voice_id(chosen),voiceLabel=label,voiceLocked=True,
+            voiceAt=board.now().isoformat(),model=voice.model_id(model),voiceDialect=dialect,voiceProfile=profile,
+            voiceSample=key if op=='choose' else None,voiceReason=short(r['reason']))
     elif op=='feedback':
         run=item(d,'runs',r['run'])
         require(r.get('owner') is True and r['decision'] in ('like','change','reject'),'Only actual owner feedback')
@@ -270,12 +295,13 @@ def public_view(d):
     """A private dashboard projection with no file names, digests or raw media."""
     def keep(r,keys):return {k:r[k] for k in keys.split() if k in r}
     b=d['brand']
-    return dict(brand=dict(keep(b,'name build audience dialect fontName colors voice settings voiceReason'),logo=bool(b.get('logo'))),
+    return dict(brand=dict(keep(b,'name build audience dialect fontName colors settings voiceReason voiceLocked voiceAt voiceProfile voiceDialect voiceSample'),provider=voice.PROVIDER,voice=b.get('voiceLabel',''),model=b.get('model') or voice.model_id(),logo=bool(b.get('logo'))),
         shots=[dict(keep(x,'id feature build seen focus proof'),status=shot_status(d,x)) for x in d['shots'].values()],
         ideas=[dict(keep(x,'id kind title angle evidence market seen until url rival reference'),expired=expired(x)) for x in d['ideas'].values()],
         references=[keep(x,'id seconds cuts median pace motion pauses reading') for x in d['references'].values()],
         feedback=[keep(x,'id video run decision scope note second apply at') for x in d['feedback'].values()],
-        takes=[keep(x,'id voice dialect seconds at') for x in d['takes'].values()],
+        narrations=[keep(x,'video take narrator at status model credits characters seconds') for x in d['narrations'].values()],
+        takes=[dict(keep(x,'id dialect seconds at model credits'),voice=x['label']) for x in d['takes'].values() if x.get('provider')==voice.PROVIDER],
         tests=[trial(d,x) for x in d['tests'].values()],
         runs=[keep(x,'id video idea seconds opening settings why timeline engine status fps') for x in d['runs'].values()],
         reviews=[keep(x,'id run warnings status humanReview width height fps seconds') for x in d['reviews'].values()])

@@ -112,27 +112,12 @@ python3 v3.py PROJECT suggest VIDEO
 
 ## استوديو الصوت
 
-للصوت المجاني الإضافي استخدم `edge-tts` وفق `START-HERE.md`. تحقّق من الأسماء المتاحة فعلياً بواسطة `edge-tts --list-voices` عند توافر الوصول. النص ينتقل إلى خدمة خارجية عند التوليد فقط. فرّق بين إذن العينة وإذن نص المشروع. لا ترسل أي سر أو ملف صوت خاص. إذا كان الإذن سارياً في هذا النطاق فلا تكرّر طلبه. جهّز `voices.json` بنص عام قصير في مجلد المشروع.
-
-```json
-{"text":"صباح الخير. هي تجربة قصيرة للصوت.","voices":[{"id":"a1","voice":"ar-AE-HamdanNeural","dialect":"إماراتية"},{"id":"a2","voice":"ar-EG-ShakirNeural","dialect":"مصرية"}]}
-```
-
-```bash
-python3 v3.py PROJECT audition voices.json
-# الأمر السابق معاينة محلية. بعد الإذن فقط
-python3 v3.py PROJECT audition voices.json --send-approved
-# بعد اختيار الصوت ومراجعة النص
-python3 v3.py PROJECT speak VIDEO take01 --send-approved
-```
-
-- سلّم العينات في المحادثة. سجّل تفضيلاً حقيقياً عبر `{"op":"choose","id":"a1","heard":true,"ownerChoice":true,"reason":"النطق أوضح في هذه العينة"}`. صوت البداية حمدان بسرعة `+6%` وطبقة `-1Hz`. فشل الاتصال لا يؤذن ببديل مدفوع. أصوات Edge خدمة متصلة وقد تتغير إتاحتها. احتفظ بإذن الاستخدام المناسب.
-- `speak` يقرأ الافتتاحية والجمل، ويكتب MP3 وSRT والتوقيت الخام والمنقح. الترجمة تتحرك حسب وقت الجملة، ولا تدّعي مزامنة كل كلمة. عند تعدد حدود الجملة راجع النص وقسّم الخطة أو صحح التوقيت بالسماع. لا توائم جملة مع تسجيل مختلف. لراوٍ محلي ضع الملفات المراجعة `voice.mp3` و`timings.json` بنفس بنية `tools/voice.py` في `edit/take01/`. عند عدم توفر تعليق أنجز مسودة بترجمة ومؤثرات فقط، وصرّح بذلك.
+استخدم [ElevenLabs حصراً](Voice.md). احفظ اختيار المالك لكل مشروع. افحص النص قبل التوليد واستعمل التسجيل نفسه عند تغيير الصور أو الألوان. اعتمد `--silent` فقط عند طلب معاينة بصرية بلا راوٍ. الرجوع التلقائي إلى مزوّد آخر متوقف.
 
 ## الريندر والمراجعة
 
 ```bash
-# المعاينة. احذف --take take01 إذا كانت دون راوٍ
+# المعاينة. استبدل --take take01 بالخيار --silent لمعاينة صامتة صراحة
 python3 v3.py PROJECT plan VIDEO rev-01 --take take01
 python3 v3.py PROJECT render rev-01
 # نسخة كاملة جديدة عند طلبها
@@ -147,17 +132,17 @@ python3 v3.py PROJECT render rev-02
 ## تعلّم من الحكم والقياس
 
 ```bash
-python3 v3.py PROJECT test VIDEO hook --hooks 1 2 3 --hypothesis "هل يحافظ السؤال على الانتباه أكثر من الأمر؟"
+python3 v3.py PROJECT test VIDEO hook --silent --hooks 1 2 3 --hypothesis "هل يحافظ السؤال على الانتباه أكثر من الأمر؟"
 python3 v3.py PROJECT render hook-1
 python3 v3.py PROJECT render hook-2
 python3 v3.py PROJECT render hook-3
 ```
 
-- يمكن استعمال `--takes t1 t2 t3` مع توقيت متطابق لباقي المشاهد. ثبّت المحتوى والإيقاع واختبر متغيراً واحداً. نظّم المقارنة بدون نشر تلقائي. إذا أعطى المالك أرقاماً فعلية، سجل كل نتيجة بعملية `result` مع `id,test,run,organic=true,observed=true,date,source,account,channel,market,audience,hours,starts,held3s`. استعمل هوية حساب منقّحة ومصدر قياس وصفي من دون رابط خاص. لا تسجّل نتيجة لنسخة لم تُنتج. تأكد من تطابق التعريفات وتعادل ظروف العرض. العتبة الافتراضية 100 بداية لكل نسخة قابلة للتغيير عند إنشاء التجربة عبر `--minimum`. هذا حد وصفي اختياري. لا يفيد دلالة إحصائية. إن اختلف النطاق أو قلّت البيانات تبقى النتيجة غير محسومة.
+- استبدل `--silent` بالخيار `--takes t1 t2 t3` مع توقيت متطابق لباقي المشاهد. ثبّت المحتوى والإيقاع واختبر متغيراً واحداً. نظّم المقارنة بدون نشر تلقائي. إذا أعطى المالك أرقاماً فعلية، سجل كل نتيجة بعملية `result` مع `id,test,run,organic=true,observed=true,date,source,account,channel,market,audience,hours,starts,held3s`. استعمل هوية حساب منقّحة ومصدر قياس وصفي من دون رابط خاص. لا تسجّل نتيجة لنسخة لم تُنتج. تأكد من تطابق التعريفات وتعادل ظروف العرض. العتبة الافتراضية 100 بداية لكل نسخة قابلة للتغيير عند إنشاء التجربة عبر `--minimum`. هذا حد وصفي اختياري. لا يفيد دلالة إحصائية. إن اختلف النطاق أو قلّت البيانات تبقى النتيجة غير محسومة.
 - اجعل الملاحظة محلية للفيديو ما لم يصرح المالك بتعميمها داخل المشروع. مثال `{"op":"feedback","id":"note-1","run":"hook-1","owner":true,"decision":"change","scope":"video","second":3.5,"note":"خفّف التكبير","apply":{"motion":"soft"}}`. القيم `like/change/reject` والنطاق `video/project`. احفظ ما طلبه فعلاً. لا تستنتج تفضيلاً من عدم الرد. يتلقى المدير الملاحظة والاقتراح عند إنتاج النسخة التالية ولا يغيّر النسخة القديمة.
 
 ## نهاية كل مرحلة
 
 سجّل العمل الفعلي لكل دور مع الأدلة في `team.py`، وحدّث مشروعك و`MEMORY.md` و`STYLE.md` عند الحاجة. نفّذ `python3 board.py build`. أرفق HTML مستقلاً هنا، واذكر المشاريع التي تعذّرت استعادتها. احفظ الفيديوهات المعتمدة للتسليم في `Content Studio/PROJECT/VIDEO/` على Drive الخاص وتحقق من الرفع. نفذ `python3 handoff.py pack PROJECT` واتبع `docs/Continuity.md` للنسخة الخاصة. لا تودع بيانات التشغيل أو HTML الفعلي في المستودع العام. لا تعد بتوافر المشاريع من Git وحده. أرشيف الاستئناف يضم السجلات دون ملفات الوسائط أو التحرير، فاحفظ أصول إعادة المونتاج المأذونة على حدة.
 
-[توثيق Remotion](https://www.remotion.dev/docs/renderer/render-media) · [المشروع الصوتي](https://github.com/rany2/edge-tts) · [أسماء الأصوات المرجعية](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/language-support?tabs=tts)
+[توثيق Remotion](https://www.remotion.dev/docs/renderer/render-media) · [دليل الصوت](Voice.md)

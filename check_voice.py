@@ -1,45 +1,37 @@
-"""One optional, fixed, non-sensitive voice test. No user text is read, no upload to Drive."""
-import argparse,asyncio,datetime,importlib.util,json,math,shutil,subprocess,sys,tempfile
-from pathlib import Path
+"""Read-only ElevenLabs checks by default. No key values in the report."""
+import argparse, json, os, shutil, sys, uuid
 from tools import voice,meter
-SAMPLE="صباح الخير. هذي تجربة للصوت العربي في استوديو المحتوى."
-VOICE="ar-AE-HamdanNeural"
-def run():
-    dest=meter.STATE/'voice-tests'
-    if dest.resolve()!=dest.absolute():raise ValueError("Linked voice directory")
-    dest.mkdir(parents=True,exist_ok=True)
-    folder=Path(tempfile.mkdtemp(dir=dest,prefix="hamdan-"))
-    async def request():
-        return await asyncio.wait_for(voice.edge(SAMPLE,VOICE),timeout=55)
-    audio,rows,raw=asyncio.run(request())
-    if not audio:raise ValueError("No audio received")
-    media=folder/"voice.mp3"
-    media.write_bytes(audio)
-    (folder/"raw-timing.json").write_text(json.dumps(raw or rows,ensure_ascii=False),encoding='utf8')
-    info=json.loads(subprocess.check_output(['ffprobe','-v','error','-show_streams','-show_format','-of','json',str(media)],timeout=10))
-    duration=float(info['format']['duration'])
-    if not 0<duration<90 or not any(s.get("codec_name")=="mp3" for s in info["streams"]):raise ValueError("Unexpected audio")
-    pcm=subprocess.check_output(["ffmpeg","-loglevel","error","-xerror","-i",str(media),"-ac","1","-ar","16000","-f","s16le","-"],timeout=15)
-    if not any(pcm):raise ValueError("Empty or completely silent sample")
-    status="timing-review-needed"
-    try:
-        voice.export_cues(rows,duration,60,folder)
-        status="files-ready-for-review"
-    except (KeyError,TypeError,ValueError):
-        pass
-    print(json.dumps({"status":status,"voice":VOICE,"duration":duration,"audio":str(media),"cues":len(rows),"humanReview":"pending"},indent=2))
-    return folder
+SAMPLE='غيّرت السعر، شو شاف الزبون؟ افتح المنيو من موبايل تاني.'
+
+def run(vid=None,model=None):
+    p=meter.STATE/'voice-tests'/('eleven-'+uuid.uuid4().hex[:10])
+    result=voice.generate(p,[SAMPLE],vid,model,True)
+    print(json.dumps(result,ensure_ascii=False))
+    return p
+
 def main():
-    parser=argparse.ArgumentParser()
-    parser.add_argument("--send-approved",action="store_true",help="Only after approval to send the displayed test to the online voice service")
-    args=parser.parse_args()
-    missing=[b for b in ("ffprobe","ffmpeg") if not shutil.which(b)]
-    if importlib.util.find_spec('edge_tts') is None:missing.append('edge-tts')
-    print(VOICE,"+6%","-1Hz","·",SAMPLE,flush=True)
-    if missing:sys.exit("Missing: "+", ".join(missing)+" · No request made")
-    if not args.send_approved:
-        print("Local preflight only. No text sent.")
+    p=argparse.ArgumentParser(description=__doc__)
+    action=p.add_mutually_exclusive_group()
+    action.add_argument('--voices',action='store_true')
+    action.add_argument('--balance',action='store_true')
+    action.add_argument('--send-approved',action='store_true',help='Generate the displayed sample once using subscription credits')
+    p.add_argument('--search',default='')
+    p.add_argument('--voice')
+    p.add_argument('--model',choices=voice.MODELS)
+    a=p.parse_args()
+    if a.voices:report=voice.available(a.search)
+    elif a.balance:report=voice.balance()
+    elif a.send_approved:
+        run(a.voice,a.model)
         return
-    try:run()
-    except Exception as e:sys.exit("Voice test stopped: "+type(e).__name__+". Check package, connection and available voice. No paid fallback.")
-if __name__=='__main__':main()
+    else:
+        report=dict(provider=voice.PROVIDER,model=voice.model_id(a.model),sample=SAMPLE,
+            keyConfigured=bool(os.environ.get('ELEVENLABS_API_KEY','').strip()),
+            selection='per-project',
+            missing=[k for k in ('ffmpeg','ffprobe') if not shutil.which(k)],network=False)
+    print(json.dumps(report,ensure_ascii=False,indent=2))
+
+if __name__=='__main__':
+    try:main()
+    except (ValueError,OSError) as e:sys.exit(str(e))
+    except Exception as e:sys.exit('ElevenLabs check stopped: '+type(e).__name__)

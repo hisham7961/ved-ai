@@ -23,7 +23,7 @@ def initialize(name):
     (p/"videos").mkdir(exist_ok=True)
     create(p/"brand.json",dict(id=name,name=None,urls={},package=None,version=None,storeStatus="unknown",markets=[],
       audience=None,goal=None,channels=[],timezone=None,tone=None,dialect=None,voice=None,pronunciation={},
-      logo=None,colors=[],fonts=[],cta=None,avoid=[],demoAccess="unconfigured",competitors=[],externalBudgetUSD=0,publishing="draft-only"))
+      logo=None,colors=[],fonts=[],cta=None,avoid=[],demoAccess="unconfigured",competitors=[],narrationProvider="ElevenLabs",additionalSpendUSD=0,externalBudgetUSD=0,publishing="draft-only"))
     create(p/"decisions.md","# سجل القرارات\n\n| التاريخ | النطاق | القرار ومصدره | ما تغيّر |\n|---|---|---|---|")
     create(p/"features.json",[])
     create(p/"NEXT.md","# نقطة الاستئناف\n\n- المرحلة الحالية\n- ما تم التحقق منه\n- آخر نسخة ومسارها\n- السؤال المفتوح\n- الخطوة التالية")
@@ -54,7 +54,8 @@ def doctor():
     print(f"Python {sys.version.split()[0]} / {sys.platform}")
     for name in "claude node npm ffmpeg ffprobe adb maestro scrcpy".split():
         print(name,"OK" if shutil.which(name) else "not on PATH")
-    for name in ("playwright","edge_tts"):
+    print("ElevenLabs key configured:",bool(os.getenv("ELEVENLABS_API_KEY")))
+    for name in ("playwright",):
         print(name,"available" if importlib.util.find_spec(name) else "optional, absent")
     print("Meter:", "requested" if os.getenv("CS_METER")=="yes" else "off")
     print("No installs, login, paid actions or publishing performed.")

@@ -25,6 +25,7 @@ def main():
         if k in ('plan','speak'):q.add_argument('--hook',type=int,choices=(1,2,3))
         if k=='speak':q.add_argument('--send-approved',action='store_true')
         else:q.add_argument('--full',action='store_true')
+        if k!='speak':q.add_argument('--silent',action='store_true',help='Explicitly request a visual-only draft')
         if k=='plan':q.add_argument('--take',type=studio.slug)
         if k=='test':
             q.add_argument('--hooks',type=int,choices=(1,2,3),nargs='+',default=[1,2])
@@ -50,6 +51,9 @@ def main():
     if op=='speak':return reel.speech(pid,args.video,args.id,args.hook,args.send_approved)
     if op=='reference':return review3.reference(d,args.id,args.file,args.reviewed)
     if op=='render':return reel.render(d,args.id,args.engine,args.free_license_confirmed)
+    if op in ('test','plan'):
+        audio=args.take if op=='plan' else args.takes
+        if bool(audio)==args.silent:p.error('Select an ElevenLabs take or explicitly request --silent for a visual draft.')
     if op=='test':r=reel.experiment(d,args.video,args.id,args.hooks,args.hypothesis,args.minimum,args.full,args.takes)
     if op=='plan':r=reel.plan(d,args.video,args.id,args.hook,args.take,args.full)
     lab.save(d)

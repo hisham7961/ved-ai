@@ -1,6 +1,6 @@
-# استوديو المحتوى العربي · V3
+# استوديو المحتوى العربي · V3.1
 
-[غرفة الإنتاج](docs/Studio-V3.md) · [صفحة عرض تجريبية](examples/Studio-V3.html) · [البدء واختبار صوت حمدان](START-HERE.md) · [صناعة المحتوى](docs/Creative.md) · [الفريق والأبحاث](docs/Team.md) · [اللوحة](docs/Web.md) · [استعادة الذاكرة](docs/Continuity.md)
+[غرفة الإنتاج](docs/Studio-V3.md) · [صفحة عرض تجريبية](examples/Studio-V3.html) · [البدء](START-HERE.md) · [صوت ElevenLabs](docs/Voice.md) · [صناعة المحتوى](docs/Creative.md) · [الفريق والأبحاث](docs/Team.md) · [اللوحة](docs/Web.md) · [استعادة الذاكرة](docs/Continuity.md)
 
 الفكرة هنا إنتاج ريل قابل للمشاهدة من مثال حقيقي، مع غلاف ونص وخطة مشاهد وأدلة. يعمل مدير الاستوديو من Claude Code وينتهي العمل بتسليم خاص. التجربة المحلية `python3 creative.py example` تستخدم بيانات تدريبية بلا اتصال أو اشتراك صوت.
 

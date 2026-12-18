@@ -1,5 +1,5 @@
 """Build immutable render instructions, prepare rights-cleared assets, mix original sounds."""
-import asyncio, math, random, shutil, subprocess, sys, tempfile, wave
+import math, random, shutil, subprocess, sys, tempfile, wave
 from array import array
 from pathlib import Path
 from tools import draft, meter, voice
@@ -20,50 +20,83 @@ def audition(pid,text,options,approved):
     d=lab.load(pid)
     phrase=lab.short(text,220)
     lab.require(1<=len(options)<=5,'Compare up to five voices')
-    parsed=[(studio.slug(x['id']),lab.voice_id(x['voice']),lab.short(x['dialect'],60)) for x in options]
-    lab.require(len({k for k,v,l in parsed})==len(options),'Duplicate take')
-    for k,v,l in parsed:
-        lab.require(k not in d['takes'] and not (lab.media(pid)/'voices'/k).exists(),'Use a new take id')
-    if not approved:return dict(sent=False,characters=len(phrase)*len(parsed),voices=[x[1] for x in parsed])
+    parsed=[]
+    for x in options:
+        lab.require(bool(x.get('voice')),'Choose a real voice for each audition')
+        parsed.append((studio.slug(x['id']),voice.voice_id(x['voice']),lab.short(x['dialect'],60),
+                       voice.model_id(x.get('model')),lab.short(x.get('name') or x['id'],70)))
+    lab.require(len({x[0] for x in parsed})==len(parsed),'Duplicate take')
+    lab.require(len({(x[1],x[3]) for x in parsed})==len(parsed),'Duplicate voice and model')
+    for k,v,l,m,n in parsed:
+        lab.require(k not in d['takes'] and not (lab.media(pid)/'voices'/k).exists(),'Use a new sample id')
+    if not approved:return dict(provider=voice.PROVIDER,sent=False,characters=len(phrase)*len(parsed),samples=len(parsed))
     out=[]
-    for k,v,l in parsed:
+    for k,v,l,m,n in parsed:
         p=lab.local(lab.media(pid),'voices/'+k,exists=False)
-        p.mkdir(parents=True)
-        audio,cues,raw=asyncio.run(voice.edge(phrase,v))
-        lab.require(audio and cues,'No speech or boundaries received')
-        f=p/'voice.mp3'
-        f.write_bytes(audio)
-        dur=float(draft.probe(f)['format']['duration'])
-        board.write(p/'raw-timing.json',raw or cues)
-        voice.export_cues(cues,dur,60,p)
-        lab.add(d,'takes',k,dict(voice=v,dialect=l,seconds=round(dur,3),digest=lab.sha(f)))
+        result=voice.generate(p,[phrase],v,m,True)
+        lab.add(d,'takes',k,dict(voice=v,label=n,dialect=l,seconds=round(result['seconds'],3),
+                digest=result['digest'],credits=result['credits'],provider=voice.PROVIDER,model=m))
         lab.save(d)
-        out.append(str(f))
+        out.append(result)
     return dict(sent=True,files=out)
+
+def locked(b):
+    return bool(b.get('provider')==voice.PROVIDER and b.get('voiceLocked') is True and b.get('voice') and b.get('model'))
 
 def speech(pid,vid,take,hook,approved):
     d=lab.load(pid)
-    e=folder(pid,vid)/'edit'
-    spec=board.read(lab.local(e,'creative.json'),{})
+    edit=folder(pid,vid)/'edit'
+    spec=board.read(lab.local(edit,'creative.json'),{})
     creative.plan(spec)
     k=hook or spec['selected']
     name=studio.slug(take)
-    lines=[spec['hooks'][k-1]]+[x['line'] for x in spec['scenes'][1:]]
-    text='\n'.join(lab.short(x,360) for x in lines)
-    v=lab.voice_id(d['brand']['voice'])
-    if not approved:return dict(sent=False,characters=len(text),voice=v)
+    lines=[lab.short(line,360) for line in [spec['hooks'][k-1]]+[x['line'] for x in spec['scenes'][1:]]]
+    b=d['brand']
+    model=voice.model_id(b.get('model'))
+    if not approved:
+        return dict(sent=False,provider=voice.PROVIDER,model=model,characters=len('\n'.join(lines)),
+                    selected=locked(b),name=b.get('voiceLabel'))
+    lab.require(locked(b),'Choose and lock a narrator for this project before generating a video.')
+    v=voice.voice_id(b.get('voice'))
     if hook:lab.require(hook in spec.get('reviewedHooks',[]),'Review the alternative narration first')
     lab.require(spec.get('visualReview') is True and not spec.get('example'),'Unreviewed script')
-    p=lab.local(e,name,exists=False)
-    p.mkdir()
-    audio,cues,raw=asyncio.run(voice.edge(text,v))
-    lab.require(audio,'Missing audio')
-    f=p/'voice.mp3'
-    f.write_bytes(audio)
-    board.write(p/'raw-timing.json',raw or cues)
-    duration=float(draft.probe(f)['format']['duration'])
-    voice.export_cues(cues,duration,60,p)
-    return dict(file=str(f),voice=v,sent=True,seconds=duration,cues=len(cues))
+    lab.require(all(x.get('privacyOK') is True and x.get('rightsOK') is True and
+        (not x.get('claim') or x.get('verified') is True and x.get('evidence')) for x in spec['scenes']),
+        'Check rights, privacy and claims before spending credits')
+    sig=voice.fingerprint(lines,v,model)
+    index=d.setdefault('narrations',{})
+    prior=index.get(sig)
+    path=lab.local(edit,name,exists=False)
+    if prior:
+        original=folder(pid,prior['video'])/'edit'/studio.slug(prior['take'])
+        src=lab.local(original,'voice.mp3',{'.mp3'})
+        lab.require(lab.sha(src)==prior['digest'],'Restore the original take before retrying')
+        if original!=path and not path.exists():
+            files=[lab.local(original,k) for k in ('voice.mp3','raw-timing.json','timings.json','captions.srt','request.json','receipt.json')]
+            path.mkdir()
+            for f in files:shutil.copyfile(f,path/f.name)
+        lab.require(lab.sha(lab.local(path,'voice.mp3'))==prior['digest'] and
+                    board.read(lab.local(path,'receipt.json'),{})['fingerprint']==sig,'A different recording already exists')
+        return dict(sent=False,reused=True,credits=0,file=str(path/'voice.mp3'),provider=voice.PROVIDER)
+    marker=lab.local(studio.project_dir(pid),'speech-requests/'+sig+'.json',exists=False)
+    lab.require(not marker.exists(),'Prior request found. Check saved audio and usage before any new synthesis.')
+    voice.secret()
+    lab.require(not path.exists(),'Take exists. Check its script and choose a new name if needed.')
+    lab.require(all(shutil.which(t) for t in ('ffmpeg','ffprobe')),'Install media tools before synthesis')
+    marker.parent.mkdir(parents=True,exist_ok=True)
+    voice.write_json(marker,dict(video=vid,take=name,at=board.now().isoformat()))
+    try:
+        result=voice.generate(path,lines,v,model,True)
+    except Exception:
+        if (path/'receipt.json').is_file():
+            receipt=board.read(lab.local(path,'receipt.json'),{})
+            index[sig]=dict(receipt,video=vid,take=name,narrator=b.get("voiceLabel"),status='check',at=board.now().isoformat())
+            lab.save(d)
+        raise
+    index[sig]=dict(video=vid,take=name,narrator=b.get("voiceLabel"),at=board.now().isoformat(),status='ready',provider=voice.PROVIDER,
+            credits=result['credits'],characters=result['characters'],seconds=result['seconds'],digest=result['digest'],model=model)
+    lab.save(d)
+    return result
 
 def timeline(spec,report,edit,take,fps):
     if not take:
@@ -71,6 +104,9 @@ def timeline(spec,report,edit,take,fps):
     prefix=studio.slug(take)+'/'
     t=lab.local(edit,prefix+'timings.json')
     f=lab.local(edit,prefix+'voice.mp3')
+    receipt=board.read(lab.local(edit,prefix+'receipt.json'),{})
+    lab.require(receipt.get('provider')==voice.PROVIDER and receipt.get('digest')==lab.sha(f),
+                'Select a verified ElevenLabs recording and receipt. No other provider is accepted.')
     duration=float(draft.probe(f)['format']['duration'])
     meta=board.read(t,{})
     cues=meta['cues']
@@ -84,7 +120,7 @@ def timeline(spec,report,edit,take,fps):
         until=cues[i+1]['startSec'] if i+1<len(cues) else duration+1
         spans.append((round(a*fps),round(b*fps),round(until*fps)))
         end=b
-    return spans,dict(file=prefix+'voice.mp3',digest=lab.sha(f),timingHash=lab.sha(t),duration=duration)
+    return spans,dict(provider=voice.PROVIDER,file=prefix+'voice.mp3',digest=lab.sha(f),timingHash=lab.sha(t),duration=duration)
 
 def suggest(d,vid):
     """Recommend approved assets by feature and text. Human review stays open."""
@@ -130,12 +166,19 @@ def plan(d,vid,key,variant=None,take=None,full=False):
     if variant is not None:
         lab.require(variant in spec.get('reviewedHooks',[]),'Review claims, rights and visual match for this opening')
     fps=60 if full else 30
+    if take:
+        b=d['brand']
+        lab.require(locked(b),'Select the narrator with the owner first.')
+        expected=voice.fingerprint([lab.short(x['line'],360) for x in spec['scenes']],b['voice'],b['model'])
+        receipt=board.read(lab.local(edit,studio.slug(take)+'/receipt.json'),{})
+        lab.require(receipt.get('fingerprint')==expected,'This recording does not match the locked voice, model or script')
     times,audio=timeline(spec,report,edit,take,fps)
     b=d['brand']
     brand=dict(name=b['name'],colors=b['colors'],font=b['font'])
     if b.get('logo'):brand['logo']=b['logo']
     valid_asset(lab.media(pid),brand['font'],lab.FONTS)
     if 'logo' in brand:valid_asset(lab.media(pid),brand['logo'],lab.STILLS)
+    if audio:audio['signature']=expected
     rows=[]
     prev=0
     for i,(s,line,t) in enumerate(zip(spec['scenes'],report['scenes'],times)):
@@ -164,7 +207,7 @@ def plan(d,vid,key,variant=None,take=None,full=False):
     lab.require(1<=prev/fps<=180,'Use 1–180 seconds of footage')
     return lab.add(d,'runs',key,dict(video=vid,opening=rows[0]['caption'],idea=spec['idea'],settings=prefs,
         why=why+[lab.short(spec['why'],500)],timeline=rows,brand=brand,fps=fps,width=1080 if full else 540,
-        frames=prev,seconds=round(prev/fps,4),audio=audio,build=b['build'],status='planned'))
+        frames=prev,seconds=round(prev/fps,4),narrator=voice.fingerprint([],b['voice'],b['model']) if audio else None,audio=audio,build=b['build'],status='planned'))
 
 def experiment(d,vid,key,variants,hypothesis,minimum,full=False,takes=None):
     lab.require(2<=len(set(variants))==len(variants)<=3 and 1<=minimum<=10**7,'Choose 2–3 different hooks and a sample threshold')
@@ -240,6 +283,10 @@ def prepare(d,r,work):
     sounds(work/'fx.wav',r)
     voicefile=None
     if r['audio']:
+        lab.require(r['audio'].get('provider')==voice.PROVIDER and locked(d['brand']),
+                    'Archived narration. Plan a new ElevenLabs version.')
+        lab.require(r.get('narrator')==voice.fingerprint([],d['brand']['voice'],d['brand']['model']),
+                    'Narrator changed. Review this plan before rendering.')
         voicefile=valid_asset(folder(pid,r['video'])/'edit',r['audio'],{'.mp3'})
         timing=lab.local(voicefile.parent,'timings.json')
         lab.require(r['audio']['timingHash']==lab.sha(timing),'Timing file changed. Plan a new version.')

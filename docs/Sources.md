@@ -30,7 +30,7 @@
 
 - [ElevenLabs MCP](https://elevenlabs.io/docs/eleven-api/resources/mcp-server) و[إعداد Claude Code](https://elevenlabs.io/docs/eleven-agents/operate/architect/external-assistants) و[المستودع الرسمي للملحق](https://github.com/elevenlabs/plugin). افحص أدوات الحساب قبل توليد أصول مدفوعة.
 - [الصوت مع التوقيت](https://elevenlabs.io/docs/api-reference/text-to-speech/convert-with-timestamps) و[خطط الخدمة](https://elevenlabs.io/pricing) و[الشروط](https://elevenlabs.io/terms-of-use). قد تختلف الأهلية حسب الخطة والبلد ونوع الميزة.
-- [مصدر edge-tts](https://github.com/rany2/edge-tts/blob/master/src/edge_tts/communicate.py) و[أسماء الأصوات في قائمة Microsoft](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/language-support). القائمة مرجع أسماء، وتوفّر الصوت في خدمة أخرى يحتاج اختباراً.
+- [قرار التعليق الصوتي في V3.1](Voice.md) يسري على جميع المشاريع.
 - [مهارات Remotion](https://www.remotion.dev/docs/agents/skills) و[ملحق Claude Code](https://www.remotion.dev/docs/agents/claude-code-plugin) و[التحقق من الإصدارات](https://www.remotion.dev/docs/cli/versions) و[الرّيندر](https://www.remotion.dev/docs/cli/render) و[شروط وترخيص الاستخدام](https://www.remotion.dev/docs/license/pricing). راجع نوع الاستخدام التجاري والأتمتة.
 - [HeyGen مع Claude](https://www.heygen.com/integrations/claude) لتقديم اختياري بصورة وصوت مأذونين.
 

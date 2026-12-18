@@ -1,4 +1,4 @@
-<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>استوديو المحتوى العربي | V3</title>
+<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>استوديو المحتوى العربي | V3.1</title>
 <style>
 *{box-sizing:border-box}html{font-size:16px}body{margin:0;background:#f5f6fa;color:#182036;font-family:Tahoma,"Segoe UI",Arial,sans-serif;line-height:1.65;--muted:#5e6b80;--primary:#5752db;--dark:#181a35;--line:#e2e6ef}button,select,input,textarea{font:inherit;color:inherit}button,select{cursor:pointer}button{border:0;background:none;text-align:inherit;padding:0}a{color:#4641bf;text-decoration:none}a:hover{text-decoration:underline}button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #6e64fe;outline-offset:3px}svg{height:20px;width:20px;display:inline-block;vertical-align:middle;flex:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.8;fill:none}h1,h2,h3,h4,p{margin:0}h1{font-size:1.8rem;line-height:1.4}h2{font-size:1.16rem}h3{font-size:1.04rem}p{overflow-wrap:anywhere}small,.sm{font-size:.86rem;color:var(--muted)}.muted{color:var(--muted)}.row,.line,.chip,.btn,.mini,.head,.tabs,.logo,.nav,.item,.select,.counter{display:flex;align-items:center;gap:10px}.row,.head{justify-content:space-between}.wrap{flex-wrap:wrap}.grow{flex:1;min-width:0}.row>*{min-width:0}.gap{display:grid;gap:17px;align-content:start}.tight{gap:7px}.wide{width:100%}.icon{display:inline-flex;align-items:center;justify-content:center;flex:none;border-radius:13px;background:var(--soft,#eeedff);color:var(--tone,#4b45c8);width:43px;height:43px}.icon svg{width:23px;height:23px}.tiny{border-radius:9px;width:34px;height:34px}.tiny svg{width:18px;height:18px}.btn{border:1px solid #d9dfeb;background:white;border-radius:11px;font-size:.91rem;font-weight:600;padding:9px 14px;min-height:43px;justify-content:center}.btn:hover{background:#f1f2fa}.primary{background:var(--primary);color:white;border-color:transparent}.primary:hover{color:#fff;background:#453ac1}.quiet{font-size:.9rem;color:#514bc7;font-weight:600}.quiet:hover{color:#211984;text-decoration:underline}
 aside{background:#fff;position:fixed;inset:0 0 0 auto;width:238px;border-left:1px solid var(--line);display:flex;flex-direction:column;padding:24px 16px;z-index:4;overflow:auto}.logo{padding:0 6px 23px;gap:11px}.logo b{font-size:1.08rem}.logo small{display:block;line-height:1.35;letter-spacing:.8px;font-size:.77rem}.brand{width:41px;height:41px;background:#5146d9;border-radius:14px;display:flex;align-items:center;justify-content:center;gap:3px;transform:rotate(0deg)}.brand i{background:white;border-radius:4px;width:4px;height:15px;transform:skew(-12deg)}.brand i:nth-child(2){height:24px}.brand i:first-child{height:11px}.brand i:last-child{height:19px}
@@ -58,7 +58,7 @@ const stamp=x=>x?date(x)+' · '+new Date(x).toLocaleTimeString('ar-KW-u-nu-latn'
 const key=x=>/^[a-z0-9][a-z0-9_-]{0,59}$/.test(x||'');
 function safe(url,t){try{const u=new URL(url);if(u.protocol==='https:'&&!u.username&&!u.password)return '<a class="link" target="_blank" referrerpolicy="no-referrer" rel="noopener noreferrer" href="'+esc(u.href)+'">'+esc(t)+'</a>'}catch{}return ''}
 const empty=t=>'<div class="empty">'+esc(t)+'</div>',pair=(label,t)=>t?'<div class="info"><h4>'+esc(label)+'</h4><p class="text">'+esc(t)+'</p></div>':'',head=(t,s='',ex='')=>'<div class="head"><div><h1>'+esc(t)+'</h1>'+(s?'<p>'+esc(s)+'</p>':'')+'</div>'+ex+'</div>',sec=(t,x='')=>'<div class="section"><h2>'+esc(t)+'</h2>'+x+'</div>',statcard=(t,n,sub)=>'<div class="card stat"><small>'+esc(t)+'</small><b>'+esc(n)+'</b><small>'+esc(sub)+'</small></div>';
-const logo='<div class="logo"><div class="brand"><i></i><i></i><i></i></div><div><b>استوديو المحتوى</b><small dir="ltr">STUDIO / V3</small></div></div>';
+const logo='<div class="logo"><div class="brand"><i></i><i></i><i></i></div><div><b>استوديو المحتوى</b><small dir="ltr">STUDIO / V3.1</small></div></div>';
 let D,P,E,V,R,N,filter='',q='',current,tab,idx,noticeTimer;
 function assign(d){
  if(!d||d.schema!==2||typeof d.demo!=='boolean'||!Array.isArray(d.projects)||!Number.isFinite(Date.parse(d.at))||d.projects.length>500)throw Error();
@@ -69,6 +69,7 @@ function assign(d){
    for(const e of p.events)if(!Object.hasOwn(mode,e.mode)||!Object.hasOwn(roles,e.role)||!Object.hasOwn(stat,e.status)||!key(e.id)||!Array.isArray(e.queries)||!Array.isArray(e.sources)||!Array.isArray(e.rivals)||!Number.isFinite(Date.parse(e.at)))throw Error();
    if(p.studio&&Object.keys(p.studio).length){
      const s=p.studio;
+     if(s.narrations&&(!Array.isArray(s.narrations)||s.narrations.some(x=>!x||!key(x.video)||!key(x.take))))throw Error();
      for(const k of ['ideas','shots','references','feedback','takes','runs','tests','reviews'])if(!Array.isArray(s[k])||s[k].some(x=>!x||!key(x.id)))throw Error();
      if(!s.brand||!Array.isArray(s.brand.colors||[])||s.runs.some(r=>!Array.isArray(r.why)||!Array.isArray(r.timeline)||!Number.isFinite(r.fps)||r.fps<1||!r.settings||r.timeline.some(x=>!x||!Number.isFinite(x.start)||!Number.isFinite(x.end)))||s.tests.some(x=>!Array.isArray(x.runs)||!x.rates||!x.counts)||s.references.some(x=>!Array.isArray(x.motion)||x.motion.length>181||!Array.isArray(x.cuts))||s.reviews.some(x=>!Array.isArray(x.warnings)))throw Error();
    }
@@ -91,9 +92,16 @@ function navigation(){
  $('top').innerHTML='<div class="mobile">'+logo+'</div><div class="desktop line">'+btn('go','مساحة العمل','home','quiet')+'<span class="muted"> / </span><b>'+esc(P[idx]?.name||listNav[current]?.[1]||'المشاريع')+'</b></div><div class="line">'+tag(D.demo?'بيانات تجريبية':'تقرير خاص',D.demo?'gold':'green')+'<small>'+stamp(D.at)+' · الكويت</small>'+btn('import',ic('load')+'<span>استيراد تقرير</span>','','btn primary','aria-label="استيراد تقرير"')+'</div>';
 }
 const projIcon=(p,s='')=>icon(['brand','social','truck','play','panel'][p.i%5],p.i,s);
+const chosenVoice=b=>b?.voiceLocked===true&&b.provider==='ElevenLabs'&&!!b.voice;
+const sampleCode=id=>String(id||'').toUpperCase();
+function narratorLine(p,extended=false){
+ const b=p.studio?.brand||{};
+ const active=chosenVoice(b),details=active?[b.voice,b.voiceSample?'عيّنة '+sampleCode(b.voiceSample):'',...(extended?[b.voiceDialect,b.voiceProfile?.tone]:[])].filter(Boolean).join(' · '):'بانتظار اختيار الراوي';
+ return '<div class="line wrap" style="margin:10px 0;overflow-wrap:anywhere">'+tag(active?'الراوي المعتمد':'الصوت',active?'green':'gold')+'<bdi>'+esc(details)+'</bdi></div>'
+}
 function projectCard(p){
  const ev=selection(E,p),rev=p.videos.filter(v=>v.stage==='review').length,verified=p.accounts.filter(x=>x.status==='verified').length;
- return btn('go','<div class="row"><div class="line">'+projIcon(p)+'<div><h2>'+esc(p.name)+'</h2><small>'+esc(p.market||'السوق غير محدد')+'</small></div></div>'+(rev?tag(rev+' · للمراجعة','gold'):'')+'</div><div class="subtitle clip">'+esc(p.goal||'أكمل تعريف الجمهور وهدف المحتوى')+'</div><div class="nums">'+[[ev.length,'سجلات'],[p.competitors.length,'منافسون'],[p.videos.length,'فيديوهات']].map(([n,t])=>'<div><b>'+n+'</b><small>'+t+'</small></div>').join('')+'</div><div class="row"><span class="label">'+verified+' · حسابات مؤكدة</span><span class="mini">فتح المشروع</span></div>','project/'+p.i,'card project','style="'+hue(p.i)+'"')
+ return btn('go','<div class="row"><div class="line">'+projIcon(p)+'<div><h2>'+esc(p.name)+'</h2><small>'+esc(p.market||'السوق غير محدد')+'</small></div></div>'+(rev?tag(rev+' · للمراجعة','gold'):'')+'</div><div class="subtitle clip">'+esc(p.goal||'أكمل تعريف الجمهور وهدف المحتوى')+'</div>'+narratorLine(p)+'<div class="nums">'+[[ev.length,'سجلات'],[p.competitors.length,'منافسون'],[p.videos.length,'فيديوهات']].map(([n,t])=>'<div><b>'+n+'</b><small>'+t+'</small></div>').join('')+'</div><div class="row"><span class="label">'+verified+' · حسابات مؤكدة</span><span class="mini">فتح المشروع</span></div>','project/'+p.i,'card project','style="'+hue(p.i)+'"')
 }
 function eventRow(e){
  let i=Object.keys(roles).indexOf(e.role);
@@ -129,7 +137,25 @@ function studio3(p,k){
  const tint=(b.colors||[]).filter(x=>/^#[0-9A-Fa-f]{6}$/.test(x)).map(x=>'<span class="v3color" dir="ltr"><i style="background:'+x+'"></i>'+esc(x)+'</span>').join('');
  if(k==='studio'){
    const idcard=pane('هوية المشروع',b.name?'<div class="line wrap">'+tint+'</div>'+pair('الجمهور',b.audience)+pair('العلامة والخط',[b.name,b.fontName,b.logo?'شعار مسجّل':'بدون شعار'].join(' · '))+pair('الإصدار المعتمد',b.build)+settings3(b.settings):empty('لم تُسجل هوية بعد. جهّز اسم المشروع والألوان والخط والمراجع.'),start);
-   const voices=pane('استوديو الصوت',pair('الاختيار الحالي',[b.voice,b.dialect].filter(Boolean).join(' · '))+pair('سبب الاختيار',b.voiceReason)+(takes.map(x=>block3(x.dialect,tag(nice(x.seconds)+' ث','blue'),'<bdi>'+esc(x.voice)+'</bdi>')).join('')||empty('ما في عينات مسجّلة. يرسل كلود الصوت للمراجعة بالمحادثة.')),tag(takes.length+' عينات'));
+const credits=x=>Number.isFinite(x.credits)?nice(x.credits)+' رصيد':'الاستهلاك غير متاح';
+   const locked=chosenVoice(b),profile=b.voiceProfile||{};
+   const voiceName=locked?b.voice:'بانتظار اختيارك مع كلود';
+   const voiceItems=b.provider==='ElevenLabs'?takes:[];
+   const readings=v.narrations||[],byVideo=new Map();
+   for(const t of readings){
+      if(!byVideo.has(t.video))byVideo.set(t.video,[]);
+      byVideo.get(t.video).push(t)
+   }
+   const charges=[...byVideo].map(([video,arr])=>{
+     const measured=arr.filter(t=>Number.isFinite(t.credits));
+     const total=measured.reduce((a,t)=>a+t.credits,0);
+     const text=!measured.length?'غير متاح':nice(total)+(measured.length<arr.length?' · جزئي':' رصيد');
+     return block3(video,tag(text,'purple'),arr.map(t=>'<div class="row wrap"><bdi>'+esc(t.take)+'</bdi><small>'+esc(t.narrator||'الراوي غير مسجّل')+' · '+esc(t.model)+' · '+esc(credits(t))+'</small></div>'+(t.status==='check'?tag('راجع التوقيت','gold'):'')).join(''))
+   }).join('');
+   const voices=pane('استوديو الصوت',tag(locked?'مثبّت لهذا المشروع':'لم يُثبّت بعد',locked?'green':'gold')+pair('الراوي',voiceName)+(locked&&b.voiceSample?pair('العينة المختارة',sampleCode(b.voiceSample)):'')+(locked&&b.voiceAt?pair('تاريخ الاعتماد',stamp(b.voiceAt)):'')+pair('الطابع',[profile.gender,profile.tone,profile.pace].filter(Boolean).join(' · '))+pair('لفظ العلامة',profile.pronunciation)+pair('الموديل واللهجة',[b.model||'eleven_v3',b.voiceDialect||b.dialect].filter(Boolean).join(' · '))+(b.provider==='ElevenLabs'?pair('سبب الاختيار',b.voiceReason):'')+
+     (voiceItems.map(x=>block3(x.dialect,tag(nice(x.seconds)+' ث','blue'),'<bdi>'+esc(x.voice)+'</bdi> '+tag(sampleCode(x.id)+(locked&&x.id===b.voiceSample?' · معتمد':''),locked&&x.id===b.voiceSample?'green':'blue')+'<small>'+esc(credits(x))+'</small>')).join('')||empty('ما في عينات محفوظة بعد.'))+
+     btn('voicePick',locked?'طلب تجربة صوت مختلف':'اختيار الراوي مع كلود','','btn primary')+'<h3>استهلاك التعليق لكل فيديو</h3>'+(charges||'<small>لا توجد تسجيلات مؤكدة لهذا المشروع.</small>')+
+     '<small>حسب بيانات التوليد المتاحة. العينات منفصلة ولا تُحتسب إعادة المونتاج مرتين. اختيار المزوّد لا يؤكد اتصال الحساب.</small>',tag('ElevenLabs','purple'));
    const cuts=[...runs].reverse().map(r=>{
     let a=qa.find(x=>x.run===r.id);
     let time=r.timeline.map((x,j)=>'<div class="v3cut"><b>'+String(j+1).padStart(2,'0')+'</b><div><h3>'+esc(x.title)+'</h3><p>'+esc(x.caption)+'</p><small>'+esc(x.feature)+' · '+esc(x.shot)+(x.focus?' · تكبير محدد':'')+'</small></div><small dir="ltr">'+nice(x.start/r.fps)+' – '+nice(x.end/r.fps)+' s</small></div>').join('');
@@ -161,9 +187,19 @@ function studio3(p,k){
  const mem=pane('ذاكرة الذوق',[...feedback].reverse().map(x=>block3(x.note,tag(x.scope==='project'?'لهذا المشروع':'لهذا الفيديو فقط','purple'),'<small>'+esc(x.run)+' · '+esc(mapped({like:'أعجبني',change:'تعديل',reject:'مرفوض'},x.decision))+(Number.isFinite(x.second)?' · '+nice(x.second)+' ث':'')+'</small>'+settings3(x.apply))).join('')||empty('تظهر هنا الملاحظات التي قلتها فعلاً، مع نطاق تطبيقها.'),start);
  return '<div class="two"><div class="gap">'+(trials||empty('بعد تصميم تجربة تظهر نسخ الافتتاحية الثلاث وقياساتها إن توفرت.'))+'</div>'+mem+'</div>'
 }
+function voiceDialog(p){
+ const b=p.studio?.brand||{},a=b.voiceProfile||{};
+ const field=(id,name,value,example)=>'<label for="'+id+'">'+name+'</label><input id="'+id+'" maxlength="100" placeholder="'+esc(example)+'" value="'+esc(value||'')+'">';
+ modal('اختيار الراوي · '+p.name,'<div class="gap intake">'+field('voiceDialect','اللهجة',b.voiceDialect||b.dialect||p.dialect,'سعودية، شامية، كويتية…')+field('voiceGender','نوع الصوت',a.gender,'رجالي، نسائي، أو اقترح الاثنين')+field('voiceTone','النبرة',a.tone,'حوارية هادئة، شبابية، حماسية…')+field('voicePace','السرعة',a.pace,'طبيعية')+field('voiceWords','لفظ اسم العلامة',a.pronunciation,'اختياري')+btn('voiceRequest','تجهيز طلب عينات','','btn primary')+'<small>المحادثة هي مكان الاختيار. زر التجهيز لا يرسل شيئاً ولا يغيّر الصوت المحفوظ.</small></div>');
+}
+function voiceMessage(p){
+ const read=(id)=>$(id).value.trim()||'اقترح عليّ';
+ modal('طلب عينات من كلود',copyBox((D.demo?'مثال توضيحي فقط. ':'')+'افتح مشروع '+p.id+' وحده. بدي أختار راوياً من ElevenLabs. اللهجة '+read('voiceDialect')+'، نوع الصوت '+read('voiceGender')+'، النبرة '+read('voiceTone')+'، السرعة '+read('voicePace')+'، نطق العلامة '+read('voiceWords')+'. قارن لي ثلاث عينات قصيرة لنفس الجملة من الرصيد المشمول، إذا توفرت. سمّها A وB وC. انتظر اختياري قبل تثبيت الراوي. لا تغيّر أي صوت معتمد قبل قراري.'))
+}
+
 function ask3(p,k){
  const text={studio:'راجع الهوية وقرار الصوت، واختَر أسلوب الإخراج المناسب وحضّر خطة لقطات قابلة للتصوير ونسخة للمراجعة.',vault:'راجع اللقطات والإصدارات، وابحث في صفحاتنا ومنافسينا عن زوايا أصلية جديدة مع روابط وتواريخ. افصل الإشارة عن الترند المثبت.',lab:'راجع ملاحظاتي ونتائج التجارب المتاحة. جهّز تجربة افتتاحيات مع ثبات جسم الفيديو. لا تفترض مشاهدات.'};
- modal('طلب للمدير',copyBox((D.demo?'تجربة توضيحية فقط. ':'')+'افتح مشروع '+p.id+'. '+text[k]+' التزم بميزانية صفر وبدون نشر. أرسل لوحة HTML المحدثة هنا.'));
+ modal('طلب للمدير',copyBox((D.demo?'تجربة توضيحية فقط. ':'')+'افتح مشروع '+p.id+'. '+text[k]+' اعتمد ElevenLabs وحده للتعليق من الرصيد المشمول فقط، دون نشر أو شراء إضافي. أرسل لوحة HTML المحدثة هنا.'));
 }
 function note3(p,id){
  const r=p.studio.runs.find(x=>x.id===id);
@@ -183,7 +219,7 @@ function project(p){
  if(tab==='plan')return body+library(p);
  if(tab==='usage')return body+usage(p);
  let stat1=[[accounts.filter(a=>a.status==='verified').length,'حسابات مؤكدة','accounts'],[rs.length,'منافسون نتابعهم','rivals'],[ev.filter(e=>e.research).length,'سجلات بحث','research'],[vs.length,'فيديوهات','videos']];
- return body+studioLinks(p)+'<div class="stats">'+stat1.map(([n,t,k])=>btn('go','<b>'+n+'</b><small>'+t+'</small>','project/'+p.i+'/'+k,'card stat')).join('')+'</div><div class="grid"><section class="card">'+sec('ماذا فعل الفريق؟',btn('go','عرض الفريق','project/'+p.i+'/team','quiet'))+feed(ev,7)+'</section><div class="gap"><section class="card gap">'+sec('الخطوة التالية',ic('target'))+'<p class="text">'+esc(next)+'</p>'+btn('prompt','تجهيز طلب للمدير',p.i,'btn primary')+'</section><section class="card">'+sec('بانتظارك')+inbox(p)+'</section><section class="card">'+sec('حسابات التواصل',btn('go','التحليل','project/'+p.i+'/accounts','quiet'))+'<div class="line wrap">'+accounts.filter(a=>a.status!=='none').map(a=>tag(a.platform,color(a.status))).join('')+'</div><p class="sm" style="margin-top:10px">'+(missing.length?'باقي '+missing.length+' منصات تحتاج إجابتك.':'راجع تواريخ آخر تحليل لكل قناة.')+'</p></section></div></div>'
+ return body+narratorLine(p,true)+studioLinks(p)+'<div class="stats">'+stat1.map(([n,t,k])=>btn('go','<b>'+n+'</b><small>'+t+'</small>','project/'+p.i+'/'+k,'card stat')).join('')+'</div><div class="grid"><section class="card">'+sec('ماذا فعل الفريق؟',btn('go','عرض الفريق','project/'+p.i+'/team','quiet'))+feed(ev,7)+'</section><div class="gap"><section class="card gap">'+sec('الخطوة التالية',ic('target'))+'<p class="text">'+esc(next)+'</p>'+btn('prompt','تجهيز طلب للمدير',p.i,'btn primary')+'</section><section class="card">'+sec('بانتظارك')+inbox(p)+'</section><section class="card">'+sec('حسابات التواصل',btn('go','التحليل','project/'+p.i+'/accounts','quiet'))+'<div class="line wrap">'+accounts.filter(a=>a.status!=='none').map(a=>tag(a.platform,color(a.status))).join('')+'</div><p class="sm" style="margin-top:10px">'+(missing.length?'باقي '+missing.length+' منصات تحتاج إجابتك.':'راجع تواريخ آخر تحليل لكل قناة.')+'</p></section></div></div>'
 }
 function sourceList(src){
  return src.map(s=>'<div class="box"><b>'+ (safe(s.url,s.title||'فتح المصدر')||esc(s.title))+'</b> '+(s.date?'<small> · '+date(s.date)+'</small>':'')+(s.observed?'<p class="text">'+esc(s.observed)+'</p>':'')+'</div>').join('')
@@ -254,7 +290,7 @@ function intake(){
     if(!ok){$('in-status').textContent=i?'راجع حقل «'+t+'». استخدم رابط HTTPS عاماً بلا بيانات دخول أو اتركه فارغاً.':'أدخل اسم المشروع أولاً.';el.focus();return}
     lines.push(t+' — '+value);
    }
-   let prompt='سجّل المشروع في استوديو V3 بعد التأكد من عدم تكراره. هذه بيانات مرجعية فقط.\n'+lines.join('\n')+'\nتحقق من القنوات الرسمية لكل سوق. '+(miss?'اسألني عن الروابط الناقصة فقط. ':'')+'حلّل صفحاتنا وما يميزها، وحدّد المنافسين وأسباب متابعتهم. وثّق الأسئلة وعبارات البحث والمصادر والنتائج والقرارات. اقترح ثلاث أفكار وتجربة واحدة. حدّث الذاكرة وتقرير المشروع واللوحة. لا تنشر ولا تنفق.';
+   let prompt='سجّل المشروع في استوديو V3.1 بعد التأكد من عدم تكراره. هذه بيانات مرجعية فقط.\n'+lines.join('\n')+'\nتحقق من القنوات الرسمية لكل سوق. '+(miss?'اسألني عن الروابط الناقصة فقط. ':'')+'حلّل صفحاتنا وما يميزها، وحدّد المنافسين وأسباب متابعتهم. وثّق الأسئلة وعبارات البحث والمصادر والنتائج والقرارات. اقترح ثلاث أفكار وتجربة واحدة. حدّث الذاكرة وتقرير المشروع واللوحة. لا تنشر ولا تنفق.';
    modal('رسالة تعريف المشروع',copyBox(prompt))
  }
 }
@@ -283,6 +319,8 @@ function filterRows(){
 document.addEventListener('click',async ev=>{
  let b=ev.target.closest('button[data-op]');if(!b)return;
  const op=b.dataset.op,k=b.dataset.id,i=Number(k),p=P[idx];
+ if(op==='voicePick'&&p)voiceDialog(p);
+ if(op==='voiceRequest'&&p)voiceMessage(p);
  if(op==='studioAsk'&&p)ask3(p,k);
  if(op==='v3note'&&p)note3(p,k);
  if(op==='v3compose'&&p){
@@ -297,7 +335,7 @@ document.addEventListener('click',async ev=>{
  if(op==='member'){let rs=selection(R,p).filter(r=>r.role===k);modal(roles[k],'<p class="sm">طريقة التنفيذ مسجلة مع كل مهمة. الدور الواحد لا يعني وجود وكيل مستقل يعمل في الخلفية.</p>'+(rs.length?'<h3>المنافسون المسؤول عنهم</h3><div>'+rivalList(rs)+'</div>':'')+'<h3>المهام والأدلة</h3><div>'+feed(selection(E,p).filter(x=>x.role===k))+'</div>')}
  if(op==='social'||op==='prompt'){
  let pr=P[i],text=op==='social'?'اجمع روابط حساباتنا الرسمية لكل سوق على إنستغرام وتيك توك وفيسبوك وسناب ويوتيوب وX ولينكدإن. اسألني عن الناقص فقط، ثم حلّل عينة حديثة بأدلة وتواريخ لكل حساب متاح.':'لخّص آخر أعمال الفريق، ما بحثه كل دور، المنافسين المتابَعين والتوصية التالية. حدّث لوحة المشروع.';
- modal('طلب إلى مدير التسويق',copyBox((D.demo?'مثال تجريبي فقط. ':'')+'افتح مشروع '+pr.id+'. '+text+' احفظ نتائجك في سجل المشروع دون نشر أو إنفاق.'))
+ modal('طلب إلى مدير التسويق',copyBox((D.demo?'مثال تجريبي فقط. ':'')+'افتح مشروع '+pr.id+'. '+text+' احفظ نتائجك في سجل المشروع دون نشر أو إنفاق إضافي.'))
  }
  if(op==='revise'||op==='accept'){
  let v=V[i],n=$('revision').value.trim();if(op==='revise'&&!n){$('revision').focus();$('revision').placeholder='اكتب التعديل أولاً';return}

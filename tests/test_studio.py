@@ -111,37 +111,30 @@ class Studio(unittest.TestCase):
         import base64
         from unittest.mock import MagicMock
         mock=MagicMock()
-        response=mock.return_value.getresponse.return_value
-        response.status=200
+        response=mock.return_value.open.return_value.__enter__.return_value
+        response.headers={'character-cost':'17'}
         response.read.return_value=json.dumps({"audio_base64":base64.b64encode(b"sample").decode(),"alignment":{"characters":["م"],"character_start_times_seconds":[0],"character_end_times_seconds":[.3]}}).encode()
-        with patch.dict(os.environ,{"ELEVENLABS_API_KEY":"test-only"}),patch.object(voice.http.client,"HTTPSConnection",mock):
+        with patch.dict(os.environ,{"ELEVENLABS_API_KEY":"test-only"}),patch.object(voice.request,"build_opener",mock):
             audio,rows,_=voice.eleven("م","demo","eleven_multilingual_v2")
             self.assertEqual(audio,b"sample")
             self.assertEqual(rows[0]["text"],"م")
-            self.assertIn("with-timestamps",mock.return_value.request.call_args.args[1])
-    def test_edge_stub(self):
-        import types,asyncio
-        async def fake_stream():
-            yield {"type":"audio","data":b"sample"}
-            yield {"type":"SentenceBoundary","text":"جملة","offset":1000000,"duration":5000000}
-        def create(text,voice,**kw):
-            self.assertEqual(kw["boundary"],"SentenceBoundary")
-            return types.SimpleNamespace(stream=fake_stream)
-        with patch.dict(sys.modules,{"edge_tts":types.SimpleNamespace(Communicate=create)}):
-            audio,rows,_=asyncio.run(voice.edge("جملة","test"))
-            self.assertEqual(audio,b"sample")
-            self.assertEqual([rows[0]["startSec"],rows[0]["endSec"]],[.1,.6])
-    def test_edge_pad_trimmed(self):
-        import types,asyncio
-        async def fake_stream():
-            yield {"type":"audio","data":b"sample"}
-            yield {"type":"SentenceBoundary","text":"صباح الخير.","offset":1000000,"duration":19981629}
-            yield {"type":"SentenceBoundary","text":"هذي تجربة.","offset":20481629,"duration":42080438}
-        with patch.dict(sys.modules,{"edge_tts":types.SimpleNamespace(Communicate=lambda *a,**k:types.SimpleNamespace(stream=fake_stream))}):
-            audio,rows,raw=asyncio.run(voice.edge("جملة","test"))
-        self.assertAlmostEqual(raw[0]["endSec"]-raw[1]["startSec"],.05,places=6)
+            req=mock.return_value.open.call_args.args[0]
+            self.assertIn("with-timestamps",req.full_url)
+            self.assertNotIn("language_code",json.loads(req.data))
+            self.assertEqual(voice.synth("م","demo","eleven_v3")[2],17)
+            self.assertEqual(json.loads(mock.return_value.open.call_args.args[0].data)['language_code'],'ar')
+    def test_align_scene_phrases(self):
+        lines=['مرحباً، كيفك؟','السعر 12.5 دينار.']
+        chars=list('\n'.join(lines))
+        align=dict(characters=chars,character_start_times_seconds=[i*.1 for i in range(len(chars))],
+            character_end_times_seconds=[(i+1)*.1 for i in range(len(chars))])
+        rows=voice.scene_cues(lines,align)
+        self.assertEqual([x['text'] for x in rows],lines)
+        self.assertAlmostEqual(rows[1]['startSec'],(len(lines[0])+1)*.1)
+        with self.assertRaises(ValueError):voice.scene_cues(['نص مختلف'],align)
+    def test_small_pad_trimmed(self):
+        rows=voice.tidy([dict(text='صباح الخير.',startSec=.1,endSec=2.098),dict(text='هذي تجربة.',startSec=2.048,endSec=6.25)])
         self.assertEqual(rows[0]["endSec"],rows[1]["startSec"])
-        self.assertEqual(rows[1]["endSec"],raw[1]["endSec"])
         voice.export_cues(rows,6.312,60,Path(self.tmp.name))
         self.assertIn("00:00:00,100 --> 00:00:02,048",(Path(self.tmp.name)/"captions.srt").read_text(encoding="utf-8"))
         wide=voice.tidy([dict(text="أ",startSec=0,endSec=2.9),dict(text="ب",startSec=2,endSec=4)])

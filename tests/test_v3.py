@@ -3,7 +3,7 @@ from pathlib import Path
 from unittest.mock import patch, AsyncMock
 import atelier as lab
 import board, handoff, studio
-from tools import capture, meter, reel, review3
+from tools import capture, meter, reel, review3, voice
 
 ROOT=Path(__file__).resolve().parents[1]
 
@@ -148,14 +148,102 @@ class Production(unittest.TestCase):
         d['results']['r2'].update(starts=120,held3s=75)
         self.assertEqual(lab.trial(d,t)['status'],'tie')
     def test_audio_preview_no_send(self):
-        with patch('tools.voice.edge',new_callable=AsyncMock) as m:
-            self.assertFalse(reel.audition('menu','تجربة',[dict(id='hamdan',voice=lab.HAMDAN,dialect='إماراتي')],False)['sent'])
+        with patch('tools.voice.synth') as m:
+            self.assertFalse(reel.audition('menu','تجربة',[dict(id='voice-one',voice='test-id',dialect='إماراتي')],False)['sent'])
             self.assertFalse(reel.speech('menu','latte','t',None,False)['sent'])
             m.assert_not_called()
+    def test_only_eleven_old_state_and_fallback(self):
+        from tools import voice
+        d=lab.load('menu')
+        d['brand'].pop('provider')
+        d['brand']['voice']='legacy-id'
+        lab.add(d,'takes','old',dict(voice='legacy-id',dialect='قديمة'))
+        lab.save(d)
+        self.assertNotIn('voice',lab.load('menu')['brand'])
+        self.assertFalse(lab.dashboard('menu')['takes'])
+        with self.assertRaises(ValueError):lab.update('menu',[dict(op='choose',id='old',ownerChoice=True,heard=True,reason='old')])
+        with patch.dict(os.environ,{'ELEVENLABS_API_KEY':'','ELEVENLABS_VOICE_ID':'selected'}),patch.object(voice,'api') as api:
+            with self.assertRaises(ValueError):reel.speech('menu','latte','no-key',None,True)
+            api.assert_not_called()
+        with self.assertRaises(ValueError):voice.voice_id('ar-AA-FakeNeural')
+    def test_single_attempt_and_hidden_key(self):
+        from tools import voice
+        from urllib.error import HTTPError
+        from unittest.mock import MagicMock
+        client=MagicMock()
+        client.open.side_effect=HTTPError('url',429,'test-secret-key',None,None)
+        with patch.dict(os.environ,{'ELEVENLABS_API_KEY':'test-secret-key'}),patch.object(voice.request,'build_opener',return_value=client):
+            with self.assertRaises(ValueError) as err:voice.synth('تجربة','voice-one','eleven_v3')
+            self.assertIn('429',str(err.exception))
+            self.assertNotIn('test-secret-key',str(err.exception))
+            self.assertEqual(client.open.call_count,1)
+    @unittest.skipUnless(shutil.which('ffmpeg') and shutil.which('ffprobe'),'FFmpeg needed')
+    def test_choose_generate_reuse_and_no_double_count(self):
+        from tools import voice
+        signal=subprocess.check_output(['ffmpeg','-loglevel','error','-f','lavfi','-i','sine=frequency=440:duration=2','-f','mp3','-'])
+        def fake(text,vid,model):
+            self.assertEqual(vid,'private-voice-001')
+            self.assertEqual(model,'eleven_v3')
+            length=len(text)
+            return signal,dict(characters=list(text),character_start_times_seconds=[i*1.8/length for i in range(length)],
+                   character_end_times_seconds=[(i+1)*1.8/length for i in range(length)]),23
+        with patch.dict(os.environ,{'ELEVENLABS_API_KEY':'test-only','ELEVENLABS_MODEL_ID':''}),patch.object(voice,'synth',side_effect=fake) as m:
+            reel.audition('menu','عينة صوت',[dict(id='one',voice='private-voice-001',name='عينة عربية',dialect='شامية')],True)
+            lab.update('menu',[dict(op='choose',id='one',ownerChoice=True,heard=True,reason='عينة'),self.brand])
+            first=reel.speech('menu','latte','voice-a',None,True)
+            self.assertEqual(first['credits'],23)
+            second=reel.speech('menu','latte','voice-b',None,True)
+            self.assertEqual(second['credits'],0)
+            self.assertTrue(second['reused'])
+            r=reel.plan(lab.load('menu'),'latte','output',take='voice-b')
+            self.assertEqual(r['audio']['provider'],'ElevenLabs')
+            self.assertEqual(m.call_count,2)
+            self.pick(voice='speaker-2',replace=True)
+            with self.assertRaises(ValueError):reel.plan(lab.load('menu'),'latte','bad',take='voice-b')
+        view=lab.dashboard('menu')
+        self.assertEqual(len(view['narrations']),1)
+        self.assertEqual(view['narrations'][0]['narrator'],'عينة عربية')
+        self.assertEqual(view['brand']['voice'],'الراوي الأول')
+        self.assertNotIn('private-voice-001',json.dumps(view))
+        self.assertNotIn('test-only',json.dumps(view))
+    def pick(self,pid='menu',**overrides):
+        choice=dict(op='voice',id='selection',heard=True,ownerChoice=True,voice='speaker-one',model='eleven_v3',
+           name='الراوي الأول',dialect='شامية',tone='هادئ',reason='اختيار المالك')
+        lab.update(pid,[dict(choice,**overrides)])
+    def test_voice_lock_per_project_and_restore(self):
+        with patch.dict(os.environ,{'ELEVENLABS_VOICE_ID':'global-must-not-apply'}),patch.object(voice,'generate') as generate:
+            with self.assertRaises(ValueError):reel.speech('menu','latte','a',None,True)
+            generate.assert_not_called()
+        with self.assertRaises(ValueError):self.pick(heard=False)
+        self.pick()
+        with self.assertRaises(ValueError):self.pick(voice='speaker-two')
+        board.init('second')
+        other=lab.media('second');other.mkdir(parents=True)
+        shutil.copy(self.font,other/'font.ttf')
+        lab.update('second',[self.brand])
+        self.assertFalse(reel.locked(lab.load('second')['brand']))
+        self.pick('second',voice='another-voice')
+        z=handoff.pack('menu')
+        self.p.rename(self.r/'old')
+        handoff.restore('menu',z)
+        self.assertEqual(lab.load('menu')['brand']['voice'],'speaker-one')
+        self.assertEqual(lab.load('menu')['brand']['voiceProfile']['tone'],'هادئ')
+        self.pick(voice='speaker-three',replace=True)
+        self.assertEqual(lab.load('second')['brand']['voice'],'another-voice')
+        self.assertEqual(len(lab.load('menu')['voiceHistory']),1)
+    def test_ambiguous_call_not_repeated(self):
+        self.pick()
+        from tools import voice
+        with patch.dict(os.environ,{'ELEVENLABS_API_KEY':'test-only','ELEVENLABS_VOICE_ID':'voice-a'}),patch.object(voice,'synth',side_effect=TimeoutError) as m:
+            with self.assertRaises(TimeoutError):reel.speech('menu','latte','first',None,True)
+            with self.assertRaises(ValueError):reel.speech('menu','latte','second',None,True)
+            self.assertEqual(m.call_count,1)
     def test_audio_alignment(self):
+        self.pick()
         folder=self.folder/'edit/rec'
         folder.mkdir()
         (folder/'voice.mp3').write_bytes(b'test')
+        board.write(folder/'receipt.json',dict(provider='ElevenLabs',digest=lab.sha(folder/'voice.mp3'),fingerprint=voice.fingerprint([x['line'] for x in self.spec['scenes']],'speaker-one','eleven_v3')))
         rows=[dict(text=x['line'],startSec=i+.1,endSec=i+.8) for i,x in enumerate(self.spec['scenes'])]
         board.write(folder/'timings.json',dict(duration=2,cues=rows))
         with patch('tools.draft.probe',return_value={'format':{'duration':'2'}}):
