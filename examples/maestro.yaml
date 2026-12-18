@@ -1,0 +1,10 @@
+# Replace all selectors and appId. Begin on the safe demo screen after login.
+appId: org.example.demo
+---
+- assertVisible: "الخدمات"
+- startRecording: walkthrough
+- takeScreenshot: before
+- tapOn: "تفاصيل"
+- assertVisible: "تفاصيل الخدمة"
+- takeScreenshot: after
+- stopRecording

@@ -1,0 +1,13 @@
+{
+  "url": "https://example.org/",
+  "locale": "ar-KW",
+  "steps": [
+    {"see": "main"},
+    {"hold": 900},
+    {"shot": "overview"},
+    {"click": "role=button[name=\"تفاصيل\"]"},
+    {"see": "role=heading[name=\"تفاصيل الخدمة\"]"},
+    {"hold": 1800},
+    {"shot": "result"}
+  ]
+}

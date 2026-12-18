@@ -1,0 +1,11 @@
+{
+  "voice": "take-01/voice.mp3",
+  "captions": "take-01/captions.srt",
+  "font": "Cairo",
+  "tail": 1,
+  "shots": [
+    {"file": "before.png", "until": 3.2, "privacyOK": false, "rightsOK": false},
+    {"file": "walkthrough.mp4", "from": 0.4, "until": 9, "privacyOK": false, "rightsOK": false},
+    {"file": "after.png", "privacyOK": false, "rightsOK": false}
+  ]
+}

@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>Studio card frame</title>
+<style>
+  :root{
+    --ink:#f2fbfb; --dim:#9fc3c6; --accent:#5fe3c0; --deep:#07242a; --mid:#12454d;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:1080px;height:1920px;overflow:hidden;background:var(--deep)}
+  body{
+    font-family:'StudioArabic',system-ui,sans-serif;
+    color:var(--ink);
+    -webkit-font-smoothing:antialiased;
+    text-rendering:geometricPrecision;
+  }
+  .stage{position:absolute;inset:0;display:flex;flex-direction:column;
+    justify-content:center;padding:0 96px}
+  .bg{position:absolute;inset:0;
+    background:
+      radial-gradient(1100px 760px at 78% 16%, rgba(95,227,192,.20), transparent 62%),
+      radial-gradient(900px 900px at 14% 88%, rgba(43,122,138,.34), transparent 66%),
+      linear-gradient(168deg,#0a2b33 0%,#07242a 54%,#051b20 100%);}
+  .grain{position:absolute;inset:0;opacity:.055;
+    background-image:repeating-linear-gradient(0deg,#fff 0 1px,transparent 1px 3px)}
+  .scene{position:absolute;inset:0;display:flex;flex-direction:column;
+    justify-content:center;padding:0 96px}
+
+  .kicker{font-size:34px;font-weight:600;letter-spacing:.5px;color:var(--accent);
+    margin-bottom:28px;display:flex;align-items:center;gap:18px}
+  .kicker::before{content:"";width:66px;height:5px;border-radius:3px;background:var(--accent)}
+  h1{font-size:104px;line-height:1.18;font-weight:700;letter-spacing:-1px}
+  h2{font-size:72px;line-height:1.24;font-weight:700;margin-bottom:56px}
+  .sub{font-size:40px;line-height:1.5;color:var(--dim);margin-top:34px;max-width:860px}
+
+  .row{display:flex;align-items:flex-start;gap:26px;margin-bottom:38px}
+  .tick{flex:0 0 auto;width:56px;height:56px;border-radius:16px;
+    background:rgba(95,227,192,.16);border:2px solid rgba(95,227,192,.55);
+    display:flex;align-items:center;justify-content:center;
+    font-size:32px;color:var(--accent);font-weight:700;line-height:1}
+  .rowtext{font-size:42px;line-height:1.42;font-weight:600;padding-top:4px}
+  .rownote{display:block;font-size:30px;font-weight:400;color:var(--dim);margin-top:8px}
+
+  .cards{display:flex;flex-direction:column;gap:30px;margin-top:20px}
+  .card{border:2px solid rgba(159,195,198,.26);border-radius:28px;padding:36px 40px;
+    background:rgba(255,255,255,.035)}
+  .card .lbl{font-size:30px;color:var(--accent);font-weight:700;margin-bottom:12px}
+  .card .val{font-size:38px;font-weight:600;line-height:1.38}
+  .card .val .en{font-weight:700}
+
+  .en{font-family:'StudioArabic',system-ui,sans-serif;direction:ltr;unicode-bidi:isolate;
+    display:inline-block}
+
+  .bar{position:absolute;left:96px;right:96px;bottom:150px;height:8px;
+    border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden}
+  .bar i{display:block;height:100%;background:var(--accent);border-radius:4px}
+  .mark{position:absolute;right:96px;bottom:96px;font-size:28px;color:var(--dim);font-weight:600}
+  .note{position:absolute;left:96px;bottom:96px;font-size:26px;color:var(--dim)}
+</style>
+</head>
+<body>
+<div class="bg"></div><div class="grain"></div>
+<div class="stage" id="stage"></div>
+<div class="bar"><i id="prog"></i></div>
+<div class="mark" id="mark"></div>
+<div class="note" id="note"></div>
+<script id="data" type="application/json">__CARD_DATA__</script>
+<script>
+const D = JSON.parse(document.getElementById('data').textContent);
+
+// Inject the Arabic font from a local file so shaping is correct and no network is used.
+if (D.fontFile) {
+  const s = document.createElement('style');
+  s.textContent = "@font-face{font-family:'StudioArabic';font-weight:400;font-style:normal;"
+    + "src:url('" + D.fontFile.regular + "') format('truetype')}"
+    + "@font-face{font-family:'StudioArabic';font-weight:600 700;font-style:normal;"
+    + "src:url('" + D.fontFile.bold + "') format('truetype')}";
+  document.head.appendChild(s);
+}
+
+const ease = t => t < 0 ? 0 : t > 1 ? 1 : 1 - Math.pow(1 - t, 3);
+const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+// Keep Latin words upright and unreversed inside RTL text.
+const mark = s => esc(s).replace(/\[\[(.+?)\]\]/g, (m, w) => '<span class="en">' + w + '</span>');
+
+function build(t) {
+  const stage = document.getElementById('stage');
+  const sc = D.scenes.find(s => t >= s.at && t < s.at + s.hold) || D.scenes[D.scenes.length - 1];
+  const local = t - sc.at;
+  let html = '';
+
+  if (sc.kicker) html += '<div class="kicker" style="opacity:' + ease(local / .45) + '">' + mark(sc.kicker) + '</div>';
+  if (sc.title)  html += '<h1 style="opacity:' + ease((local - .12) / .55)
+      + ';transform:translateY(' + ((1 - ease((local - .12) / .6)) * 34).toFixed(2) + 'px)">' + mark(sc.title) + '</h1>';
+  if (sc.heading) html += '<h2 style="opacity:' + ease(local / .45) + '">' + mark(sc.heading) + '</h2>';
+  if (sc.sub)    html += '<div class="sub" style="opacity:' + ease((local - .5) / .6) + '">' + mark(sc.sub) + '</div>';
+
+  (sc.rows || []).forEach((r, i) => {
+    const a = ease((local - (.35 + i * .42)) / .5);
+    html += '<div class="row" style="opacity:' + a + ';transform:translateX('
+      + ((1 - a) * -30).toFixed(2) + 'px)"><div class="tick">\u2713</div><div class="rowtext">'
+      + mark(r.text) + (r.note ? '<span class="rownote">' + mark(r.note) + '</span>' : '')
+      + '</div></div>';
+  });
+
+  if (sc.cards) {
+    html += '<div class="cards">';
+    sc.cards.forEach((c, i) => {
+      const a = ease((local - (.3 + i * .4)) / .5);
+      html += '<div class="card" style="opacity:' + a + ';transform:translateY('
+        + ((1 - a) * 26).toFixed(2) + 'px)"><div class="lbl">' + mark(c.label)
+        + '</div><div class="val">' + mark(c.value) + '</div></div>';
+    });
+    html += '</div>';
+  }
+
+  stage.innerHTML = '<div class="scene">' + html + '</div>';
+  document.getElementById('prog').style.width = (100 * Math.min(1, t / D.duration)).toFixed(3) + '%';
+  document.getElementById('mark').textContent = D.mark || '';
+  document.getElementById('note').innerHTML = mark(sc.note || D.note || '');
+}
+
+// The renderer calls this for each frame; nothing is time-based, so output is deterministic.
+window.renderAt = t => { build(t); return true; };
+window.renderAt(0);
+</script>
+</body>
+</html>

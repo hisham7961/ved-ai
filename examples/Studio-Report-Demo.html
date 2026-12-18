@@ -1,0 +1,92 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>استهلاك الفيديو | استوديو المحتوى</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f7;color:#122e36;font:15px/1.65 Tahoma,Arial,sans-serif}main{max-width:990px;margin:0 auto;padding:26px 22px 34px}
+header,.row,.line,.tools,.mark{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}
+header{padding-bottom:16px;border-bottom:1px solid #d7e0e3}.mark{font-size:17px;font-weight:bold;justify-content:flex-start}.mark svg{width:36px;height:36px}
+.pill{padding:4px 13px;border-radius:20px;background:#dbefea;color:#126556;font-size:13px;font-weight:bold}.demo{background:#fff1c9;color:#795310}
+h1,h2,p{margin:0}h1{font-size:28px;letter-spacing:-.45px}h2{font-size:17px}.small,small{font-size:13px;color:#526c74}select{background:white;color:#163a42;border:1px solid #cbd8de;padding:9px 12px;border-radius:10px;min-width:150px;font-size:15px;max-width:100%;font-weight:600}select:focus{outline:3px solid #60bcb6}
+bdi,.num{font-family:Arial,sans-serif;font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}.tools{margin:21px 0 16px;gap:12px}.tools label{display:flex;align-items:center;gap:8px}
+.hero{background:#0e313b;color:white;padding:22px 26px;border-radius:18px;display:grid;grid-template-columns:1.15fr 1fr;gap:32px;align-items:center}.hero small,.hero .small{color:#bfd7dc}
+.hero bdi{font-weight:bold}.delta{font-size:38px;line-height:1.28;color:#7ee5c3}.delta .unit{font:15px Tahoma,Arial,sans-serif;margin-inline-start:7px}
+.track{height:10px;border-radius:12px;background:#395660;display:flex;overflow:hidden;direction:ltr;margin:7px 0 14px}.base{background:#80acb6}.change{background:#76e1bd}.hero .line{font-size:14px}
+.cards{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin:14px 0}
+article,section{background:white;border:1px solid #dfe6e9;border-radius:16px;padding:16px 20px;min-width:0}
+.value{font-size:26px;font-weight:700;margin:3px 0 1px;line-height:1.5;overflow-wrap:anywhere}
+section+section{margin-top:14px}.bars{display:flex;gap:3px;height:14px;border-radius:9px;overflow:hidden;margin:15px 0;background:#ebf0f2}
+.numbers{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.dot{display:inline-block;width:9px;height:9px;border-radius:4px;margin-inline-end:6px}
+.numbers bdi{display:block;font-weight:bold;font-size:20px}.explain{margin-top:14px;color:#49626a;font-size:13px}.foot{border-top:1px solid #dae3e7;margin-top:17px;padding-top:14px}.warn{color:#97550a}.expenses{font-size:14px}.expenses>div{padding:8px 0}.tools #v{max-width:250px}.light{color:#a2cdd4}#s{font-size:13px}.hide{display:none!important}
+@media(max-width:700px){main{padding:16px 13px}.hero{grid-template-columns:1fr;gap:12px;padding:18px}.cards{grid-template-columns:1fr 1fr;gap:9px}.cards article:last-child{grid-column:1/-1}.numbers{grid-template-columns:1fr 1fr}article,section{padding:14px}h1{font-size:24px}.value{font-size:22px}.mark{font-size:15px}header{gap:6px}.tools{margin-top:14px}.tools label{width:100%;flex-wrap:wrap}.tools select{flex:1;min-width:0}.hero .row{gap:5px}.delta{font-size:32px}.line{gap:6px}.pill{font-size:12px}.tools #v{max-width:72vw}}
+@media print{body{background:white}main{padding:0}.hero,.bars,.dot,.track{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+</style></head>
+<body><main>
+<header><div class="mark"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#0e313b"/><path d="M11 12v16m5-19v22" stroke="#7ee5c3" stroke-width="3" stroke-linecap="round"/><path d="M22 12l11 8-11 8z" fill="#fff"/></svg>استوديو المحتوى</div><span class="pill" id="badge">تقرير محلي</span></header>
+<div class="tools"><div><h1>استهلاك الفيديو</h1><p class="small">المشروع <bdi id="project"></bdi></p></div><label>الفيديو<select id="v" dir="ltr" aria-label="الفيديو"></select></label></div>
+<p id="empty" class="hide">لا توجد فيديوهات. أنشئ فيديو أولاً ثم حدّث التقرير.</p>
+<div id="content" class="hide">
+<div class="row" style="margin-bottom:11px"><label>فترة القياس <select id="s" aria-label="فترة القياس"></select></label><small id="when"></small></div>
+<div class="hero"><div><p>تغيّر استخدام الحساب الأسبوعي</p><div class="delta" id="delta"></div><small id="note"></small></div>
+<div id="windows"></div></div>
+<div class="cards">
+<article><span class="small">التوكنات المسجّلة للفيديو</span><div class="value" id="tokens"></div><small id="coverage"></small></article>
+<article><span class="small">تقدير Claude بالدولار</span><div class="value" id="usd"></div><small>للمقارنة فقط، وقد يختلف عن الفاتورة</small></article>
+<article><span class="small">خدمات خارجية مسجّلة</span><div class="value" id="external"></div><small id="vendors"></small></article>
+</div>
+<section><div class="line"><h2>توزيع التوكنات</h2><small>كل فترات الفيديو المكتملة</small></div><div class="bars" id="bars"></div><div class="numbers" id="types"></div><p class="explain" id="explain"></p></section>
+<section id="feeSection" class="hide"><h2>سجل الخدمات الخارجية</h2><div id="fees" class="expenses"></div></section>
+<p class="explain foot">الشريطان يعرضان القراءة قبل الفترة المختارة وبعدها. قد يشمل الفرق جلسات أخرى على الحساب، وقد تتأخر القراءة. عند تجدد النافذة أو غياب قياس موثوق يظهر «غير متاح». لا تُجمع النسب بين الفترات. التوقيت حسب جهازك.</p>
+</div><noscript>فعّل JavaScript محلياً لعرض البيانات أو اقرأ مخرجات الأمر report.</noscript>
+</main>
+<script>
+"use strict";
+const data={"project": "demo-project", "items": [{"video": "reel-03", "segments": [{"start": 1797580800, "end": 1797582180, "usd": 0.37, "h": 4, "h0": 17, "h1": 21, "hr": 1797588000, "w": 1.2, "w0": 38, "w1": 39.2, "wr": 1797710400, "input": 7120, "output": 3500, "cacheRead": 19360, "cacheCreation": 5100, "note": "قياس تقريبي خلال الفترة"}, {"start": 1797588000, "end": 1797589380, "usd": 0.14, "h": 2.5, "h0": 21, "h1": 23.5, "hr": 1797595200, "w": 0.5, "w0": 39.2, "w1": 39.7, "wr": 1797717600, "input": 2300, "output": 1550, "cacheRead": 9200, "cacheCreation": 1800, "note": "قياس تقريبي خلال الفترة"}], "expenses": [{"vendor": "voice", "value": 360, "unit": "credits"}]}, {"video": "tutorial-02", "segments": [{"start": 1797570000, "end": 1797571380, "usd": 0.28, "h": 12, "h0": 65, "h1": 77, "hr": 1797577200, "w": 1, "w0": 31, "w1": 32, "wr": 1797699600, "input": 8600, "output": 2200, "cacheRead": 12800, "cacheCreation": 4000, "note": "قياس تقريبي خلال الفترة"}], "expenses": []}, {"video": "hook-01", "segments": [{"start": 1797552000, "end": 1797553380, "usd": 0.13, "h": 4, "h0": 32, "h1": 36, "hr": 1797559200, "w": null, "w0": 99, "w1": 1, "wr": 1798286400, "input": 4200, "output": 1200, "cacheRead": 8100, "cacheCreation": null, "note": "تعذّرت مقارنة نافذة الأسبوع"}], "expenses": []}], "demo": true}, $=s=>document.getElementById(s), show=(s,v)=>$(s).textContent=v,
+ known=x=>typeof x==='number'&&Number.isFinite(x), fmt=(x,d=2)=>known(x)?x.toLocaleString('en-US',{maximumFractionDigits:d}):'—',
+ iso=x=>known(x)?new Date(x*1000).toLocaleString("ar-EG-u-nu-latn",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",hour12:false}):'',
+ label=(el,t)=>{const b=document.createElement("bdi");b.textContent=t;el.append(b);return b};
+const opts=(select,list)=>{select.replaceChildren();list.forEach((s,i)=>select.add(new Option(s,i)))};
+const keys=['input','output','cacheRead','cacheCreation'],names=['إدخال جديد','إخراج','قراءة الكاش','كتابة الكاش'],colors=['#177d72','#f4a448','#5975bb','#b18ac4'];
+if(data.demo){show("badge","مثال توضيحي بأرقام افتراضية");$("badge").classList.add("demo")}
+show("project",data.project);
+function windowRow(d,k,title){
+ const row=document.createElement("div");row.className="line";row.textContent=title;
+ const a=d[k+'0'],b=d[k+'1'],ok=known(d[k]);
+ label(row,ok?fmt(a)+"% → "+fmt(b)+"%":known(b)?"… → "+fmt(b)+"%":"—");
+ const track=document.createElement("div");track.className="track";
+ for(const [c,x] of [['base',ok?a:b],['change',ok?d[k]:0]]){const bar=document.createElement("div");bar.className=c;bar.style.width=fmt(known(x)?x:0)+'%';track.append(bar)}
+ $("windows").append(row,track)
+}
+function period(){
+ const it=data.items[+$("v").value],d=it.segments[+$("s").value]||{};
+ show("when",d.end?iso(d.start)+"  ←  "+iso(d.end):"لم تُغلق فترة بعد");
+ $("delta").replaceChildren();
+ if(known(d.w)){label($("delta"),"+"+fmt(d.w));let u=document.createElement('span');u.className='unit';u.textContent='نقطة مئوية';$("delta").append(u)}else show("delta","غير متاح");
+ show("note",d.note||"يمكن توليد تقرير جديد بعد انتهاء القياس");
+ $("windows").replaceChildren();windowRow(d,"w","٧ أيام");windowRow(d,"h","٥ ساعات");
+}
+function update(){
+ const it=data.items[+$("v").value],ss=it.segments,n=ss.length;
+ opts($('s'),n?ss.map((_,i)=>"الفترة "+(i+1)):["غير متاح"]);$('s').disabled=n<2;if(n)$('s').value=String(n-1);period();
+ const acc=k=>{const vals=ss.map(s=>s[k]).filter(known);return vals.length?vals.reduce((a,b)=>a+b,0):null};
+ const amounts=keys.map(acc), total=amounts.some(known)?amounts.reduce((a,b)=>a+(b||0),0):null;
+ const complete=n&&ss.every(s=>keys.every(k=>known(s[k])));
+ $("tokens").replaceChildren();label($("tokens"),fmt(total));
+ show("coverage",(complete?"مكتمل":"قياس جزئي أو غير متاح")+(it.open?" · فترة مفتوحة":""));
+ $("usd").replaceChildren();label($("usd"),fmt(acc("usd"),4)); if(ss.some(s=>!known(s.usd)))$("usd").append(" *");
+ const fees={};$("fees").replaceChildren();for(const f of it.expenses){
+  fees[f.unit]=(fees[f.unit]||0)+f.value;
+  const row=document.createElement('div');row.className="line";label(row,f.vendor);label(row,fmt(f.value,4)+" "+f.unit);$("fees").append(row)}
+ const fee=Object.entries(fees).map(([u,x])=>fmt(x,4)+' '+u);$("external").replaceChildren();label($("external"),fee.length?fee.join(' · '):'—');
+ show("vendors",fee.length?"كل وحدة محسوبة على حدة":"لا توجد قيود خدمات");$("feeSection").classList.toggle("hide",!fee.length);
+ $("bars").replaceChildren();$("types").replaceChildren();
+ amounts.forEach((x,i)=>{
+  if(x&&total){const bar=document.createElement("div");bar.style.background=colors[i];bar.style.flex=String(x);$("bars").append(bar)}
+  const item=document.createElement('div'),dot=document.createElement("span");dot.className="dot";dot.style.background=colors[i];item.append(dot,names[i]);label(item,fmt(x));$("types").append(item)
+ });
+ show("explain",(complete?"":"الشرطة تعني أن القيمة غير متاحة. المجاميع تقتصر على القراءات المسجّلة. ")+(ss.some(s=>!known(s.usd))?"* تقدير التكلفة ناقص. ":"")+"تختلف كلفة الأنواع، ولا يعطي مجموعها نسبة الاشتراك الأسبوعي.");
+}
+if(!data.items.length){$('empty').classList.remove("hide");$('v').disabled=true}else{
+ $('content').classList.remove('hide');opts($('v'),data.items.map(t=>t.video));$("v").onchange=update;$("s").onchange=period;update()
+}
+</script></body></html>
