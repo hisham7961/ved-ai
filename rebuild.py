@@ -24,6 +24,13 @@ def main(video, take, cut):
         print(out); print('توقف: الفحص اللغوي رفض أسطراً. أصلحها قبل التوليد.'); return 1
     print('الفحص اللغوي: نظيف')
 
+    # ١ب · تداخل اللقطات: مشهدان من الصفحة نفسها بنافذة واحدة يبدوان عالقين.
+    # يُشغَّل قبل الرصيد لأنه لا يكلّف شيئاً، ويمنع تصييراً يُرمى بعد المشاهدة.
+    code, out, _ = run(f'python3 check_shots.py {P} {video}')
+    print(out.rstrip())
+    if code == 1:
+        print('توقف: مشهدان يعرضان الكادر نفسه. غيّر لقطة أحدهما.'); return 1
+
     # ٢ · التوليد
     code, out, err = run(f'python3 v3.py {P} speak {video} {take} --send-approved')
     if code: print('فشل التوليد:', err[-400:]); return 1

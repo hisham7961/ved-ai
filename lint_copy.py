@@ -20,6 +20,23 @@ AR_DIGITS = '٠١٢٣٤٥٦٧٨٩'
 ADMIN = ['منقّح', 'منقح', 'إطار منقّح', 'دفتر', 'لقطة حقيقية', 'مكبّر', 'نص مكبّر',
          'رُصدت', 'build', 'cut-', 'placeholder']
 
+def title_px(text):
+    """الحجم الذي يختاره المحرّك لعنوان المشهد — منقول عن Reel.tsx حرفياً."""
+    return 52 if len(text) > 30 else 63 if len(text) > 20 else 76
+
+
+def title_fits(text, font_file, box=890):
+    """هل يسع صندوقُ العنوان هذا النصَّ؟ قياس بالخطّ المسجَّل لا تقدير."""
+    px = title_px(text)
+    try:
+        from PIL import ImageFont
+        width = ImageFont.truetype(str(font_file), px).getlength(text)
+    except Exception:
+        return True, 0.0, px          # تعذّر القياس: لا نرفض بالظنّ
+    lines = 2 if px == 52 else 1      # ٦٣ و٧٦ لا يسعان سطرين في ١٤٧ بكسلاً
+    return width <= box * lines, width, px
+
+
 def check_caption(text, where, out):
     if not text:
         return
@@ -113,7 +130,12 @@ def main(project, video):
         print(f'لا يوجد {cj}'); return 2
     c = json.loads(cj.read_text(encoding='utf-8'))
     led = pathlib.Path('studio-state') / project / 'production.json'
-    shots = json.loads(led.read_text(encoding='utf-8')).get('shots', {}) if led.is_file() else {}
+    ledger = json.loads(led.read_text(encoding='utf-8')) if led.is_file() else {}
+    shots = ledger.get('shots', {})
+    # ملفّ الخطّ المسجَّل — به يُقاس عرض العنوان بدل تقديره بعدد المحارف
+    ff = (ledger.get('brand') or {}).get('font', {}).get('file')
+    font_path = pathlib.Path('.studio-local/projects') / project / 'library' / ff if ff else None
+    if font_path and not font_path.is_file(): font_path = None
 
     # النسخة الإنجليزية تُفحص بقواعدها لا بقواعد العربية: رفض اللاتينية في المنطوق
     # صحيح للعربي وخاطئ للإنجليزي، والعكس. والفحوص غير اللغوية مشتركة بين اللغتين.
@@ -126,6 +148,22 @@ def main(project, video):
     for n, s in enumerate(c.get('scenes', []), 1):
         check_caption(s.get('caption'), f'مشهد {n} · caption', out)
         check_caption(s.get('title'),   f'مشهد {n} · title', out)
+        # عرض العنوان — **يُقاس بالخطّ نفسه، لا يُخمَّن بعدد المحارف.**
+        # جرّبتُ عدّ المحارف أولاً فرفض ستة عناوين صُيّرت بنجاح: «Automation or
+        # flow builder» و«Labels or shared audiences» متساويان في العدد (٢٦)
+        # ويختلفان ١١ بكسلاً في العرض، والفاصل الحقيقي عند ٨٩٠. فالقياس بـPIL
+        # على ملفّ الخطّ المسجَّل، بالحجم الذي يختاره المحرّك: ٧٦ حتى ٢٠ محرفاً،
+        # و٦٣ حتى ٣٠، و٥٢ فوقها؛ وعند ٦٣ لا يسع الصندوق سطرين (٦٣×١٫٢٢×٢ = ١٥٤
+        # > ١٤٧) فالسطر واحد. أوقف حارسُ المحرّك التصييرَ مرتين هنا بعد إنفاق
+        # الرصيد؛ وهذا الفحص يسبقه.
+        title = s.get('title') or ''
+        if title and font_path:
+            fits, width, px = title_fits(title, font_path)
+            if not fits:
+                out.append(('رفض', f'مشهد {n} · title',
+                            f'عرض العنوان {round(width)} بكسلاً عند حجم {px}، '
+                            'والصندوق ٨٩٠ بسطر واحد. اختصره، أو مُدّه فوق ٣٠ محرفاً '
+                            'ليهبط الخطّ إلى ٥٢ ويتّسع لسطرين.', title))
         # عنوان المشهد يرث feature اللقطة عند غياب title — وهو مكتوب للدفتر لا للشاشة
         if not s.get('title'):
             feat = shots.get(s.get('shot', ''), {}).get('feature', '')

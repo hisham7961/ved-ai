@@ -31,6 +31,15 @@ const fs = require('fs');
     }
     await p.waitForTimeout(700);
     await p.screenshot({ path: `${spec.out}/${s.id}.png` });
+    // بصمة الموضع تُحفظ مع اللقطة: لقطتان من الرابط نفسه عند تمرير متقارب
+    // تعرضان الكادر نفسه، ولا يكشف ذلك تشابهُ البكسلات في صفحة نصّية بيضاء.
+    const where = await p.evaluate(() => ({
+      scrollY: Math.round(window.scrollY),
+      viewport: window.innerHeight,
+      docHeight: document.documentElement.scrollHeight,
+    }));
+    fs.writeFileSync(`${spec.out}/${s.id}.meta.json`, JSON.stringify(
+      { id: s.id, url: spec.url, zoom: s.zoom || 1.55, phrase: s.phrase || null, ...where }, null, 1));
     console.log(`${ok ? 'ok  ' : 'MISS'} ${s.id}`);
   }
   await ctx.close(); await b.close();
