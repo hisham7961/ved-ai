@@ -1,6 +1,9 @@
 /* يلتقط لقطات مقال إنجليزي من وثائق المشروع وفق وصف JSON.
    node tools/encap.js spec.json
-   spec = { url, out, locale?, shots:[{id, phrase, zoom?, sel?}] }
+   spec = { url, out, locale?, css?, shots:[{id, phrase, zoom?, sel?}] }
+   `css` يُحقَن قبل الالتقاط: يخفي ما ليس من المادة (فقاعة دردشة الموقع
+   مثلاً كانت تطبع على النصّ في كل لقطة)، ويضبط عرض المحتوى فلا يُقصّ
+   أفقياً حين يمطّه `zoom` أعرض من نافذة الهاتف.
    كل لقطة تتمركز على أول ظهور للعبارة، لا آخرها. */
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -14,6 +17,7 @@ const fs = require('fs');
   await p.goto(spec.url, { waitUntil: 'domcontentloaded', timeout: 90000 });
   await p.waitForTimeout(3000);
   for (const s of spec.shots) {
+    if (spec.css) await p.addStyleTag({ content: spec.css });
     await p.evaluate(z => { document.documentElement.style.zoom = String(z); }, s.zoom || 1.55);
     await p.waitForTimeout(800);
     let ok = true;
