@@ -51,6 +51,11 @@ def overlap(a, b):
 def main(pid, video, limit=0.5):
     base = ROOT / '.studio-local/projects' / pid
     spec = json.loads((base / 'videos' / video / 'edit/creative.json').read_text(encoding='utf-8'))
+    # الفيديو المرسوم لا لقطات فيه، فلا شيء يُقاس تداخله.
+    if (spec.get('form', {}).get('surface') or '') in {'paper', 'diagram', 'counter', 'stage'}:
+        print(f'لا لقطات: السطح {spec["form"]["surface"]} مرسوم بالكامل.')
+        print('\nالنتيجة: 0 زوج متداخل · 0 لقطة مفحوصة · 0 بلا بصمة')
+        return 0
     rows, blind = [], []
     for i, s in enumerate(spec['scenes'], 1):
         # اللقطة الثانية في قالب contrast تُعرض على الشاشة مثل الأولى،
