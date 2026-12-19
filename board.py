@@ -73,7 +73,11 @@ def receipt(project,video,filename):
     if not filename: return None
     if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}\.(mp4|png|jpg|mp3|srt|vtt|txt)",filename):
         raise ValueError("Expected a versioned filename")
-    r=read(state()/project/"receipts"/video/(filename+".json"),{})
+    # الإيصالان — العربي والإنجليزي — في مجلد الفيديو الأساسي نفسه، لأن
+    # `deliver.py` يُسقط لاحقة `-en` عند تسمية المجلد ليبقى الزوج معاً كما
+    # على Drive. فالبحث يسقطها كذلك، وإلا خرجت كل بطاقة إنجليزية بلا رابط.
+    folder = video[:-3] if video.endswith("-en") else video
+    r=read(state()/project/"receipts"/folder/(filename+".json"),{})
     if not r: return None
     if r.get("video")!=video or r.get("project")!=project or r.get("name")!=filename or r.get("status") not in ("metadata-only","checksum-verified"):
         raise ValueError("Invalid receipt identity or status")
