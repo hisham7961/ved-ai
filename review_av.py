@@ -1,5 +1,5 @@
 """فحص آلي للحركة والصوت والتزامن في نسخة مصدَّرة. مخرجه وقائع مقيسة لا أحكام ذوق."""
-import argparse, json, re, subprocess, sys, tempfile
+import argparse, json, os, re, subprocess, sys, tempfile
 from pathlib import Path
 
 def run(*a):
@@ -76,10 +76,79 @@ def sync(cues, onsets, tol=.65):
                 offsets=rows, worstSec=max(got, key=abs), outOfTolerance=len(bad),
                 verdict=verdict + (' · ' + note if note else ''))
 
+def contact_sheet(f, dur, out, cols=4, rows=3):
+    """ورقة تماس: شبكة إطارات من كل الفيديو ليشاهدها المراجع بعينه."""
+    n = cols * rows
+    with tempfile.TemporaryDirectory() as t:
+        files = []
+        for i in range(n):
+            ts = dur * (i + .5) / n
+            q = Path(t) / f'c{i:02d}.png'
+            run('ffmpeg', '-v', 'error', '-ss', f'{ts:.3f}', '-i', f,
+                '-frames:v', '1', '-vf', 'scale=320:-1', '-y', q)
+            if q.is_file():
+                files.append(q)
+        if not files:
+            return None
+        lst = Path(t) / 'list.txt'
+        lst.write_text(''.join(f"file '{x}'\n" for x in files), encoding='utf-8')
+        c, _, err = run('ffmpeg', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', lst,
+                        '-vf', f'tile={cols}x{rows}', '-frames:v', '1', '-y', out)
+        return str(out) if Path(out).is_file() else None
+
+AR_DIGITS = str.maketrans('٠١٢٣٤٥٦٧٨٩', '0123456789')
+
+def spoken_script(path):
+    """النص المنطوق الفعلي: الافتتاحية المختارة ثم سطور المشاهد — لا نص الشاشة."""
+    if not path or not Path(path).is_file():
+        return ''
+    d = json.loads(Path(path).read_text(encoding='utf-8'))
+    lines = [d['hooks'][d['selected'] - 1]] + [x['line'] for x in d['scenes'][1:]]
+    return ' '.join(lines)
+
+def transcribe(f, srt_path, script_path=''):
+    """يفرّغ صوت النسخة النهائية ويقارنه بالنص المكتوب. بديل موضوعي عن السماع."""
+    key = os.getenv('ELEVENLABS_API_KEY')
+    if not key:
+        return dict(verdict='غير متاح · لا مفتاح تفريغ')
+    with tempfile.TemporaryDirectory() as t:
+        wav = Path(t) / 'a.mp3'
+        c, _, _ = run('ffmpeg', '-v', 'error', '-i', f, '-vn', '-c:a', 'libmp3lame',
+                      '-b:a', '96k', '-y', wav)
+        if c or not wav.is_file():
+            return dict(verdict='تعذّر استخراج الصوت')
+        c, out, err = run('curl', '-s', '--max-time', '180',
+                          '-H', 'xi-api-key: ' + key,
+                          '-F', 'model_id=scribe_v1', '-F', 'language_code=ar',
+                          '-F', 'file=@' + str(wav),
+                          'https://api.elevenlabs.io/v1/speech-to-text')
+    try:
+        heard = json.loads(out).get('text', '')
+    except Exception:
+        return dict(verdict='رد تفريغ غير مقروء')
+    want = spoken_script(script_path)
+    basis = 'نص التعليق'
+    if not want:
+        want = ' '.join(re.sub(r'\d+\n[\d:,]+ --> [\d:,]+\n', ' ',
+                               Path(srt_path).read_text(encoding='utf-8')).split()) if srt_path and Path(srt_path).is_file() else ''
+        basis = 'نص الشاشة — أساس تقريبي، النطق قد يختلف عمداً'
+    norm = lambda x: re.sub(r'[^\w\s]', ' ', x.translate(AR_DIGITS)).split()
+    a, b = norm(want), norm(heard)
+    common = len(set(a) & set(b))
+    cover = round(common / len(set(a)), 3) if a else None
+    missing = [w for w in dict.fromkeys(a) if w not in set(b)][:12]
+    return dict(basis=basis, heard=heard[:600], words=len(b), scriptWords=len(a),
+                coverage=cover, missingFromAudio=missing,
+                verdict='المسموع يطابق النص' if cover and cover >= .8
+                        else ('تطابق جزئي ' + str(cover) if cover else 'غير مقيس'))
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('video'); p.add_argument('--srt', default='')
     p.add_argument('--expect-seconds', type=float, default=0)
+    p.add_argument('--contact', default='', help='مسار ورقة التماس ليشاهدها المراجع')
+    p.add_argument('--transcribe', action='store_true', help='يفرّغ الصوت ويقارنه بالنص')
+    p.add_argument('--script', default='', help='مسار creative.json لأخذ نص التعليق المنطوق')
     a = p.parse_args()
     f = Path(a.video).resolve()
     if not f.is_file(): sys.exit('توقف: الملف غير موجود')
@@ -97,12 +166,18 @@ def main():
     out['sync'] = sync(cues, out['loudness']['speechOnsets']) if au and cues else dict(verdict='غير متاح')
     if a.expect_seconds:
         out['durationMatch'] = abs(dur - a.expect_seconds) <= .25
+    if a.contact:
+        out['contactSheet'] = contact_sheet(f, dur, Path(a.contact).resolve())
+    if a.transcribe:
+        out['spoken'] = transcribe(f, a.srt, a.script)
     checks = []
     if not au: checks.append('لا مسار صوتي')
     if out['motion']['verdict'].startswith('شبه'): checks.append('حركة ضعيفة')
     if au and out['loudness']['meanDb'] is not None and out['loudness']['meanDb'] < -32:
         checks.append('مستوى صوت منخفض')
     if out['sync'].get('outOfTolerance'): checks.append('تزامن خارج السماح')
+    sp = out.get('spoken') or {}
+    if sp.get('coverage') is not None and sp['coverage'] < .8: checks.append('المسموع لا يطابق النص')
     out['flags'] = checks
     out['verdict'] = 'اجتاز الفحص الآلي' if not checks else 'يحتاج مراجعة: ' + '، '.join(checks)
     return out
