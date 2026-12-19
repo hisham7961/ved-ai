@@ -108,6 +108,9 @@ def main():
     sub.add_parser('show')
     sub.add_parser('stop')
     sub.add_parser('resume')
+    t = sub.add_parser('retry', help='يعيد مهمة محجوبة إلى الانتظار بعد زوال سببها')
+    t.add_argument('--id', required=True)
+    t.add_argument('--why', required=True, help='ما الذي تغيّر')
     q = sub.add_parser('add')
     q.add_argument('--project', required=True)
     q.add_argument('--task', required=True)
@@ -141,6 +144,14 @@ def main():
     if a.op == 'add':
         add(d, a)
         return dict(queued=len([x for x in d['queue'] if x['status'] == 'queued']))
+    if a.op == 'retry':
+        row = next((x for x in d['queue'] if x['id'] == a.id), None)
+        need(row, 'لا مهمة بهذا المعرّف')
+        need(row['status'] == 'blocked', 'المهمة ليست محجوبة: ' + row['status'])
+        row['status'] = 'queued'
+        row.setdefault('retries', []).append(dict(at=now().isoformat(), why=board.clean(a.why, 300)))
+        save(d)
+        return dict(requeued=a.id, attempts=len(row['retries']))
     if a.op == 'start':
         return start(d, a)
     if a.op == 'end':
