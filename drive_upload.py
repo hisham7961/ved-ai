@@ -55,6 +55,28 @@ def find_existing(token, parent, name):
     with urllib.request.urlopen(req, timeout=60) as r:
         return json.loads(r.read()).get('files', [])
 
+FOLDER_MIME = 'application/vnd.google-apps.folder'
+
+def ensure_folder(token, parent, name):
+    """يجد مجلداً باسمه داخل الأب أو ينشئه. لا يُنشأ مجلدان بالاسم نفسه.
+
+    بنية Drive المعتمدة (توجيه المالك ٢٠٢٦-١٢-١٩):
+        مجلد المشروع / مجلد الفيديو / النسخة العربية والنسخة الإنجليزية
+    """
+    q = urllib.parse.quote(
+        f"name='{name}' and '{parent}' in parents and mimeType='{FOLDER_MIME}' and trashed=false")
+    url = f'{META_URL}?q={q}&fields=files(id,name)'
+    req = urllib.request.Request(url, headers={'Authorization': 'Bearer ' + token})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        hits = json.loads(r.read()).get('files', [])
+    if hits:
+        return hits[0]['id']
+    meta = json.dumps({'name': name, 'parents': [parent], 'mimeType': FOLDER_MIME}).encode()
+    req = urllib.request.Request(META_URL + '?fields=id,name', meta, method='POST', headers={
+        'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json; charset=UTF-8'})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return json.loads(r.read())['id']
+
 def start_session(token, parent, name, size, mime):
     meta = json.dumps({'name': name, 'parents': [parent]}).encode()
     req = urllib.request.Request(UPLOAD_URL + '?uploadType=resumable&fields=id,name,size,sha256Checksum',
@@ -152,6 +174,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('file')
     p.add_argument('--parent', required=True, help='معرّف مجلد Drive')
+    p.add_argument('--subfolder', help='اسم مجلد داخل الأب — يُنشأ إن لم يوجد')
     p.add_argument('--name', default='')
     p.add_argument('--mime', default='video/mp4')
     p.add_argument('--expect-sha256', default='', help='البصمة المعتمدة؛ يتوقف إن لم تطابق')
@@ -161,7 +184,13 @@ def main():
     if a.expect_sha256:
         d = digest(path)
         need(d == a.expect_sha256, 'البصمة لا تطابق المعتمد. المحلي ' + d)
-    return upload(path, a.parent, a.name or path.name, a.mime)
+    parent = a.parent
+    if a.subfolder:
+        parent = ensure_folder(access_token(), a.parent, a.subfolder)
+    out = upload(path, parent, a.name or path.name, a.mime)
+    if a.subfolder:
+        out['folder'] = {'name': a.subfolder, 'id': parent}
+    return out
 
 if __name__ == '__main__':
     print(json.dumps(main(), ensure_ascii=False, indent=2))

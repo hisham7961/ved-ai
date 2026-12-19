@@ -2,14 +2,18 @@
 """يسلّم نسخة بعد مشاهدتها: يرفعها بالملف الأصلي، ويطابق البصمة، ويسجّل الإيصال واللوحة.
 
 لا يُشغَّل إلا بعد مشاهدة الإطارات — الأداة لا تفحص ذلك ولا تستطيع.
-    python3 deliver.py VIDEO CUT اسم-الملف-على-درايف.mp4 "ملاحظة"
+
+بنية Drive (توجيه المالك ٢٠٢٦-١٢-١٩): مجلد المشروع / **مجلد لكل فيديو** /
+النسختان العربية والإنجليزية معاً فيه. المجلد يُنشأ إن لم يوجد، ولا يتكرّر.
+
+    python3 deliver.py VIDEO CUT اسم-الملف.mp4 "ملاحظة" [ar|en]
 """
 import hashlib, json, pathlib, shutil, subprocess, sys
 
 P, PARENT = 'lynomia-chat', '1Fiq57xQLXoQFtJKWA8XF3ZYrNG83ErJ-'
 ROOT = pathlib.Path(__file__).parent
 
-def main(video, cut, name, note=''):
+def main(video, cut, name, note='', lang='ar'):
     src = ROOT / '.studio-local/projects' / P / 'videos' / video / 'export' / f'{cut}.mp4'
     if not src.is_file(): print('لا ملف:', src); return 1
     data = src.read_bytes()
@@ -21,7 +25,8 @@ def main(video, cut, name, note=''):
     tmp = pathlib.Path('/tmp/claude-0/s/674975012569/scratchpad') / name
     shutil.copy(src, tmp)
     r = subprocess.run(['python3','drive_upload.py',str(tmp),'--parent',PARENT,
-                        '--expect-sha256',sha], capture_output=True, text=True, cwd=ROOT)
+                        '--subfolder',video,'--expect-sha256',sha],
+                       capture_output=True, text=True, cwd=ROOT)
     out = r.stdout[r.stdout.find('{'):]
     try: res = json.loads(out)
     except Exception: print('فشل الرفع:', r.stdout[-300:], r.stderr[-300:]); return 1
@@ -33,7 +38,8 @@ def main(video, cut, name, note=''):
         'project': P, 'video': video, 'name': name,
         'fileId': res['drive']['id'], 'sha256Checksum': sha, 'size': len(data),
         'status': 'checksum-verified', 'verifiedAt': '2026-12-19T17:00:00+03:00',
-        'run': cut, 'seconds': round(float(secs), 2),
+        'run': cut, 'seconds': round(float(secs), 2), 'lang': lang,
+        'folder': res.get('folder', {}),
         'approvedBy': 'خبير الفيديو · وكيل ذكاء اصطناعي (ليس إنساناً)',
         'ownerReview': 'pending', 'note': note,
     }, ensure_ascii=False, indent=2), encoding='utf-8')
