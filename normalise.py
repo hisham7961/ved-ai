@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""يوحّد جهارة الصوت على هدف واحد بمرّتين، ويرفض الناتج غير الخطّي.
+"""يوحّد جهارة الصوت على هدف واحد، بكسب ثابت أو بحادّ ذروة عند الإذن.
 
 السبب مقاس لا مفترض: قياس تصديرين مسلَّمين ٢٠٢٦-١٢-١٩ أعطى ‎-17.13 و‎-17.30
 LUFS، أي نحو ٣ وحدات تحت ‎-14 المتداول مرجعاً للهاتف. ولا منصّة من منصّاتنا
@@ -11,7 +11,13 @@ LUFS، أي نحو ٣ وحدات تحت ‎-14 المتداول مرجعاً ل�
 `dynamic` رغم ذلك فالأداة **ترفض** وتُبقي الملف الأصلي، لأن ضغط الصوت قرار
 سمعي لا يُتخذ بصمت.
 
-    python3 normalise.py IN.mp4 [OUT.mp4] [--target -14]
+**حادّ الذروة بإذن المالك ٢٠٢٦-١٢-١٩ («طبّق الحادّ»).** قبل تطبيقه قيس أثره على
+`sla-zero-22`: الكسب اللازم ‎+2.92 dB، وبعده **٠٫٥٥٪ فقط من العيّنات** تتجاوز
+السقف، وأقصى تجاوز ‎+3.49 dB، و**أطول نوبة متصلة ٠٫٥ مللي ثانية** في ٧٥٧ نوبة
+قصيرة. أي أن الحادّ يمسّ انفجارات الحروف لا نَفَس الراوي. ومع ذلك يُقاس
+`LRA` قبل وبعد، ويُرفض الناتج إن انكمش المدى أكثر من ١٫٥ وحدة.
+
+    python3 normalise.py IN.mp4 [OUT.mp4] [--target -14] [--limiter]
 """
 import json, pathlib, re, subprocess, sys
 
@@ -28,7 +34,38 @@ def probe(path, target):
     return json.loads(m.group(0))
 
 
-def main(src, dst=None, target=TARGET):
+def limited(src, dst, target, a):
+    """كسب كامل إلى الهدف، ثم حادّ ذروة يمسّ القمم وحدها، ثم تصحيح واحد.
+
+    ثلاث حقائق مقاسة ٢٠٢٦-١٢-١٩ شكّلت هذه الدالة:
+      • `alimiter` يحدّ **ذروة العيّنة** لا الذروة الحقيقية، فالقمم بين
+        العيّنات تتجاوزها: حدٌّ عند ‎-1.0 أخرج ذروة حقيقية ‎-0.70. لذلك يُخفَض
+        الحدّ نصف ديسيبل تحت السقف المطلوب.
+      • غلاف الاسترخاء يبتلع جزءاً من الكسب: ٧٥٧ نوبة × ٣٠ م.ث تعني أن الملف
+        كلّه تحت خفضٍ ما. استرخاء ٥ م.ث أعاد ‎-14.87 بدل ‎-15.14.
+      • يبقى نقص نحو ٠٫٩ وحدة، فيُقاس ويُعوَّض بتمريرة تصحيح واحدة من المصدر
+        نفسه — لا بتكرار الحدّ على ملف محدود مرّة.
+    """
+    ceil = 10 ** ((TP - 0.5) / 20)
+    base = target - float(a['input_i'])
+    gain = base
+    for attempt in (1, 2):
+        flt = (f'volume={gain:.2f}dB,'
+               f'alimiter=limit={ceil:.4f}:level=disabled:attack=0.5:release=5')
+        r = subprocess.run(['ffmpeg', '-y', '-nostats', '-i', str(src), '-c:v', 'copy',
+                            '-af', flt, '-c:a', 'aac', '-b:a', '192k', str(dst)],
+                           capture_output=True, text=True)
+        if r.returncode:
+            print('فشل الحادّ:', r.stderr[-300:]); return None, None
+        got = float(probe(dst, target)['input_i'])
+        short = target - got
+        if attempt == 2 or abs(short) <= 0.3:
+            return gain, got
+        gain += short
+    return gain, got
+
+
+def main(src, dst=None, target=TARGET, limiter=False):
     """كسب ثابت محسوب، لا `loudnorm` في المرّة الثانية.
 
     جُرّب `linear=true` مرّتين (بسقف ‎-1.5 ثم ‎-1.0 dBTP) فارتدّ ffmpeg إلى
@@ -39,7 +76,26 @@ def main(src, dst=None, target=TARGET):
     src = pathlib.Path(src)
     dst = pathlib.Path(dst) if dst else src.with_name(src.stem + '-lufs.mp4')
     a = probe(src, target)
-    before, peak = float(a['input_i']), float(a['input_tp'])
+    before, peak, lra = float(a['input_i']), float(a['input_tp']), float(a['input_lra'])
+    if limiter:
+        gain, _ = limited(src, dst, target, a)
+        if gain is None: return 1
+        b = probe(dst, target)
+        now, now_tp, now_lra = float(b['input_i']), float(b['input_tp']), float(b['input_lra'])
+        print(f'قبل {before:+.2f} LUFS / ذروة {peak:+.2f} / مدى {lra:.2f} · '
+              f'كسب {gain:+.2f} dB وحادّ عند {TP:+.1f} · '
+              f'بعد {now:+.2f} LUFS / ذروة {now_tp:+.2f} / مدى {now_lra:.2f}')
+        if lra - now_lra > 1.5:
+            dst.unlink(missing_ok=True)
+            print(f'رفض: المدى انكمش {lra - now_lra:.2f} وحدة — الحادّ ضغط الأداء '
+                  'لا القمم. الملف الأصلي باقٍ.'); return 1
+        if now_tp > TP + 0.3:
+            dst.unlink(missing_ok=True)
+            print(f'رفض: الذروة {now_tp:+.2f} ما زالت فوق السقف.'); return 1
+        if abs(now - target) > 0.6:
+            dst.unlink(missing_ok=True)
+            print(f'رفض: الناتج {now:+.2f} بعيد عن الهدف.'); return 1
+        print('سليم:', dst); return 0
     gain = min(target - before, TP - peak)
     if gain <= 0:
         if before < target - 1.0:
@@ -75,4 +131,5 @@ if __name__ == '__main__':
     for n, a in enumerate(sys.argv):
         if a == '--target': tgt = float(sys.argv[n + 1])
     if not args: print(__doc__); sys.exit(2)
-    sys.exit(main(args[0], args[1] if len(args) > 1 else None, tgt))
+    sys.exit(main(args[0], args[1] if len(args) > 1 else None, tgt,
+                  '--limiter' in sys.argv))

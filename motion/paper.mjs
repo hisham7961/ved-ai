@@ -16,6 +16,7 @@ const work = await fs.mkdtemp(path.join(os.tmpdir(), 'paper-'));
 const {bundle} = await import('@remotion/bundler');
 const {selectComposition, renderMedia} = await import('@remotion/renderer');
 const serveUrl = await bundle({entryPoint: path.join(project, 'src/PaperRoot.tsx'),
+  publicDir: path.join(project, 'assets'),
   outDir: path.join(work, 'bundle'), enableCaching: false});
 const common = {serveUrl, inputProps: {plan},
   browserExecutable: process.env.STUDIO_CHROME || null,

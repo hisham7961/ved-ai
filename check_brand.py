@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+"""يرفض إطاراً خارج لوحة العلامة.
+
+بُني بعد حكم المالك ٢٠٢٦-١٢-١٩: «الي صممتو سياسه الخدمه الهويه البصريه الوان
+و و و مختلف عن المشروع». وكان السبب أنني أخذت لوحة المهارة المستوردة
+(`article-highlights`) كما هي — كريمي وخردلي، هوية تحريرية أمريكية — ونسيت
+القاعدة المكتوبة في `skills/vendor/README.md` نفسه: **المهارة مرجع لا أمر**.
+
+لا يقيس الذوق. يقيس شيئين فقط من `STYLE.md`:
+  ١. **نسبة البكسل خارج اللوحة.** العتبة مقاسة لا مخمَّنة ٢٠٢٦-١٢-١٩: مسافة
+     كل ألواننا عن اللوحة ≤ ٥٫٢ (أبيضنا ٠٫٠، خلفيتنا ٥٫٢، الوردي ٢٢٪ على أبيض
+     ٠٫٢)، والخردلي المرفوض ٩٢٫٤، والحافة الكريمية ١٥٫٠. فالحدّ ٢٤ يفصلهما.
+     ونسبة السماح ٠٫٦٪ لأن قلم التحديد وحده يشغل نحو ٢٪ من الإطار — فعنصر
+     بلون غريب بحجم القلم يُرفض. لون المشروع `#DB2777` وحده، ويُزاوَج مع لوحة
+     المؤسسة: الكحلي والأزرق والرماديات والأبيض. وكل بكسل يُقبل إن كان مزيجاً
+     بين أحد هذه الألوان والأبيض أو الأسود (التنعيم والتظليل والتدرّج).
+  ٢. **لون التأكيد للتأكيد لا للملء.** النصّ: «يُستخدم للتأكيد واللمسات لا
+     لملء المساحات»، والنِّسَب الإرشادية تعطيه ١٥٪. فيُرفض تجاوزه ٢٥٪.
+
+**نطاقه: ما نصمّمه نحن، لا ما نصوّره.** الفيديو الذي يحمل لقطة حقيقية من
+المنتج تحمل ألوانَ واجهته لا ألوان علامتنا — وهي دليل لا تصميم. فالفحص
+يُشغَّل على الأسطح المرسومة وحدها (`paper`, `diagram`, `counter`, `stage`)،
+ويتخطّى `phone` و`screen` صراحةً. قيس ذلك ٢٠٢٦-١٢-١٩: الفيديوهات الحاملة
+للقطات أعطت ٠٫٧٪–٤٫٤٪ خارج اللوحة، وكلّها من بكسل اللقطة نفسها.
+
+    python3 check_brand.py FILE.mp4 [--frames 8] [--off 0.006]
+"""
+import json, pathlib, subprocess, sys, tempfile
+
+PALETTE = {
+    'أبيض/فاتح': (0xFF, 0xFF, 0xFF),
+    'كحلي': (0x0A, 0x17, 0x33),
+    'لون المشروع': (0xDB, 0x27, 0x77),
+    'أزرق المؤسسة': (0x2F, 0x6F, 0xE4),
+    'سماوي': (0x56, 0xB4, 0xE9),
+    'رمادي': (0x6B, 0x7A, 0x99),
+}
+ACCENT = 'لون المشروع'
+
+
+def residual(p, c):
+    """أقرب مسافة بين البكسل وخطّ المزج بين اللون والأبيض ثم الأسود."""
+    import numpy as np
+    best = None
+    for end in ((255, 255, 255), (0, 0, 0)):
+        a = np.array(end, dtype=float)
+        d = np.array(c, dtype=float) - a
+        n = d @ d
+        t = np.clip(((p - a) @ d) / n, 0, 1) if n else np.zeros(p.shape[:-1])
+        r = p - (a + t[..., None] * d)
+        v = np.sqrt((r * r).sum(axis=-1))
+        best = v if best is None else np.minimum(best, v)
+    return best
+
+
+def main(path, frames=8, off_limit=0.006, accent_limit=0.25):
+    import numpy as np
+    from PIL import Image
+    dur = float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries',
+                                'format=duration', '-of', 'default=nw=1:nk=1', path],
+                               capture_output=True, text=True).stdout.strip())
+    worst_off, worst_at, accent_max, shares = 0.0, 0.0, 0.0, {}
+    with tempfile.TemporaryDirectory() as tmp:
+        for k in range(frames):
+            at = dur * (k + 0.5) / frames
+            f = pathlib.Path(tmp) / f'{k}.png'
+            subprocess.run(['ffmpeg', '-y', '-v', 'error', '-ss', f'{at:.2f}',
+                            '-i', path, '-frames:v', '1', '-vf', 'scale=240:-1', str(f)],
+                           check=True)
+            px = np.asarray(Image.open(f).convert('RGB'), dtype=float).reshape(-1, 3)
+            res = np.stack([residual(px, c) for c in PALETTE.values()])
+            nearest = res.argmin(axis=0)
+            mind = res.min(axis=0)
+            off = float((mind > 24).mean())
+            if off > worst_off:
+                worst_off, worst_at = off, at
+            names = list(PALETTE)
+            on = mind <= 24
+            acc = float(((nearest == names.index(ACCENT)) & on).mean())
+            accent_max = max(accent_max, acc)
+            for i, n in enumerate(names):
+                shares[n] = shares.get(n, 0.0) + float(((nearest == i) & on).mean()) / frames
+    bad = []
+    if worst_off > off_limit:
+        bad.append(f'[رفض] {worst_off*100:.1f}٪ من البكسل خارج لوحة العلامة '
+                   f'عند الثانية {worst_at:.1f} (الحدّ {off_limit*100:.0f}٪). '
+                   'اللوحة: أبيض وكحلي و#DB2777 والأزرق والرماديات.')
+    if accent_max > accent_limit:
+        bad.append(f'[رفض] لون المشروع يملأ {accent_max*100:.0f}٪ من الإطار '
+                   f'(الحدّ {accent_limit*100:.0f}٪). «للتأكيد واللمسات لا لملء المساحات».')
+    for line in bad:
+        print(line)
+    mix = ' · '.join(f'{n} {s*100:.0f}٪' for n, s in
+                     sorted(shares.items(), key=lambda x: -x[1]) if s > 0.005)
+    print(f'التوزيع: {mix}')
+    print(f'خارج اللوحة: {worst_off*100:.1f}٪ · لون المشروع {accent_max*100:.0f}٪')
+    print(f'النتيجة: {len(bad)} رفض')
+    return 1 if bad else 0
+
+
+if __name__ == '__main__':
+    args = [a for a in sys.argv[1:] if not a.startswith('--')]
+    n, lim = 8, 0.006
+    for i, a in enumerate(sys.argv):
+        if a == '--frames': n = int(sys.argv[i + 1])
+        elif a == "--off": lim = float(sys.argv[i + 1])
+    if not args: print(__doc__); sys.exit(2)
+    sys.exit(main(args[0], n, lim))

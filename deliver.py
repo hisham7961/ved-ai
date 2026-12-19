@@ -20,6 +20,23 @@ def main(video, cut, name, note='', lang='ar'):
     # الحدّ السفلي يُقاس هنا، لا بالثقة ولا برقم النسخة. سُلّمت نسخة معطوبة
     # لأن حسابها جرى بأرقام النسخ: الفيديو كان عنده v3 فعُدّ منجزاً، وv3 نفسها
     # هي القطع الذي سبق الإصلاح. فالقياس يسبق الرفع ويُكتب في الإيصال.
+    # هوية العلامة — على الأسطح المرسومة وحدها. الفيديو الحامل للقطة حقيقية
+    # يحمل ألوان واجهة المنتج، وهي دليل لا تصميم.
+    DRAWN = {'paper', 'diagram', 'counter', 'stage'}
+    spec_file = ROOT / '.studio-local/projects' / P / 'videos' / video / 'edit/creative.json'
+    surface = ''
+    if spec_file.is_file():
+        surface = (json.loads(spec_file.read_text(encoding='utf-8'))
+                   .get('form', {}).get('surface', ''))
+    if surface in DRAWN:
+        b = subprocess.run(['python3', 'check_brand.py', str(src)],
+                           capture_output=True, text=True, cwd=ROOT)
+        print(b.stdout.rstrip())
+        if b.returncode == 1:
+            print('توقف: الإطار خارج لوحة العلامة. راجع `STYLE.md`.'); return 1
+    elif surface:
+        print(f'هوية العلامة: لم تُفحص — السطح {surface} يحمل لقطة حقيقية بألوان المنتج.')
+
     g = subprocess.run(['python3', 'check_frames.py', str(src)],
                        capture_output=True, text=True, cwd=ROOT)
     try:

@@ -1,5 +1,6 @@
 import React from 'react';
-import {interpolate, spring, useCurrentFrame, useVideoConfig} from 'remotion';
+import {continueRender, delayRender, interpolate, spring, staticFile,
+        useCurrentFrame, useVideoConfig} from 'remotion';
 
 /* «إبراز سطر من وثيقة» — مكيَّف عن `skills/vendor/remotion-mg/skills/article-highlights`
    (Liamrjohnston/remotion-motion-graphics-skill · MIT) وعن `cinematic-camera` منه.
@@ -20,8 +21,21 @@ export type PaperPlan = {
   title: string; source: string; seen: string; beats: Beat[];
 };
 
-const PAPER = '#FBF8F3', EDGE = '#DED6C9', INK = '#1B1B18', MUTE = '#7A7266';
-const MARKER = '#E9C46A', ROOM = '#EFE9DF';
+/* ألوان العلامة من `STYLE.md` لا من المهارة المستوردة. لوحة المهارة كانت
+   كريمية/خردلية — هوية تحريرية أمريكية لا هويتنا. حكم المالك ٢٠٢٦-١٢-١٩:
+   «الهويه البصريه الوان و و و مختلف عن المشروع».
+   النِّسَب الإرشادية: أبيض/فاتح ٥٥٪ · كحلي ٢٢٪ · لون التأكيد ١٥٪ · أزرق للباقي.
+   ولون المشروع **للتأكيد واللمسات لا لملء المساحات** — فهو في القلم والتسمية
+   والعدّاد، لا في خلفية ولا في مساحة. */
+const ROOM = '#E9EEF7';    // فاتح — الخلفية (أعمق قليلاً لتنفصل الورقة على الهاتف)
+const PAPER = '#FFFFFF';   // فاتح — الورقة
+const EDGE = '#E2E8F2';    // رمادي مؤسسي
+const INK = '#0A1733';     // كحلي — النصّ
+const MUTE = '#6B7A99';    // رمادي أزرق — الثانوي
+const ACCENT = '#DB2777';  // لون المشروع الوحيد
+const BLUE = '#2F6FE4';    // أزرق المؤسسة
+const AR_FONT = '"IBM Plex Sans Arabic", sans-serif';
+const EN_FONT = '"Manrope", sans-serif';
 const EN = (p: {lang?: string}) => (p.lang ?? 'ar') !== 'ar';
 const AR = (s: string) => s.replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d]);
 /* التاريخ ١٩-١٢-٢٠٢٦ انقلب بصريّاً داخل فقرة RTL فقُرئ ٢٠٢٦-١٢-١٩ مقلوباً:
@@ -38,7 +52,7 @@ const seenAr = (iso: string) => {
 const band = encodeURIComponent(
   `<svg xmlns='http://www.w3.org/2000/svg' width='300' height='40' preserveAspectRatio='none'>` +
   `<path d='M2 9 C 60 4, 140 12, 210 6 C 258 2, 282 8, 298 5 L 297 33 ` +
-  `C 240 38, 150 29, 86 35 C 44 39, 20 32, 3 36 Z' fill='${MARKER}' opacity='0.62'/></svg>`);
+  `C 240 38, 150 29, 86 35 C 44 39, 20 32, 3 36 Z' fill='${ACCENT}' opacity='0.22'/></svg>`);
 
 const mark = (w: number, ltr: boolean): React.CSSProperties => ({
   backgroundImage: `url("data:image/svg+xml,${band}")`,
@@ -50,7 +64,25 @@ const mark = (w: number, ltr: boolean): React.CSSProperties => ({
   padding: '0 .06em',
 });
 
+/* Manrope بديل اللاتينية الذي تسمّيه الهوية نفسها (Satoshi غير متاح بترخيص
+   مفتوح هنا). يُحمَّل من أصول المشروع لا من الشبكة وقت التصيير. */
+const useBrandFont = () => {
+  const [ready, setReady] = React.useState(false);
+  const [hold] = React.useState(() => delayRender('Loading Manrope'));
+  React.useEffect(() => {
+    const face = new FontFace('Manrope', `url(${JSON.stringify(staticFile('fonts/Manrope.woff2'))})`,
+                              {weight: '200 800'});
+    face.load().then((f) => {
+      document.fonts.add(f);
+      return document.fonts.ready;
+    }).then(() => setReady(true)).catch(() => setReady(true));
+  }, []);
+  React.useEffect(() => { if (ready) continueRender(hold); }, [ready, hold]);
+  return ready;
+};
+
 export const Paper: React.FC<{plan: PaperPlan}> = ({plan}) => {
+  const ready = useBrandFont();
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
   const t = frame / fps;
@@ -75,17 +107,18 @@ export const Paper: React.FC<{plan: PaperPlan}> = ({plan}) => {
   const tilt = interpolate(frame, [0, plan.frames], [0.5, -0.4]);
 
   const body = 72, lead = 1.76;
+  if (!ready) return null;
 
   return (
     <div style={{width: '100%', height: '100%', background: ROOM, position: 'relative',
                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                 fontFamily: '"IBM Plex Sans Arabic","Cairo",sans-serif'}}>
+                 fontFamily: EN(plan) ? EN_FONT : AR_FONT}}>
       {/* شريط علوي: العلامة وعدّ المشاهد — خارج الورقة فلا يُقرأ جزءاً من الاقتباس */}
       <div style={{position: 'absolute', top: 104, left: 86, right: 86, direction: EN(plan) ? 'ltr' : 'rtl',
                    display: 'flex', justifyContent: 'space-between', alignItems: 'baseline',
                    color: MUTE, fontSize: 32, fontWeight: 600}}>
         <span>{EN(plan) ? 'Lynomia Chat' : 'لنوميا شات'}</span>
-        <span style={{direction: 'ltr', color: INK}}>
+        <span style={{direction: 'ltr', color: ACCENT, fontWeight: 700}}>
           {EN(plan) ? String(i + 1).padStart(2, '0') : AR(String(i + 1).padStart(2, '0'))}
           <span style={{opacity: .55}}> / {EN(plan)
             ? String(plan.beats.length).padStart(2, '0')
@@ -100,7 +133,7 @@ export const Paper: React.FC<{plan: PaperPlan}> = ({plan}) => {
           width: 988, minHeight: 1156, background: PAPER, border: `1px solid ${EDGE}`, borderRadius: 10,
           boxShadow: '0 26px 60px rgba(40,34,24,.14), 0 3px 10px rgba(40,34,24,.08)',
           padding: '96px 84px 104px', direction: EN(plan) ? 'ltr' : 'rtl', display: 'flex', flexDirection: 'column',
-          fontFamily: '"IBM Plex Sans Arabic","Cairo",sans-serif', color: INK,
+          fontFamily: EN(plan) ? EN_FONT : AR_FONT, color: INK,
         }}>
           <div style={{fontSize: 31, letterSpacing: 1, color: MUTE, fontWeight: 600}}>
             {beat.label}
@@ -108,7 +141,7 @@ export const Paper: React.FC<{plan: PaperPlan}> = ({plan}) => {
           <div style={{fontSize: 86, fontWeight: 700, lineHeight: 1.24, margin: '26px 0 18px'}}>
             {plan.title}
           </div>
-          <div style={{fontSize: 29, color: MUTE, borderBottom: `1px solid ${EDGE}`,
+          <div style={{fontSize: 29, color: MUTE, borderBottom: `2px solid ${BLUE}33`,
                        paddingBottom: 26, marginBottom: 40}}>
             {plan.source} · {EN(plan) ? `seen ${plan.seen}` : `رُصدت ${seenAr(plan.seen)}`}
           </div>
