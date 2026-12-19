@@ -106,7 +106,12 @@ export const Paper: React.FC<{plan: PaperPlan}> = ({plan}) => {
   const push = interpolate(frame, [0, plan.frames], [1, 1.045]);
   const tilt = interpolate(frame, [0, plan.frames], [0.5, -0.4]);
 
-  const body = 72, lead = 1.76;
+  /* حجم المتن يتبع طول المقتطف. النصّ الإنجليزي أطول من العربي في المقتطف
+     نفسه، فنمت الورقة تحت الهامش السفلي المحفوظ (٣٤٠ بكسل) وأوقف الحارس
+     التسليم عند ١٦٥٤. القياس هنا بالحرف لا بالتقدير. */
+  const chars = (beat.before + beat.mark + beat.after).length;
+  const body = chars > 210 ? 56 : chars > 170 ? 62 : chars > 130 ? 67 : 72;
+  const lead = chars > 170 ? 1.66 : 1.76;
   if (!ready) return null;
 
   return (
