@@ -20,8 +20,15 @@ import json, pathlib, sys
 ROOT = pathlib.Path(__file__).parent
 
 def span(m):
-    h = m['viewport'] / (m.get('zoom') or 1)
-    return m['scrollY'], m['scrollY'] + h
+    """النافذة المرئية **بإحداثيات الصفحة بلا تكبير**.
+
+    `window.scrollY` يُقاس في فضاء الصفحة المكبَّرة: تكبير الصفحة يمطّ ارتفاعها،
+    فلقطتان للفقرة نفسها بتكبيرين مختلفين تحملان `scrollY` متباعدين وتُحسبان
+    منفصلتين. القسمة على التكبير تُعيدهما إلى مقياس واحد. (قاستُ الزوج
+    `dr-counted` و`dr-refused` فأعطى صفراً قبل التصحيح وأربعين بالمئة بعده.)"""
+    z = m.get('zoom') or 1
+    top = m['scrollY'] / z
+    return top, top + m['viewport'] / z
 
 def overlap(a, b):
     lo = max(a[0], b[0]); hi = min(a[1], b[1])
