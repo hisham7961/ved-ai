@@ -63,3 +63,46 @@ export const Stage: React.FC<{children: React.ReactNode}> = ({children}) => (
     {children}
   </AbsoluteFill>
 );
+
+export type Cue = {start: number; end: number};
+
+/**
+ * الهيكل المشترك لكل شكل مقاد بالتوقيت: العلامة، وعدّاد المشاهد، وحبّة التسمية،
+ * وشريط التقدّم. المواضع هنا **مقيسة لا مقدّرة**: عند `bottom: 300` نزل الشريط
+ * إلى y=١٦١٩، أي تحت حدّ ١٥٨٠ بتسعة وثلاثين بكسلاً، وأمسكه `check_frames.py`
+ * في اثني عشر إطاراً. فاستُخرج الهيكل إلى هنا كي لا يُعاد كسره في كل شكل جديد.
+ */
+export const AR_DIGITS = (n: number) =>
+  String(n).padStart(2, '0').replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d]);
+
+export const Frame: React.FC<{cues: Cue[]; captions: string[]; i: number}> =
+  ({cues, captions, i}) => (
+  <>
+    <div style={{...ar, position: 'absolute', top: 96, right: 80, fontSize: 34, color: SOFT}}>
+      لنوميا شات
+    </div>
+    <div style={{...ar, position: 'absolute', top: 96, left: 80, fontSize: 36, color: ACCENT}}>
+      {AR_DIGITS(i + 1)}
+      <span style={{fontSize: 26, color: SOFT}}> / {AR_DIGITS(cues.length)}</span>
+    </div>
+    <div style={{position: 'absolute', left: 0, right: 0, bottom: 440, display: 'flex',
+      justifyContent: 'center'}}>
+      <div style={{...ar, background: '#060B1Cee', borderRadius: 34, padding: '26px 46px',
+        fontSize: captions[i].length > 30 ? 46 : 54, maxWidth: 900, textAlign: 'center',
+        lineHeight: 1.35}}>{captions[i]}</div>
+    </div>
+    <div style={{position: 'absolute', left: 0, right: 0, bottom: 356, display: 'flex',
+      justifyContent: 'center', gap: 14}}>
+      {cues.map((_, k) => (
+        <div key={k} style={{width: 108, height: 8, borderRadius: 4,
+          background: k <= i ? ACCENT : '#3C4870'}} />
+      ))}
+    </div>
+  </>
+);
+
+/** المشهد الجاري من التوقيت المقاس، لا من عدّاد الإطارات. */
+export const sceneAt = (cues: Cue[], t: number) => {
+  const i = cues.findIndex((c, k) => t < c.end || k === cues.length - 1);
+  return Math.max(0, i);
+};

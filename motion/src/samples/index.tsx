@@ -6,6 +6,7 @@ import {KineticType} from './KineticType';
 import {Agent} from './Agent';
 import {Story} from './Story';
 import {Character, type CharacterProps} from './Character';
+import {Window24, type Window24Props} from './Window24';
 
 const base = {width: 1080, height: 1920, fps: 60} as const;
 
@@ -22,6 +23,14 @@ registerRoot(() => (
       durationInFrames={60}
       calculateMetadata={({props}) => {
         const cues = (props as CharacterProps).cues;
+        if (!cues?.length) throw new Error('لا توقيت: مرّر cues من timings.json');
+        return {durationInFrames: Math.ceil((cues[cues.length - 1].end + 0.6) * 60)};
+      }} />
+    <Composition id="Window24" component={Window24} {...base}
+      defaultProps={{cues: [], captions: []} as Window24Props}
+      durationInFrames={60}
+      calculateMetadata={({props}) => {
+        const cues = (props as Window24Props).cues;
         if (!cues?.length) throw new Error('لا توقيت: مرّر cues من timings.json');
         return {durationInFrames: Math.ceil((cues[cues.length - 1].end + 0.6) * 60)};
       }} />
