@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+"""فاحص التسميات ونص التعليق — يُشغَّل قبل التوليد الصوتي وقبل التصيير.
+
+يمنع ستة عيوب وقعت فعلاً في الدفعة الأولى ولم يمنعها أي فحص قائم:
+  1. الفاصلة الوسطى · مجاورةً لرقم عربي-هندي  (tl-cut-03: «١٠ في ٣٠ يوم · ١» قُرئت «١٠ في ٢٤ ساعة»)
+  2. سهم داخل تسمية عربية                      (cs: السهم التفّ إلى حافة السطر فصار معلّقاً)
+  3. أكثر من فاصلة وسطى بلا علامة اقتران       (ta-cut-02: أي كلمة تقابل أيها؟)
+  4. لفظ إداري مسرَّب من دفتر الإنتاج إلى الشاشة (cr-cut-02: «إطار منقّح» صارت عنوان مشهد)
+  5. افتتاحية طويلة                             (درس ٢)
+  6. فعل أمر بضمير متصل في نص التعليق           (cr-cut-03: «فاختره» نُطقت «فاختارَه» فانقلبت ماضياً)
+  7. كلمة لاتينية داخل نص منطوق                  (campaign-skip-10: «View analytics» و«Skipped» و«Failed» نُطقت بصوتيات عربية)
+
+الاستعمال:  python3 lint_copy.py PROJECT VIDEO
+الخروج ١ عند أي رفض. الإنذار لا يوقف.
+"""
+import json, pathlib, re, sys
+
+AR_DIGITS = '٠١٢٣٤٥٦٧٨٩'
+# ألفاظ دفتر الإنتاج التي لا مكان لها على الشاشة
+ADMIN = ['منقّح', 'منقح', 'إطار منقّح', 'دفتر', 'لقطة حقيقية', 'مكبّر', 'نص مكبّر',
+         'رُصدت', 'build', 'cut-', 'placeholder']
+
+def check_caption(text, where, out):
+    if not text:
+        return
+    # ١ · الفاصلة الوسطى بجوار رقم عربي-هندي
+    if re.search(f'[{AR_DIGITS}]\\s*·|·\\s*[{AR_DIGITS}]', text):
+        out.append(('رفض', where, 'فاصلة وسطى مجاورة لرقم عربي-هندي — تُقرأ صفراً. استعمل فاصلة عادية أو كلمة.', text))
+    # ٢ · الأسهم
+    if re.search(r'[←→⟵⟶]', text):
+        out.append(('رفض', where, 'سهم داخل تسمية — يلتفّ عند نهاية السطر فيُبهم الاقتران. اكتب الاقتران بالترقيم.', text))
+    # ٣ · تعدد الفواصل الوسطى بلا علامة اقتران
+    if text.count('·') > 1 and '؟' not in text:
+        out.append(('إنذار', where, 'أكثر من فاصلة وسطى بلا علامة اقتران — يُبهم أي طرف يقابل أيّاً.', text))
+    # ٤ · لفظ إداري
+    for w in ADMIN:
+        if w in text:
+            out.append(('رفض', where, f'لفظ من دفتر الإنتاج على الشاشة: «{w}». اكتب title صريحاً للمشهد.', text))
+            break
+
+# فعل أمر بضمير متصل: «فاختره» تُقرأ «فاختارَه». أسقط الضمير وسمِّ المفعول.
+CLITIC = re.compile(r'^(?:ف|و|فا|وا)?ا[\u0600-\u06FF]{2,6}(?:ه|ها|هم|هن)$')
+
+def main(project, video):
+    base = pathlib.Path('.studio-local/projects') / project / 'videos' / video / 'edit'
+    cj = base / 'creative.json'
+    if not cj.is_file():
+        print(f'لا يوجد {cj}'); return 2
+    c = json.loads(cj.read_text(encoding='utf-8'))
+    led = pathlib.Path('studio-state') / project / 'production.json'
+    shots = json.loads(led.read_text(encoding='utf-8')).get('shots', {}) if led.is_file() else {}
+
+    out = []
+    for i, h in enumerate(c.get('hooks', []), 1):
+        if len(h.split()) > 8:
+            out.append(('إنذار', f'افتتاحية {i}', 'افتتاحية طويلة — قدّم المشكلة أو النتيجة بأقل كلام.', h))
+    for n, s in enumerate(c.get('scenes', []), 1):
+        check_caption(s.get('caption'), f'مشهد {n} · caption', out)
+        check_caption(s.get('title'),   f'مشهد {n} · title', out)
+        # عنوان المشهد يرث feature اللقطة عند غياب title — وهو مكتوب للدفتر لا للشاشة
+        if not s.get('title'):
+            feat = shots.get(s.get('shot', ''), {}).get('feature', '')
+            check_caption(feat, f'مشهد {n} · feature موروث ({s.get("shot")})', out)
+        # كلمة لاتينية داخل نص منطوق: المحرّك يقرؤها بصوتيات عربية فتخرج غريبة.
+        # القاعدة: الاسم اللاتيني على الشاشة، والوظيفة بالعربية في الصوت.
+        latin = re.findall(r'[A-Za-z]{2,}', s.get('line') or '')
+        if latin:
+            out.append(('رفض', f'مشهد {n} · line',
+                        f'كلمات لاتينية في نص منطوق: {sorted(set(latin))}. ضعها على الشاشة وقل وظيفتها بالعربية.',
+                        s['line']))
+        for w in (s.get('line') or '').split():
+            w = w.strip('.,،؟!:«»"')
+            if CLITIC.match(w):
+                out.append(('إنذار', f'مشهد {n} · line',
+                            f'«{w}» فعل أمر بضمير متصل — قد يُنطق ماضياً. أسقط الضمير وسمِّ المفعول.', s['line']))
+
+    rejects = [o for o in out if o[0] == 'رفض']
+    for lvl, where, why, txt in out:
+        print(f'[{lvl}] {where}\n    {why}\n    «{txt}»')
+    print(f'\nالنتيجة: {len(rejects)} رفض · {len(out)-len(rejects)} إنذار')
+    return 1 if rejects else 0
+
+if __name__ == '__main__':
+    if len(sys.argv) != 3:
+        print(__doc__); sys.exit(2)
+    sys.exit(main(sys.argv[1], sys.argv[2]))
