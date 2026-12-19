@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""ينشئ النسخة الإنجليزية من فيديو عربي: نفس اللقطات ونفس الادعاءات.
+
+**الترجمة أمينة لا إعادة كتابة** (توجيه المالك ٢٠٢٦-١٢-١٩): كل رقم وكل قيد وكل
+تصنيف ينتقل كما هو، وما كان «موثّق فقط» يبقى كذلك، ولا يُضاف ادعاء ولا يُحذف.
+
+يُنشئ أخاً بالمعرّف نفسه مضافاً إليه `-en`، فيبقى الإيصالان منفصلين لكل لغة،
+ويجمعهما مجلد واحد على Drive لأن `deliver.py` يُسقط اللاحقة عند تسمية المجلد.
+
+    python3 english.py VIDEO en.json
+حيث `en.json` قائمة بعدد المشاهد، كل عنصر {"line": ..., "caption": ...}.
+"""
+import json, pathlib, shutil, sys
+
+P = 'lynomia-chat'
+ROOT = pathlib.Path(__file__).parent
+BASE = ROOT / '.studio-local/projects' / P / 'videos'
+
+def main(video, trans_file):
+    src = BASE / video / 'edit' / 'creative.json'
+    if not src.is_file():
+        print('لا مصدر:', src); return 1
+    spec = json.loads(src.read_text(encoding='utf-8'))
+    rows = json.loads(pathlib.Path(trans_file).read_text(encoding='utf-8'))
+    if len(rows) != len(spec['scenes']):
+        print(f'عدد المشاهد لا يطابق: عربي {len(spec["scenes"])} · إنجليزي {len(rows)}')
+        return 1
+
+    dst_dir = BASE / f'{video}-en'
+    (dst_dir / 'edit').mkdir(parents=True, exist_ok=True)
+    for sub in ('clean', 'raw', 'export'):
+        (dst_dir / sub).mkdir(exist_ok=True)
+
+    for scene, row in zip(spec['scenes'], rows):
+        scene['line'] = row['line']
+        scene['caption'] = row['caption']
+        # الادعاء ودليله يبقيان بالعربية: هما قيدٌ داخلي لا نصّ شاشة
+    # الافتتاحيات الثلاث تتبع المنطوق الجديد، والمختارة هي الأولى دائماً هنا
+    spec['hooks'] = [rows[0]['line'],
+                     rows[0]['line'].rstrip('.?!') + ' — one owner.',
+                     'Who answers this one?']
+    spec['selected'] = 1
+    spec['lang'] = 'en'
+    spec['translatedFrom'] = video
+    (dst_dir / 'edit' / 'creative.json').write_text(
+        json.dumps(spec, ensure_ascii=False, indent=1), encoding='utf-8')
+
+    for name in ('shots.json', 'metrics.json', 'review.json'):
+        s = BASE / video / name
+        if s.is_file() and not (dst_dir / name).is_file():
+            shutil.copy(s, dst_dir / name)
+    print(f'{video}-en · {len(rows)} مشهد · {dst_dir/"edit"/"creative.json"}')
+    return 0
+
+if __name__ == '__main__':
+    if len(sys.argv) != 3: print(__doc__); sys.exit(2)
+    sys.exit(main(sys.argv[1], sys.argv[2]))

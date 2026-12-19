@@ -25,14 +25,16 @@ def main(video, cut, name, note='', lang='ar'):
     tmp = pathlib.Path('/tmp/claude-0/s/674975012569/scratchpad') / name
     shutil.copy(src, tmp)
     r = subprocess.run(['python3','drive_upload.py',str(tmp),'--parent',PARENT,
-                        '--subfolder',video,'--expect-sha256',sha],
+                        # اللاحقة تُسقط: النسختان في مجلد الفيديو الواحد
+                        '--subfolder', video[:-3] if video.endswith('-en') else video,
+                        '--expect-sha256',sha],
                        capture_output=True, text=True, cwd=ROOT)
     out = r.stdout[r.stdout.find('{'):]
     try: res = json.loads(out)
     except Exception: print('فشل الرفع:', r.stdout[-300:], r.stderr[-300:]); return 1
     if not res.get('match'): print('البصمة لم تطابق — لم يُسجَّل شيء'); return 1
 
-    rec = ROOT / 'studio-state' / P / 'receipts' / video
+    rec = ROOT / 'studio-state' / P / 'receipts' / (video[:-3] if video.endswith('-en') else video)
     rec.mkdir(parents=True, exist_ok=True)
     (rec / f'{name}.json').write_text(json.dumps({
         'project': P, 'video': video, 'name': name,

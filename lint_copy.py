@@ -112,6 +112,10 @@ def main(project, video):
     led = pathlib.Path('studio-state') / project / 'production.json'
     shots = json.loads(led.read_text(encoding='utf-8')).get('shots', {}) if led.is_file() else {}
 
+    # النسخة الإنجليزية تُفحص بقواعدها لا بقواعد العربية: رفض اللاتينية في المنطوق
+    # صحيح للعربي وخاطئ للإنجليزي، والعكس. والفحوص غير اللغوية مشتركة بين اللغتين.
+    english = c.get('lang') == 'en'
+
     out = []
     for i, h in enumerate(c.get('hooks', []), 1):
         if len(h.split()) > 8:
@@ -125,19 +129,29 @@ def main(project, video):
             check_caption(feat, f'مشهد {n} · feature موروث ({s.get("shot")})', out)
         # كلمة لاتينية داخل نص منطوق: المحرّك يقرؤها بصوتيات عربية فتخرج غريبة.
         # القاعدة: الاسم اللاتيني على الشاشة، والوظيفة بالعربية في الصوت.
-        if lazim(s.get('line') or ''):
-            out.append(('رفض', f'مشهد {n} · line',
-                        'فعل لازم يليه اسم بلا حرف جر. أضف حرف الجر.', s['line']))
-        latin = re.findall(r'[A-Za-z]{2,}', s.get('line') or '')
-        if latin:
-            out.append(('رفض', f'مشهد {n} · line',
-                        f'كلمات لاتينية في نص منطوق: {sorted(set(latin))}. ضعها على الشاشة وقل وظيفتها بالعربية.',
-                        s['line']))
+        line_raw = s.get('line') or ''
+        if english:
+            # مرآة القاعدة السابعة: الحرف العربي داخل سطر إنجليزي منطوق يخرج
+            # بصوتيات غريبة أو يُسقَط. اسم العلامة يُكتب بحروف لاتينية في الإنجليزية.
+            arabic = re.findall(r'[\u0600-\u06FF]{2,}', line_raw)
+            if arabic:
+                out.append(('رفض', f'scene {n} · line',
+                            f'Arabic inside an English spoken line: {sorted(set(arabic))}. '
+                            f'Transliterate it or say its function in English.', line_raw))
+        else:
+            if lazim(line_raw):
+                out.append(('رفض', f'مشهد {n} · line',
+                            'فعل لازم يليه اسم بلا حرف جر. أضف حرف الجر.', s['line']))
+            latin = re.findall(r'[A-Za-z]{2,}', line_raw)
+            if latin:
+                out.append(('رفض', f'مشهد {n} · line',
+                            f'كلمات لاتينية في نص منطوق: {sorted(set(latin))}. ضعها على الشاشة وقل وظيفتها بالعربية.',
+                            s['line']))
         # ٨ · واو عطف في مطلع مشهد: eleven_v3 يصله بالمشهد السابق بلا وقفة فينكسر التزامن.
         #     مقيس في المشروع: ٤٤ من ١١١ سطراً منطوقاً.
-        line = (s.get('line') or '').strip()
+        line = line_raw.strip()
         first = re.split(r'[\s.,،؟!]', line)[0] if line else ''
-        if line.startswith('و') and first not in WAW_OK:
+        if not english and line.startswith('و') and first not in WAW_OK:
             out.append(('رفض', f'مشهد {n} · line',
                         'مطلع المشهد واو عطف — يُوصَل بالمشهد السابق بلا وقفة فينكسر التزامن. ابدأ باسم أو فعل.',
                         line))
@@ -147,13 +161,13 @@ def main(project, video):
                         'نقطتان في سطر منطوق — لا تُنطق وقفةً. حوّلها إلى جملة اسمية تامة أو جملتين.',
                         line))
         # ١١ · الفصحى المتسربة: المستوى ينتقل داخل السطر فيثقل في الأذن الخليجية.
-        nouns = [w.strip('.,،؟!:«»"') for w in TANWEEN.findall(line)]
+        nouns = [] if english else [w.strip('.,،؟!:«»"') for w in TANWEEN.findall(line)]
         nouns = [w for w in nouns if w not in ADVERB_OK]
         if len(nouns) > 1:
             out.append(('إنذار', f'مشهد {n} · line',
                         'اسمان منوّنان فأكثر داخل سطر محكي — وحّد المستوى أو أعد بناء الفاعل مفرداً.',
                         ' · '.join(nouns)))
-        m = DUAL_VERB.search(line)
+        m = None if english else DUAL_VERB.search(line)
         if m:
             out.append(('إنذار', f'مشهد {n} · line',
                         f'«{m.group()}» مضارع مثنى — لا يُنطق في الخليجية البيضاء. اجعل الفاعل مفرداً.',
@@ -164,7 +178,7 @@ def main(project, video):
         #      ويقتصر على الغائب (ياء المضارعة) بعد «ما» وحدها: «لا تعدّل قالبك» نهي
         #      فاعله المخاطَب، و«ما تدري» خطاب كذلك — رفضهما كان إنذاراً كاذباً على
         #      ثلاثة فيديوهات مسلَّمة. الفعل اليتيم هو فعل الغائب بلا اسم قبله.
-        if re.match(r'^(?:ما|مو|مب)\s+ي[\u0600-\u06FF]{2,}', line):
+        if not english and re.match(r'^(?:ما|مو|مب)\s+ي[\u0600-\u06FF]{2,}', line):
             out.append(('رفض', f'مشهد {n} · line',
                         'السطر يبدأ بنفي وفعل بلا فاعل مذكور — أثر حذف واو المطلع. '
                         'سمِّ الفاعل في أول السطر.', line))
@@ -174,19 +188,19 @@ def main(project, video):
         #      تُستثنى القوالب الثابتة («بعد ما»، «قبل ما»، «مثل ما»…) والنفي المتوازي
         #      («ما في سجل يعني ما في موافقة») — كلاهما مقروء ولا يلتبس، وكلاهما
         #      أطلق إنذاراً كاذباً على سطرين قائمين قبل هذا التضييق.
-        probe = re.sub(r'(?:بعد|قبل|مثل|زي|كل|أول|طول)\s+ما(?=\s)', ' ', line)
+        probe = '' if english else re.sub(r'(?:بعد|قبل|مثل|زي|كل|أول|طول)\s+ما(?=\s)', ' ', line)
         probe = re.sub(r'ما\s+في(?=\s)', ' ', probe)
         if len(re.findall(r'(?:^|\s)(?:و|ف)?ما(?=\s)', probe)) > 1:
             out.append(('إنذار', f'مشهد {n} · line',
                         'تكرار «ما» في سطر واحد — إحداهما تُسمع نفياً ثانياً. '
                         'استبدل الموصولة بـ«اللي» أو افصل الجملتين.', line))
-        for w in line.split():
+        for w in ([] if english else line.split()):
             bare = w.strip('.,،؟!:«»"')
             if bare in HOMOGRAPH:
                 out.append(('رفض', f'مشهد {n} · line',
                             f'«{bare}» بلا تشكيل يطابق رسمها كلمة أشيع منها فينقلب المعنى في '
                             f'النطق. {HOMOGRAPH[bare]}', line))
-        for w in (s.get('line') or '').split():
+        for w in ([] if english else line_raw.split()):
             w = w.strip('.,،؟!:«»"')
             if CLITIC.match(w):
                 out.append(('إنذار', f'مشهد {n} · line',
