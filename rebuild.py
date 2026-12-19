@@ -28,7 +28,11 @@ def main(video, take, cut):
     code, out, err = run(f'python3 v3.py {P} speak {video} {take} --send-approved')
     if code: print('فشل التوليد:', err[-400:]); return 1
     gen = json.loads(out)
-    print(f"التوليد: {gen['characters']} حرفاً · {gen['credits']} رصيداً · {gen['seconds']:.2f} ث")
+    if 'characters' in gen:
+        print(f"التوليد: {gen['characters']} حرفاً · {gen['credits']} رصيداً · {gen['seconds']:.2f} ث")
+    else:
+        # النصّ لم يتغيّر فأُعيد استعمال التسجيل المحفوظ — لا رصيد يُنفَق مرتين
+        print(f"التوليد: أُعيد استعمال تسجيل محفوظ · {gen.get('seconds', 0):.2f} ث")
 
     # ٣ · مزامنة المدد من التوقيت المقاس، لا من التقدير
     t = json.loads((base / take / 'timings.json').read_text())

@@ -54,3 +54,4 @@ test-results/
 /creative-check.json
 .venv-manim/
 media/
+skills/vendor/*/skills/**/*.gif
