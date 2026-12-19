@@ -26,6 +26,42 @@ def fail(msg):
     return 1
 
 
+def viewer_dicts():
+    """قواميس العارض كما هي في Dashboard.html نفسه، لا نسخة منها.
+
+    العطب الذي أوقف اللوحة في ٢٠٢٦-١٢-٢٠: دور `script` أُضيف إلى team.py
+    ولم يُضف إلى قاموس القالب، فرمى العارض Error() وظهرت صفحة بيضاء بلا
+    أي رسالة. الفحص هنا يقرأ القوالب من الملف ليبقى الطرفان متطابقين.
+    """
+    html = (ROOT / 'google-app' / 'Dashboard.html').read_text(encoding='utf-8')
+    out = {}
+    for name in ('roles', 'stat', 'mode', 'stage'):
+        m = re.search(r'\bconst ' + name + r'=\{([^}]*)\}', html)
+        if not m:
+            raise ValueError('لم يُقرأ قاموس ' + name + ' من Dashboard.html')
+        out[name] = set(re.findall(r'([A-Za-z_][A-Za-z0-9_]*)\s*:', m.group(1)))
+    return out
+
+
+def check_vocab(d):
+    """يرفض أي قيمة لا يعرفها العارض، قبل الرفع لا بعده."""
+    v = viewer_dicts()
+    bad = []
+    for p in d['projects']:
+        for e in p.get('events', []):
+            for field, allowed in (('role', v['roles']), ('mode', v['mode']),
+                                   ('status', v['stat'])):
+                if e.get(field) not in allowed:
+                    bad.append(f"{p.get('id')}/حدث {e.get('id')}: {field}={e.get(field)!r}")
+        for x in p.get('videos', []):
+            if x.get('stage') not in v['stage']:
+                bad.append(f"{p.get('id')}/فيديو {x.get('id')}: stage={x.get('stage')!r}")
+        for c in p.get('competitors', []):
+            if c.get('role') not in v['roles']:
+                bad.append(f"{p.get('id')}/منافس {c.get('id')}: role={c.get('role')!r}")
+    return bad
+
+
 def main(dry=False):
     r = subprocess.run(['python3', 'board.py', 'build'], capture_output=True,
                        text=True, cwd=ROOT)
@@ -56,6 +92,12 @@ def main(dry=False):
           f'{len(vids)} فيديو · {len(linked)} برابط Drive')
     if not linked:
         return fail('لا رابط Drive في أي فيديو — راجع الإيصالات')
+
+    bad = check_vocab(d)
+    if bad:
+        return fail('قيم لا يعرفها قاموس Dashboard.html — ستظهر صفحة بيضاء:\n  · '
+                    + '\n  · '.join(bad[:12])
+                    + (f'\n  (و{len(bad) - 12} غيرها)' if len(bad) > 12 else ''))
     if dry:
         print('(تجربة) لم يُرفع.'); return 0
 

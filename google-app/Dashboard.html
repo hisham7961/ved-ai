@@ -44,7 +44,7 @@ const glyphs={projects:"M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM14 14H21V21H1
 const ic=i=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+(glyphs[i]||glyphs.panel)+'"/></svg>';
 const colors=[['#563ec8','#efeaff'],['#007663','#dbf6ec'],['#245aab','#e5efff'],['#ad531d','#fff0e1'],['#ab3464','#ffe8f2']];
 const hue=n=>'--tone:'+colors[n%5][0]+';--soft:'+colors[n%5][1],icon=(i,n=0,t='')=>'<span class="icon '+t+'" style="'+hue(n)+'">'+ic(i)+'</span>';
-const roles={director:'مدير التسويق',social:'محلل التواصل',research:'باحث السوق',rivals:'محلل المنافسين',trends:'راصد الترندات',writer:'كاتب المحتوى',producer:'مدير الإنتاج',editor:'المونتير',reviewer:'مراجع الجودة',analyst:'محلل الأداء',designer:'المصمم'};
+const roles={director:'مدير التسويق',social:'محلل التواصل',research:'باحث السوق',rivals:'محلل المنافسين',trends:'راصد الترندات',writer:'كاتب المحتوى',script:'محرّر السكربت',producer:'مدير الإنتاج',editor:'المونتير',reviewer:'مراجع الجودة',analyst:'محلل الأداء',designer:'المصمم'};
 const rolIcon=['target','social','search','target','activity','pen','cal','play','review','cost','check'];
 const stage={idea:'فكرة',script:'كتابة',capture:'تصوير',edit:'مونتاج',review:'بانتظارك',revise:'تعديل',ready:'معتمد',hold:'متوقف'};
 const stat={done:'مكتمل',working:'قيد العمل',planned:'مخطط',review:'للمراجعة',blocked:'متعثر'};
