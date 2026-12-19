@@ -142,7 +142,11 @@ def transcribe(f, srt_path, script_path=''):
                                Path(srt_path).read_text(encoding='utf-8')).split()) if srt_path and Path(srt_path).is_file() else ''
         basis = 'نص الشاشة — أساس تقريبي، النطق قد يختلف عمداً'
     # المفرِّغ يكتب بعض الأسماء بحروف لاتينية ويسقط التشكيل. هذه فروق أداة لا نطق.
-    ROMANISED = {'nomia': 'لنوميا', 'lynomia': 'لنوميا', 'chat': 'شات', 'whatsapp': 'واتساب', 'macro': 'ماكرو', 'macros': 'ماكرو',
+    ROMANISED = {'nomia': 'لنوميا', 'lynomia': 'لنوميا', 'linomia': 'لنوميا', 'chat': 'شات', 'whatsapp': 'واتساب',
+             # المفرِّغ يكتب أسماء المنصّات لاتينيةً مهما نُطقت عربية (الدرس ٤١)
+             'tiktok': 'توك', 'tik': 'تيك', 'tok': 'توك',
+             'instagram': 'انستغرام', 'messenger': 'ماسنجر', 'facebook': 'فيسبوك',
+             'telegram': 'تلغرام', 'meta': 'ميتا', 'macro': 'ماكرو', 'macros': 'ماكرو',
                  'robot': 'روبوت', 'bot': 'روبوت', 'code': 'كود'}
     def norm(x):
         x = x.translate(AR_DIGITS)
