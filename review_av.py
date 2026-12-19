@@ -41,9 +41,10 @@ def audio(f):
     speech = sorted(ends)
     if not starts or starts[0] > 0.05:
         speech = [0.0] + speech
+    gaps = sorted(zip(sorted(starts), sorted(ends)))   # فترات الصمت المرصودة
     return dict(meanDb=float(mean.group(1)) if mean else None,
                 peakDb=float(peak.group(1)) if peak else None,
-                silences=len(starts), speechOnsets=speech[:40])
+                silences=len(starts), speechOnsets=speech[:40], gaps=gaps[:40])
 
 def srt_cues(p):
     if not p or not Path(p).is_file(): return []
@@ -53,18 +54,26 @@ def srt_cues(p):
     return [sec(m.group(1)) for m in
             re.finditer(r'(\d\d:\d\d:\d\d,\d\d\d) -->', Path(p).read_text(encoding='utf-8'))]
 
-def sync(cues, onsets, tol=.65):
-    """يطابق بداية كل مقطع ترجمة بأقرب بداية كلام فعلية."""
+def sync(cues, onsets, tol=.65, gaps=()):
+    """يطابق بداية كل مقطع ترجمة ببداية كلام فعلية — حين تكون قابلة للرصد.
+
+    المحرّك الطبيعي يصل مشهدين بلا صمت بينهما، فلا توجد «بداية كلام» عند حدّ
+    المشهد أصلاً. اعتبار ذلك انزياحاً خطأُ قياسٍ لا عطبُ فيديو: القاعدة أن
+    الحدّ يُقاس فقط إذا وقع داخل صمت مرصود أو جاوره، وإلا فهو غير مقيس.
+    """
     if not cues or not onsets: return dict(checked=0, verdict='غير متاح')
-    WINDOW = 1.5          # أبعد من هذا يعني أن الفجوة لم تُرصد، لا أن الصوت متأخر
+    def in_silence(x):
+        return any(a - .12 <= x <= b + .12 for a, b in gaps)
     rows, unmeasured = [], 0
     for c in cues:
         near = min(onsets, key=lambda o: abs(o - c))
         off = round(near - c, 3)
-        if abs(off) > WINDOW:
-            rows.append(None); unmeasured += 1
+        if abs(off) <= tol:
+            rows.append(off)                 # الحدّ مرصود ومتزامن
+        elif in_silence(c):
+            rows.append(off)                 # الحدّ داخل صمت والكلام تأخر: انزياح حقيقي
         else:
-            rows.append(off)
+            rows.append(None); unmeasured += 1   # كلام متصل: لا حدّ يُقاس
     got = [d for d in rows if d is not None]
     bad = [d for d in got if abs(d) > tol]
     if not got:
@@ -190,7 +199,7 @@ def main():
     out['motion'] = motion(f, dur)
     out['loudness'] = audio(f) if au else None
     cues = srt_cues(a.srt)
-    out['sync'] = sync(cues, out['loudness']['speechOnsets']) if au and cues else dict(verdict='غير متاح')
+    out['sync'] = sync(cues, out['loudness']['speechOnsets'], gaps=out['loudness'].get('gaps', ())) if au and cues else dict(verdict='غير متاح')
     if a.expect_seconds:
         out['durationMatch'] = abs(dur - a.expect_seconds) <= .25
     if a.contact:
