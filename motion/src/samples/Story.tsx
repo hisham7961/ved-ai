@@ -72,8 +72,10 @@ const Lining: React.FC = () => {
       </AbsoluteFill>
       <Mark />
       {/* كان ٥٦٠ فنزل العنوان الفرعي إلى ١٦١٦، أي ٣٦ بكسل تحت حدّ ١٥٨٠.
-          القياس بـ check_frames.py لا بالعين. */}
-      <AbsoluteFill style={{top: 470}}>
+          القياس بـ check_frames.py لا بالعين.
+          والانجراف هنا كما في الخاتمة: الفصل كان يتجمّد ١٫١٤ث بعد استقرار النقاط. */}
+      <AbsoluteFill style={{top: 470,
+        transform: `translateY(${Math.sin(frame / 60 * 0.5 * Math.PI * 2) * 3}px)`}}>
         <Title big="طابور واحد" small="بترتيب تختاره أنت" color={WARM} />
       </AbsoluteFill>
     </Stage>
@@ -87,11 +89,18 @@ const Mark: React.FC = () => (
   </div>
 );
 
-const Closing: React.FC = () => (
-  <Stage>
-    <Title big="كل قنواتك في مكان واحد" small="لنوميا شات" color="#fff" />
-  </Stage>
-);
+const Closing: React.FC = () => {
+  const frame = useCurrentFrame();
+  // انجراف متبقٍّ: الذيل يبقى هادئاً ولا يصير إطاراً مكرراً بالبكسل
+  const drift = Math.sin(frame / 60 * 0.5 * Math.PI * 2) * 3;
+  return (
+    <Stage>
+      <AbsoluteFill style={{transform: `translateY(${drift}px)`}}>
+        <Title big="كل قنواتك في مكان واحد" small="لنوميا شات" color="#fff" />
+      </AbsoluteFill>
+    </Stage>
+  );
+};
 
 export const Story: React.FC = () => (
   <WithFont>
@@ -99,10 +108,10 @@ export const Story: React.FC = () => (
       <TransitionSeries.Sequence durationInFrames={110}><Scattered /></TransitionSeries.Sequence>
       <TransitionSeries.Transition presentation={wipe({direction: 'from-right'})}
         timing={linearTiming({durationInFrames: 22})} />
-      <TransitionSeries.Sequence durationInFrames={160}><Lining /></TransitionSeries.Sequence>
+      <TransitionSeries.Sequence durationInFrames={130}><Lining /></TransitionSeries.Sequence>
       <TransitionSeries.Transition presentation={fade()}
         timing={linearTiming({durationInFrames: 20})} />
-      <TransitionSeries.Sequence durationInFrames={190}><Closing /></TransitionSeries.Sequence>
+      <TransitionSeries.Sequence durationInFrames={150}><Closing /></TransitionSeries.Sequence>
     </TransitionSeries>
   </WithFont>
 );

@@ -21,8 +21,10 @@ export const KineticType: React.FC = () => {
   return (
     <WithFont>
       <Stage>
+        {/* انجراف بطيء ٢–٣ بكسل: الحبسة تبقى زمن قراءة ولا تصير تجميداً بالبكسل */}
         <AbsoluteFill style={{...ar, alignItems: 'center', justifyContent: 'center',
-          flexDirection: 'column', gap: 26, paddingBottom: 60}}>
+          flexDirection: 'column', gap: 26, paddingBottom: 60,
+          transform: `translateY(${Math.sin(frame / fps * 0.5 * Math.PI * 2) * 2.5}px)`}}>
           {/* صفّ عادي: الحاوية direction:rtl تقلب ترتيبه مرة واحدة.
               row-reverse معها يقلبه مرتين فتخرج الجملة معكوسة — وهذا ما وقع في
               أول تصيير: «عملائك محادثات كل». ولا يُنذر به أي فحص. */}
@@ -31,7 +33,7 @@ export const KineticType: React.FC = () => {
               {line.words.map((w, wi) => {
                 const delay = idx++ * 9 + 10;   // كان ٤: كان البناء ينتهي دون ثانية ثم يسكن خمساً
                 const s = spring({frame: frame - delay, fps, config: {damping: 15, mass: 0.6}});
-                const out = interpolate(frame, [fps * 4.0, fps * 4.6], [1, 0],
+                const out = interpolate(frame, [fps * 3.5, fps * 4.1], [1, 0],
                   {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
                 return (
                   <span key={wi} style={{

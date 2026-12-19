@@ -11,10 +11,10 @@ const base = {width: 1080, height: 1920, fps: 60} as const;
 registerRoot(() => (
   <>
     <Composition id="Channels3D" component={Channels3D} durationInFrames={300} {...base} />
-    <Composition id="KineticType" component={KineticType} durationInFrames={290} {...base} />
-    <Composition id="Agent" component={Agent} durationInFrames={330} {...base} />
-    {/* ١١٠ + ١٦٠ + ١٩٠ ناقص انتقالين (٢٢ + ٢٠) = ٤١٨.
+    <Composition id="KineticType" component={KineticType} durationInFrames={270} {...base} />
+    <Composition id="Agent" component={Agent} durationInFrames={318} {...base} />
+    {/* ١١٠ + ١٣٠ + ١٥٠ ناقص انتقالين (٢٢ + ٢٠) = ٣٤٨ — قُصّت حبسة الفصل الثاني
         الطول الزائد يخرج إطارات سوداء في الذيل بلا إنذار. */}
-    <Composition id="Story" component={Story} durationInFrames={418} {...base} />
+    <Composition id="Story" component={Story} durationInFrames={348} {...base} />
   </>
 ));

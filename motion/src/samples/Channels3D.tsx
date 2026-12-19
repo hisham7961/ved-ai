@@ -17,7 +17,7 @@ import {Stage, Chrome, WithFont, INK, ACCENT, SOFT} from './shared';
 
 const COUNT = 10;
 
-const Scene: React.FC<{t: number; pull: number}> = ({t, pull}) => (
+const Scene: React.FC<{t: number; pull: number; spin: number}> = ({t, pull, spin}) => (
   <>
     <ambientLight intensity={1.9} />
     <pointLight position={[6, 9, 7]} intensity={170} />
@@ -27,11 +27,14 @@ const Scene: React.FC<{t: number; pull: number}> = ({t, pull}) => (
       const a = (i / COUNT) * Math.PI * 2 + t * 0.42;
       // المكعّب ينزلق إلى المركز ثم يتلاشى حجمه فيه، فلا يتكدّس خلف الصندوق
       const r = 4.6 * (1 - pull) + 0.15;
+      // المدار منبسط في العمق ومزاح إلى الخلف: المكعّب القريب من العدسة يكبر
+      // حتى يصير لوحاً رمادياً يعبر أمام الصندوق، وهو عكس المعنى — يدخل لا يمرّ.
+      const z = Math.sin(a) * r * 0.5 - 1.15 * (1 - pull);
       const y = Math.sin(a * 1.7 + i) * 2.2 * (1 - pull);
       const s = 0.58 * (1 - pull * 0.92);
       if (s < 0.02) return null;
       return (
-        <mesh key={i} position={[Math.cos(a) * r, y, Math.sin(a) * r]}
+        <mesh key={i} position={[Math.cos(a) * r, y, z]}
               rotation={[t * 0.7 + i, t * 0.45, 0]}>
           <boxGeometry args={[s, s, s]} />
           <meshStandardMaterial color={i % 3 === 0 ? ACCENT : SOFT}
@@ -41,15 +44,17 @@ const Scene: React.FC<{t: number; pull: number}> = ({t, pull}) => (
     })}
 
     {/* الصندوق الواحد: سقف حجمه ثابت، ويضيء قليلاً كلما امتلأ */}
-    <mesh rotation={[t * 0.2, t * 0.32, 0]} scale={0.62 + 0.3 * pull}>
+    {/* الدوران يتباطأ كلما اكتمل الالتقاء، فيستقرّ المشهد للقراءة بلا تجميد تام */}
+    <mesh rotation={[spin * 0.2, spin * 0.32, 0]} scale={0.62 + 0.3 * pull}>
       <boxGeometry args={[1.5, 1.5, 1.5]} />
       <meshStandardMaterial color="#33457F" metalness={0.45} roughness={0.32}
         emissive={ACCENT} emissiveIntensity={0.3 + 0.45 * pull} />
     </mesh>
-    <mesh rotation={[t * 0.2, t * 0.32, 0]} scale={0.63 + 0.3 * pull}>
+    {/* قشرة واضحة الانفصال: كانت ٠٫٦٣ مقابل ٠٫٦٢ فقُرئت حافّة مزدوجة عند التصغير */}
+    <mesh rotation={[spin * 0.2, spin * 0.32, 0]} scale={0.78 + 0.26 * pull}>
       <boxGeometry args={[1.5, 1.5, 1.5]} />
       <meshBasicMaterial color={ACCENT} wireframe
-        transparent opacity={0.3 + 0.35 * pull} />
+        transparent opacity={0.16 + 0.2 * pull} />
     </mesh>
   </>
 );
@@ -62,13 +67,15 @@ export const Channels3D: React.FC = () => {
   
     extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.inOut(Easing.cubic),
   });
+  // الزمن الدوراني يتباطأ تدريجياً بعد الالتقاء بدل أن يستمر بسرعته
+  const spin = t < 3.6 ? t : 3.6 + (t - 3.6) * 0.35;
   const caption = pull < 0.5 ? 'قنوات متفرّقة' : 'صندوق واحد يجمعها';
   return (
     <WithFont>
       <Stage>
         <AbsoluteFill style={{top: -200}}>
           <ThreeCanvas linear width={width} height={height}>
-            <Scene t={t} pull={pull} />
+            <Scene t={t} pull={pull} spin={spin} />
           </ThreeCanvas>
         </AbsoluteFill>
         <Chrome caption={caption} />

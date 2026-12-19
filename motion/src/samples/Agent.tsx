@@ -44,12 +44,12 @@ export const Agent: React.FC = () => {
 
   // أربع رسائل تنطلق من أماكن متفرّقة وتستقرّ في عمود واحد
   const msgs = [
-    {from: [-360, -270], c: ACCENT, at: 0.5},
-    {from: [370, -180], c: SOFT, at: 1.1},
-    {from: [-320, 60], c: WARM, at: 1.7},
-    {from: [380, 130], c: ACCENT, at: 2.3},
+    {from: [-360, -270], c: ACCENT, at: 0.35},
+    {from: [370, -180], c: SOFT, at: 0.95},
+    {from: [-320, 60], c: WARM, at: 1.55},
+    {from: [380, 130], c: ACCENT, at: 2.15},
   ];
-  const queued = interpolate(t, [3.1, 4.4], [0, 1],
+  const queued = interpolate(t, [2.9, 4.2], [0, 1],
     {extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.inOut(Easing.cubic)});
   const caption = queued < 0.5 ? 'رسائل من كل مكان' : 'طابور واحد يتابعه فريقك';
 
