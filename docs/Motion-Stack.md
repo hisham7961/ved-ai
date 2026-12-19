@@ -13,6 +13,7 @@
 | **ffmpeg** | LGPL/GPL (ثنائي النظام) | مستعمل للتصدير والفحص |
 | **ElevenLabs** | اشتراك المالك | **مزوّد الصوت المعتمد وحده**، لا يتغيّر |
 | **Manim Community** `0.22.1` | **MIT** | **أُضيف ٢٠٢٦-١٢-١٩ ومُختبَر** — انظر `skills/manim-arabic/` |
+| **Remotion** `4.0.550` | ترخيص Remotion · **الأهلية المجانية مؤكَّدة ٢٠٢٦-١٢-١٩** | مُفعَّل |
 
 ## ٢. Remotion — مثبَّت ولم يُستعمل قط
 
@@ -24,27 +25,61 @@
 > You are eligible to use Remotion for free if you are: an individual · **a for-profit
 > organization with up to 3 employees** · a non-profit · evaluating whether Remotion is a good fit.
 
-فالسؤال الحاسم واحد: **كم عدد موظفي LYNOMIA LLC؟**
-ثلاثة فأقل ← مجاني تجارياً. أكثر ← يلزم ترخيص شركة مدفوع، وهو خارج التفويض.
-**لا يُفعَّل محرّك Remotion ولا أي أداة مبنية عليه قبل جواب المالك.**
+### جواب المالك ٢٠٢٦-١٢-١٩: **موظفان اثنان**
+بنصّه: «اعتبره ٢». واثنان **ضمن حدّ الثلاثة**، فـ**Remotion مجاني تجارياً لـ LYNOMIA LLC**،
+ولا يلزم ترخيص شركة ولا أي دفع. وبهذا رُفع الحظر عن Remotion وعن الأدوات الست المبنية عليه.
+
+**شرط باقٍ:** الأهلية معلّقة على عدد الموظفين. إن تجاوز ثلاثة مستقبلاً وجب ترخيص شركة،
+ويُراجَع هذا السطر قبل أي إنتاج جديد بـ Remotion.
+**وHeyGen يبقى مستثنى** — خدمة أفاتار مدفوعة لا يغطّيها هذا الجواب.
 
 ## ٣. المشاريع الثمانية التي طلب المالك دراستها
 
 | المشروع | ترخيصه | يعتمد على | الحكم |
 |---|---|---|---|
 | ManimCommunity/manim | **MIT** | Python · Pango · Cairo · ffmpeg | ✅ **مُعتمَد ومُختبَر** |
-| ahmdd4vd/MotionCraft | MIT | **Remotion** | ⏸ موقوف على سؤال الترخيص |
-| givemotion/givemotion | MIT | **Remotion** + HeyGen | ⏸ موقوف · وHeyGen خدمة مدفوعة |
-| Liamrjohnston/remotion-motion-graphics-skill | MIT | **Remotion** | ⏸ موقوف |
-| remotion-dev/skills | **لا ملف ترخيص** على main/master | **Remotion** | ⏸ موقوف مرتين: لا ترخيص معلن، ومحرّكه مقيَّد |
-| heygen-com/hyperframes | Apache-2.0 | **Remotion** + **HeyGen** | ⏸ موقوف · HeyGen خدمة مدفوعة للأفاتار |
-| aykutucesai/motionforge | MIT | **Remotion** + three.js | ⏸ موقوف |
+| ahmdd4vd/MotionCraft | MIT | **Remotion** | ✅ مُتاح |
+| givemotion/givemotion | MIT | **Remotion** + HeyGen | ◐ جزئياً — ما لا يحتاج HeyGen |
+| Liamrjohnston/remotion-motion-graphics-skill | MIT | **Remotion** | ✅ مُتاح |
+| remotion-dev/skills | **لا ملف ترخيص** على main/master | **Remotion** | ⚠ يُقرأ ولا يُنسخ كوده: لا ترخيص معلن |
+| heygen-com/hyperframes | Apache-2.0 | **Remotion** + **HeyGen** | ◐ جزئياً — تقنياته لا أفاتاره |
+| aykutucesai/motionforge | MIT | **Remotion** + three.js | ✅ مُتاح |
 | digitalsamba/agent-video-toolkit | MIT | **Blender** (GPL، مجاني) + مفتاح Anthropic | ⏸ يحتاج تثبيت Blender ومفتاحاً؛ يُدرس بعد Manim |
 
-**سبعة من ثمانية تقف خلف سؤال واحد.** والثامن — Manim — هو الوحيد الذي لا يقف خلف شيء،
-ولذلك بدأتُ به فعلاً بدل انتظار الجواب.
+**رُفع الحظر بجواب المالك.** يبقى قيدان: **HeyGen خدمة مدفوعة** فلا تُستعمل،
+و**`remotion-dev/skills` بلا ترخيص معلن** فتُقرأ أفكاره ولا يُنسخ كوده.
 
 ## ٤. تبعيات Manim المثبَّتة
 نظام: `libcairo2-dev` · `libpango1.0-dev` · `pkg-config` · `ffmpeg` (كلها حرة).
 بيئة Python معزولة في `.venv-manim` حتى لا تُلامس أدوات الاستوديو القائمة.
 **لا شيء من هذا يمسّ المحرّك المحلي ولا ElevenLabs ولا نظام التسليم.**
+
+## ٥. القدرات المضافة بعد رفع الحظر · ٢٠٢٦-١٢-١٩
+
+| الحزمة | الإصدار | الترخيص | ما تفتحه |
+|---|---|---|---|
+| `@remotion/three` | 4.0.550 | **MIT** | ثلاثي الأبعاد داخل المشهد |
+| `three` | — | **MIT** | محرّك 3D |
+| `@remotion/shapes` | 4.0.550 | **MIT** | أشكال هندسية متحرّكة |
+| `@remotion/transitions` | 4.0.550 | ترخيص Remotion (الأهلية مؤكَّدة) | انتقالات سينمائية بين المشاهد |
+| `@remotion/lottie` | 4.0.550 | ترخيص Remotion (الأهلية مؤكَّدة) | شخصيات ورسوم متحرّكة |
+| `lottie-web` | — | **MIT** | — |
+
+`npx tsc --noEmit` يمرّ بعد الإضافة. ومحرّك Remotion جُرّب فعلياً على `rl2-remo-01`
+فأخرج ١٠٨٠×١٩٢٠ بستين إطاراً بمدة مطابقة للمحرّك المحلي.
+
+**ملاحظة صدق:** تفعيل Remotion وحده **لا يغيّر شكل الفيديو** — المحرّكان يصيّران نفس
+مكوّن React فيخرجان متطابقين. القيمة في الحزم أعلاه، لا في تبديل المحرّك.
+
+## ٦. خريطة «أي أداة لأي فيديو»
+
+| الموضوع | الأداة | لماذا |
+|---|---|---|
+| ميزة تُرى على الشاشة · خطوات | المحرّك المحلي | الدليل لقطة حقيقية |
+| قاعدة طرف خارجي · مقارنة · تدفق | **Manim** | لا شاشة منتج أصلاً |
+| حجم أو طبقات أو دوران | **`@remotion/three`** | المسطّح لا يُظهره |
+| شخصية متحرّكة | **`@remotion/lottie`** | بملف Lottie مرخّص |
+| انتقال سينمائي بين مشهدين | **`@remotion/transitions`** | — |
+
+**ما يبقى ممنوعاً مهما تغيّرت الأداة:** صورة مصنوعة تُعرض كشاشة منتج · ادعاء عن المنتج
+بلا دليل منه · أي خدمة مدفوعة (HeyGen وغيره) · أي مزوّد صوت غير ElevenLabs.
