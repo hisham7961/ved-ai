@@ -31,6 +31,12 @@ def main(video, take, cut):
     if code == 1:
         print('توقف: مشهدان يعرضان الكادر نفسه. غيّر لقطة أحدهما.'); return 1
 
+    # ١ج · تكرار الشكل — يُرفض قبل الرصيد، لا بعد التسليم
+    code, out, _ = run(f'python3 check_form.py {P} {video}')
+    print(out.rstrip())
+    if code == 1:
+        print('توقف: الشكل مكرّر أو غير مسمّى. غيّر المحرّك أو السطح.'); return 1
+
     # ٢ · التوليد
     code, out, err = run(f'python3 v3.py {P} speak {video} {take} --send-approved')
     if code: print('فشل التوليد:', err[-400:]); return 1

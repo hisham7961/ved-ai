@@ -30,7 +30,10 @@ def write(path,data):
     tmp.replace(path)
 def clean(v,n=200):
     if v is None: return ""
-    if not isinstance(v,str) or len(v)>n: raise ValueError("Expected short text")
+    if not isinstance(v,str): raise ValueError("Expected short text, got "+type(v).__name__)
+    # الرسالة الصامتة كلّفت دورتَي تتبّع لحقلٍ لم تسمّه: تذكر الآن الطول والحدّ
+    # وأول الحقل، فيُعرف أيّه رُفض من السطر وحده.
+    if len(v)>n: raise ValueError(f"Expected short text: {len(v)} > {n} · «{v[:40]}…»")
     # `refresh_token` كان يُطابَق اسماً مجرّداً، فحجب نسخة الاستئناف كلها لأن
     # الذاكرة تذكر **أسماء** المتغيّرات كما طلب المالك («أرسل أسماء المتغيّرات
     # فقط»). الحارس يمنع قيمة لا كلمة، فصار يشترط إسناداً كبقية الأنماط.

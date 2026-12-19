@@ -20,15 +20,28 @@ import json, pathlib, sys
 ROOT = pathlib.Path(__file__).parent
 
 def span(m):
-    """النافذة المرئية **بإحداثيات الصفحة بلا تكبير**.
+    """نافذة اللقطة **كنسبة من طول الوثيقة**، لا بالبكسل.
 
-    `window.scrollY` يُقاس في فضاء الصفحة المكبَّرة: تكبير الصفحة يمطّ ارتفاعها،
-    فلقطتان للفقرة نفسها بتكبيرين مختلفين تحملان `scrollY` متباعدين وتُحسبان
-    منفصلتين. القسمة على التكبير تُعيدهما إلى مقياس واحد. (قاستُ الزوج
-    `dr-counted` و`dr-refused` فأعطى صفراً قبل التصحيح وأربعين بالمئة بعده.)"""
-    z = m.get('zoom') or 1
-    top = m['scrollY'] / z
-    return top, top + m['viewport'] / z
+    القسمة على التكبير كانت خطأً مقاساً: تكبير CSS **يعيد تنسيق** الصفحة،
+    فيتغيّر `docHeight` نفسه مع التكبير (قيست الوثيقة ١٠٦٧٣ عند ١٫٥٥ و١٨٤٨٥
+    عند ٢٫٠)، ولا يردّ `scrollY/zoom` اللقطتين إلى فضاء واحد. وأثر العطب
+    في الاتجاهين معاً، وقيس على خمسة أزواج من مقال واحد ٢٠٢٦-١٢-١٩:
+      · الفقرة نفسها بتكبيرين (start ↔ start5, hours ↔ hours2,
+        nochan ↔ nochan2) — القسمة على التكبير ٠٪ والعين تقول ١٠٠٪،
+        والنسبة تقول ١٠٠٪ و٩٧٪ و١٠٠٪.
+      · فقرتان متباعدتان (zero ↔ hours2) — القسمة ٦٧٪ ورفضٌ باطل،
+        والنسبة ٠٪ والعين معها.
+      · فقرتان تتقاسمان الجملة العريضة نفسها (start ↔ zero) — القسمة ٣١٪
+        فمرّتا، والنسبة ٥٤٪ فرُفضتا، والعين رأت التكرار قبل الفحص.
+    فالنسبة أصابت في الخمسة، والقسمة أخطأت في الخمسة.
+
+    واللقطة المكبَّرة داخل نافذة لقطة أوسع تُقرأ تداخلاً تاماً، وهو صحيح:
+    هي تعرض بعض ما تعرضه الأوسع.
+    """
+    h = m.get('docHeight')
+    if not h:
+        return None
+    return m['scrollY'] / h, (m['scrollY'] + m['viewport']) / h
 
 def overlap(a, b):
     lo = max(a[0], b[0]); hi = min(a[1], b[1])
@@ -40,17 +53,26 @@ def main(pid, video, limit=0.5):
     spec = json.loads((base / 'videos' / video / 'edit/creative.json').read_text(encoding='utf-8'))
     rows, blind = [], []
     for i, s in enumerate(spec['scenes'], 1):
-        sid = s.get('shot')
-        meta = base / 'library/shots' / f'{sid}.meta.json' if sid else None
-        if not sid or not meta.is_file():
-            blind.append((i, sid)); continue
-        rows.append((i, sid, json.loads(meta.read_text(encoding='utf-8'))))
+        # اللقطة الثانية في قالب contrast تُعرض على الشاشة مثل الأولى،
+        # فتُفحص مثلها. وتكرار المعرّف نفسه عمداً لا يُفحص ضدّ نفسه.
+        for sid in (s.get('shot'), s.get('also')):
+            if not sid: continue
+            meta = base / 'library/shots' / f'{sid}.meta.json'
+            if not meta.is_file():
+                blind.append((i, sid)); continue
+            rows.append((i, sid, json.loads(meta.read_text(encoding='utf-8'))))
+        if not s.get('shot'): blind.append((i, None))
     bad = []
     for a in range(len(rows)):
         for b in range(a + 1, len(rows)):
             ia, xa, ma = rows[a]; ib, xb, mb = rows[b]
+            if xa == xb: continue
             if ma['url'] != mb['url']: continue
-            o = overlap(span(ma), span(mb))
+            sa, sb = span(ma), span(mb)
+            if sa is None or sb is None:
+                blind.append((ia if sa is None else ib,
+                              xa if sa is None else xb)); continue
+            o = overlap(sa, sb)
             if o >= limit: bad.append((ia, xa, ib, xb, o))
     for i, sid in blind:
         print(f'[غير مفحوص] مشهد {i} · {sid or "بلا لقطة"} — لا بصمة موضع')
