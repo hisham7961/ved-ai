@@ -75,19 +75,28 @@ export type Cue = {start: number; end: number};
 export const AR_DIGITS = (n: number) =>
   String(n).padStart(2, '0').replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d]);
 
-export const Frame: React.FC<{cues: Cue[]; captions: string[]; i: number}> =
-  ({cues, captions, i}) => (
+/** النسخة الإنجليزية تحمل اسم العلامة بحروف لاتينية وأرقاماً لاتينية واتجاه LTR.
+ *  أول تصيير إنجليزي خرج باسم عربي وأرقام عربية-هندية: الهيكل لا يعرف لغته. */
+export const digits = (n: number, lang: string) =>
+  lang === 'en' ? String(n).padStart(2, '0') : AR_DIGITS(n);
+export const BRAND = {ar: 'لنوميا شات', en: 'Lynomia Chat'} as const;
+
+export const Frame: React.FC<{cues: Cue[]; captions: string[]; i: number; lang?: string}> =
+  ({cues, captions, i, lang = 'ar'}) => (
   <>
-    <div style={{...ar, position: 'absolute', top: 96, right: 80, fontSize: 34, color: SOFT}}>
-      لنوميا شات
+    <div style={{...ar, direction: lang === 'en' ? 'ltr' : 'rtl',
+      position: 'absolute', top: 96, right: 80, fontSize: 34, color: SOFT}}>
+      {lang === 'en' ? BRAND.en : BRAND.ar}
     </div>
-    <div style={{...ar, position: 'absolute', top: 96, left: 80, fontSize: 36, color: ACCENT}}>
-      {AR_DIGITS(i + 1)}
-      <span style={{fontSize: 26, color: SOFT}}> / {AR_DIGITS(cues.length)}</span>
+    <div style={{...ar, direction: 'ltr', position: 'absolute', top: 96, left: 80,
+      fontSize: 36, color: ACCENT}}>
+      {digits(i + 1, lang)}
+      <span style={{fontSize: 26, color: SOFT}}> / {digits(cues.length, lang)}</span>
     </div>
     <div style={{position: 'absolute', left: 0, right: 0, bottom: 440, display: 'flex',
       justifyContent: 'center'}}>
-      <div style={{...ar, background: '#060B1Cee', borderRadius: 34, padding: '26px 46px',
+      <div style={{...ar, direction: lang === 'en' ? 'ltr' : 'rtl',
+        background: '#060B1Cee', borderRadius: 34, padding: '26px 46px',
         fontSize: captions[i].length > 30 ? 46 : 54, maxWidth: 900, textAlign: 'center',
         lineHeight: 1.35}}>{captions[i]}</div>
     </div>

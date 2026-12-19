@@ -1,5 +1,5 @@
 """Build immutable render instructions, prepare rights-cleared assets, mix original sounds."""
-import math, random, shutil, subprocess, sys, tempfile, wave
+import pathlib, math, random, shutil, subprocess, sys, tempfile, wave
 from array import array
 from pathlib import Path
 from tools import draft, meter, voice
@@ -52,12 +52,28 @@ def speech(pid,vid,take,hook,approved):
     name=studio.slug(take)
     lines=[lab.short(line,360) for line in [spec['hooks'][k-1]]+[x['line'] for x in spec['scenes'][1:]]]
     b=d['brand']
-    model=voice.model_id(b.get('model'))
+    # راوٍ لكل لغة: العربية في دفتر المشروع، وما عداها في voices.json الخاص به.
+    # لا يُقبل معرّف حرّ — يجب أن يكون مثبّتاً هناك باختيار المالك، فيبقى قيد
+    # «لا تختَر صوتاً عن المالك» قائماً على اللغتين معاً.
+    # ويُحسب **قبل** معاينة الجفاف: معاينة تسمّي راوياً غير الذي سيُستعمل كذبة.
+    lang=spec.get('lang')
+    if lang and lang!='ar':
+        reg=board.read(pathlib.Path('studio-state')/pid/'voices.json',{})
+        pick=reg.get(lang) or {}
+        lab.require(bool(pick.get('locked') is True and pick.get('voice')),
+                    'Lock a narrator for language '+lang+' in studio-state/'+pid+'/voices.json first.')
+        model=voice.model_id(pick.get('model'))
+        label=pick.get('name')
+        ready=True
+    else:
+        model=voice.model_id(b.get('model'))
+        label=b.get('voiceLabel')
+        ready=locked(b)
     if not approved:
         return dict(sent=False,provider=voice.PROVIDER,model=model,characters=len('\n'.join(lines)),
-                    selected=locked(b),name=b.get('voiceLabel'))
-    lab.require(locked(b),'Choose and lock a narrator for this project before generating a video.')
-    v=voice.voice_id(b.get('voice'))
+                    selected=ready,name=label,lang=lang or 'ar')
+    lab.require(ready,'Choose and lock a narrator for this project before generating a video.')
+    v=voice.voice_id(pick['voice'] if lang and lang!='ar' else b.get('voice'))
     if hook:lab.require(hook in spec.get('reviewedHooks',[]),'Review the alternative narration first')
     lab.require(spec.get('visualReview') is True and not spec.get('example'),'Unreviewed script')
     lab.require(all(x.get('privacyOK') is True and x.get('rightsOK') is True and

@@ -9,10 +9,9 @@
  */
 import React from 'react';
 import {AbsoluteFill, useCurrentFrame, useVideoConfig, interpolate, spring, Easing} from 'remotion';
-import {Stage, WithFont, ar, ACCENT, SOFT, WARM} from './shared';
+import {Stage, Frame, WithFont, ar, ACCENT, SOFT, WARM, type Cue} from './shared';
 
-export type Cue = {start: number; end: number};
-export type CharacterProps = {cues: Cue[]; captions: string[]};
+export type CharacterProps = {cues: Cue[]; captions: string[]; lang?: string};
 
 const AR_DIGITS = (n: number) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d]);
 const ease = Easing.inOut(Easing.cubic);
@@ -46,7 +45,7 @@ const Bubble: React.FC<{x: number; y: number; o: number; c: string; s: number}> 
   </g>
 );
 
-export const Character: React.FC<CharacterProps> = ({cues, captions}) => {
+export const Character: React.FC<CharacterProps> = ({cues, captions, lang = 'ar'}) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
   const t = frame / fps;
@@ -60,18 +59,14 @@ export const Character: React.FC<CharacterProps> = ({cues, captions}) => {
     interpolate(local, [a, b], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: ease});
 
   const SCATTER = [[-330, -250], [340, -170], [-300, 40], [360, 120], [-120, -330]];
+  // التسميات داخل الرسم تتبع اللغة: أول تصيير إنجليزي أبقى «غير متصل» و«تنتظر» عربيتين
+  const T = lang === 'en'
+    ? {offline: 'Offline', waiting: 'waiting'}
+    : {offline: 'غير متصل', waiting: 'تنتظر'};
 
   return (
     <WithFont>
       <Stage>
-        <div style={{...ar, position: 'absolute', top: 96, right: 80, fontSize: 34, color: SOFT}}>
-          لنوميا شات
-        </div>
-        <div style={{...ar, position: 'absolute', top: 96, left: 80, fontSize: 36,
-          color: ACCENT, fontWeight: 700}}>
-          {AR_DIGITS(i + 1).padStart(2, '٠')}
-          <span style={{fontSize: 26, color: SOFT}}> / {AR_DIGITS(n).padStart(2, '٠')}</span>
-        </div>
 
         <AbsoluteFill style={{alignItems: 'center', justifyContent: 'center', top: -170}}>
           <svg width="1080" height="1180" viewBox="-540 -590 1080 1180">
@@ -124,7 +119,7 @@ export const Character: React.FC<CharacterProps> = ({cues, captions}) => {
                 return <Bubble x={x} y={y} o={1} c={ACCENT} s={1} />;
               })()}
               <text x="0" y="-250" textAnchor="middle" fill={SOFT} fontSize="40"
-                fontFamily="Studio" opacity={prog(1.2, 2.0) * .85}>غير متصل</text>
+                fontFamily="Studio" opacity={prog(1.2, 2.0) * .85}>{T.offline}</text>
             </>}
 
             {/* ٥ · عدّاد خمس خانات يمتلئ ثم يتوقف، والسادسة تنتظر */}
@@ -141,7 +136,7 @@ export const Character: React.FC<CharacterProps> = ({cues, captions}) => {
                 return <>
                   <Bubble x={210} y={190} o={wait} c={SOFT} s={.8 * wait} />
                   <text x="210" y="268" textAnchor="middle" fill={SOFT} fontSize="34"
-                    fontFamily="Studio" opacity={wait * .9}>تنتظر</text>
+                    fontFamily="Studio" opacity={wait * .9}>{T.waiting}</text>
                 </>;
               })()}
             </>}
@@ -160,21 +155,7 @@ export const Character: React.FC<CharacterProps> = ({cues, captions}) => {
           </svg>
         </AbsoluteFill>
 
-        {/* التسمية في حبّة فوق هامش ٣٤٠ بكسل */}
-        <div style={{position: 'absolute', left: 0, right: 0, bottom: 440, display: 'flex',
-          justifyContent: 'center'}}>
-          <div style={{...ar, background: '#060B1Cee', borderRadius: 34, padding: '26px 46px',
-            fontSize: captions[i].length > 30 ? 46 : 54, maxWidth: 900, textAlign: 'center',
-            lineHeight: 1.35}}>{captions[i]}</div>
-        </div>
-        {/* عند bottom:300 كان الشريط ينزل إلى ١٦١٩، تحت حدّ ١٥٨٠. القياس بـcheck_frames */}
-        <div style={{position: 'absolute', left: 0, right: 0, bottom: 356, display: 'flex',
-          justifyContent: 'center', gap: 14}}>
-          {cues.map((_, k) => (
-            <div key={k} style={{width: 118, height: 8, borderRadius: 4,
-              background: k <= i ? ACCENT : '#3C4870'}} />
-          ))}
-        </div>
+        <Frame cues={cues} captions={captions} i={i} lang={lang} />
       </Stage>
     </WithFont>
   );
