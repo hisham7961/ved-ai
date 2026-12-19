@@ -6,7 +6,7 @@ from tools import meter
 import studio
 PLATFORMS=["Instagram","TikTok","Facebook","Snapchat","YouTube","X","LinkedIn"]
 ROLES={"director":"مدير التسويق","social":"محلل التواصل","research":"باحث السوق","rivals":"محلل المنافسين",
-       "trends":"راصد الترندات","writer":"كاتب المحتوى","producer":"مدير الإنتاج","editor":"المونتير","reviewer":"مراجع الجودة","analyst":"محلل الأداء","designer":"المصمم"}
+       "trends":"راصد الترندات","writer":"كاتب المحتوى","script":"محرّر السكربت","producer":"مدير الإنتاج","editor":"المونتير","reviewer":"مراجع الجودة","analyst":"محلل الأداء","designer":"المصمم"}
 def validate_url(s):
     if not s:return ""
     u=urlsplit(s)
