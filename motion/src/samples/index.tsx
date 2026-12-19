@@ -5,6 +5,7 @@ import {Channels3D} from './Channels3D';
 import {KineticType} from './KineticType';
 import {Agent} from './Agent';
 import {Story} from './Story';
+import {Character, type CharacterProps} from './Character';
 
 const base = {width: 1080, height: 1920, fps: 60} as const;
 
@@ -15,6 +16,15 @@ registerRoot(() => (
     <Composition id="Agent" component={Agent} durationInFrames={318} {...base} />
     {/* ١١٠ + ١٣٠ + ١٥٠ ناقص انتقالين (٢٢ + ٢٠) = ٣٤٨ — قُصّت حبسة الفصل الثاني
         الطول الزائد يخرج إطارات سوداء في الذيل بلا إنذار. */}
+    {/* الشخصية المقادة بالتوقيت: تقرأ cues من الصوت المقاس، فطولها يُحسب لا يُقدَّر */}
+    <Composition id="Character" component={Character} {...base}
+      defaultProps={{cues: [], captions: []} as CharacterProps}
+      durationInFrames={60}
+      calculateMetadata={({props}) => {
+        const cues = (props as CharacterProps).cues;
+        if (!cues?.length) throw new Error('لا توقيت: مرّر cues من timings.json');
+        return {durationInFrames: Math.ceil((cues[cues.length - 1].end + 0.6) * 60)};
+      }} />
     <Composition id="Story" component={Story} durationInFrames={348} {...base} />
   </>
 ));

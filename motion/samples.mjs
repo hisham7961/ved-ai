@@ -8,8 +8,9 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 
 const project = fileURLToPath(new URL('.', import.meta.url));
-const [id, out] = process.argv.slice(2);
-if (!id || !out) throw new Error('node samples.mjs <CompositionId> <out.mp4>');
+const [id, out, propsFile] = process.argv.slice(2);
+if (!id || !out) throw new Error('node samples.mjs <CompositionId> <out.mp4> [props.json]');
+const inputProps = propsFile ? JSON.parse(await fs.readFile(propsFile, 'utf8')) : {};
 
 try { os.networkInterfaces(); } catch (error) {
   if (error.syscall !== 'uv_interface_addresses') throw error;
@@ -26,7 +27,7 @@ const {bundle} = await import('@remotion/bundler');
 const {selectComposition, renderMedia} = await import('@remotion/renderer');
 const serveUrl = await bundle({entryPoint: path.join(project, 'src/samples/index.tsx'),
   publicDir: pub, outDir: path.join(work, 'bundle'), enableCaching: false});
-const common = {serveUrl, browserExecutable: process.env.STUDIO_CHROME || null,
+const common = {serveUrl, inputProps, browserExecutable: process.env.STUDIO_CHROME || null,
   chromiumOptions: {gl: 'swangle'}, logLevel: 'error'};
 const composition = await selectComposition({...common, id});
 await renderMedia({...common, composition, codec: 'h264', outputLocation: path.resolve(out),
