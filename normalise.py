@@ -34,7 +34,7 @@ def probe(path, target):
     return json.loads(m.group(0))
 
 
-def limited(src, dst, target, a):
+def limited(src, dst, target, a, head=0.5):
     """كسب كامل إلى الهدف، ثم حادّ ذروة يمسّ القمم وحدها، ثم تصحيح واحد.
 
     ثلاث حقائق مقاسة ٢٠٢٦-١٢-١٩ شكّلت هذه الدالة:
@@ -46,7 +46,7 @@ def limited(src, dst, target, a):
       • يبقى نقص نحو ٠٫٩ وحدة، فيُقاس ويُعوَّض بتمريرة تصحيح واحدة من المصدر
         نفسه — لا بتكرار الحدّ على ملف محدود مرّة.
     """
-    ceil = 10 ** ((TP - 0.5) / 20)
+    ceil = 10 ** ((TP - head) / 20)
     base = target - float(a['input_i'])
     gain = base
     for attempt in (1, 2):
@@ -90,8 +90,30 @@ def main(src, dst=None, target=TARGET, limiter=False):
             print(f'رفض: المدى انكمش {lra - now_lra:.2f} وحدة — الحادّ ضغط الأداء '
                   'لا القمم. الملف الأصلي باقٍ.'); return 1
         if now_tp > TP + 0.3:
-            dst.unlink(missing_ok=True)
-            print(f'رفض: الذروة {now_tp:+.2f} ما زالت فوق السقف.'); return 1
+            # كسب كبير جداً لا يحمله الحادّ: ‎+9.51 dB أخرج ذروة ‎+0.08 dBTP.
+            # الصواب النزول بالهدف بقدر التجاوز لا رفض الملف — جهارةٌ أقلّ
+            # خيرٌ من قصٍّ فوق الصفر.
+            # الكسب الكبير يجعل الحادّ يقصّ باستمرار فتتولّد قمم بين العيّنات.
+            # الرافعة الصحيحة **هامش الحادّ** لا هدف الجهارة: يُوسَّع حتى
+            # تنزل الذروة الحقيقية تحت السقف، ولو نزلت الجهارة معها.
+            head = 0.5
+            for _ in range(3):
+                head += (now_tp - TP) + 0.4
+                print(f'الذروة {now_tp:+.2f} فوق السقف — يُوسَّع هامش الحادّ إلى {head:.2f}')
+                gain2, _ = limited(src, dst, target, a, head)
+                if gain2 is None: return 1
+                c = probe(dst, target)
+                now, now_tp, now_lra = (float(c['input_i']), float(c['input_tp']),
+                                        float(c['input_lra']))
+                print(f'  بعده: {now:+.2f} LUFS / ذروة {now_tp:+.2f} / مدى {now_lra:.2f}')
+                if now_tp <= TP + 0.3: break
+            if now_tp > TP + 0.3:
+                dst.unlink(missing_ok=True)
+                print(f'رفض: الذروة {now_tp:+.2f} ما زالت فوق السقف.'); return 1
+            if lra - now_lra > 1.5:
+                dst.unlink(missing_ok=True)
+                print('رفض: المدى انكمش أكثر من الحدّ.'); return 1
+            print('سليم (دون الهدف بقدر ما سمحت الذروة):', dst); return 0
         if abs(now - target) > 0.6:
             dst.unlink(missing_ok=True)
             print(f'رفض: الناتج {now:+.2f} بعيد عن الهدف.'); return 1

@@ -24,7 +24,10 @@ def ver(n):
 
 
 def main(dry=False):
-    ex = {f.stem: f for f in X.rglob('export/*.mp4')}
+    # المفتاح (الفيديو، اسم القطع) لا الاسم وحده: `endc-cut-01` موجود في
+    # `docs-01-en` و`drafts-ceiling-20-en` معاً، فالقاموس بالاسم وحده أخذ
+    # الأخير وطبّع ملفَ فيديو على حساب فيديو آخر.
+    ex = {(f.parents[1].name, f.stem): f for f in X.rglob('export/*.mp4')}
     cur = {}
     for p in R.rglob('*.mp4.json'):
         d = json.loads(p.read_text(encoding='utf-8'))
@@ -33,7 +36,7 @@ def main(dry=False):
             cur[k] = d
     done = skipped = failed = 0
     for (video, lang), d in sorted(cur.items()):
-        src = ex.get(d['run'])
+        src = ex.get((video, d['run']))
         if not src:
             print(f'[تخطٍّ] {d["name"]} — لا ملف محلي'); skipped += 1; continue
         out = src.with_name(f'{src.stem}-lufs.mp4')
@@ -53,7 +56,9 @@ def main(dry=False):
         print('  ' + tail)
         if g.returncode: failed += 1
         else: done += 1
-        out.unlink(missing_ok=True)
+        # **لا يُحذف الملف المسلَّم.** حذفتُه أول مرّة فصار ٤٤ إيصالاً بلا ملف
+        # محلي يُقاس، وضاعت إمكان إعادة القياس بعد التسليم. الأصل السابق
+        # يبقى بجانبه، فالقرص يحتمل النسختين.
     print(f'\nأُعيد إتقانها {done} · تُخطّيت {skipped} · فشلت {failed}')
     return 0
 
