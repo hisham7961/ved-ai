@@ -8,7 +8,7 @@
 
     python3 deliver.py VIDEO CUT اسم-الملف.mp4 "ملاحظة" [ar|en]
 """
-import hashlib, json, pathlib, shutil, subprocess, sys
+import hashlib, json, pathlib, re, shutil, subprocess, sys
 
 P, PARENT = 'lynomia-chat', '1Fiq57xQLXoQFtJKWA8XF3ZYrNG83ErJ-'
 ROOT = pathlib.Path(__file__).parent
@@ -16,6 +16,24 @@ ROOT = pathlib.Path(__file__).parent
 def main(video, cut, name, note='', lang='ar'):
     src = ROOT / '.studio-local/projects' / P / 'videos' / video / 'export' / f'{cut}.mp4'
     if not src.is_file(): print('لا ملف:', src); return 1
+
+    # الحدّ السفلي يُقاس هنا، لا بالثقة ولا برقم النسخة. سُلّمت نسخة معطوبة
+    # لأن حسابها جرى بأرقام النسخ: الفيديو كان عنده v3 فعُدّ منجزاً، وv3 نفسها
+    # هي القطع الذي سبق الإصلاح. فالقياس يسبق الرفع ويُكتب في الإيصال.
+    g = subprocess.run(['python3', 'check_frames.py', str(src)],
+                       capture_output=True, text=True, cwd=ROOT)
+    try:
+        frames = json.loads(g.stdout)
+        lowest = max(x['lowest'] for x in frames['frames']); guard = frames['limit']
+        blank = [x['at'] for x in frames['frames'] if x['spread'] < 2]
+    except Exception:
+        print('تعذّر فحص الإطارات — لا رفع بلا قياس:', g.stderr[-300:] or g.stdout[-300:]); return 1
+    if lowest > guard:
+        print(f'توقف: أدنى بكسل {lowest} يتجاوز الحدّ {guard}. أعد التصيير قبل الرفع.'); return 1
+    if blank:
+        print(f'توقف: إطارات شبه فارغة عند {blank[:4]}.'); return 1
+    print(f'الحدّ السفلي: أدنى {lowest} · الحدّ {guard} · سليم')
+
     data = src.read_bytes()
     sha = hashlib.sha256(data).hexdigest()
     secs = json.loads(subprocess.run(
@@ -36,11 +54,20 @@ def main(video, cut, name, note='', lang='ar'):
 
     rec = ROOT / 'studio-state' / P / 'receipts' / (video[:-3] if video.endswith('-en') else video)
     rec.mkdir(parents=True, exist_ok=True)
+    # النسخة التي تحلّ محلّها هذه: بلا هذا الحقل يقرأ كلُّ إيصال نفسَه حالياً،
+    # فتبدو النسخة المسحوبة سليمة كالنسخة الحالية.
+    same = [f for f in rec.glob('*.json')
+            if (('-en-' in f.name) == (lang == 'en')) and f.name != f'{name}.json']
+    prior = max((f.stem for f in same), default=None,
+                key=lambda n: int(re.search(r'-v(\d+)\.mp4$', n).group(1))
+                if re.search(r'-v(\d+)\.mp4$', n) else 0)
     (rec / f'{name}.json').write_text(json.dumps({
         'project': P, 'video': video, 'name': name,
         'fileId': res['drive']['id'], 'sha256Checksum': sha, 'size': len(data),
         'status': 'checksum-verified', 'verifiedAt': '2026-12-19T17:00:00+03:00',
         'run': cut, 'seconds': round(float(secs), 2), 'lang': lang,
+        'bottomGuard': {'lowestPixel': lowest, 'limit': guard, 'verdict': 'سليم'},
+        'supersedes': prior,
         'folder': res.get('folder', {}),
         'approvedBy': 'خبير الفيديو · وكيل ذكاء اصطناعي (ليس إنساناً)',
         'ownerReview': 'pending', 'note': note,
