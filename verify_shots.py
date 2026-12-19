@@ -13,15 +13,18 @@ def main(project):
         print(f'لا دفتر لهذا المشروع: {ledger}'); return 2
     shots = json.loads(ledger.read_text(encoding='utf-8')).get('shots', {})
     base = pathlib.Path('.studio-local/projects') / project / 'library'
-    missing, mismatch = [], []
+    missing, mismatch, retired = [], [], []
     for name, rec in shots.items():
+        # اللقطة المتقاعدة قد يكون ملفها حُذف عمداً، فغيابه ليس عطباً.
+        if rec.get('retired'):
+            retired.append(name); continue
         f = base / rec['file']
         if not f.is_file():
             missing.append(name); continue
         if hashlib.sha256(f.read_bytes()).hexdigest() != rec['digest']:
             mismatch.append(name)
     print(json.dumps({
-        'project': project, 'shots': len(shots),
+        'project': project, 'shots': len(shots), 'retired': len(retired),
         'missing': missing, 'mismatch': mismatch,
         'ok': not (missing or mismatch),
     }, ensure_ascii=False, indent=1))
