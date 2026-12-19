@@ -91,13 +91,38 @@ def resume_point(session, total):
             return int(rng.split('-')[1]) + 1 if rng else 0
         raise
 
+def version_name(name, n):
+    stem, dot, ext = name.rpartition('.')
+    return (stem or name) + '-v' + str(n) + (dot + ext if dot else '')
+
 def upload(path, parent, name, mime):
     size = path.stat().st_size
     local = digest(path)
     token = access_token()
-    same = [f for f in find_existing(token, parent, name)]
+    # الاسم وحده لا يكفي: التسليم يثبت بالبصمة الكاملة.
+    same = find_existing(token, parent, name)
+    match = [f for f in same if f.get('sha256Checksum') == local]
+    if match:
+        return dict(skipped=True, reason='مُسلّم سابقاً · البصمة الكاملة مطابقة',
+                    files=match, localSha256=local, match=True)
     if same:
-        return dict(skipped=True, reason='نسخة بنفس الاسم موجودة', files=same, localSha256=local)
+        # اسم مكرر ببصمة مختلفة: يُحفظ إصداراً مستقلاً كي تبقى النسخة المعتمدة سليمة.
+        original, n = name, 2
+        while n < 100:
+            name = version_name(original, n)
+            taken = find_existing(token, parent, name)
+            hit = [f for f in taken if f.get('sha256Checksum') == local]
+            if hit:
+                return dict(skipped=True, reason='مُسلّم سابقاً تحت ' + name,
+                            files=hit, localSha256=local, match=True)
+            if not taken:
+                break
+            n += 1
+        need(n < 100, 'كثرة إصدارات بنفس الاسم. راجع التسمية.')
+        versioned = dict(asVersionOf=original, savedAs=name,
+                         existing=[{k: f.get(k) for k in ('id', 'sha256Checksum')} for f in same])
+    else:
+        versioned = None
     session = start_session(token, parent, name, size, mime)
     sent, result = 0, {}
     with open(path, 'rb') as f:
@@ -117,8 +142,11 @@ def upload(path, parent, name, mime):
                     data = f.read(CHUNK)
             sent += len(data)
             print(f'  {sent*100//size}%  ({sent:,}/{size:,})', file=sys.stderr)
-    return dict(skipped=False, localSha256=local, size=size, drive=result,
-                match=result.get('sha256Checksum') == local if result.get('sha256Checksum') else None)
+    out = dict(skipped=False, localSha256=local, size=size, drive=result,
+               match=result.get('sha256Checksum') == local if result.get('sha256Checksum') else None)
+    if versioned:
+        out['versioned'] = versioned
+    return out
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
