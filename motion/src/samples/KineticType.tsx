@@ -29,9 +29,9 @@ export const KineticType: React.FC = () => {
           {LINES.map((line, li) => (
             <div key={li} style={{display: 'flex', flexDirection: 'row', gap: 24}}>
               {line.words.map((w, wi) => {
-                const delay = idx++ * 4 + 6;
+                const delay = idx++ * 9 + 10;   // كان ٤: كان البناء ينتهي دون ثانية ثم يسكن خمساً
                 const s = spring({frame: frame - delay, fps, config: {damping: 15, mass: 0.6}});
-                const out = interpolate(frame, [fps * 6.4, fps * 7.0], [1, 0],
+                const out = interpolate(frame, [fps * 4.0, fps * 4.6], [1, 0],
                   {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
                 return (
                   <span key={wi} style={{
@@ -48,9 +48,6 @@ export const KineticType: React.FC = () => {
         </AbsoluteFill>
         <div style={{...ar, position: 'absolute', top: 96, right: 80, fontSize: 34, color: SOFT}}>
           لنوميا شات
-        </div>
-        <div style={{...ar, position: 'absolute', top: 96, left: 80, fontSize: 30, color: ACCENT}}>
-          نص
         </div>
       </Stage>
     </WithFont>

@@ -40,14 +40,14 @@ export const ar: React.CSSProperties = {
   color: '#fff',
 };
 
-/** الهيكل الثابت: العلامة أعلى اليمين، وحبّة التسمية فوق هامش ٣٤٠ بكسل. */
-export const Chrome: React.FC<{caption: string; tag: string}> = ({caption, tag}) => (
+/** الهيكل الثابت: العلامة أعلى اليمين، وحبّة التسمية فوق هامش ٣٤٠ بكسل.
+ *  لا وسم تطوير في الزاوية: خبير الفيديو رصد أن «٣د» تُقرأ ملتبسة لترتيب
+ *  ثنائي الاتجاه في سلسلة رقم+حرف، وأن الوسوم الأربعة لا تُشحن أصلاً. */
+export const Chrome: React.FC<{caption: string}> = ({caption}) => (
   <>
     <div style={{...ar, position: 'absolute', top: 96, right: 80, fontSize: 34, color: SOFT}}>
       لنوميا شات
     </div>
-    <div style={{...ar, position: 'absolute', top: 96, left: 80, fontSize: 30, color: ACCENT,
-      letterSpacing: 1}}>{tag}</div>
     <div style={{position: 'absolute', left: 0, right: 0, bottom: 340, display: 'flex',
       justifyContent: 'center'}}>
       <div style={{...ar, background: '#060B1Cee', borderRadius: 34, padding: '26px 46px',

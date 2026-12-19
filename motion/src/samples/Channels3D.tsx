@@ -19,7 +19,7 @@ const COUNT = 10;
 
 const Scene: React.FC<{t: number; pull: number}> = ({t, pull}) => (
   <>
-    <ambientLight intensity={1.45} />
+    <ambientLight intensity={1.9} />
     <pointLight position={[6, 9, 7]} intensity={170} />
     <pointLight position={[-7, -4, 5]} intensity={80} color={ACCENT} />
 
@@ -43,8 +43,8 @@ const Scene: React.FC<{t: number; pull: number}> = ({t, pull}) => (
     {/* الصندوق الواحد: سقف حجمه ثابت، ويضيء قليلاً كلما امتلأ */}
     <mesh rotation={[t * 0.2, t * 0.32, 0]} scale={0.62 + 0.3 * pull}>
       <boxGeometry args={[1.5, 1.5, 1.5]} />
-      <meshStandardMaterial color="#22305F" metalness={0.45} roughness={0.32}
-        emissive={ACCENT} emissiveIntensity={0.16 + 0.34 * pull} />
+      <meshStandardMaterial color="#33457F" metalness={0.45} roughness={0.32}
+        emissive={ACCENT} emissiveIntensity={0.3 + 0.45 * pull} />
     </mesh>
     <mesh rotation={[t * 0.2, t * 0.32, 0]} scale={0.63 + 0.3 * pull}>
       <boxGeometry args={[1.5, 1.5, 1.5]} />
@@ -58,7 +58,8 @@ export const Channels3D: React.FC = () => {
   const frame = useCurrentFrame();
   const {width, height, fps} = useVideoConfig();
   const t = frame / fps;
-  const pull = interpolate(t, [1.5, 5.0], [0, 1], {
+  const pull = interpolate(t, [0.6, 3.6], [0, 1], {   // الذروة قبل النهاية لا عندها
+  
     extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.inOut(Easing.cubic),
   });
   const caption = pull < 0.5 ? 'قنوات متفرّقة' : 'صندوق واحد يجمعها';
@@ -70,7 +71,7 @@ export const Channels3D: React.FC = () => {
             <Scene t={t} pull={pull} />
           </ThreeCanvas>
         </AbsoluteFill>
-        <Chrome caption={caption} tag="٣د" />
+        <Chrome caption={caption} />
       </Stage>
     </WithFont>
   );

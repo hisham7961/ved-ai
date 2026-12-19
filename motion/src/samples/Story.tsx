@@ -8,7 +8,7 @@ import {AbsoluteFill, useCurrentFrame, useVideoConfig, interpolate, Easing} from
 import {TransitionSeries, linearTiming} from '@remotion/transitions';
 import {wipe} from '@remotion/transitions/wipe';
 import {fade} from '@remotion/transitions/fade';
-import {Stage, WithFont, ar, ACCENT, SOFT, WARM, INK} from './shared';
+import {Stage, WithFont, ar, ACCENT, SOFT, WARM} from './shared';
 
 const Title: React.FC<{big: string; small: string; color?: string}> =
   ({big, small, color = '#fff'}) => {
@@ -44,7 +44,8 @@ const Scattered: React.FC = () => {
           })}
         </svg>
       </AbsoluteFill>
-      <AbsoluteFill style={{top: 520}}>
+      <Mark />
+      <AbsoluteFill style={{top: 470}}>
         <Title big="رسائل في كل مكان" small="ولا أحد يعرف أيّها بلا رد" color="#fff" />
       </AbsoluteFill>
     </Stage>
@@ -69,12 +70,22 @@ const Lining: React.FC = () => {
           })}
         </svg>
       </AbsoluteFill>
-      <AbsoluteFill style={{top: 560}}>
+      <Mark />
+      {/* كان ٥٦٠ فنزل العنوان الفرعي إلى ١٦١٦، أي ٣٦ بكسل تحت حدّ ١٥٨٠.
+          القياس بـ check_frames.py لا بالعين. */}
+      <AbsoluteFill style={{top: 470}}>
         <Title big="طابور واحد" small="بترتيب تختاره أنت" color={WARM} />
       </AbsoluteFill>
     </Stage>
   );
 };
+
+/** ترويسة العلامة في كل فصل: كانت تغيب عن الفصلين الأولين وحدهما. */
+const Mark: React.FC = () => (
+  <div style={{...ar, position: 'absolute', top: 96, right: 80, fontSize: 34, color: SOFT}}>
+    لنوميا شات
+  </div>
+);
 
 const Closing: React.FC = () => (
   <Stage>
@@ -85,13 +96,13 @@ const Closing: React.FC = () => (
 export const Story: React.FC = () => (
   <WithFont>
     <TransitionSeries>
-      <TransitionSeries.Sequence durationInFrames={150}><Scattered /></TransitionSeries.Sequence>
+      <TransitionSeries.Sequence durationInFrames={110}><Scattered /></TransitionSeries.Sequence>
       <TransitionSeries.Transition presentation={wipe({direction: 'from-right'})}
         timing={linearTiming({durationInFrames: 22})} />
       <TransitionSeries.Sequence durationInFrames={160}><Lining /></TransitionSeries.Sequence>
       <TransitionSeries.Transition presentation={fade()}
         timing={linearTiming({durationInFrames: 20})} />
-      <TransitionSeries.Sequence durationInFrames={130}><Closing /></TransitionSeries.Sequence>
+      <TransitionSeries.Sequence durationInFrames={190}><Closing /></TransitionSeries.Sequence>
     </TransitionSeries>
   </WithFont>
 );

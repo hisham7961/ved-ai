@@ -12,10 +12,10 @@ import {Stage, Chrome, WithFont, ACCENT, SOFT, WARM, INK} from './shared';
 const Person: React.FC<{nod: number}> = ({nod}) => (
   <g transform={`translate(0,${nod * 7})`}>
     {/* الجذع */}
-    <path d="M -86 196 C -86 126 -44 96 0 96 C 44 96 86 126 86 196 Z" fill="#1B2748" />
-    <path d="M -86 196 C -86 150 -52 120 0 120 C 52 120 86 150 86 196 Z" fill="#24335C" />
+    <path d="M -86 196 C -86 126 -44 96 0 96 C 44 96 86 126 86 196 Z" fill="#2C3C6B" />
+    <path d="M -86 196 C -86 150 -52 120 0 120 C 52 120 86 150 86 196 Z" fill="#3A4D85" />
     {/* الرأس */}
-    <circle cx="0" cy="34" r="56" fill="#2E3C66" />
+    <circle cx="0" cy="34" r="56" fill="#44578F" />
     <circle cx="0" cy="34" r="56" fill="none" stroke={SOFT} strokeWidth="3" opacity=".45" />
     {/* سماعة الدعم: قوس فوق الرأس وقرصان */}
     <path d="M -58 30 A 58 58 0 0 1 58 30" fill="none" stroke={ACCENT} strokeWidth="9"
@@ -58,22 +58,22 @@ export const Agent: React.FC = () => {
       <Stage>
         <AbsoluteFill style={{alignItems: 'center', justifyContent: 'center', top: -150}}>
           <svg width="1080" height="1100" viewBox="-540 -550 1080 1100">
-            <ellipse cx="0" cy="250" rx="300" ry="42" fill={ACCENT} opacity=".09" />
+            <ellipse cx="0" cy="250" rx="300" ry="42" fill="#000" opacity=".28" />
             <g transform="translate(0,-10)"><Person nod={nod} /></g>
             {msgs.map((m, i) => {
               const s = spring({frame: frame - m.at * fps, fps, config: {damping: 17, mass: .7}});
-              const qx = 250, qy = -300 + i * 96;
+              const qx = 180, qy = -300 + i * 96;
               const x = m.from[0] + (qx - m.from[0]) * queued;
               const y = m.from[1] + (qy - m.from[1]) * queued;
               return <Bubble key={i} x={x * s} y={y * s} o={s} c={m.c} s={0.72 + 0.28 * s} />;
             })}
             {/* عمود الطابور يظهر مع الترتيب */}
-            <rect x="170" y="-350" width="160" height="430" rx="34" fill="none"
+            <rect x="100" y="-350" width="160" height="430" rx="34" fill="none"
               stroke={ACCENT} strokeWidth="4" opacity={queued * .55}
               strokeDasharray="14 12" />
           </svg>
         </AbsoluteFill>
-        <Chrome caption={caption} tag="شخصية" />
+        <Chrome caption={caption} />
       </Stage>
     </WithFont>
   );
