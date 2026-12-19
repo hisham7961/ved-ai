@@ -101,6 +101,17 @@ def main(project, video):
                 out.append(('إنذار', f'مشهد {n} · line',
                             f'«{w}» فعل أمر بضمير متصل — قد يُنطق ماضياً. أسقط الضمير وسمِّ المفعول.', s['line']))
 
+    # ١٠ · لقطة واحدة في أكثر من مشهد: نصف الفيديو يخرج ساكناً والفحص الآلي لا يراه.
+    #      مقيس: سبعة من ستة عشر فيديو، وأحدها بلقطتين لستة مشاهد.
+    import collections
+    cnt = collections.Counter(s.get('shot') for s in c.get('scenes', []) if s.get('shot'))
+    for shot, n in cnt.items():
+        if n > 1:
+            idx = [i for i, s in enumerate(c['scenes'], 1) if s.get('shot') == shot]
+            out.append(('رفض', f'لقطة {shot}',
+                        f'اللقطة نفسها في {n} مشاهد {idx} — الصورة تثبت والمشاهد يظنّ الفيديو متوقفاً. '
+                        f'التقط لكل مشهد لقطته.', shot))
+
     rejects = [o for o in out if o[0] == 'رفض']
     for lvl, where, why, txt in out:
         print(f'[{lvl}] {where}\n    {why}\n    «{txt}»')
