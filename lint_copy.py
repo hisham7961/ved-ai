@@ -37,7 +37,10 @@ def check_caption(text, where, out):
     if lazim(text):
         out.append(('رفض', where, 'فعل لازم يليه اسم بلا حرف جر («وصل» وأخواتها). أضف حرف الجر: «توصل لأحد».', text))
     for w in ADMIN:
-        if w in text:
+        # اللفظ اللاتيني يُطابَق ككلمة كاملة: «build» في الدفتر شيء، و«flow
+        # builder» اسم ميزة في المنتج نفسه. المطابقة الجزئية رفضت عنواناً صحيحاً.
+        hit = re.search(r'(?<![A-Za-z])'+re.escape(w)+r'(?![A-Za-z])', text) if w.isascii() else (w in text)
+        if hit:
             out.append(('رفض', where, f'لفظ من دفتر الإنتاج على الشاشة: «{w}». اكتب title صريحاً للمشهد.', text))
             break
 

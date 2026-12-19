@@ -8,7 +8,9 @@
 ويجمعهما مجلد واحد على Drive لأن `deliver.py` يُسقط اللاحقة عند تسمية المجلد.
 
     python3 english.py VIDEO en.json
-حيث `en.json` قائمة بعدد المشاهد، كل عنصر {"line": ..., "caption": ...}.
+حيث `en.json` إمّا قائمة بعدد المشاهد، كل عنصر {"line": ..., "caption": ...}،
+أو كائن {"hooks": [ثلاث افتتاحيات], "scenes": [...]}. وبلا `hooks` تُكرَّر المختارة
+ولا تُختلق افتتاحيتان لا أصل لهما في العربية.
 """
 import json, pathlib, shutil, sys
 
@@ -21,7 +23,9 @@ def main(video, trans_file):
     if not src.is_file():
         print('لا مصدر:', src); return 1
     spec = json.loads(src.read_text(encoding='utf-8'))
-    rows = json.loads(pathlib.Path(trans_file).read_text(encoding='utf-8'))
+    doc = json.loads(pathlib.Path(trans_file).read_text(encoding='utf-8'))
+    rows = doc['scenes'] if isinstance(doc, dict) else doc
+    hooks = doc.get('hooks') if isinstance(doc, dict) else None
     if len(rows) != len(spec['scenes']):
         print(f'عدد المشاهد لا يطابق: عربي {len(spec["scenes"])} · إنجليزي {len(rows)}')
         return 1
@@ -35,10 +39,11 @@ def main(video, trans_file):
         scene['line'] = row['line']
         scene['caption'] = row['caption']
         # الادعاء ودليله يبقيان بالعربية: هما قيدٌ داخلي لا نصّ شاشة
-    # الافتتاحيات الثلاث تتبع المنطوق الجديد، والمختارة هي الأولى دائماً هنا
-    spec['hooks'] = [rows[0]['line'],
-                     rows[0]['line'].rstrip('.?!') + ' — one owner.',
-                     'Who answers this one?']
+    # الافتتاحيات تأتي من ملف الترجمة؛ وبغيابها تُكرَّر المختارة ولا تُختلق بديلة
+    if hooks and len(hooks) == 3:
+        spec['hooks'] = list(hooks)
+    else:
+        spec['hooks'] = [rows[0]['line']] * 3
     spec['selected'] = 1
     spec['lang'] = 'en'
     spec['translatedFrom'] = video

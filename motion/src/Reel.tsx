@@ -2,7 +2,7 @@ import React from 'react';
 export type Media={file:string,w:number,h:number,clip:boolean};
 type Scene={title:string,feature:string,asset:Media,second:Media|null,caption:string,focus:number[]|null,offset:number,
   start:number,end:number,cueStart:number,cueEnd:number};
-export type Plan={frames:number,fps:number,width:number,prefs:Record<string,string>,
+export type Plan={frames:number,fps:number,width:number,prefs:Record<string,string>,lang?:string,
   brand:{name:string,colors:[string,string],font:string,logo?:string},scenes:Scene[]};
 type Paint=(asset:Media,scene:Scene,frame:number)=>React.ReactNode;
 const clamp=(v:number,low=0,high=1)=>Math.max(low,Math.min(v,high));
@@ -11,12 +11,20 @@ const num=(v:number)=>String(v).padStart(2,'0');
 const abs:React.CSSProperties={position:'absolute'};
 const flex:React.CSSProperties={display:'flex',alignItems:'center',justifyContent:'center'};
 const text:React.CSSProperties={direction:'rtl',fontFamily:'Studio,Arial,sans-serif',fontWeight:700};
+// اتجاه الكتابة يتبع لغة النسخة. أوّل نسخة إنجليزية خرجت بـrtl فانقلبت
+// «131049: refused for this one person» إلى «refused :131049» — النقطتان
+// تقفزان والسطران ينعكسان. فالاتجاه خاصية لغة لا ثابت محرّك.
+const writing=(p:{lang?:string}):React.CSSProperties=>
+  ({...text,direction:(p.lang&&p.lang!=='ar')?'ltr':'rtl'});
 const digits:React.CSSProperties={fontFamily:'Arial,sans-serif',direction:'ltr',fontWeight:700,fontVariantNumeric:'tabular-nums'};
 export const cover:React.CSSProperties={height:'100%',width:'100%',display:'block',objectFit:'contain'};
 export function checkLayout(){
   for(const el of document.querySelectorAll<HTMLElement>('[data-fit]')){
     if(el.scrollWidth>el.clientWidth+2||el.scrollHeight>el.clientHeight+2)throw new Error('Text overflow: '+el.dataset.fit);
-    if(el.dataset.fit==='caption' && el.getBoundingClientRect().bottom > innerHeight*(1610/1920)+1)throw new Error('Caption outside safe zone');
+    // الهامش السفلي المعتمد ٣٤٠ بكسل، أي حدّ ١٥٨٠ لا ١٦١٠. وكان الحارس يفحص
+    // التسمية وحدها ويترك شريط التقدّم بلا حراسة عند ١٦٢٢ — فخرق واحد وثلاثون
+    // ملفاً مسلَّماً، كشفها check_frames.py بأثر رجعي.
+    if(el.dataset.fit==='caption' && el.getBoundingClientRect().bottom > innerHeight*(1580/1920)+1)throw new Error('Caption outside safe zone');
   }
 }
 export async function loadFont(url:string){
@@ -90,12 +98,12 @@ export function Reel({p,frame,paint,url}:{p:Plan,frame:number,paint:Paint,url:(n
       <div style={{...digits,color:accent,display:'flex',alignItems:'baseline',gap:10,fontSize:41,letterSpacing:-1}}>
         {num(i+1)} <span style={{opacity:.67,fontSize:28,color:'#fff'}}>/ {num(n)}</span>
       </div>
-      <div data-fit="brand" style={{...text,...flex,maxWidth:665,whiteSpace:'nowrap',fontSize:34,letterSpacing:0,gap:18}}>
+      <div data-fit="brand" style={{...writing(p),...flex,maxWidth:665,whiteSpace:'nowrap',fontSize:34,letterSpacing:0,gap:18}}>
         {logo?<img src={url(logo)} style={{width:62,height:62,objectFit:'contain'}}/>:<span style={{width:19,height:19,background:accent,borderRadius:'6px 10px 3px 10px',transform:'rotate(20deg)'}}/>}
         {p.brand.name}
       </div>
     </div>
-    <div data-fit="title" style={{...abs,...text,...flex,top:201,left:77,width:890,height:147,textAlign:'center',lineHeight:1.22,
+    <div data-fit="title" style={{...abs,...writing(p),...flex,top:201,left:77,width:890,height:147,textAlign:'center',lineHeight:1.22,
       fontSize:s.title.length>30?52:s.title.length>20?63:76,transform:'translateY('+(intro*15)+'px)',textWrap:'balance'}}>{s.title}</div>
     {counter&&<div style={{...abs,...digits,left:35,top:340,fontSize:290,letterSpacing:-20,color:accent,opacity:.86}}>{num(i+1)}</div>}
     {list&&<div style={{...abs,top:425,left:94,height:850,display:'flex',flexDirection:'column',justifyContent:'space-around',alignItems:'center'}}>
@@ -110,14 +118,16 @@ export function Reel({p,frame,paint,url}:{p:Plan,frame:number,paint:Paint,url:(n
       {split&&s.second&&<Device s={s} asset={s.second} w={409} h={774} f={frame} p={p} paint={paint} active={false}/>}
       <Device asset={s.asset} s={s} w={split?409:527} h={split?774:937} f={frame} p={p} paint={paint}/>
     </div>
-    {frame>=s.cueStart && frame<s.cueEnd&&<div style={{...abs,bottom:346,left:68,width:884,...flex}}>
-      <div data-fit="caption" style={{...text,boxSizing:'border-box',maxWidth:878,maxHeight:211,
+    {/* التسمية تُزاح ١٥ بكسلاً لأسفل أثناء ظهورها (translateY)، فموضعها الثابت
+        وحده لا يكفي: الحدّ يُقاس على أدنى موضع تبلغه الحركة لا على موضع السكون. */}
+    {frame>=s.cueStart && frame<s.cueEnd&&<div style={{...abs,bottom:400,left:68,width:884,...flex}}>
+      <div data-fit="caption" style={{...writing(p),boxSizing:'border-box',maxWidth:878,maxHeight:211,
          padding:'16px 32px 20px',background:'#070c19f2',borderRadius:37,border:'2px solid #ffffff21',boxShadow:'0 18px 34px #03051b42',
          fontSize:bodyFont,lineHeight:1.35,textAlign:'center',textWrap:'balance',transform:'translateY('+(15*(1-cap))+'px) scale('+(0.95+.05*cap)+')',opacity:.76+.24*cap}}>
         {s.caption}
       </div>
     </div>}
-    <div style={{...abs,display:'flex',gap:10,left:82,right:130,bottom:297,flexDirection:'row-reverse'}}>
+    <div style={{...abs,display:'flex',gap:10,left:82,right:130,bottom:352,flexDirection:'row-reverse'}}>
       {p.scenes.map((x,j)=><div key={j} style={{height:8,flex:1,borderRadius:99,background:'#ffffff2b',overflow:'hidden'}}>
         <div style={{height:'100%',width:100*clamp((frame-x.start+1)/(x.end-x.start))+'%',float:'right',background:accent}}/>
       </div>)}

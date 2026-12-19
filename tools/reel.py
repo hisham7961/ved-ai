@@ -43,6 +43,21 @@ def audition(pid,text,options,approved):
 def locked(b):
     return bool(b.get('provider')==voice.PROVIDER and b.get('voiceLocked') is True and b.get('voice') and b.get('model'))
 
+def narrator(pid,b,spec):
+    """الراوي المثبّت لهذه اللغة: العربية في دفتر المشروع، وما عداها في voices.json.
+
+    يُستعمل في التوليد **وفي التخطيط معاً**: بصمة تُحسب بصوت لغة أخرى ترفض
+    تسجيلاً سليماً، وهذا ما وقع فعلاً في أول نسخة إنجليزية."""
+    lang=spec.get('lang')
+    if lang and lang!='ar':
+        reg=board.read(pathlib.Path('studio-state')/pid/'voices.json',{})
+        pick=reg.get(lang) or {}
+        lab.require(bool(pick.get('locked') is True and pick.get('voice')),
+                    'Lock a narrator for language '+lang+' in studio-state/'+pid+'/voices.json first.')
+        return pick['voice'],voice.model_id(pick.get('model')),pick.get('name'),True,lang
+    return b.get('voice'),voice.model_id(b.get('model')),b.get('voiceLabel'),locked(b),'ar'
+
+
 def speech(pid,vid,take,hook,approved):
     d=lab.load(pid)
     edit=folder(pid,vid)/'edit'
@@ -56,24 +71,12 @@ def speech(pid,vid,take,hook,approved):
     # لا يُقبل معرّف حرّ — يجب أن يكون مثبّتاً هناك باختيار المالك، فيبقى قيد
     # «لا تختَر صوتاً عن المالك» قائماً على اللغتين معاً.
     # ويُحسب **قبل** معاينة الجفاف: معاينة تسمّي راوياً غير الذي سيُستعمل كذبة.
-    lang=spec.get('lang')
-    if lang and lang!='ar':
-        reg=board.read(pathlib.Path('studio-state')/pid/'voices.json',{})
-        pick=reg.get(lang) or {}
-        lab.require(bool(pick.get('locked') is True and pick.get('voice')),
-                    'Lock a narrator for language '+lang+' in studio-state/'+pid+'/voices.json first.')
-        model=voice.model_id(pick.get('model'))
-        label=pick.get('name')
-        ready=True
-    else:
-        model=voice.model_id(b.get('model'))
-        label=b.get('voiceLabel')
-        ready=locked(b)
+    raw,model,label,ready,lang=narrator(pid,b,spec)
     if not approved:
         return dict(sent=False,provider=voice.PROVIDER,model=model,characters=len('\n'.join(lines)),
-                    selected=ready,name=label,lang=lang or 'ar')
+                    selected=ready,name=label,lang=lang)
     lab.require(ready,'Choose and lock a narrator for this project before generating a video.')
-    v=voice.voice_id(pick['voice'] if lang and lang!='ar' else b.get('voice'))
+    v=voice.voice_id(raw)
     if hook:lab.require(hook in spec.get('reviewedHooks',[]),'Review the alternative narration first')
     lab.require(spec.get('visualReview') is True and not spec.get('example'),'Unreviewed script')
     lab.require(all(x.get('privacyOK') is True and x.get('rightsOK') is True and
@@ -184,13 +187,24 @@ def plan(d,vid,key,variant=None,take=None,full=False):
     fps=60 if full else 30
     if take:
         b=d['brand']
-        lab.require(locked(b),'Select the narrator with the owner first.')
-        expected=voice.fingerprint([lab.short(x['line'],360) for x in spec['scenes']],b['voice'],b['model'])
+        vid_,model_,_lbl,ready_,_lang=narrator(pid,b,spec)
+        lab.require(ready_,'Select the narrator with the owner first.')
+        expected=voice.fingerprint([lab.short(x['line'],360) for x in spec['scenes']],
+                                   voice.voice_id(vid_),model_)
         receipt=board.read(lab.local(edit,studio.slug(take)+'/receipt.json'),{})
         lab.require(receipt.get('fingerprint')==expected,'This recording does not match the locked voice, model or script')
     times,audio=timeline(spec,report,edit,take,fps)
     b=d['brand']
-    brand=dict(name=b['name'],colors=b['colors'],font=b['font'])
+    # اسم العلامة يتبع لغة النسخة: اسم عربي على شاشة إنجليزية عطبٌ رآه المدير
+    # في أول نسخة إنجليزية. والاسم اللاتيني يُقرأ من locales.json ولا يُترجَم هنا.
+    lang=spec.get('lang') or 'ar'
+    name=b['name']
+    if lang!='ar':
+        loc=board.read(pathlib.Path('studio-state')/pid/'locales.json',{}).get(lang) or {}
+        lab.require(bool(loc.get('brand')),
+                    'Record the brand name for language '+lang+' in studio-state/'+pid+'/locales.json first.')
+        name=loc['brand']
+    brand=dict(name=name,colors=b['colors'],font=b['font'])
     if b.get('logo'):brand['logo']=b['logo']
     valid_asset(lab.media(pid),brand['font'],lab.FONTS)
     if 'logo' in brand:valid_asset(lab.media(pid),brand['logo'],lab.STILLS)
@@ -223,7 +237,7 @@ def plan(d,vid,key,variant=None,take=None,full=False):
     lab.require(1<=prev/fps<=180,'Use 1–180 seconds of footage')
     return lab.add(d,'runs',key,dict(video=vid,opening=rows[0]['caption'],idea=spec['idea'],settings=prefs,
         why=why+[lab.short(spec['why'],500)],timeline=rows,brand=brand,fps=fps,width=1080 if full else 540,
-        frames=prev,seconds=round(prev/fps,4),narrator=voice.fingerprint([],b['voice'],b['model']) if audio else None,audio=audio,build=b['build'],status='planned'))
+        frames=prev,seconds=round(prev/fps,4),lang=lang,narrator=voice.fingerprint([],b['voice'],b['model']) if audio else None,audio=audio,build=b['build'],status='planned'))
 
 def experiment(d,vid,key,variants,hypothesis,minimum,full=False,takes=None):
     lab.require(2<=len(set(variants))==len(variants)<=3 and 1<=minimum<=10**7,'Choose 2–3 different hooks and a sample threshold')
@@ -294,7 +308,10 @@ def prepare(d,r,work):
             brand[field]=field+src.suffix.lower()
             shutil.copyfile(src,data/brand[field])
     settings=lab.settings(r['settings'])
-    props=dict(brand=brand,prefs=settings,scenes=scenes,fps=r['fps'],frames=r['frames'],width=r['width'])
+    # اللغة تُمرَّر إلى المحرّك: بدونها يرسم Reel.tsx بالاتجاه العربي دائماً،
+    # فتنقلب التسمية الإنجليزية وتقفز النقطتان إلى أول السطر.
+    props=dict(brand=brand,prefs=settings,scenes=scenes,fps=r['fps'],frames=r['frames'],
+               width=r['width'],lang=r.get('lang','ar'))
     board.write(work/'props.json',props)
     sounds(work/'fx.wav',r)
     voicefile=None
