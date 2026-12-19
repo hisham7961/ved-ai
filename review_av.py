@@ -133,14 +133,20 @@ def transcribe(f, srt_path, script_path=''):
                                Path(srt_path).read_text(encoding='utf-8')).split()) if srt_path and Path(srt_path).is_file() else ''
         basis = 'نص الشاشة — أساس تقريبي، النطق قد يختلف عمداً'
     # المفرِّغ يكتب بعض الأسماء بحروف لاتينية ويسقط التشكيل. هذه فروق أداة لا نطق.
-    ROMANISED = {'nomia': 'لنوميا', 'lynomia': 'لنوميا', 'chat': 'شات', 'whatsapp': 'واتساب'}
+    ROMANISED = {'nomia': 'لنوميا', 'lynomia': 'لنوميا', 'chat': 'شات', 'whatsapp': 'واتساب', 'macro': 'ماكرو', 'macros': 'ماكرو'}
     def norm(x):
         x = x.translate(AR_DIGITS)
         x = re.sub(r'[\u064B-\u0652\u0640]', '', x)          # تشكيل وتطويل
         x = re.sub(r'[^\w\s]', ' ', x).lower()
         out = []
         for w in x.split():
-            out.append(ROMANISED.get(w, w))
+            w = ROMANISED.get(w, w)
+            # المفرِّغ يفصل أداة التعريف عن الكلمة اللاتينية («الـ Macro»)،
+            # فتُجرَّد البادئات من الطرفين كي تُقارن الكلمة بالكلمة.
+            m = re.match(r'^(?:بال|كال|وال|فال|لل|ال|و|ف)(.{3,})$', w)
+            if m and not re.fullmatch(r'[a-z]+', w):
+                w = m.group(1)
+            out.append(w)
         return out
     a, b = norm(want), norm(heard)
     common = len(set(a) & set(b))
