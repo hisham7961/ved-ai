@@ -1,4 +1,5 @@
 """Studio V3. Run from repository root. All input JSON stays in this project's private area."""
+import pathlib
 import argparse, json, sys, subprocess
 import atelier as lab
 import board, studio
@@ -62,6 +63,12 @@ def main():
 if __name__=='__main__':
     try:print(json.dumps(main(),ensure_ascii=False,indent=2))
     except (KeyError,TypeError,ValueError,IndexError,ImportError,OSError,AttributeError,argparse.ArgumentTypeError,subprocess.SubprocessError) as e:
-        sys.exit('Check studio inputs or tools: '+str(e))
+        # الرسالة وحدها لا تقول أين وقع العطب، فضاعت محاولات على «Use a nonempty
+        # line of text» و«Check production settings» بلا دلالة على الحقل.
+        # آخر إطار في التتبّع يسمّي الملف والسطر، وهو كل ما يلزم للوصول إليه.
+        import traceback
+        frame = traceback.extract_tb(e.__traceback__)[-1]
+        where = f'{pathlib.Path(frame.filename).name}:{frame.lineno}'
+        sys.exit(f'Check studio inputs or tools ({where}): {e}')
     except Exception as e:
         sys.exit('Stopped: '+type(e).__name__+'. Check local logs and partial takes. Nothing was published.')
