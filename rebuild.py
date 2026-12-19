@@ -37,6 +37,11 @@ def main(video, take, cut):
     if code == 1:
         print('توقف: الشكل مكرّر أو غير مسمّى. غيّر المحرّك أو السطح.'); return 1
 
+    # ١د · التسمية التي كُتبت لسطر تغيّر بعدها
+    code, out, _ = run(f'python3 stamp_captions.py {P} {video} --check')
+    if code == 1:
+        print(out.rstrip()); print('توقف: راجع التسميات أو أعد ختمها.'); return 1
+
     # ٢ · التوليد
     code, out, err = run(f'python3 v3.py {P} speak {video} {take} --send-approved')
     if code: print('فشل التوليد:', err[-400:]); return 1
@@ -85,6 +90,7 @@ def main(video, take, cut):
     print(f"الحكم الآلي: {d['verdict']}  |  الأعلام: {d['flags']}")
     print(f"\nورقة التواصل: {exp}/{cut}-sheet.jpg")
     print('** الفحص الآلي لا يعني الصلاحية. شاهد الإطارات. **')
+    run(f'python3 stamp_captions.py {P} {video}')
     return 0
 
 if __name__ == '__main__':

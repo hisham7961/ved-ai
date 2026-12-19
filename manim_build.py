@@ -46,6 +46,11 @@ def main(video, take, cut, scene_class):
     if code == 1:
         print('توقف: الشكل مكرّر أو غير مسمّى. غيّر المحرّك أو السطح.'); return 1
 
+    # ١د · التسمية التي كُتبت لسطر تغيّر بعدها
+    code, out, _ = run(f'python3 stamp_captions.py {P} {video} --check')
+    if code == 1:
+        print(out.rstrip()); print('توقف: راجع التسميات أو أعد ختمها.'); return 1
+
     # ٣ · التوليد
     code, out, err = run(f'python3 v3.py {P} speak {video} {take} --send-approved')
     if code: print('فشل التوليد:', err[-400:]); return 1
@@ -88,6 +93,8 @@ def main(video, take, cut, scene_class):
     m = json.loads(out)
     print(f"الحركة: سكون {m.get('stillShare')} · جمود {len(m.get('deadStretches', []))} فترة")
     bad = lowest > d['limit'] or blank or (m.get('stillShare') or 0) > .25
+    if not bad:
+        run(f'python3 stamp_captions.py {P} {video}')
     print(f"\nالمخرَج: {final}")
     print('** الفحص الآلي لا يعني الصلاحية. شاهد الإطارات قبل التسليم. **')
     return 1 if bad else 0
