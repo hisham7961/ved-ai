@@ -67,3 +67,58 @@ Manim Community `0.22.1` **MIT** · Pango و Cairo **LGPL** (مكتبات نظا
 - `example-diagram.py` — صندوقان وسهم: علاقة بين طرفين.
 - `example-free-tier.py` — عدّاد يمتلئ ثم مقارنة مصدرين: ما لا تُظهره لقطة شاشة إطلاقاً.
   (بُني من بحث موثّق: ميتا وزد وسلة، ثلاثة اقتباسات مؤرّخة بلا ادعاء.)
+
+## ما تعلّمناه من أول فيديو مُسلَّم بهذا المحرّك (`free-tier-18`، ٢٠٢٦-١٢-١٩)
+
+### ثلاثة أعطاب ظهرت في أول تصيير ولا يمسكها أي فحص
+
+**١ · النص العربي لا يلتفّ، فالطويل يخرج من الكادر بصمت.**
+`MarkupText` لا يعرف `line_width`. تسمية من سبع كلمات خرجت من الطرفين معاً،
+والتصيير نجح ولم يُنذر. الحلّ دالة تقيس وتصغّر:
+
+```python
+def ar(s, size=46, color=WHITE, weight=NORMAL, fit=None):
+    m = MarkupText(s, font=F, font_size=size, color=color, weight=weight)
+    if fit and m.width > fit:
+        m.scale(fit / m.width)     # fit بوحدات الإطار لا بالبكسل
+    return m
+```
+
+**٢ · شريط التقدّم يمتلئ من اليسار افتراضاً — وهو خطأ في سياق عربي.**
+`aligned_edge=LEFT` هو السلوك البديهي بالكود والعكسيّ بالعين. في RTL:
+
+```python
+fill.move_to(bar.get_right() + LEFT * .09, aligned_edge=RIGHT)
+self.play(fill.animate.stretch_to_fit_width(W).move_to(
+    bar.get_right() + LEFT * .11, aligned_edge=RIGHT), rate_func=linear)
+```
+وكل علامة تشير إلى «نهاية» الشريط تنتقل معه إلى الطرف الأيسر.
+
+**٣ · `FadeOut` و`FadeIn` في نداء `play` واحد يُظهر التسميتين معاً.**
+الحلّ نداءان متتابعان لا نداء واحد: `play(FadeOut(old), .16)` ثم `play(FadeIn(new), .16)`.
+
+### المدد من الصوت لا من التقدير
+
+يُقرأ `timings.json` الذي يكتبه التوليد الصوتي، وتُحسب مدّة الانتظار بطرح ما
+استُهلك في الحركات من مدّة المشهد المقاسة:
+
+```python
+def span(i): return CUES[i]['end'] - CUES[i]['start']
+self.wait(max(.12, span(i) - used))
+```
+
+### الدمج: لا تقطع آخر كلمة
+
+`-shortest` اقتطع ٠٫٨ ثانية من الصوت لأن الصورة أقصر. الصواب تثبيت آخر إطار:
+
+```bash
+PAD=$(python3 -c "print(max(0, round($AUDIO + 0.6 - $VIDEO, 3)))")
+ffmpeg -i scene.mp4 -i voice.mp3 \
+  -filter_complex "[0:v]tpad=stop_mode=clone:stop_duration=$PAD[v]" \
+  -map "[v]" -map 1:a -c:v libx264 -crf 19 -pix_fmt yuv420p -r 60 -c:a aac -shortest=0 out.mp4
+```
+
+### اللون الخافت يختفي على الخلفية الداكنة
+
+`#2A3350` على خلفية `#0A1733` بدا غير موجود في مقاطع التقدّم. رُفع إلى `#3C4870`.
+القاعدة: افحص التباين على إطار مصيَّر، لا على القيمة في الكود.
