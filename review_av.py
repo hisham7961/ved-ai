@@ -132,7 +132,16 @@ def transcribe(f, srt_path, script_path=''):
         want = ' '.join(re.sub(r'\d+\n[\d:,]+ --> [\d:,]+\n', ' ',
                                Path(srt_path).read_text(encoding='utf-8')).split()) if srt_path and Path(srt_path).is_file() else ''
         basis = 'نص الشاشة — أساس تقريبي، النطق قد يختلف عمداً'
-    norm = lambda x: re.sub(r'[^\w\s]', ' ', x.translate(AR_DIGITS)).split()
+    # المفرِّغ يكتب بعض الأسماء بحروف لاتينية ويسقط التشكيل. هذه فروق أداة لا نطق.
+    ROMANISED = {'nomia': 'لنوميا', 'lynomia': 'لنوميا', 'chat': 'شات', 'whatsapp': 'واتساب'}
+    def norm(x):
+        x = x.translate(AR_DIGITS)
+        x = re.sub(r'[\u064B-\u0652\u0640]', '', x)          # تشكيل وتطويل
+        x = re.sub(r'[^\w\s]', ' ', x).lower()
+        out = []
+        for w in x.split():
+            out.append(ROMANISED.get(w, w))
+        return out
     a, b = norm(want), norm(heard)
     common = len(set(a) & set(b))
     cover = round(common / len(set(a)), 3) if a else None
