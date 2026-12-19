@@ -133,7 +133,8 @@ def transcribe(f, srt_path, script_path=''):
                                Path(srt_path).read_text(encoding='utf-8')).split()) if srt_path and Path(srt_path).is_file() else ''
         basis = 'نص الشاشة — أساس تقريبي، النطق قد يختلف عمداً'
     # المفرِّغ يكتب بعض الأسماء بحروف لاتينية ويسقط التشكيل. هذه فروق أداة لا نطق.
-    ROMANISED = {'nomia': 'لنوميا', 'lynomia': 'لنوميا', 'chat': 'شات', 'whatsapp': 'واتساب', 'macro': 'ماكرو', 'macros': 'ماكرو'}
+    ROMANISED = {'nomia': 'لنوميا', 'lynomia': 'لنوميا', 'chat': 'شات', 'whatsapp': 'واتساب', 'macro': 'ماكرو', 'macros': 'ماكرو',
+                 'robot': 'روبوت', 'bot': 'روبوت', 'code': 'كود'}
     def norm(x):
         x = x.translate(AR_DIGITS)
         x = re.sub(r'[\u064B-\u0652\u0640]', '', x)          # تشكيل وتطويل
@@ -146,6 +147,11 @@ def transcribe(f, srt_path, script_path=''):
         x = re.sub(r'[\u0629\u0649](?=\s|$)', '\u0647', x)
         out = []
         for w in x.split():
+            # المفرِّغ قد يلصق لاحقة عربية بجذر لاتيني («codeك»)، فيُجرَّب الجذر.
+            if w not in ROMANISED:
+                stem = re.match(r'^([a-z]{2,})[\u0600-\u06FF]+$', w)
+                if stem and stem.group(1) in ROMANISED:
+                    w = stem.group(1)
             w = ROMANISED.get(w, w)
             # المفرِّغ يفصل أداة التعريف عن الكلمة اللاتينية («الـ Macro»)،
             # فتُجرَّد البادئات من الطرفين كي تُقارن الكلمة بالكلمة.
