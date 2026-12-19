@@ -31,7 +31,12 @@ def write(path,data):
 def clean(v,n=200):
     if v is None: return ""
     if not isinstance(v,str) or len(v)>n: raise ValueError("Expected short text")
-    if re.search(r'(?i)(Bearer\s+\S+|private[_ -]?key|api[_ -]?key\s*[:=]|access_token=|refresh_token|-----BEGIN|https?://\S+\?\S*(signature|token|auth|key)=)',v):
+    # `refresh_token` كان يُطابَق اسماً مجرّداً، فحجب نسخة الاستئناف كلها لأن
+    # الذاكرة تذكر **أسماء** المتغيّرات كما طلب المالك («أرسل أسماء المتغيّرات
+    # فقط»). الحارس يمنع قيمة لا كلمة، فصار يشترط إسناداً كبقية الأنماط.
+    if re.search(r'(?i)(Bearer\s+\S+|private[_ -]?key\s*[:=]|api[_ -]?key\s*[:=]|'
+                 r'(?:access|refresh)[_ -]?token\s*[:=]|-----BEGIN|'
+                 r'https?://\S+\?\S*(signature|token|auth|key)=)',v):
         raise ValueError("Possible credential in board fields. Remove it.")
     return " ".join(v.split())
 def num(v,maxvalue=1e15):
