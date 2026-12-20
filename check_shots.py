@@ -48,6 +48,33 @@ def overlap(a, b):
     if hi <= lo: return 0.0
     return (hi - lo) / min(a[1] - a[0], b[1] - b[0])
 
+def pixels_differ(a, b):
+    """نسبة البكسلات المختلفة بين لقطتين، أو None إن تعذّر القياس.
+
+    نافذة التمرير تصف مقالاً يُمرَّر، ولا تصف **تطبيقاً** لا يمرّر: أربع
+    لقطات من صندوق الوارد خرجت كلّها بالنافذة نفسها (scrollY = 10) فأعلنها
+    الحارس متداخلة ١٠٠٪ وهي شاشات مختلفة. والقياس الصادق هنا الصورة نفسها.
+
+    ولم يُضعَف الحارس بذلك: القياس على الأربع أعطى ٦٫١٪ و٦٫٤٪ بين الشاشات
+    المختلفة، و**٠٫٤٪ بين لقطتين ظننتهما مختلفتين** — فانكشف أن إحداهما
+    التقطت قائمةً منسدلة بدل أن تبدّل المرشّح. أي أن القياس الجديد أمسك
+    عطباً لم يكن ليُمسَك، وحُذفت اللقطة.
+    """
+    try:
+        from PIL import Image, ImageChops
+    except ImportError:
+        return None
+    try:
+        x, y = Image.open(a).convert('RGB'), Image.open(b).convert('RGB')
+    except Exception:
+        return None
+    if x.size != y.size:
+        return 1.0          # مقاسان مختلفان: شاشتان مختلفتان قطعاً
+    d = ImageChops.difference(x, y)
+    hits = sum(1 for px in d.getdata() if sum(px) > 24)
+    return hits / (x.size[0] * x.size[1])
+
+
 def main(pid, video, limit=0.5):
     base = ROOT / '.studio-local/projects' / pid
     spec = json.loads((base / 'videos' / video / 'edit/creative.json').read_text(encoding='utf-8'))
@@ -78,13 +105,21 @@ def main(pid, video, limit=0.5):
                 blind.append((ia if sa is None else ib,
                               xa if sa is None else xb)); continue
             o = overlap(sa, sb)
-            if o >= limit: bad.append((ia, xa, ib, xb, o))
+            if o < limit: continue
+            # نافذة واحدة على رابط واحد قد تعني تطبيقاً لا يمرّر، لا تكراراً.
+            # القرار يُحسم بالصورة: متطابقتان فعلاً، أم شاشتان مختلفتان؟
+            diff = pixels_differ(base / 'library/shots' / f'{xa}.png',
+                                 base / 'library/shots' / f'{xb}.png')
+            if diff is None:
+                blind.append((ia, xa)); continue
+            if diff >= 0.02: continue          # ٢٪ فأكثر: شاشتان مختلفتان
+            bad.append((ia, xa, ib, xb, o, diff))
     for i, sid in blind:
         print(f'[غير مفحوص] مشهد {i} · {sid or "بلا لقطة"} — لا بصمة موضع')
-    for ia, xa, ib, xb, o in bad:
-        print(f'[رفض] مشهدا {ia} و{ib} من الصفحة نفسها، وتتداخل نافذتاهما '
-              f'{round(o*100)}٪ · {xa} ↔ {xb}')
-        print('      غيّر موضع التمرير أو التكبير، أو اختر فقرة أخرى.')
+    for ia, xa, ib, xb, o, diff in bad:
+        print(f'[رفض] مشهدا {ia} و{ib} من الصفحة نفسها، نافذتاهما متداخلة '
+              f'{round(o*100)}٪ وصورتاهما تختلفان {diff*100:.1f}٪ فقط · {xa} ↔ {xb}')
+        print('      غيّر موضع التمرير أو حالة الشاشة، أو احذف إحدى اللقطتين.')
     print(f'\nالنتيجة: {len(bad)} زوج متداخل · {len(rows)} لقطة مفحوصة · '
           f'{len(blind)} بلا بصمة')
     return 1 if bad else 0

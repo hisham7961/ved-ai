@@ -10,7 +10,9 @@
  *   node tools/mask_shot.js plan.json
  *
  * plan.json: {"url":…, "state":…, "shots":[{"name":…, "selector":…,
- *             "height": رقم اختياري لقصٍّ أعلى العنصر}], "out":…}
+ *             "height": رقم اختياري لقصٍّ أعلى العنصر,
+ *             "click": نصٌّ اختياري يُنقَر قبل الالتقاط داخل `selector`}], "out":…}
+ * والإخفاء يُعاد بعد كل نقرة، لأن الواجهة تعيد بناء القائمة فتعود البيانات.
  * ولا يُكتب في الخطة اسمُ عميل ولا رقمٌ ولا بريد: الأداة لا تعرفهم ولا تحتاجهم.
  */
 const {chromium} = require('/opt/node-tools/node_modules/playwright');
@@ -68,13 +70,37 @@ const AUDIT = (sel) => {
   console.log('أُخفيت', await p.evaluate(MASK), 'جهة اتصال');
   let saved = 0;
   for (const s of plan.shots) {
+    if (s.click) {
+      const tab = p.locator(s.selector).first().getByText(new RegExp(s.click)).first();
+      if (await tab.count()) {
+        await tab.click({timeout: 8000}).catch(e => console.log('  نقرة فشلت:', e.message));
+        await p.waitForTimeout(2500);
+        await p.evaluate(MASK);   // الواجهة أعادت البناء، فالإخفاء يُعاد
+      } else { console.log('✕', s.name, '— لا عنصر نصّه', s.click); continue; }
+    }
     const bad = await p.evaluate(AUDIT, s.selector);
     if (bad.length) { console.log('✕', s.name, '— الحارس رفض:', JSON.stringify(bad.slice(0, 6))); continue; }
     const box = await p.locator(s.selector).first().boundingBox();
     if (!box) { console.log('✕', s.name, '— لا عنصر'); continue; }
     const clip = s.height ? {x: box.x, y: box.y, width: box.width, height: s.height} : box;
     await p.screenshot({path: plan.out + '/' + s.name + '.png', clip});
-    console.log('✓', s.name, Math.round(clip.width) + '×' + Math.round(clip.height));
+    /* بصمة الموضع تُكتب مع اللقطة: بدونها يعلن `check_shots.py` اللقطة
+       **غير قابلة للفحص** ولا يعدّها ناجحة — ولقطات الجولة الأولى خرجت
+       كلّها هكذا. الصفحة هنا تطبيقٌ لا مقال، فالنافذة هي القصّ نفسه. */
+    const page = await p.evaluate(() => ({
+      scrollY: Math.round(window.scrollY),
+      viewport: window.innerHeight,
+      docHeight: document.documentElement.scrollHeight,
+    }));
+    fs.writeFileSync(plan.out + '/' + s.name + '.meta.json', JSON.stringify({
+      id: s.name, url: plan.url, zoom: 1,
+      phrase: s.click || s.selector,
+      scrollY: page.scrollY + Math.round(clip.y),
+      viewport: Math.round(clip.height),
+      docHeight: page.docHeight,
+    }, null, 1) + '\n', 'utf8');
+    console.log('✓', s.name, Math.round(clip.width) + '×' + Math.round(clip.height),
+                '· بصمة', page.scrollY + Math.round(clip.y));
     saved += 1;
   }
   console.log('حُفظت', saved, 'من', plan.shots.length, '— ولم تُحفظ لقطة رفضها الحارس.');
