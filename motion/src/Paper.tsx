@@ -21,6 +21,10 @@ import {continueRender, delayRender, interpolate, spring, staticFile,
 export type Beat = {
   label: string; before: string; mark: string; after: string;
   title?: string; source?: string; seen?: string;
+  /** اتجاه المتن لهذا المقتطف وحده. فيديو عربي قد يقتبس مصدراً إنجليزياً
+   *  حرفياً، وRTL على نصٍّ لاتيني يدفع نقطته إلى أول السطر («.Platform»).
+   *  الاتجاه يتبع لغة **الاقتباس**، لا لغة الفيديو. */
+  dir?: 'rtl' | 'ltr';
 };
 export type PaperPlan = {
   fps: number; frames: number; lang?: string;
@@ -174,6 +178,9 @@ export const Paper: React.FC<{plan: PaperPlan}> = ({plan}) => {
           </div>
           <div style={{
             flex: 1, display: 'flex', alignItems: 'center',
+            direction: beat.dir ?? (EN(plan) ? 'ltr' : 'rtl'),
+            fontFamily: (beat.dir ?? (EN(plan) ? 'ltr' : 'rtl')) === 'ltr' ? EN_FONT : AR_FONT,
+            textAlign: (beat.dir ?? (EN(plan) ? 'ltr' : 'rtl')) === 'ltr' ? 'left' : 'right',
             fontSize: body, lineHeight: lead, fontWeight: 500,
             filter: focus > 0.05 ? `blur(${focus}px)` : 'none',
             opacity: interpolate(rise, [0, 1], [0.35, 1]),
