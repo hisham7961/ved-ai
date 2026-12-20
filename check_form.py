@@ -20,7 +20,10 @@
 import json, pathlib, sys
 
 ROOT = pathlib.Path(__file__).parent
-SURFACES = {'phone', 'paper', 'diagram', 'counter', 'screen', 'stage'}
+# `contrast` أُضيف ٢٠٢٦-١٢-٢٠: عمودان متقابلان (في الحساب / على جوال،
+# وكيل الدعم / المدير). كان مُدرَجاً في `atelier.FORMATS` قالباً ولم يكن
+# سطحاً، فرفضه الحارس عند أول استعمال. السطح يُسجَّل حين يُستعمل، لا بعده.
+SURFACES = {'phone', 'paper', 'diagram', 'counter', 'screen', 'stage', 'contrast'}
 
 
 def base_id(v):
