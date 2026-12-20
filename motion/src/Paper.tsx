@@ -14,7 +14,14 @@ import {continueRender, delayRender, interpolate, spring, staticFile,
    الكلمة إطاراً بإطار، والنصّ المقتبس حرفيّ من وثيقة المنتج بمصدره وتاريخ
    رصده — لا عنوان يعيد ما يقوله الصوت، كما تنصّ المهارة. */
 
-export type Beat = {label: string; before: string; mark: string; after: string};
+/** مصدر لكل اقتباس، لا مصدر واحد للفيديو: شرحٌ يقتبس وثيقتين (زد وسلة مثلاً)
+ *  يضع الاقتباس الثاني تحت ترويسة الأول إن بقي المصدر على مستوى الخطة، وهذا
+ *  نسبةُ قولٍ إلى غير قائله. فـ`source` و`seen` و`title` تُكتب على المقطع عند
+ *  اختلافه، وترجع إلى قيم الخطة حين تُترك. */
+export type Beat = {
+  label: string; before: string; mark: string; after: string;
+  title?: string; source?: string; seen?: string;
+};
 export type PaperPlan = {
   fps: number; frames: number; lang?: string;
   cues: {start: number; end: number}[];
@@ -144,11 +151,13 @@ export const Paper: React.FC<{plan: PaperPlan}> = ({plan}) => {
             {beat.label}
           </div>
           <div style={{fontSize: 86, fontWeight: 700, lineHeight: 1.24, margin: '26px 0 18px'}}>
-            {plan.title}
+            {beat.title ?? plan.title}
           </div>
           <div style={{fontSize: 29, color: MUTE, borderBottom: `2px solid ${BLUE}33`,
                        paddingBottom: 26, marginBottom: 40}}>
-            {plan.source} · {EN(plan) ? `seen ${plan.seen}` : `رُصدت ${seenAr(plan.seen)}`}
+            {beat.source ?? plan.source} · {EN(plan)
+              ? `seen ${beat.seen ?? plan.seen}`
+              : `رُصدت ${seenAr(beat.seen ?? plan.seen)}`}
           </div>
           <div style={{
             flex: 1, display: 'flex', alignItems: 'center',
