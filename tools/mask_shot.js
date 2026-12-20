@@ -11,7 +11,13 @@
  *
  * plan.json: {"url":…, "state":…, "shots":[{"name":…, "selector":…,
  *             "height": رقم اختياري لقصٍّ أعلى العنصر,
- *             "click": نصٌّ اختياري يُنقَر قبل الالتقاط داخل `selector`}], "out":…}
+ *             "click": نصٌّ اختياري يُنقَر قبل الالتقاط داخل `selector`,
+ *             "keep": قائمة تعابير — **إخفاء بقائمة سماح**}], "out":…}
+ *
+ * قواعد صندوق الوارد أعلاه خاصّة به. و`keep` عامٌّ لأي شاشة: كل نصّ ورقة
+ * داخل القصّ **يُستبدل** إلا ما طابق أحد التعابير أو كان رقماً أو تاريخاً.
+ * الفارق جوهري: الإخفاء بقائمة منعٍ يحمي ما تعرفه، وبقائمة سماحٍ يحمي ما
+ * لا تعرفه كذلك — وهو ما يلزم في شاشة إعدادات تحمل أسماء المستخدمين.
  * والإخفاء يُعاد بعد كل نقرة، لأن الواجهة تعيد بناء القائمة فتعود البيانات.
  * ولا يُكتب في الخطة اسمُ عميل ولا رقمٌ ولا بريد: الأداة لا تعرفهم ولا تحتاجهم.
  */
@@ -69,8 +75,10 @@ const AUDIT = (sel) => {
   if (!/^https:\/\//.test(plan.url)) throw new Error('استعمل رابط https نظيفاً');
   fs.mkdirSync(plan.out, {recursive: true});
   const b = await chromium.launch({args: ['--no-sandbox']});
+  // المقاس من الخطة: شاشة إعدادات أعرض من ١٢٨٠ تُقصّ من يمينها بصمت.
   const c = await b.newContext({storageState: plan.state, locale: plan.locale || 'ar',
-    viewport: {width: 1280, height: 900}, deviceScaleFactor: 2});
+    viewport: {width: plan.width || 1280, height: plan.height || 900},
+    deviceScaleFactor: 2});
   const p = await c.newPage();
   await p.goto(plan.url, {waitUntil: 'networkidle', timeout: 60000});
   await p.waitForTimeout(plan.settle || 3500);
@@ -84,6 +92,22 @@ const AUDIT = (sel) => {
         await p.waitForTimeout(2500);
         await p.evaluate(MASK);   // الواجهة أعادت البناء، فالإخفاء يُعاد
       } else { console.log('✕', s.name, '— لا عنصر نصّه', s.click); continue; }
+    }
+    if (s.keep) {
+      await p.evaluate(({sel, keep}) => {
+        const rx = keep.map(k => new RegExp(k));
+        const root = document.querySelector(sel);
+        if (!root) return;
+        const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), nodes = [];
+        while (w.nextNode()) nodes.push(w.currentNode);
+        for (const n of nodes) {
+          const v = (n.nodeValue || '').trim();
+          if (!v) continue;
+          if (/^[\d\s•.,:/\-٠-٩]+$/.test(v)) continue;        // أرقام وتواريخ
+          if (rx.some(r => r.test(v))) continue;
+          n.nodeValue = '•••';
+        }
+      }, {sel: s.selector, keep: s.keep});
     }
     const bad = await p.evaluate(AUDIT, s.selector);
     if (bad.length) { console.log('✕', s.name, '— الحارس رفض:', JSON.stringify(bad.slice(0, 6))); continue; }
