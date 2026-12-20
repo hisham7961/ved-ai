@@ -31,6 +31,13 @@ def main(video, take, cut):
     if code == 1:
         print('توقف: مشهدان يعرضان الكادر نفسه. غيّر لقطة أحدهما.'); return 1
 
+    # ١ب٢ · تسرّب العربية إلى نسخة إنجليزية — يُرفض قبل الرصيد
+    if video.endswith('-en'):
+        code, out, _ = run(f'python3 check_lang.py {P} {video}')
+        print(out.rstrip())
+        if code == 1:
+            print('توقف: نصوص عربية في نسخة إنجليزية. ترجمها قبل التوليد.'); return 1
+
     # ١ج · تكرار الشكل — يُرفض قبل الرصيد، لا بعد التسليم
     code, out, _ = run(f'python3 check_form.py {P} {video}')
     print(out.rstrip())
