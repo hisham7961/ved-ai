@@ -37,7 +37,7 @@ function Finger({ink}:{ink:string}){
     <path d="M28 87c-7-7-16-18-20-25-5-10 4-16 11-9l7 7V13c0-12 15-12 15 0v23c3-8 13-7 14 2 5-6 13-4 14 3 7-4 12 2 12 8v19c0 11-4 17-10 25H35Z" fill="#fff" stroke={ink} strokeWidth="4" strokeLinejoin="round"/>
   </svg>
 }
-function Device({asset,s,w,h,f,p,paint,active=true}:{asset:Media,s:Scene,w:number,h:number,f:number,p:Plan,paint:Paint,active?:boolean}){
+function Device({asset,s,w,h,f,p,paint,active=true,bare=false}:{asset:Media,s:Scene,w:number,h:number,f:number,p:Plan,paint:Paint,active?:boolean,bare?:boolean}){
   const time=(f-s.start)/p.fps;
   const duration=(s.end-s.start)/p.fps;
   const tap=Math.min(.72,duration*.38);
@@ -56,10 +56,16 @@ function Device({asset,s,w,h,f,p,paint,active=true}:{asset:Media,s:Scene,w:numbe
   const tip=ease((time-tap+.37)/.29)*(1-ease((time-tap-.37)/.32));
   const ring=(44+100*pulse)*w/545;
   const X=u*zoom+dx,Y=v*zoom+dy;
-  return <div style={{position:'relative',width:w+24,height:h+24,padding:12,boxSizing:'border-box',borderRadius:56,
-     background:'linear-gradient(105deg,#bfc7d2,#4d5563 12%,#111520 34%,#3b4156 84%,#cbd1d6)',
-     boxShadow:'inset 0 0 0 2px #cfd3e399,0 5px 0 #242838,0 13px 0 #151925,0 35px 80px #02041588'}}>
-    <div style={{width:w,height:h,overflow:'hidden',borderRadius:45,position:'relative',background:'#101520'}}>
+  // هيكل الهاتف يُنصّف اللقطة داخل الكادر، فيخرج نصّ المنتج أصغر من أن يُقرأ.
+  // bare يلغيه ويترك لوحاً يملأ الكادر: لِما يجب قراءته، لا لِما يُشاهَد فقط.
+  // قيس قبل الاختيار: النصّ في الإطار النهائي كان ٢٠ بكسلاً داخل الهيكل.
+  return <div style={bare
+    ? {position:'relative',width:w+16,height:h+16,padding:8,boxSizing:'border-box',borderRadius:30,
+       background:'#ffffff14',boxShadow:'0 24px 60px #02041577'}
+    : {position:'relative',width:w+24,height:h+24,padding:12,boxSizing:'border-box',borderRadius:56,
+       background:'linear-gradient(105deg,#bfc7d2,#4d5563 12%,#111520 34%,#3b4156 84%,#cbd1d6)',
+       boxShadow:'inset 0 0 0 2px #cfd3e399,0 5px 0 #242838,0 13px 0 #151925,0 35px 80px #02041588'}}>
+    <div style={{width:w,height:h,overflow:'hidden',borderRadius:bare?24:45,position:'relative',background:'#101520'}}>
       <div style={{...abs,inset:0,transformOrigin:'0 0',transform:'translate('+dx+'px,'+dy+'px) scale('+zoom+')'}}>{paint(asset,s,f)}</div>
       {focus && p.prefs.pointer==='on'&&<>
         <div style={{...abs,left:X-ring/2,top:Y-ring/2,borderRadius:999,width:ring,height:ring,boxSizing:'border-box',border:'6px solid '+accent,opacity:1-pulse,
@@ -75,7 +81,7 @@ export function Reel({p,frame,paint,url}:{p:Plan,frame:number,paint:Paint,url:(n
   const s=p.scenes[i],t=(frame-s.start)/p.fps,L=(s.end-s.start)/p.fps;
   const [ink,accent]=p.brand.colors;
   const speed=({calm:.77,normal:1,fast:1.34}[p.prefs.pace]??1);
-  const mode=p.prefs.template,split=mode==='contrast'&&!!s.second;
+  const mode=p.prefs.template,split=mode==='contrast'&&!!s.second,bare=mode==='screen';
   const list=mode==='steps',counter=mode==='counter',hero=mode==='hero-3d';
   const n=p.scenes.length;
   const intro=1-ease(t*speed/.4),outro=i===n-1?0:ease((t-L+.135)/.135);
@@ -116,7 +122,7 @@ export function Reel({p,frame,paint,url}:{p:Plan,frame:number,paint:Paint,url:(n
     <div style={{...abs,...flex,gap:32,top:368,left:side-13,width:1080,height:970,
       transform:'perspective(1200px) translate('+offset+'px,'+bob+'px) rotateY('+pan+'deg) rotateX('+(1.6*tilt*Math.sin(t))+'deg) scale('+pop+')'}}>
       {split&&s.second&&<Device s={s} asset={s.second} w={409} h={774} f={frame} p={p} paint={paint} active={false}/>}
-      <Device asset={s.asset} s={s} w={split?409:527} h={split?774:937} f={frame} p={p} paint={paint}/>
+      <Device asset={s.asset} s={s} bare={bare} w={bare?1000:(split?409:527)} h={bare?880:(split?774:937)} f={frame} p={p} paint={paint}/>
     </div>
     {/* التسمية تُزاح ١٥ بكسلاً لأسفل أثناء ظهورها (translateY)، فموضعها الثابت
         وحده لا يكفي: الحدّ يُقاس على أدنى موضع تبلغه الحركة لا على موضع السكون. */}

@@ -4,7 +4,7 @@ from pathlib import Path
 import board, creative, studio, team
 from tools import draft, voice
 
-FORMATS = ('hero-3d','steps','contrast','counter')
+FORMATS = ('hero-3d','steps','contrast','counter','screen')
 SETTINGS = {'pace':('calm','normal','fast'),'motion':('soft','normal','punch'),
             'pointer':('on','off'),'effects':('on','off'),'template':('auto',)+FORMATS}
 MOVIES = {'.mp4','.mov','.webm'}

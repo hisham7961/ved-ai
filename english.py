@@ -38,6 +38,9 @@ def main(video, trans_file):
     for scene, row in zip(spec['scenes'], rows):
         scene['line'] = row['line']
         scene['caption'] = row['caption']
+        # العنوان يُرسم أعلى كل إطار. بلا ترجمته تخرج النسخة الإنجليزية
+        # بعناوين عربية فوق تسميات إنجليزية — كشفته المشاهدة في فيديو ٢٨.
+        scene['title'] = row.get('title') or row['caption']
         # الادعاء ودليله يبقيان بالعربية: هما قيدٌ داخلي لا نصّ شاشة
     # الافتتاحيات تأتي من ملف الترجمة؛ وبغيابها تُكرَّر المختارة ولا تُختلق بديلة
     if hooks and len(hooks) == 3:
