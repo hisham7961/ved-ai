@@ -21,7 +21,14 @@ const fs = require('fs');
 const MASK = () => {
   let n = 0;
   document.querySelectorAll('.conversation--user').forEach(e => { n += 1; e.textContent = 'عميل ' + n; });
-  document.querySelectorAll('.conversation span.select-none').forEach(e => { e.textContent = 'ع'; });
+  /* الصورة الرمزية: حرفها مُخفى أصلاً، ولونها يُخفى معه. اللون يُسنَد لكل
+     جهة اتصال فهو إشارة إليها، وهو كذلك خارج لوحة العلامة فيرفضه حارس
+     الهوية (٠٫٦٪ من الإطار عند لقطة واحدة). رمادي محايد يحلّ الأمرين. */
+  document.querySelectorAll('.conversation span.select-none').forEach(e => {
+    e.textContent = 'ع';
+    const chip = e.closest('[class*="rounded"]') || e.parentElement;
+    if (chip) { chip.style.background = '#E2E6EC'; chip.style.color = '#64748B'; }
+  });
   document.querySelectorAll('.conversation span.text-label-small').forEach(e => { e.textContent = '•••••'; });
   document.querySelectorAll('.conversation').forEach(card => {
     const w = document.createTreeWalker(card, NodeFilter.SHOW_TEXT), nodes = [];
