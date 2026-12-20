@@ -113,12 +113,25 @@ export const Paper: React.FC<{plan: PaperPlan}> = ({plan}) => {
   const push = interpolate(frame, [0, plan.frames], [1, 1.045]);
   const tilt = interpolate(frame, [0, plan.frames], [0.5, -0.4]);
 
-  /* حجم المتن يتبع طول المقتطف. النصّ الإنجليزي أطول من العربي في المقتطف
-     نفسه، فنمت الورقة تحت الهامش السفلي المحفوظ (٣٤٠ بكسل) وأوقف الحارس
-     التسليم عند ١٦٥٤. القياس هنا بالحرف لا بالتقدير. */
+  /* حجم المتن محسوب من المساحة الباقية، لا سلّماً ثابتاً.
+     السلّم القديم (٥٦ لِما فوق ٢١٠ حرفاً) يقيس المقتطف وحده ويتجاهل
+     الترويسة، فمقتطفٌ متوسّط تحت عنوان من سطرين ومصدر من سطرين فاض خارج
+     الورقة وقُطعت آخر كلمة. والعلاج أن تُحسب الأسطر: عرض المتن ٨٢٠ بكسل،
+     ومتوسّط تقدّم الحرف العربي نحو ٠٫٤٨ من حجمه (و٠٫٥٢ للاتيني الأعرض)،
+     فعدد الحروف في السطر معلوم، ومنه ارتفاع الكتلة. يُجرَّب ٧٢ نزولاً
+     حتى يدخل، وأدناه ٤٠ — وما دونه مقتطفٌ طويل يُقصّ في الخطة لا هنا. */
   const chars = (beat.before + beat.mark + beat.after).length;
-  const body = chars > 210 ? 56 : chars > 170 ? 62 : chars > 130 ? 67 : 72;
-  const lead = chars > 170 ? 1.66 : 1.76;
+  const headLines = Math.ceil((beat.title ?? plan.title).length / 24)
+                  + Math.ceil(((beat.source ?? plan.source).length + 18) / 46);
+  const ROOM_H = 1156 - 96 - 104 - headLines * 74 - 70;
+  const advance = EN(plan) ? 0.52 : 0.48;
+  let body = 72, lead = 1.76;
+  for (const size of [72, 67, 62, 56, 50, 45, 40]) {
+    body = size;
+    lead = size > 62 ? 1.76 : 1.66;
+    const perLine = Math.max(1, Math.floor(820 / (size * advance)));
+    if (Math.ceil(chars / perLine) * size * lead <= ROOM_H) break;
+  }
   if (!ready) return null;
 
   return (
