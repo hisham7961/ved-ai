@@ -13,7 +13,7 @@ import hashlib, json, pathlib, re, shutil, subprocess, sys
 P, PARENT = 'lynomia-chat', '1Fiq57xQLXoQFtJKWA8XF3ZYrNG83ErJ-'
 ROOT = pathlib.Path(__file__).parent
 
-def main(video, cut, name, note='', lang='ar'):
+def main(video, cut, name, note='', lang='ar', bleed=''):
     src = ROOT / '.studio-local/projects' / P / 'videos' / video / 'export' / f'{cut}.mp4'
     if not src.is_file(): print('لا ملف:', src); return 1
 
@@ -46,10 +46,20 @@ def main(video, cut, name, note='', lang='ar'):
     except Exception:
         print('تعذّر فحص الإطارات — لا رفع بلا قياس:', g.stderr[-300:] or g.stdout[-300:]); return 1
     if lowest > guard:
-        print(f'توقف: أدنى بكسل {lowest} يتجاوز الحدّ {guard}. أعد التصيير قبل الرفع.'); return 1
+        # الحارس يمنع أن يقع نصٌّ يجب أن يُقرأ تحت واجهة المنصّة. ولقطةٌ
+        # فوتوغرافية تملأ الإطار حتى حافته تخرقه بلا خطر، لأنها بلا نصّ.
+        # الاستثناء يوجب سبباً مكتوباً ويُسجَّل في الإيصال — لا تجاوز صامت.
+        if not bleed:
+            print(f'توقف: أدنى بكسل {lowest} يتجاوز الحدّ {guard}. أعد التصيير قبل الرفع.')
+            print('  إن كانت لقطةً تملأ الإطار بلا نصّ، مرّر سبب الاستثناء وسيطاً سادساً.')
+            return 1
+        if len(bleed) < 25:
+            print('توقف: سبب الاستثناء قصير — اكتب لماذا لا نصّ في المنطقة السفلية.'); return 1
+        print(f'الحدّ السفلي: أدنى {lowest} فوق الحدّ {guard} · **استثناء مسجَّل**: {bleed}')
     if blank:
         print(f'توقف: إطارات شبه فارغة عند {blank[:4]}.'); return 1
-    print(f'الحدّ السفلي: أدنى {lowest} · الحدّ {guard} · سليم')
+    if lowest <= guard:
+        print(f'الحدّ السفلي: أدنى {lowest} · الحدّ {guard} · سليم')
 
     data = src.read_bytes()
     sha = hashlib.sha256(data).hexdigest()
@@ -83,7 +93,9 @@ def main(video, cut, name, note='', lang='ar'):
         'fileId': res['drive']['id'], 'sha256Checksum': sha, 'size': len(data),
         'status': 'checksum-verified', 'verifiedAt': '2026-12-19T17:00:00+03:00',
         'run': cut, 'seconds': round(float(secs), 2), 'lang': lang,
-        'bottomGuard': {'lowestPixel': lowest, 'limit': guard, 'verdict': 'سليم'},
+        'bottomGuard': {'lowestPixel': lowest, 'limit': guard,
+                        'verdict': 'سليم' if lowest <= guard else 'استثناء مسجَّل',
+                        'exemption': bleed or ''},
         'supersedes': prior,
         'folder': res.get('folder', {}),
         'approvedBy': 'خبير الفيديو · وكيل ذكاء اصطناعي (ليس إنساناً)',
