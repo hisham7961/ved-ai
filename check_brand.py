@@ -38,17 +38,46 @@ PALETTE = {
 ACCENT = 'لون المشروع'
 
 
+def _seg(p, a, b):
+    """مسافة البكسل عن القطعة الواصلة بين لونين."""
+    import numpy as np
+    a = np.array(a, dtype=float)
+    d = np.array(b, dtype=float) - a
+    n = d @ d
+    t = np.clip(((p - a) @ d) / n, 0, 1) if n else np.zeros(p.shape[:-1])
+    r = p - (a + t[..., None] * d)
+    return np.sqrt((r * r).sum(axis=-1))
+
+
 def residual(p, c):
     """أقرب مسافة بين البكسل وخطّ المزج بين اللون والأبيض ثم الأسود."""
     import numpy as np
     best = None
     for end in ((255, 255, 255), (0, 0, 0)):
-        a = np.array(end, dtype=float)
-        d = np.array(c, dtype=float) - a
-        n = d @ d
-        t = np.clip(((p - a) @ d) / n, 0, 1) if n else np.zeros(p.shape[:-1])
-        r = p - (a + t[..., None] * d)
-        v = np.sqrt((r * r).sum(axis=-1))
+        v = _seg(p, end, c)
+        best = v if best is None else np.minimum(best, v)
+    return best
+
+
+def residual_palette(p):
+    """أقرب مسافة عن **كل** خطوط المزج بين لونين من اللوحة، لا عن الأبيض
+    والأسود وحدهما.
+
+    أُضيف ٢٠٢٦-١٢-٢٠ بعد قياس: حافة الحدّ الوردي `#DB2777` فوق الكحلي
+    `#0A1733` — وهي تنعيم بين **لونين من لوحتنا** لا لوناً غريباً — كانت
+    تُقاس ٢٢٫١ بالنموذج القديم، أي على بُعد ١٫٩ من حدّ الرفض، فبدأت ترفع
+    النسبة إلى ١٪ في مشهد فيه ثلاثة إطارات وردية كاملة العرض (الفيديو ٣٤).
+
+    الضوابط السالبة أُعيد قياسها بعد التغيير ولم يتحرّك أيّها: الخردلي
+    المرفوض ١٣٨٫١ ← ١٣٨٫١، والأخضر الغريب ٨٤٫٧ ← ٨٤٫٧، والبرتقالي ١٢٤٫٥ ←
+    ١٢٤٫٥، والكريمي ٢٠٫٢ ← ٢٠٫٢. والحافة الشرعية وحدها تحرّكت: ٢٢٫١ ← ٠٫٢.
+    **توسيع نموذج القبول لا رفع العتبة**: العتبة ٢٤ كما هي.
+    """
+    import itertools, numpy as np
+    pts = sorted(set(list(PALETTE.values()) + [(255, 255, 255), (0, 0, 0)]))
+    best = None
+    for a, b in itertools.combinations(pts, 2):
+        v = _seg(p, a, b)
         best = v if best is None else np.minimum(best, v)
     return best
 
@@ -70,7 +99,9 @@ def main(path, frames=8, off_limit=0.006, accent_limit=0.25):
             px = np.asarray(Image.open(f).convert('RGB'), dtype=float).reshape(-1, 3)
             res = np.stack([residual(px, c) for c in PALETTE.values()])
             nearest = res.argmin(axis=0)
-            mind = res.min(axis=0)
+            # القرب يُقاس عن كل خطوط المزج بين لونين من اللوحة، والانتماء
+            # يبقى لأقرب لون مفرد (لحساب الحصص ونسبة لون التأكيد).
+            mind = residual_palette(px)
             off = float((mind > 24).mean())
             if off > worst_off:
                 worst_off, worst_at = off, at
