@@ -22,7 +22,9 @@
                         [--merge-last N]
 
 العناوين تُقرأ من `edit/creative.json` من حقل `chapter` لكل مشهد، وإن غاب
-فمن `title`. و`--offset` لفيديو رُكِّبت له افتتاحية قبل الصوت. و`--merge-last N` يدمج آخر
+فمن `title`. ومشهدٌ حقله `chapter` = `"-"` يُضمّ إلى الفصل قبله ولا يفتح
+فصلاً جديداً — وهو العلاج حين يقصر فصلٌ في **وسط** الفيديو عن الحدّ، لأن
+`--merge-last` لا يبلغ إلا آخره. و`--offset` لفيديو رُكِّبت له افتتاحية قبل الصوت. و`--merge-last N` يدمج آخر
 N مشهداً في فصل واحد يحمل عنوان أوّلها — العلاج حين يقصر آخر فصل عن الحدّ.
 """
 import json, pathlib, subprocess, sys
@@ -70,6 +72,14 @@ def main(pid, video, take, video_file=None, offset=0.0, merge_last=1):
         print('مشاهد بلا عنوان فصل:', missing); return 1
 
     starts = [round(c['startSec'] + offset, 3) for c in cues]
+    joined = [i for i, x in enumerate(titles) if x == '-']
+    if joined:
+        if 0 in joined:
+            print('المشهد الأول لا يُضمّ: لا فصل قبله'); return 1
+        keep = [i for i in range(len(titles)) if i not in joined]
+        starts = [starts[i] for i in keep]
+        titles = [titles[i] for i in keep]
+        print(f'ضُمّت {len(joined)} مشاهد إلى الفصل السابق لها')
     if merge_last > 1:
         if merge_last > len(starts) - 2:
             print('الدمج يترك أقل من فصلين'); return 1
