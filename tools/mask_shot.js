@@ -36,6 +36,26 @@ const MASK = () => {
     if (chip) { chip.style.background = '#E2E6EC'; chip.style.color = '#64748B'; }
   });
   document.querySelectorAll('.conversation span.text-label-small').forEach(e => { e.textContent = '•••••'; });
+  /* صورة الوجه المرفوعة: الإخفاء النصّي لا يراها، والتدقيق يقرأ innerText
+     وحده. ظهرت صورة عميل حقيقية في صفحة جهات الاتصال (٢٠٢٦-١٢-٢١) فحُذفت
+     اللقطة. الآن تُفرَّغ كل صورة ذات مصدر خارجي وتُترك مكانها حبّةً رمادية
+     بالمقاس نفسه، فلا تنكسر البنية ولا يبقى وجه. */
+  document.querySelectorAll('img').forEach(e => {
+    const w = e.getBoundingClientRect().width;
+    if (w < 12) return;                       // أيقونة صغيرة أو بكسل تتبّع
+    const src = e.getAttribute('src') || '';
+    if (/^data:image\/svg/.test(src)) return; // أيقونة متجهة مضمّنة
+    e.removeAttribute('srcset');
+    e.removeAttribute('src');
+    e.setAttribute('alt', '');
+    e.style.background = '#E2E6EC';
+    e.style.borderRadius = '50%';
+    /* لون الحبّة الحاضنة يُسنَد لكل جهة اتصال فهو إشارة إليها، كما في
+       الصورة الحرفية. يُحيَّد معها لا بعدها. */
+    const chip = e.closest('[class*="rounded"]') || e.parentElement;
+    if (chip) { chip.style.background = '#E2E6EC'; chip.style.color = '#64748B'; }
+    n += 1;
+  });
   document.querySelectorAll('.conversation').forEach(card => {
     const w = document.createTreeWalker(card, NodeFilter.SHOW_TEXT), nodes = [];
     while (w.nextNode()) nodes.push(w.currentNode);
@@ -62,6 +82,16 @@ const AUDIT = (sel) => {
   if (/\+?\d[\d\s\-()]{7,}/.test(txt)) bad.push('رقم');
   if (/[\w.+-]+@[\w.-]+\.\w+/.test(txt.replace(/demo@example\.com/g, ''))) bad.push('بريد');
   if (/@[A-Za-z0-9_]{4,}/.test(txt)) bad.push('معرّف');
+  /* صورةٌ نجت من الإخفاء = لقطةٌ مرفوضة، مهما قال النصّ. */
+  if (el) {
+    for (const img of el.querySelectorAll('img')) {
+      const src = img.getAttribute('src') || '';
+      if (src && !/^data:image\/svg/.test(src) && img.getBoundingClientRect().width >= 12) {
+        bad.push('صورة لم تُخفَ');
+        break;
+      }
+    }
+  }
   for (const line of txt.split('\n')) {
     const s = line.trim();
     if (/^[A-Za-z][A-Za-z\s.'-]{2,30}$/.test(s) && s.split(/\s+/).length <= 3) bad.push('نصّ لاتيني حرّ: ' + s);
