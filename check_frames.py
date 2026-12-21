@@ -26,7 +26,14 @@ def lowest_content(img, tolerance=55, min_pixels=6):
     from PIL import Image
     import numpy as np
     a = np.asarray(Image.open(img).convert('L')).astype(int)
-    bg = np.median(a)
+    # الخلفية = وسيط **حافّة الإطار** لا وسيط الإطار كله. العطب الذي استدعى
+    # التغيير (٢٠٢٦-١٢-٢١، فيديو ٥٤): لقطةٌ بيضاء كبيرة تغطّي أكثر من نصف
+    # الإطار تقلب الوسيطَ إلى الأبيض، فتصير الخلفيةُ الكحلية نفسها «محتوى»
+    # وتُبلَّغ آخرُ صفٍّ في الإطار خرقاً للحدّ السفلي. والحافّة في تخطيطنا
+    # خلفيةٌ دائماً، فهي المرجع الصحيح.
+    edge = np.concatenate([a[:4].ravel(), a[-4:].ravel(),
+                           a[:, :4].ravel(), a[:, -4:].ravel()])
+    bg = np.median(edge)
     rows = np.where((np.abs(a - bg) > tolerance).sum(axis=1) > min_pixels)[0]
     return (int(rows.max()) if len(rows) else -1), float(a.std())
 
