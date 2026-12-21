@@ -84,12 +84,22 @@ def family(take, spec, cues, lang):
     # المكتوب غير المنطوق: الحركات تُرشد المحرّك ولا تُعرض، والاسم يُكتب كما يكتبه صاحبه
     for x in out:
         x['t'] = shown(x['t'], ident)
-    lib = ROOT / '.studio-local/projects' / P / 'library'
-    uri = lambda n: 'data:image/png;base64,' + base64.b64encode((lib / n).read_bytes()).decode()
+    uri = lambda n, p=P: 'data:image/png;base64,' + base64.b64encode(
+        (ROOT / '.studio-local/projects' / p / 'library' / n).read_bytes()).decode()
+    # فيلم المنظومة: كل فصل يلبس لون منتجه وشعاره الرسمي ورابطه، والحافة تضيء لونه
+    rail = [{'k': k, 'c': m['c']} for k, m in (ident.get('marks') or {}).items()]
+    marks, band = {}, ident.get('band') or False
+    if rail:
+        band = {**band, 'rail': rail}
+        for k, m in ident['marks'].items():
+            o = json.loads((ROOT / 'studio-state' / m['project'] / 'family.json').read_text(encoding='utf-8'))
+            marks[k] = {'palette': o['palette'], 'url': o['url'], 'logo': uri(o['logo'], m['project']),
+                        'logoOn': uri(o['logo'], m['project']),
+                        'band': {'bg': '#FFFFFF', 'fg': '#0A2846', 'line': m['c'], 'rail': rail}}
     return {'words': [[{'w': shown(w['w'], ident), 's': w['s']} for w in r] for r in rows], 'phrases': out,
             'palette': ident['palette'], 'url': ident['url'], 'brand': ident['brand'][lang],
-            'band': ident.get('band') or False, 'captions': [shown(s['caption'], ident) for s in spec['scenes']],
-            'logo': uri(ident['logo']), 'logoOn': uri(ident['logoOn'])}
+            'band': band, 'captions': [shown(s['caption'], ident) for s in spec['scenes']],
+            'logo': uri(ident['logo']), 'logoOn': uri(ident['logoOn']), **({'marks': marks} if marks else {})}
 
 
 def shown(text, ident):

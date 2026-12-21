@@ -1,5 +1,5 @@
 /* تركيب العائلة: خلفية اللون، افتتاحية العنوان، شعار ثابت، ثم مشهد مرسوم لكل سطر.
-   الانتقال يذوب بمربّعات من شعار لينوميا نفسه. */
+   الانتقال يذوب بمربّعات من شعار لنوميا نفسه. */
 import {W, H, T, TR, TL, R, cl, e, sin, fit, type Ctx, type Pal} from './kit';
 import {QR} from './qr';
 import {TRACK} from './track';
@@ -16,26 +16,36 @@ import {WATCH} from './watch';
 import {SERVERS} from './servers';
 import {WAPI} from './wapi';
 import {IRAQ} from './iraq';
-export type Beat = {art: string; tone?: 'vivid' | 'light' | 'deep'};
+import {SYRIACOS} from './syriacos';
+import {AROUS} from './arous';
+import {HYDROGEN} from './hydrogen';
+import {NEXORA} from './nexora';
+import {PAPER} from './paper';
+import {BELLS} from './bells';
+export type Beat = {art: string; tone?: 'vivid' | 'light' | 'deep'; mark?: string};
 export type Word = {w: string; s: number};
-/** شريط الشعار: true = أبيض رسمي، أو ألوان محددة حين لا يعيش الشعار على الأبيض. */
-export type Strip = {bg: string; fg: string; line: string};
-export type FamilyPlan = {fps: number; frames: number; lang?: 'ar' | 'en'; palette: Pal; logo: string; logoOn: string; brand: string; url: string; example?: string; band?: boolean | Strip;
+/** شريط الشعار: true = أبيض رسمي، أو ألوان محددة حين لا يعيش الشعار على الأبيض. rail: ألوان منتجات العائلة على حافته، يضيء منها ما نتكلم عنه. */
+export type Strip = {bg: string; fg: string; line: string; rail?: {k: string; c: string}[]};
+/** علامة فرعية: فيلم المنظومة يلبس في كل فصل لون منتجه وشعاره ورابطه. */
+export type Mark = {palette: Pal; logo: string; logoOn: string; url: string; band?: boolean | Strip};
+export type FamilyPlan = {fps: number; frames: number; lang?: 'ar' | 'en'; palette: Pal; logo: string; logoOn: string; brand: string; url: string; example?: string; band?: boolean | Strip; marks?: Record<string, Mark>;
   cues: {start: number; end: number}[]; words: Word[][]; phrases: {t: string; s: number; e: number}[]; captions: string[]; beats: Beat[]};
 type Scene = (c: Ctx) => string;
-const ART: Record<string, Scene> = {...QR, ...TRACK, ...OTP, ...SOCIAL, ...STORE, ...DELIVERY, ...RUBIK, ...LAVKOO, ...ANALYSIS, ...DOMAINS, ...MAIL, ...WATCH, ...SERVERS, ...WAPI, ...IRAQ};
+const ART: Record<string, Scene> = {...QR, ...TRACK, ...OTP, ...SOCIAL, ...STORE, ...DELIVERY, ...RUBIK, ...LAVKOO, ...ANALYSIS, ...DOMAINS, ...MAIL, ...WATCH, ...SERVERS, ...WAPI, ...IRAQ, ...SYRIACOS, ...AROUS, ...HYDROGEN, ...NEXORA, ...PAPER, ...BELLS};
 const bare = (s: string) => s.replace(/[\u064B-\u0652\u0640،؟.,?!«»]/g, '').toLowerCase();
 const AR = (n: number | string) => String(n).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d]);
 const FADE = .5;
+const look = (p: FamilyPlan, i: number): FamilyPlan => { const m = p.marks?.[p.beats[i].mark || '']; return m ? {...p, ...m} : p; };
 const ground = (p: FamilyPlan, i: number) => { const tone = p.beats[i].tone || 'light'; return {bg: p.palette[tone], ink: tone === 'light' ? p.palette.ink : tone === 'deep' ? '#FFFFFF' : p.palette.on}; };
 /* مربّعات الشعار تطفو على الخلفية: حركة هادئة دائمة، فرقها خفيف عن الأرضية. */
 const drift = (t: number, ink: string) => { let o = ''; for (let k = 0; k < 16; k++) { const sp = 26 + (k * 7) % 22, z = 34 + (k * 13) % 54, y = 1980 - ((t * sp + k * 331) % 2060), x = (k * 197 + 60) % 1040; o += `<rect x="${(x + 16 * sin(t, .11, k)).toFixed(1)}" y="${y.toFixed(1)}" width="${z}" height="${z}" fill="${ink}" opacity=".055"/>`; } return o; };
 /* تخطيط البوستر: عنوان كبير فوق، رسمة بطلة، ثم مربّع الشعار وبجنبه المنطوق سطرين. */
 const FOOT = 1344, BAND = 1304, BASE = 1580;
 /* شريط أبيض بعرض الكادر يحمل الشعار بألوانه: حافته العليا بلون المنتج، وتصعد منه مربّعات الشعار، وتحته أرضية كحلية لأزرار المنصّة. */
-const band = (t: number, {bg, line: pop}: Strip, base: string, en: boolean) => [[36, 54, .16], [104, 34, .22], [152, 22, .3], [70, 20, .4]].map(([x, z, sp], k) => { const y = BAND - z * .4 - 16 * (k % 2) - 7 * sin(t, sp, k), xx = en ? W - x - z : x; return `<rect x="${xx}" y="${y.toFixed(1)}" width="${z}" height="${z}" fill="${k % 2 ? pop : bg}"/>`; }).join('') + R(0, BAND, W, H - BAND, 0, base) + R(0, BAND, W, BASE - BAND, 0, bg) + R(0, BAND, W, 12, 0, pop);
+const band = (t: number, {bg, line: pop, rail}: Strip, base: string, en: boolean, on = '') => [[36, 54, .16], [104, 34, .22], [152, 22, .3], [70, 20, .4]].map(([x, z, sp], k) => { const y = BAND - z * .4 - 16 * (k % 2) - 7 * sin(t, sp, k), xx = en ? W - x - z : x; return `<rect x="${xx}" y="${y.toFixed(1)}" width="${z}" height="${z}" fill="${k % 2 ? pop : bg}"/>`; }).join('') + R(0, BAND, W, H - BAND, 0, base) + R(0, BAND, W, BASE - BAND, 0, bg) + (rail ? rail.map(({k, c}, n) => { const w = W / rail.length, x = en ? n * w : W - (n + 1) * w, h = on === k ? 26 : 12; return R(x, BAND - (h - 12), w + 1, h, 0, c, on && on !== k ? 'opacity=".28"' : ''); }).join('') : R(0, BAND, W, 12, 0, pop));
 const FREE = new Set(['road', 'posterqr', 'posterotp', 'posterbox', 'empty', 'drag', 'nightposter', 'cubeclean', 'tubedoor', 'donelist', 'reveal']);
-function scene(p: FamilyPlan, i: number, T0: number) {
+function scene(p0: FamilyPlan, i: number, T0: number) {
+  const p = look(p0, i);
   const {start} = p.cues[i], next = i + 1 < p.cues.length ? p.cues[i + 1].start : p.frames / p.fps;
   const t = T0 - start, d = next - start, {bg, ink} = ground(p, i), en = p.lang === 'en', tone = p.beats[i].tone || 'light';
   const at = (w: string, fb = .6) => { const want = w.split('|').map(bare); const hit = p.words[i].find((x) => want.some((q) => bare(x.w).includes(q))); return hit ? Math.max(0, hit.s - start - .06) : fb; };
@@ -46,9 +56,9 @@ function scene(p: FamilyPlan, i: number, T0: number) {
   cap.rows.forEach((r, k) => { const q = i ? e(t, .08 + k * .09, .45) : 1, y = y0 + k * cap.z * 1.12 + (1 - q) * 46;
     o += `<g opacity="${q}">${en ? TL(64, y, r, cap.z, ink) : TR(1016, y, r, cap.z, ink)}</g>`; });
   // الشعار مفرّغ بلا خلفية: لون واحد على الأرضية القوية وألوانه الأصلية على الفاتحة.
-  // band: هوية لينوميا الرسمية لا تسمح بالشعار إلا بألوانه على أبيض، فأسفل الفيديو كله شريط أبيض بحافة من لون المنتج.
+  // band: هوية لنوميا الرسمية لا تسمح بالشعار إلا بألوانه على أبيض، فأسفل الفيديو كله شريط أبيض بحافة من لون المنتج.
   const strip: Strip | null = p.band ? (p.band === true ? {bg: '#fff', fg: p.palette.ink, line: p.palette.pop} : p.band) : null, fi = strip ? strip.fg : ink, lw = p.band ? 236 : 204, lh = p.band ? 226 : 216;
-  if (strip) o += band(T0, strip, p.palette.ink, en);
+  if (strip) o += band(T0, strip, p.palette.ink, en, p.beats[i].mark);
   o += `<image href="${p.band || tone === 'light' ? p.logo : p.logoOn}" x="${en ? 64 : W - 64 - lw}" y="${FOOT + (p.band ? 2 : 10)}" width="${lw}" height="${lh}" preserveAspectRatio="xMidYMid meet"/>`;
   const last = i === p.cues.length - 1, ph = p.phrases.filter((x) => x.s < next - .02 && x.s >= start - .05 && T0 >= x.s).pop();
   if (ph) { const q = T0 < .5 ? 1 : e(T0, ph.s, .22), f = fit(ph.t, p.band ? 670 : 700, last ? 50 : 54, 2), y = FOOT + (f.rows.length === 1 ? 104 : 72), x = en ? 100 + lw : W - 100 - lw;
@@ -67,4 +77,4 @@ export function frame(p: FamilyPlan, t: number): string {
   } else o = scene(p, i, t);
   return o;
 }
-export {W, H};
+export {W, H, ART, FREE, BAND, drift, band, bare, AR as digits};

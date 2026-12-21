@@ -22,5 +22,31 @@ class Lazim(unittest.TestCase):
             self.assertIsNone(lint_copy.lazim(t), t)
 
 
+class Brand(unittest.TestCase):
+    """المالك صحّح الاسمين بنفسه، فلا يمرّ الإملاء القديم إلى صوت ولا شاشة."""
+    def test_wrong_spelling_is_caught_even_with_marks(self):
+        for t in ('مع لينوميا شات', 'خوادم لِينوميا', 'روبيك سوريا'):
+            self.assertIsNotNone(lint_copy.brand_slip(t), t)
+
+    def test_right_spelling_passes(self):
+        for t in ('مع لِنوميا شات', 'لنوميا', 'روبك سوريا', 'Lynomia'):
+            self.assertIsNone(lint_copy.brand_slip(t), t)
+
+    def test_spoken_name_needs_its_kasra(self):
+        self.assertTrue(lint_copy.bare_lam('خوادم لنوميا.'))
+        self.assertTrue(lint_copy.bare_lam('خوادم لَنوميا.'))
+        self.assertFalse(lint_copy.bare_lam('خوادم لِنوميا.'))
+
+
+class Melted(unittest.TestCase):
+    def test_bas_before_sheen_or_seen_warns(self):
+        for t in ('بطاريته تعبانة، بس شريحته تشتغل.', 'بَسّ سائقك وصل'):
+            self.assertTrue(lint_copy.melted_s(t), t)
+
+    def test_other_words_pass(self):
+        for t in ('لكن الشريحة تشتغل', 'بس كل واحد له عدّاد', 'لبس شال', 'خذ اللي تحتاجه بس'):
+            self.assertFalse(lint_copy.melted_s(t), t)
+
+
 if __name__ == '__main__':
     unittest.main()

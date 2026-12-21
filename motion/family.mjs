@@ -1,4 +1,4 @@
-/* عائلة لينوميا. يصيّر فيديو صامتاً، أو ورقة معاينة سريعة بلا Remotion.
+/* عائلة لنوميا. يصيّر فيديو صامتاً، أو ورقة معاينة سريعة بلا Remotion.
    node motion/family.mjs plan.json out.mp4
    node motion/family.mjs plan.json sheet.png --at 0.5,2,4 [--cols 6]   */
 import {fileURLToPath} from 'node:url';
@@ -25,6 +25,8 @@ if (rest.includes('--at')) {
   for (const x of bad) console.log('نصّ عند الحافة:', x.join(' · '));
   await p.screenshot({path: out, fullPage: true}); await b.close(); process.exit(0);
 }
+// المسار السريع هو الأصل، وRemotion باقٍ للمقارنة: STUDIO_ENGINE=remotion
+if (process.env.STUDIO_ENGINE !== 'remotion') { const {render} = await import('./fast.mjs'); await render(planFile, out); console.log('رُسم', out); process.exit(0); }
 try { os.networkInterfaces(); } catch (e) { if (e.syscall !== 'uv_interface_addresses') throw e; os.networkInterfaces = () => ({lo: [{address: '127.0.0.1', family: 'IPv4', internal: true}]}); }
 const pub = path.join(work, 'public'); await fs.mkdir(pub);
 for (const [s, w, f] of faces) await fs.copyFile(f, path.join(pub, `plex-${s}-${w}.woff2`));

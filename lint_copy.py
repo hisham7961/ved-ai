@@ -200,9 +200,32 @@ def title_fits(text, font_file, box=890):
     return width <= box * lines, width, px
 
 
+# اسم العلامة كما صحّحه المالك ٢٠٢٦-١٢-٢١: «روبك مو روبيك» و«مو لينوميا لنوميا».
+BRAND_SPELL = {'لينومي': 'لنوميا', 'روبيك': 'روبك'}
+
+
+def brand_slip(text):
+    """الاسم المكتوب بالإملاء الذي رفضه المالك، أو None. التشكيل يُسقَط قبل المطابقة."""
+    bare = re.sub(r'[\u064B-\u0652\u0640]', '', text or '')
+    return next((right for wrong, right in BRAND_SPELL.items() if wrong in bare), None)
+
+
+def melted_s(line):
+    """«بس» قبل كلمة تبدأ بشين أو سين تذوب فيها: «بس شريحته تشتغل» سُمعت «بس ريحته تشتغل».
+    وقعت ٢٠٢٦-١٢-٢١ وكشفها تفريغ الصوت، فأُعيد التوليد بـ«لكن الشريحة»."""
+    return bool(re.search(r'(?<![\u0621-\u064A])بس\s+[شس]', _HARAKAT.sub('', line or '')))
+
+
+def bare_lam(line):
+    """«لنوميا» بلا كسرة في المنطوق: تُقرأ اللام أداة تعريف فيُسمع «النوميا» (جُرّب ٢٠٢٦-١٢-٢١)."""
+    return bool(re.search(r'ل(?!\u0650)[\u064B-\u0652]?نومي', line or ''))
+
+
 def check_caption(text, where, out):
     if not text:
         return
+    if brand_slip(text):
+        out.append(('رفض', where, f'اسم العلامة يُكتب «{brand_slip(text)}» (تصحيح المالك).', text))
     # ١ · الفاصلة الوسطى بجوار رقم عربي-هندي
     if re.search(f'[{AR_DIGITS}0-9]\\s*·|·\\s*[{AR_DIGITS}0-9]', text):
         out.append(('رفض', where, 'فاصلة وسطى مجاورة لخانة رقمية — تُقرأ خانةً. استعمل نقطتين أو فاصلة عادية.', text))
@@ -455,6 +478,12 @@ def main(project, video):
                             f'Arabic inside an English spoken line: {sorted(set(arabic))}. '
                             f'Transliterate it or say its function in English.', line_raw))
         else:
+            if brand_slip(line_raw):
+                out.append(('رفض', f'مشهد {n} · line', f'اسم العلامة «{brand_slip(line_raw)}» (تصحيح المالك).', line_raw))
+            elif bare_lam(line_raw):
+                out.append(('رفض', f'مشهد {n} · line', 'اكتب «لِنوميا» بكسرة تحت اللام في المنطوق، وإلا سُمعت «النوميا».', line_raw))
+            if melted_s(line_raw):
+                out.append(('إنذار', f'مشهد {n} · line', '«بس» تذوب في الشين أو السين بعدها فيضيع أول الكلمة. قل «لكن» أو قدّم كلمة أخرى.', line_raw))
             for w in flipped(line_raw):
                 out.append(('إنذار', f'مشهد {n} · line',
                             f'«{w}» هوموغراف يقلب الجملة. {FLIP[w]}', line_raw))

@@ -22,7 +22,8 @@
 - `goods.ts`: `item.{bag,shirt,scent,shoe,cup,watch}(color)` · `person(x,y,s,color,t,walk,hold,leg)` القدمان عند y+166·s · `note moon front sign shelf hand`.
 - `care.ts`: `pot.{tube,serum,jar,lip,compact,wand,brush,scent,pills,wash}(color,dark)` ارتفاعها ٢٠٠ وقاعدتها +١٠٠ · `lady(x,y,s,dress,head,t,walk,hold)` · `bust(head,dress,shawl,t,over)` · `hearts floor cod num`.
 - `gear.ts`: `disc win env bell coin lock rackbox cursor face phone cal gauge plate ringq glow spark cart truck cloud plane`.
-- اقرأ `watch.ts` و`servers.ts` و`iraq.ts` نموذجاً للمستوى المطلوب قبل الكتابة.
+- `folk.ts` أبطال يعودون من فيديو إلى آخر: `head(t,look)` رأس صاحب المتجر (`eyes: wide|dot|calm`، `mouth: smile|grin|worry|oh`، `brow`) و`torso(c,h)` جذعه خلف طاولة، و`boss(c,t,walk,look)` مع `sleeves(c,hands)` واقفاً كاملاً (القدمان على المرساة، طوله ٥٦٠)، و`cat` قطّه يمشي و`nap` نائماً، و`pal(c,w,h,tape,t,{arms,look,calm,step,tag})` كرتونة بوجه، و`chatty` فقاعة برجلين، و`palm` كفّ. ثيابهم من ألوان `c.p`.
+- اقرأ `paper.ts` و`watch.ts` و`servers.ts` و`iraq.ts` نموذجاً للمستوى المطلوب قبل الكتابة.
 
 ## ما يجعل المشهد جيداً
 
@@ -40,7 +41,7 @@
 
 ## الدورة
 
-اكتب الوحدة في ملف مستقل يصدّر كائناً واحداً، ثم `cd motion && npx tsc --noEmit`، ثم معاينة عدة لقطات لكل مشهد، **شاهدها**، وأصلح: تداخل، قصّ، نص صغير، فراغ، تباين. `index.ts` يُستبدل ذرّياً لأن التصيير يقرأه في أي لحظة.
+اكتب الوحدة في ملف مستقل يصدّر كائناً واحداً، ثم `cd motion && npx tsc --noEmit`، ثم معاينة على الصوت الحقيقي بثانية واحدة `node motion/sheet.mjs خطة.json صورة.png 4`، **شاهدها**، وأصلح: تداخل، قصّ، نص صغير، فراغ، تباين. `index.ts` يُستبدل ذرّياً لأن التصيير يقرأه في أي لحظة.
 
 ## أعطال وقعت وتُمنع
 

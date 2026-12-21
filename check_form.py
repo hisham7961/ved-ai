@@ -15,9 +15,14 @@
   ٣. **لكل فيديو `form.skill`** يسمّي المهارة أو المرجع الذي بُني منه، من
      `skills/` أو `docs/Motion-Stack.md` — فلا يُبنى شيء بالعادة وحدها.
 
+**عائلة البوستر مستثناة من الشرط الأول وحده** (توجيه المالك ٢٠٢٦-١٢-٢١: «بدي
+الفيديوهات القادمه نفس الدزاين»): المحرّك والسطح ثابتان بأمره، فالتنويع يُقاس بما
+تغيّر فعلاً وهو **المشاهد المرسومة**. يُرفض الفيديو إذا أخذ أكثر من نصف مشاهده من
+أحد الثلاثة السابقة في المشروع نفسه.
+
     python3 check_form.py PROJECT VIDEO
 """
-import json, pathlib, sys
+import json, pathlib, re, sys
 
 ROOT = pathlib.Path(__file__).parent
 # `contrast` أُضيف ٢٠٢٦-١٢-٢٠: عمودان متقابلان (في الحساب / على جوال،
@@ -27,8 +32,22 @@ SURFACES = {'phone', 'paper', 'diagram', 'counter', 'screen', 'stage', 'contrast
 
 
 def base_id(v):
-    """النسختان العربية والإنجليزية فيديو واحد، فلا تُحسب إحداهما تكراراً للأخرى."""
-    return v[:-3] if v.endswith('-en') else v
+    """النسختان العربية والإنجليزية والتصحيح `-v2` فيديو واحد، فلا يُحسب أحدها تكراراً للآخر."""
+    return re.sub(r'(-v\d+)?(-en)?$', '', v)
+
+
+def arts(spec):
+    """أسماء المشاهد المرسومة في فيديو العائلة، أو قائمة فارغة لغيره."""
+    return [b.get('art') for b in spec.get('familyBeats') or []]
+
+
+def reused(fam, prior):
+    """الفيديو السابق الذي أُخذ منه أكثر من نصف المشاهد، مع عددها، أو None."""
+    for vid, _, _, old in reversed(prior[-3:]):
+        n = sum(a in old for a in fam)
+        if n * 2 > len(fam):
+            return vid, n
+    return None
 
 
 def forms(base, skip):
@@ -46,7 +65,8 @@ def forms(base, skip):
         spec = json.loads(f.read_text(encoding='utf-8'))
         form = spec.get('form') or {}
         out.append((vid, form.get('engine') or spec.get('engine') or 'reel',
-                    form.get('surface') or ('phone' if not spec.get('engine') else '—')))
+                    form.get('surface') or ('phone' if not spec.get('engine') else '—'),
+                    arts(spec)))
     return out
 
 
@@ -75,20 +95,26 @@ def main(pid, video):
                    'يفعله المنتج على الشاشة فعلاً.')
 
     prior = forms(base, video)
-    if prior:
-        vid, pe, ps = prior[-1]
+    fam = arts(spec)
+    if fam:
+        hit = reused(fam, prior)
+        if hit:
+            bad.append(f'[رفض] {hit[1]} من {len(fam)} مشاهد مأخوذة من {hit[0]}. التصميم ثابت '
+                       'بأمر المالك، والرسومات هي ما يتنوّع. ارسم مشاهد جديدة.')
+    elif prior:
+        vid, pe, ps, _ = prior[-1]
         if (pe, ps) == (engine, surface):
             bad.append(f'[رفض] الشكل نفسه مرّتين متتاليتين: {engine}/{surface} '
                        f'بُني به {vid} قبله مباشرة. نوِّع المحرّك أو السطح.')
-    if len(prior) >= 2:
-        last2 = {(e, s) for _, e, s in prior[-2:]}
+    if not fam and len(prior) >= 2:
+        last2 = {(e, s) for _, e, s, _ in prior[-2:]}
         if last2 == {(engine, surface)}:
             bad.append('[رفض] ثلاثة متتالية بالشكل نفسه.')
 
     for line in bad:
         print(line)
     if prior:
-        tail = ' ← '.join(f'{e}/{s}' for _, e, s in prior[-4:])
+        tail = ' ← '.join(f'{e}/{s}' for _, e, s, _ in prior[-4:])
         print(f'\nالأربعة السابقة: {tail} ← [{engine}/{surface}]')
     print(f'النتيجة: {len(bad)} رفض')
     return 1 if bad else 0
