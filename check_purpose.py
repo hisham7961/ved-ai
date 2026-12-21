@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""يفحص **غرض** الفيديو لا صدقه: هل هو تسويقٌ للمشروع أم مادةٌ عامة؟
+
+    python3 check_purpose.py PROJECT VIDEO
+    python3 check_purpose.py PROJECT --all      # مسحٌ على كل ما أُنتج
+
+وُلد من عطبٍ حقيقي: بين الفيديو ٣١ والفيديو ٤٣ انزاح الإنتاج من تسويق المنتج
+إلى محتوىً عام، وثلاثةٌ متتالية خرجت **بلا ذكرٍ للمنتج أصلاً**، وأوقفها المالك
+لا الفحوص (توجيه ٢٠٢٦-١٢-٢١). وكل فحوصنا قبله تفحص الجملة — حرف الجر، فخّ
+النطق، الادعاء بلا دليل — ولا واحد منها يسأل: **لماذا هذا الفيديو موجود؟**
+
+الشرط واحد وبسيط، فلا يُستبدل بالحكم البشري: يجب أن يَرد اسم المنتج في
+المنطوق، **أو** تظهر لقطةٌ حقيقية منه في المشاهد. وغياب الاثنين معاً رفض.
+"""
+import json, pathlib, re, sys
+
+ROOT = pathlib.Path(__file__).parent
+NAME = re.compile(r'لنوميا|Lynomia', re.I)
+# اللقطة الحقيقية تُعرف من حقل `shot` في المشهد، أو من ذكر ملفّ لقطة في `visual`.
+SHOT = re.compile(r'لقطة|shot|screenshot', re.I)
+
+
+def judge(spec):
+    spoken = ' '.join((s.get('line') or '') for s in spec.get('scenes', []))
+    caps = ' '.join((s.get('caption') or '') + ' ' + (s.get('title') or '')
+                    for s in spec.get('scenes', []))
+    named = bool(NAME.search(spoken))
+    on_screen = bool(NAME.search(caps))
+    shots = sum(1 for s in spec.get('scenes', []) if s.get('shot'))
+    if not shots:
+        drawn = json.dumps(spec.get('proofBeats') or spec.get('paperBeats') or [],
+                           ensure_ascii=False)
+        on_screen = on_screen or bool(NAME.search(drawn))
+    return named, on_screen, shots
+
+
+def one(project, video):
+    p = ROOT / '.studio-local/projects' / project / 'videos' / video / 'edit/creative.json'
+    if not p.is_file():
+        print('لا سكربت:', p); return 2
+    spec = json.loads(p.read_text(encoding='utf-8'))
+    named, on_screen, shots = judge(spec)
+    print(f'المنتج في المنطوق: {"نعم" if named else "لا"} · '
+          f'على الشاشة: {"نعم" if on_screen else "لا"} · لقطات حقيقية: {shots}')
+    if named or on_screen or shots:
+        print('النتيجة: 0 رفض')
+        return 0
+    print('[رفض] الفيديو لا يذكر المنتج ولا يُريه. هذه مادةٌ عامة لا تسويقٌ '
+          'للمشروع (توجيه المالك ٢٠٢٦-١٢-٢١). اربط الوجع بلنوميا شات، '
+          'أو لا تُنتج الفيديو.')
+    print('النتيجة: 1 رفض')
+    return 1
+
+
+def scan(project):
+    base = ROOT / '.studio-local/projects' / project / 'videos'
+    bad = []
+    rows = []
+    for d in sorted(base.iterdir()):
+        p = d / 'edit/creative.json'
+        if not p.is_file() or d.name.endswith('-en'):
+            continue
+        spec = json.loads(p.read_text(encoding='utf-8'))
+        named, on_screen, shots = judge(spec)
+        ok = named or on_screen or shots
+        rows.append((d.name, named, on_screen, shots, ok))
+        if not ok:
+            bad.append(d.name)
+    for n, a, b, c, ok in rows:
+        print(f'{"سليم" if ok else "رفض "} · {n:26} منطوق {int(a)} · شاشة {int(b)} · لقطات {c}')
+    print(f'\nالنتيجة: {len(bad)} رفض من {len(rows)} · {bad}')
+    return 1 if bad else 0
+
+
+if __name__ == '__main__':
+    if len(sys.argv) == 3 and sys.argv[2] == '--all':
+        sys.exit(scan(sys.argv[1]))
+    if len(sys.argv) != 3:
+        print(__doc__); sys.exit(2)
+    sys.exit(one(sys.argv[1], sys.argv[2]))

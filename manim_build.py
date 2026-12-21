@@ -40,6 +40,14 @@ def main(video, take, cut, scene_class):
     if code == 1:
         print('توقف: مشهدان يعرضان الكادر نفسه.'); return 1
 
+    # ١ب · **غرض الفيديو** — يُفحص قبل الرصيد لأن الانحراف لا يظهر في الجملة
+    # بل في السكربت كلّه: ثلاثة فيديوهات متتالية خرجت بلا ذكرٍ للمنتج أصلاً،
+    # وأوقفها المالك لا الفحوص (٢٠٢٦-١٢-٢١).
+    code, out, _ = run(f'python3 check_purpose.py {P} {video}')
+    print(out.rstrip())
+    if code == 1:
+        print('توقف: مادةٌ عامة لا تسويقٌ للمشروع.'); return 1
+
     # ١ج · تكرار الشكل — يُرفض قبل الرصيد، لا بعد التسليم
     code, out, _ = run(f'python3 check_form.py {P} {video}')
     print(out.rstrip())

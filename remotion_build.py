@@ -1,7 +1,12 @@
 #!/usr/bin/env python3
-"""يبني فيديو «لوحة الإثبات» على Remotion من أوله إلى آخره.
+"""يبني فيديو Remotion من أوله إلى آخره، بأيّ من تركيبَيه.
 
-    python3 proof_build.py VIDEO TAKE CUT
+    python3 remotion_build.py VIDEO TAKE CUT
+
+يختار التركيب من السكربت نفسه: `proofBeats` تعني «لوحة الإثبات»، و`paperBeats`
+تعني «إبراز سطر من وثيقة». وُلد باسم `proof_build.py` لتركيب واحد، ثم عُمّم
+٢٠٢٦-١٢-٢١ حين احتاج الفيديو ٤٣ المسارَ نفسه بورقةٍ بدل اللوحة: نسخُ الملفّ
+توأماً كان سيضاعف كل فحصٍ فيه وكل إصلاحٍ لاحق.
 
 توأمُ `manim_build.py` بالخطوات نفسها وبالترتيب نفسه — فحصٌ لغوي، فتكرارُ شكل،
 فختمُ تسميات، فتوليد، فتوقيت، فتصيير، فمزج، ففحوص — ويختلف في المصيِّر وحده:
@@ -34,14 +39,19 @@ def main(video, take, cut):
     if not spec_path.is_file():
         print('لا سكربت:', spec_path); return 1
     spec = json.loads(spec_path.read_text(encoding='utf-8'))
-    if 'proofBeats' not in spec:
-        print('توقف: لا حقل proofBeats في السكربت.'); return 1
-    if len(spec['proofBeats']) != len(spec['scenes']):
+    kinds = [k for k in ('proofBeats', 'paperBeats') if k in spec]
+    if len(kinds) != 1:
+        print('توقف: السكربت يحتاج حقلاً واحداً، proofBeats أو paperBeats.'); return 1
+    key = kinds[0]
+    runner, comp = (('proof.mjs', 'VedProof') if key == 'proofBeats'
+                    else ('paper.mjs', 'VedPaper'))
+    if len(spec[key]) != len(spec['scenes']):
         print('توقف: عدد المشاهد المرسومة لا يطابق عدد الأسطر المنطوقة.'); return 1
 
     for label, cmd, fatal in [
         ('الفحص اللغوي', f'python3 lint_copy.py {P} {video}', True),
         ('تكرار الشكل', f'python3 check_form.py {P} {video}', True),
+        ('غرض الفيديو', f'python3 check_purpose.py {P} {video}', True),
         ('ختم التسميات', f'python3 stamp_captions.py {P} {video} --check', True),
     ]:
         code, out, _ = run(cmd)
@@ -69,9 +79,18 @@ def main(video, take, cut):
         'lang': 'en' if video.endswith('-en') else 'ar',
         'cues': cues,
         'captions': [s['caption'] for s in spec['scenes']],
-        'beats': spec['proofBeats'],
+        'beats': spec[key],
     }
-    plan_path = V / 'proof-plan.json'
+    # ورقةُ الاقتباس تحمل عنواناً ومصدراً وتاريخ رصدٍ على مستوى الخطة،
+    # وكل مقطعٍ يرثها ما لم يَنُصّ على غيرها — فنسبةُ قولٍ إلى غير قائله
+    # تبدأ من مصدرٍ واحدٍ يُترك على حاله حين يتغيّر المقتطف.
+    if key == 'paperBeats':
+        meta = spec.get('paperMeta') or {}
+        for f in ('title', 'source', 'seen'):
+            if not meta.get(f):
+                print(f'توقف: paperMeta ينقصه {f}.'); return 1
+            plan[f] = meta[f]
+    plan_path = V / f'{key[:-5]}-plan.json'
     plan_path.write_text(json.dumps(plan, ensure_ascii=False, indent=1), encoding='utf-8')
     print(f"التوقيت: {len(cues)} مشهداً · {t['duration']:.2f} ث · {plan['frames']} إطاراً")
 
@@ -80,7 +99,7 @@ def main(video, take, cut):
     final = E / f'{cut}.mp4'
     if final.exists():
         print('المخرَج موجود — اختر اسماً جديداً:', final); return 1
-    code, out, err = run(f'node motion/proof.mjs "{plan_path}" "{silent}"')
+    code, out, err = run(f'node motion/{runner} "{plan_path}" "{silent}"')
     if code:
         print('فشل التصيير:', (err or out)[-600:]); return 1
 
