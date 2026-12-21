@@ -147,9 +147,16 @@ export const Paper: React.FC<{plan: PaperPlan}> = ({plan}) => {
                    display: 'flex', justifyContent: 'space-between', alignItems: 'baseline',
                    color: MUTE, fontSize: 32, fontWeight: 600}}>
         <span>{EN(plan) ? 'Lynomia Chat' : 'لنوميا شات'}</span>
-        <span style={{direction: 'ltr', color: ACCENT, fontWeight: 700}}>
-          {EN(plan) ? String(i + 1).padStart(2, '0') : AR(String(i + 1).padStart(2, '0'))}
-          <span style={{opacity: .55}}> / {EN(plan)
+        {/* **فخّ ثنائي الاتجاه مرصود ٢٠٢٦-١٢-٢١ في `Proof.tsx` ومنه هنا:**
+            الرقم العربي-الهندي صنفُه AN، والمحايد بين رقمين يأخذ حكم R، فتُعرض
+            «٠١ / ٠٦» مقلوبةً «٠٦ / ٠١» ولو كان الاتجاه ltr. والعزل على الحاوية
+            وحدها لا يكفي — كل جزء يُعزل بنفسه. (ظهر في `zatca-threshold-37`.) */}
+        <span style={{display: 'flex', gap: 10, direction: 'ltr', fontWeight: 700}}>
+          <span style={{unicodeBidi: 'isolate', color: ACCENT}}>
+            {EN(plan) ? String(i + 1).padStart(2, '0') : AR(String(i + 1).padStart(2, '0'))}
+          </span>
+          <span style={{unicodeBidi: 'isolate', opacity: .55}}>/</span>
+          <span style={{unicodeBidi: 'isolate', opacity: .55}}>{EN(plan)
             ? String(plan.beats.length).padStart(2, '0')
             : AR(String(plan.beats.length).padStart(2, '0'))}</span>
         </span>
