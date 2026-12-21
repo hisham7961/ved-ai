@@ -16,6 +16,14 @@ import json, pathlib, re, sys
 
 ROOT = pathlib.Path(__file__).parent
 NAME = re.compile(r'لنوميا|Lynomia', re.I)
+# **أمسكه الفحصُ نفسه يوم وُلد**: السكربت كتب «لَنوميا» بفتحة تمنع قراءة اللام
+# لامَ جرّ، فلم يطابق النمط وأعلن الفيديو بلا ذكرٍ للمنتج. التشكيل يُسقَط قبل
+# المطابقة، وإلا صار الحارسُ يُرفَض بالصواب.
+_HARAKAT = re.compile(r'[\u064B-\u0652\u0640]')
+
+
+def _bare(t):
+    return _HARAKAT.sub('', t or '')
 # اللقطة الحقيقية تُعرف من حقل `shot` في المشهد، أو من ذكر ملفّ لقطة في `visual`.
 SHOT = re.compile(r'لقطة|shot|screenshot', re.I)
 
@@ -24,13 +32,13 @@ def judge(spec):
     spoken = ' '.join((s.get('line') or '') for s in spec.get('scenes', []))
     caps = ' '.join((s.get('caption') or '') + ' ' + (s.get('title') or '')
                     for s in spec.get('scenes', []))
-    named = bool(NAME.search(spoken))
-    on_screen = bool(NAME.search(caps))
+    named = bool(NAME.search(_bare(spoken)))
+    on_screen = bool(NAME.search(_bare(caps)))
     shots = sum(1 for s in spec.get('scenes', []) if s.get('shot'))
     if not shots:
         drawn = json.dumps(spec.get('proofBeats') or spec.get('paperBeats') or [],
                            ensure_ascii=False)
-        on_screen = on_screen or bool(NAME.search(drawn))
+        on_screen = on_screen or bool(NAME.search(_bare(drawn)))
     return named, on_screen, shots
 
 
