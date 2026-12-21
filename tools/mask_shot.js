@@ -83,6 +83,17 @@ const AUDIT = (sel) => {
   await p.goto(plan.url, {waitUntil: 'networkidle', timeout: 60000});
   await p.waitForTimeout(plan.settle || 3500);
   console.log('أُخفيت', await p.evaluate(MASK), 'جهة اتصال');
+  /* `open` يفتح عنصراً واحداً قبل كل اللقطات — أُضيف ٢٠٢٦-١٢-٢١ لأن شاشات
+     المحادثة المفتوحة (صندوق الردّ، أزرار الرأس) لا تُرى إلا بعد فتح بطاقة،
+     و`click` داخل اللقطة يعمل **داخل** محدّدها لا قبله. والإخفاء يُعاد بعده
+     لأن الواجهة تبني لوحاً جديداً. ولا يُلتقط متنُ المحادثة نفسه: حمولته
+     رسائلُ عميل حقيقي، والإخفاء هنا مبنيّ لبطاقات القائمة لا لفقاعاتها. */
+  if (plan.open) {
+    await p.locator(plan.open).first().click({timeout: 10000})
+           .catch(e => console.log('فتح فشل:', e.message));
+    await p.waitForTimeout(plan.openSettle || 4000);
+    await p.evaluate(MASK);
+  }
   let saved = 0;
   for (const s of plan.shots) {
     if (s.click) {
