@@ -12,7 +12,8 @@ import json, os, pathlib, sys, urllib.parse, urllib.request
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from drive_upload import access_token, ensure_folder, META_URL
 
-P, PARENT = 'lynomia-chat', '1Fiq57xQLXoQFtJKWA8XF3ZYrNG83ErJ-'
+from project import P, parent
+PARENT = parent()
 ROOT = pathlib.Path(__file__).parent
 
 def parents_of(token, file_id):

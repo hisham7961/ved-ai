@@ -12,7 +12,7 @@
 """
 import json, pathlib, subprocess, sys
 
-P = 'lynomia-chat'
+from project import P
 ROOT = pathlib.Path(__file__).parent
 MANIM = ROOT / '.venv-manim/bin/manim'
 

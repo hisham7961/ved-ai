@@ -8,9 +8,10 @@
 
     python3 deliver.py VIDEO CUT اسم-الملف.mp4 "ملاحظة" [ar|en]
 """
-import hashlib, json, pathlib, re, shutil, subprocess, sys
+import datetime, hashlib, json, pathlib, re, shutil, subprocess, sys
 
-P, PARENT = 'lynomia-chat', '1Fiq57xQLXoQFtJKWA8XF3ZYrNG83ErJ-'
+from project import P, parent
+PARENT = parent()
 ROOT = pathlib.Path(__file__).parent
 
 def main(video, cut, name, note='', lang='ar', bleed=''):
@@ -22,7 +23,7 @@ def main(video, cut, name, note='', lang='ar', bleed=''):
     # والصلاحيات لا تسمح بإعادة تسميته على Drive (قيس ٢٠٢٦-١٢-٢١ على ٤٩).
     if not re.fullmatch(r'[a-z0-9][a-z0-9_-]{0,63}\.(mp4|png|jpg|mp3|srt|vtt|txt)', name):
         print(f'اسم غير مقبول: «{name}». الصيغة: '
-              f'lynomia-chat-NN-slug-{{ar|en}}-vN.mp4 بحروف لاتينية صغيرة.')
+              f'{P}-slug-{{ar|en}}-vN.mp4 بحروف لاتينية صغيرة.')
         return 1
 
     # الحدّ السفلي يُقاس هنا، لا بالثقة ولا برقم النسخة. سُلّمت نسخة معطوبة
@@ -37,7 +38,7 @@ def main(video, cut, name, note='', lang='ar', bleed=''):
         surface = (json.loads(spec_file.read_text(encoding='utf-8'))
                    .get('form', {}).get('surface', ''))
     if surface in DRAWN:
-        b = subprocess.run(['python3', 'check_brand.py', str(src)],
+        b = subprocess.run(['python3', 'check_brand.py', str(src), '--project', P],
                            capture_output=True, text=True, cwd=ROOT)
         print(b.stdout.rstrip())
         if b.returncode == 1:
@@ -99,7 +100,7 @@ def main(video, cut, name, note='', lang='ar', bleed=''):
     (rec / f'{name}.json').write_text(json.dumps({
         'project': P, 'video': video, 'name': name,
         'fileId': res['drive']['id'], 'sha256Checksum': sha, 'size': len(data),
-        'status': 'checksum-verified', 'verifiedAt': '2026-12-19T17:00:00+03:00',
+        'status': 'checksum-verified', 'verifiedAt': datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds'),
         'run': cut, 'seconds': round(float(secs), 2), 'lang': lang,
         'bottomGuard': {'lowestPixel': lowest, 'limit': guard,
                         'verdict': 'سليم' if lowest <= guard else 'استثناء مسجَّل',

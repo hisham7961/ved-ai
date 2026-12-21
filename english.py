@@ -14,7 +14,7 @@
 """
 import json, pathlib, shutil, sys
 
-P = 'lynomia-chat'
+from project import P
 ROOT = pathlib.Path(__file__).parent
 BASE = ROOT / '.studio-local/projects' / P / 'videos'
 

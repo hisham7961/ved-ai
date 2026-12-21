@@ -12,7 +12,7 @@
 """
 import json, pathlib, re, subprocess, sys
 
-P = 'lynomia-chat'
+from project import P
 ROOT = pathlib.Path(__file__).parent
 R = ROOT / 'studio-state' / P / 'receipts'
 X = ROOT / '.studio-local/projects' / P / 'videos'

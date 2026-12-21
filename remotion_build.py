@@ -18,9 +18,9 @@
 
 لا يرفع ولا يعتمد. المشاهدة بالعين تبقى شرط التسليم بعده.
 """
-import json, os, pathlib, subprocess, sys
+import base64, json, os, pathlib, subprocess, sys
 
-P = 'lynomia-chat'
+from project import P
 ROOT = pathlib.Path(__file__).parent
 CHROME = os.environ.get('STUDIO_CHROME', '/opt/pw-browsers/chromium')
 
@@ -32,6 +32,62 @@ def run(cmd, cwd=None):
     return r.returncode, r.stdout, r.stderr
 
 
+def family(take, spec, cues, lang):
+    """كلمات السطر بتوقيتها الحرفيّ، وجمل الشاشة، وهوية المشروع من حالته الخاصة."""
+    raw = json.loads((take / 'raw-timing.json').read_text(encoding='utf-8'))
+    ch, st, en = (raw[k] for k in ('characters', 'character_start_times_seconds',
+                                   'character_end_times_seconds'))
+    rows, i = [], 0
+    for s in spec['scenes']:
+        words, cur = [], None
+        while i < len(ch) and ch[i].isspace():
+            i += 1
+        for want in s['line']:
+            if ch[i] != want:
+                sys.exit(f'توقف: توقيت الحروف لا يطابق السطر عند «{want}».')
+            if want.isspace():
+                cur = None
+            elif cur is None:
+                cur = {'w': want, 's': st[i], 'e': en[i]}; words.append(cur)
+            else:
+                cur['w'] += want; cur['e'] = en[i]
+            i += 1
+        rows.append(words)
+    phrases = []
+    for words in rows:
+        parts, cur = [], []
+        for w in words:
+            cur.append(w)
+            if w['w'][-1] in '.؟?!،,':
+                parts.append(cur); cur = []
+        if cur:
+            parts.append(cur)
+        # جملة قصيرة تُضمّ لجارتها، وطويلة تُقسم، فلا يومض سطر ولا يفيض
+        merged = []
+        for p in parts:
+            size = lambda q: len(' '.join(x['w'] for x in q))
+            if merged and size(merged[-1]) + size(p) < 44 and merged[-1][-1]['w'][-1] in '،,':
+                merged[-1] = merged[-1] + p
+            else:
+                merged.append(p)
+        for p in merged:
+            while len(' '.join(x['w'] for x in p)) > 60:
+                half = min(range(1, len(p)), key=lambda k: abs(
+                    len(' '.join(x['w'] for x in p[:k])) - len(' '.join(x['w'] for x in p[k:]))))
+                phrases.append(p[:half]); p = p[half:]
+            phrases.append(p)
+    out = [{'t': ' '.join(x['w'] for x in p).strip('.،,'), 's': p[0]['s'], 'e': p[-1]['e']} for p in phrases]
+    for a, b in zip(out, out[1:]):
+        a['e'] = b['s'] if b['s'] - a['e'] < .6 else a['e'] + .3
+    out[-1]['e'] += 1
+    ident = json.loads((ROOT / 'studio-state' / P / 'family.json').read_text(encoding='utf-8'))
+    lib = ROOT / '.studio-local/projects' / P / 'library'
+    uri = lambda n: 'data:image/png;base64,' + base64.b64encode((lib / n).read_bytes()).decode()
+    return {'words': [[{'w': w['w'], 's': w['s']} for w in r] for r in rows], 'phrases': out,
+            'palette': ident['palette'], 'url': ident['url'], 'brand': ident['brand'][lang],
+            'logo': uri(ident['logo']), 'logoOn': uri(ident['logoOn'])}
+
+
 def main(video, take, cut):
     V = ROOT / '.studio-local/projects' / P / 'videos' / video
     E = V / 'export'
@@ -39,12 +95,11 @@ def main(video, take, cut):
     if not spec_path.is_file():
         print('لا سكربت:', spec_path); return 1
     spec = json.loads(spec_path.read_text(encoding='utf-8'))
-    kinds = [k for k in ('proofBeats', 'paperBeats') if k in spec]
+    kinds = [k for k in ('proofBeats', 'paperBeats', 'familyBeats') if k in spec]
     if len(kinds) != 1:
-        print('توقف: السكربت يحتاج حقلاً واحداً، proofBeats أو paperBeats.'); return 1
+        print('توقف: السكربت يحتاج حقلاً واحداً، proofBeats أو paperBeats أو familyBeats.'); return 1
     key = kinds[0]
-    runner, comp = (('proof.mjs', 'VedProof') if key == 'proofBeats'
-                    else ('paper.mjs', 'VedPaper'))
+    runner = {'proofBeats': 'proof.mjs', 'paperBeats': 'paper.mjs', 'familyBeats': 'family.mjs'}[key]
     if len(spec[key]) != len(spec['scenes']):
         print('توقف: عدد المشاهد المرسومة لا يطابق عدد الأسطر المنطوقة.'); return 1
 
@@ -90,10 +145,14 @@ def main(video, take, cut):
             if not meta.get(f):
                 print(f'توقف: paperMeta ينقصه {f}.'); return 1
             plan[f] = meta[f]
+    if key == 'familyBeats':
+        plan.update(family(V / 'edit' / take, spec, cues, plan['lang']))
     plan_path = V / f'{key[:-5]}-plan.json'
     plan_path.write_text(json.dumps(plan, ensure_ascii=False, indent=1), encoding='utf-8')
     print(f"التوقيت: {len(cues)} مشهداً · {t['duration']:.2f} ث · {plan['frames']} إطاراً")
 
+    if cut == 'plan':
+        print('خطة بلا تصيير:', plan_path); return 0
     E.mkdir(exist_ok=True)
     silent = E / f'{cut}-silent.mp4'
     final = E / f'{cut}.mp4'

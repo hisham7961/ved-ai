@@ -136,4 +136,15 @@ if __name__ == '__main__':
         if a == '--frames': n = int(sys.argv[i + 1])
         elif a == "--off": lim = float(sys.argv[i + 1])
     if not args: print(__doc__); sys.exit(2)
-    sys.exit(main(args[0], n, lim))
+    share = 0.25
+    if '--project' in sys.argv:
+        pid = sys.argv[sys.argv.index('--project') + 1]
+        args = [x for x in args if x != pid]
+        own = pathlib.Path(__file__).parent / 'studio-state' / pid / 'family.json'
+        # لكل مشروع لوحته: ألوانه من حالته الخاصة، وأرضيته الملوّنة جزء من هويته.
+        if own.is_file():
+            d = json.loads(own.read_text(encoding='utf-8'))
+            rgb = lambda h: tuple(int(h[k:k + 2], 16) for k in (1, 3, 5))
+            PALETTE = {n: rgb(h) for n, h in d['brandColors'].items()}
+            ACCENT, share = next(iter(PALETTE)), 1.0
+    sys.exit(main(args[0], n, lim, share))

@@ -4,7 +4,7 @@
     python3 make_en.py VIDEO TAKE [ar|en]
 """
 import json, pathlib, sys
-P='lynomia-chat'
+from project import P
 def main(video, take, lang='ar'):
     V=pathlib.Path('.studio-local/projects')/P/'videos'/video
     t=json.loads((V/'edit'/take/'timings.json').read_text(encoding='utf-8'))
