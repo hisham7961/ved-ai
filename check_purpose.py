@@ -30,17 +30,49 @@ def _bare(t):
 SHOT = re.compile(r'لقطة|shot|screenshot', re.I)
 
 
-def judge(spec):
+def name_of(project):
+    """اسم علامة المشروع نفسه من هويته الخاصة، والمسافات اختيارية بين كلماته.
+
+    مشاريعُ العائلة الجديدة ليس اسمها لينوميا، فكان الفاحص يرفض فيديو يسمّي منتجه.
+    وبلا هوية مسجّلة يبقى الشرط الأصلي كما هو.
+    """
+    f = ROOT / 'studio-state' / (project or '') / 'family.json'
+    if not project or not f.is_file():
+        return NAME
+    brand = json.loads(f.read_text(encoding='utf-8')).get('brand') or {}
+    names = [re.escape(_bare(b).replace(' ', '')) for b in brand.values() if b]
+    if any(NAME.search(b) for b in brand.values() if b):
+        return NAME
+    return re.compile('|'.join(names), re.I) if names else NAME
+
+
+def shown(project):
+    """الكتابة على الشاشة لِما يُنطق بإملاءٍ آخر: `family.json` ← `show`."""
+    f = ROOT / 'studio-state' / (project or '') / 'family.json'
+    if not project or not f.is_file():
+        return {}
+    return json.loads(f.read_text(encoding='utf-8')).get('show') or {}
+
+
+def judge(spec, project=None):
+    pat, show = name_of(project), shown(project)
+    if pat is not NAME:
+        _seen = lambda t: bool(pat.search(re.sub(r'\s+', '', _bare(t))))
+    else:
+        _seen = lambda t: bool(NAME.search(_bare(t)))
     spoken = ' '.join((s.get('line') or '') for s in spec.get('scenes', []))
+    # المنطوقُ قد يُكتب بإملاءٍ يخدم اللسان («ديليفري»)، والاسمُ الرسمي غيره.
+    for said, written in show.items():
+        spoken += ' ' + spoken.replace(said, written)
     caps = ' '.join((s.get('caption') or '') + ' ' + (s.get('title') or '')
                     for s in spec.get('scenes', []))
-    named = bool(NAME.search(_bare(spoken)))
-    on_screen = bool(NAME.search(_bare(caps)))
+    named = _seen(spoken)
+    on_screen = _seen(caps)
     shots = sum(1 for s in spec.get('scenes', []) if s.get('shot'))
     if not shots:
         drawn = json.dumps(spec.get('proofBeats') or spec.get('paperBeats') or [],
                            ensure_ascii=False)
-        on_screen = on_screen or bool(NAME.search(_bare(drawn)))
+        on_screen = on_screen or _seen(drawn)
     return named, on_screen, shots
 
 
@@ -49,14 +81,14 @@ def one(project, video):
     if not p.is_file():
         print('لا سكربت:', p); return 2
     spec = json.loads(p.read_text(encoding='utf-8'))
-    named, on_screen, shots = judge(spec)
+    named, on_screen, shots = judge(spec, project)
     print(f'المنتج في المنطوق: {"نعم" if named else "لا"} · '
           f'على الشاشة: {"نعم" if on_screen else "لا"} · لقطات حقيقية: {shots}')
     if named or on_screen or shots:
         print('النتيجة: 0 رفض')
         return 0
     print('[رفض] الفيديو لا يذكر المنتج ولا يُريه. هذه مادةٌ عامة لا تسويقٌ '
-          'للمشروع (توجيه المالك ٢٠٢٦-١٢-٢١). اربط الوجع بلنوميا شات، '
+          'للمشروع (توجيه المالك ٢٠٢٦-١٢-٢١). اربط الوجع بالمنتج نفسه، '
           'أو لا تُنتج الفيديو.')
     print('النتيجة: 1 رفض')
     return 1
@@ -71,7 +103,7 @@ def scan(project):
         if not p.is_file() or d.name.endswith('-en'):
             continue
         spec = json.loads(p.read_text(encoding='utf-8'))
-        named, on_screen, shots = judge(spec)
+        named, on_screen, shots = judge(spec, project)
         ok = named or on_screen or shots
         rows.append((d.name, named, on_screen, shots, ok))
         if not ok:

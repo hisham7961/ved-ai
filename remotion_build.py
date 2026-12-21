@@ -18,7 +18,7 @@
 
 لا يرفع ولا يعتمد. المشاهدة بالعين تبقى شرط التسليم بعده.
 """
-import base64, json, os, pathlib, subprocess, sys
+import base64, json, os, pathlib, subprocess, sys, re
 
 from project import P
 ROOT = pathlib.Path(__file__).parent
@@ -81,11 +81,26 @@ def family(take, spec, cues, lang):
         a['e'] = b['s'] if b['s'] - a['e'] < .6 else a['e'] + .3
     out[-1]['e'] += 1
     ident = json.loads((ROOT / 'studio-state' / P / 'family.json').read_text(encoding='utf-8'))
+    # المكتوب غير المنطوق: الحركات تُرشد المحرّك ولا تُعرض، والاسم يُكتب كما يكتبه صاحبه
+    for x in out:
+        x['t'] = shown(x['t'], ident)
     lib = ROOT / '.studio-local/projects' / P / 'library'
     uri = lambda n: 'data:image/png;base64,' + base64.b64encode((lib / n).read_bytes()).decode()
-    return {'words': [[{'w': w['w'], 's': w['s']} for w in r] for r in rows], 'phrases': out,
+    return {'words': [[{'w': shown(w['w'], ident), 's': w['s']} for w in r] for r in rows], 'phrases': out,
             'palette': ident['palette'], 'url': ident['url'], 'brand': ident['brand'][lang],
+            'band': ident.get('band') or False, 'captions': [shown(s['caption'], ident) for s in spec['scenes']],
             'logo': uri(ident['logo']), 'logoOn': uri(ident['logoOn'])}
+
+
+def shown(text, ident):
+    """النصّ كما يظهر على الشاشة: بلا حركات إلا الشدّة وتنوين الفتح، وبإملاء العلامة الرسمي."""
+    text = re.sub('[\u064C-\u0650\u0652]', '', text)
+    spell = ident.get('spell') or {}  # كلمة بكلمة: «طلبو» للصوت و«طلبه» للعين
+    if spell:
+        text = re.sub(r'[^\s،؟.,?!«»]+', lambda m: spell.get(m[0], m[0]), text)
+    for said, written in (ident.get('show') or {}).items():
+        text = text.replace(said, written)
+    return text
 
 
 def main(video, take, cut):

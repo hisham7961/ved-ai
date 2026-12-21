@@ -15,7 +15,7 @@ const work = await fs.mkdtemp(path.join(os.tmpdir(), 'family-'));
 if (rest.includes('--at')) {
   const {build} = await import('esbuild'); const {createRequire} = await import('node:module');
   const {chromium} = createRequire(import.meta.url)('playwright');
-  await build({entryPoints: [path.join(here, 'src/family/index.ts')], bundle: true, format: 'iife', globalName: 'Fam', platform: 'browser', outfile: path.join(work, 'f.js')});
+  await build({entryPoints: [path.join(here, 'src/family', process.env.FAMILY_ENTRY || 'index.ts')], bundle: true, format: 'iife', globalName: 'Fam', platform: 'browser', outfile: path.join(work, 'f.js')});
   const css = (await Promise.all(faces.map(async ([s, w, f]) => `@font-face{font-family:Plex;font-weight:${w};src:url(data:font/woff2;base64,${(await fs.readFile(f)).toString('base64')});unicode-range:${s === 'arabic' ? 'U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF' : 'U+0000-00FF,U+2000-206F,U+20AC'}}`))).join('');
   const times = opt('--at').split(',').map(Number), cols = Number(opt('--cols', 6)), z = Number(opt('--width', 330));
   const b = await chromium.launch(); const p = await b.newPage({viewport: {width: cols * (z + 8), height: 800}});

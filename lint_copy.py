@@ -275,8 +275,11 @@ HOMOGRAPH = {
 
 def lazim(text):
     """يرفض «وصل» متعدياً، ويمرّر الفاعل المرفوع وحرف الجر المتأخّر."""
-    hit = LAZIM_CLITIC.search(text)
-    if hit:
+    for hit in LAZIM_CLITIC.finditer(text):
+        # «وصلكم الطلب؟» و«وصلني الطلب» سليمتان: الضمير هو الواصَل إليه، والاسم
+        # المعرّف بعده مباشرة فاعل. رُفض عنوان صحيح بهذا ٢٠٢٦-١٢-٢١ فأُضيف الاستثناء.
+        if re.match(r'\s+ال[\u0600-\u06FF]', text[hit.end():]):
+            continue
         return hit.group(0)
     for m in LAZIM.finditer(text):
         # مدى \u0600-\u06FF يضم الفاصلة العربية والنقطتين، فتُقتطع قبل فحص الضمير

@@ -5,12 +5,25 @@ import {QR} from './qr';
 import {TRACK} from './track';
 import {OTP} from './otp';
 import {SOCIAL} from './social';
+import {STORE} from './store';
+import {DELIVERY} from './delivery';
+import {RUBIK} from './rubik';
+import {LAVKOO} from './lavkoo';
+import {ANALYSIS} from './analysis';
+import {DOMAINS} from './domains';
+import {MAIL} from './mail';
+import {WATCH} from './watch';
+import {SERVERS} from './servers';
+import {WAPI} from './wapi';
+import {IRAQ} from './iraq';
 export type Beat = {art: string; tone?: 'vivid' | 'light' | 'deep'};
 export type Word = {w: string; s: number};
-export type FamilyPlan = {fps: number; frames: number; lang?: 'ar' | 'en'; palette: Pal; logo: string; logoOn: string; brand: string; url: string; example?: string;
+/** شريط الشعار: true = أبيض رسمي، أو ألوان محددة حين لا يعيش الشعار على الأبيض. */
+export type Strip = {bg: string; fg: string; line: string};
+export type FamilyPlan = {fps: number; frames: number; lang?: 'ar' | 'en'; palette: Pal; logo: string; logoOn: string; brand: string; url: string; example?: string; band?: boolean | Strip;
   cues: {start: number; end: number}[]; words: Word[][]; phrases: {t: string; s: number; e: number}[]; captions: string[]; beats: Beat[]};
 type Scene = (c: Ctx) => string;
-const ART: Record<string, Scene> = {...QR, ...TRACK, ...OTP, ...SOCIAL};
+const ART: Record<string, Scene> = {...QR, ...TRACK, ...OTP, ...SOCIAL, ...STORE, ...DELIVERY, ...RUBIK, ...LAVKOO, ...ANALYSIS, ...DOMAINS, ...MAIL, ...WATCH, ...SERVERS, ...WAPI, ...IRAQ};
 const bare = (s: string) => s.replace(/[\u064B-\u0652\u0640،؟.,?!«»]/g, '').toLowerCase();
 const AR = (n: number | string) => String(n).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d]);
 const FADE = .5;
@@ -18,24 +31,29 @@ const ground = (p: FamilyPlan, i: number) => { const tone = p.beats[i].tone || '
 /* مربّعات الشعار تطفو على الخلفية: حركة هادئة دائمة، فرقها خفيف عن الأرضية. */
 const drift = (t: number, ink: string) => { let o = ''; for (let k = 0; k < 16; k++) { const sp = 26 + (k * 7) % 22, z = 34 + (k * 13) % 54, y = 1980 - ((t * sp + k * 331) % 2060), x = (k * 197 + 60) % 1040; o += `<rect x="${(x + 16 * sin(t, .11, k)).toFixed(1)}" y="${y.toFixed(1)}" width="${z}" height="${z}" fill="${ink}" opacity=".055"/>`; } return o; };
 /* تخطيط البوستر: عنوان كبير فوق، رسمة بطلة، ثم مربّع الشعار وبجنبه المنطوق سطرين. */
-const FOOT = 1344;
-const FREE = new Set(['road', 'posterqr', 'posterotp', 'posterbox', 'empty', 'drag']);
+const FOOT = 1344, BAND = 1304, BASE = 1580;
+/* شريط أبيض بعرض الكادر يحمل الشعار بألوانه: حافته العليا بلون المنتج، وتصعد منه مربّعات الشعار، وتحته أرضية كحلية لأزرار المنصّة. */
+const band = (t: number, {bg, line: pop}: Strip, base: string, en: boolean) => [[36, 54, .16], [104, 34, .22], [152, 22, .3], [70, 20, .4]].map(([x, z, sp], k) => { const y = BAND - z * .4 - 16 * (k % 2) - 7 * sin(t, sp, k), xx = en ? W - x - z : x; return `<rect x="${xx}" y="${y.toFixed(1)}" width="${z}" height="${z}" fill="${k % 2 ? pop : bg}"/>`; }).join('') + R(0, BAND, W, H - BAND, 0, base) + R(0, BAND, W, BASE - BAND, 0, bg) + R(0, BAND, W, 12, 0, pop);
+const FREE = new Set(['road', 'posterqr', 'posterotp', 'posterbox', 'empty', 'drag', 'nightposter', 'cubeclean', 'tubedoor', 'donelist', 'reveal']);
 function scene(p: FamilyPlan, i: number, T0: number) {
   const {start} = p.cues[i], next = i + 1 < p.cues.length ? p.cues[i + 1].start : p.frames / p.fps;
   const t = T0 - start, d = next - start, {bg, ink} = ground(p, i), en = p.lang === 'en', tone = p.beats[i].tone || 'light';
   const at = (w: string, fb = .6) => { const want = w.split('|').map(bare); const hit = p.words[i].find((x) => want.some((q) => bare(x.w).includes(q))); return hit ? Math.max(0, hit.s - start - .06) : fb; };
   const c: Ctx = {t, d, at, p: p.palette, hi: tone === 'light' ? p.palette.vivid : p.palette.pop, ink, logo: tone === 'light' ? p.logo : p.logoOn, bg, en, S: (a, z) => en ? z : a, N: (n) => en ? String(n) : AR(n)};
   const art = p.beats[i].art; let o = R(0, 0, W, H, 0, bg) + drift(T0, ink);
-  const free = FREE.has(art); o += free ? ART[art](c) : `<g transform="translate(540 960) scale(.9) translate(-540 -1040)">${ART[art](c)}</g>`;
+  const free = FREE.has(art) || art.endsWith('poster'); o += free ? ART[art](c) : `<g transform="translate(540 960) scale(.9) translate(-540 -1040)">${ART[art](c)}</g>`;
   const cap = fit(p.captions[i], 952, 146, 2), y0 = cap.rows.length === 1 ? 410 : 326;
   cap.rows.forEach((r, k) => { const q = i ? e(t, .08 + k * .09, .45) : 1, y = y0 + k * cap.z * 1.12 + (1 - q) * 46;
     o += `<g opacity="${q}">${en ? TL(64, y, r, cap.z, ink) : TR(1016, y, r, cap.z, ink)}</g>`; });
-  // الشعار مفرّغ بلا خلفية: لون واحد على الأرضية القوية وألوانه الأصلية على الفاتحة
-  o += `<image href="${tone === 'light' ? p.logo : p.logoOn}" x="${en ? 64 : W - 64 - 204}" y="${FOOT + 10}" width="204" height="216" preserveAspectRatio="xMidYMid meet"/>`;
+  // الشعار مفرّغ بلا خلفية: لون واحد على الأرضية القوية وألوانه الأصلية على الفاتحة.
+  // band: هوية لينوميا الرسمية لا تسمح بالشعار إلا بألوانه على أبيض، فأسفل الفيديو كله شريط أبيض بحافة من لون المنتج.
+  const strip: Strip | null = p.band ? (p.band === true ? {bg: '#fff', fg: p.palette.ink, line: p.palette.pop} : p.band) : null, fi = strip ? strip.fg : ink, lw = p.band ? 236 : 204, lh = p.band ? 226 : 216;
+  if (strip) o += band(T0, strip, p.palette.ink, en);
+  o += `<image href="${p.band || tone === 'light' ? p.logo : p.logoOn}" x="${en ? 64 : W - 64 - lw}" y="${FOOT + (p.band ? 2 : 10)}" width="${lw}" height="${lh}" preserveAspectRatio="xMidYMid meet"/>`;
   const last = i === p.cues.length - 1, ph = p.phrases.filter((x) => x.s < next - .02 && x.s >= start - .05 && T0 >= x.s).pop();
-  if (ph) { const q = T0 < .5 ? 1 : e(T0, ph.s, .22), f = fit(ph.t, 700, last ? 50 : 54, 2), y = FOOT + (f.rows.length === 1 ? 104 : 72), x = en ? 304 : W - 304;
-    o += `<g opacity="${.25 + .75 * q}">` + f.rows.map((r, k) => en ? TL(x, y + k * 62, r, f.z, ink) : TR(x, y + k * 62, r, f.z, ink)).join('') + '</g>'; }
-  o += en ? T(1016, FOOT + 208, p.url, last ? 50 : 36, ink, 'end', last ? 700 : 500) : T(64, FOOT + 208, p.url, last ? 50 : 36, ink, 'start', last ? 700 : 500);
+  if (ph) { const q = T0 < .5 ? 1 : e(T0, ph.s, .22), f = fit(ph.t, p.band ? 670 : 700, last ? 50 : 54, 2), y = FOOT + (f.rows.length === 1 ? 104 : 72), x = en ? 100 + lw : W - 100 - lw;
+    o += `<g opacity="${.25 + .75 * q}">` + f.rows.map((r, k) => en ? TL(x, y + k * 62, r, f.z, fi) : TR(x, y + k * 62, r, f.z, fi)).join('') + '</g>'; }
+  o += en ? T(1016, FOOT + 208, p.url, last ? 50 : 36, fi, 'end', last ? 700 : 500) : T(64, FOOT + 208, p.url, last ? 50 : 36, fi, 'start', last ? 700 : 500);
   return o;
 }
 export function frame(p: FamilyPlan, t: number): string {
