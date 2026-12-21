@@ -148,7 +148,17 @@ def main(src, dst=None, target=TARGET, limiter=False):
 
 
 if __name__ == '__main__':
-    args = [a for a in sys.argv[1:] if not a.startswith('--')]
+    # قيمة `--target` سالبة دائماً، و«لا يبدأ بـ--» كانت تُمرّرها ملفَ خَرْج:
+    # `--target -15` جعل الاسم «-15» فانهار ffmpeg على خيار مجهول (٢٠٢٦-١٢-٢١).
+    raw, args, skip = sys.argv[1:], [], False
+    for n, a in enumerate(raw):
+        if skip:
+            skip = False; continue
+        if a == '--target':
+            skip = True; continue
+        if a.startswith('--'):
+            continue
+        args.append(a)
     tgt = TARGET
     for n, a in enumerate(sys.argv):
         if a == '--target': tgt = float(sys.argv[n + 1])
