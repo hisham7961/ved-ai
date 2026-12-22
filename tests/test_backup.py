@@ -1,0 +1,46 @@
+"""النسخة الاحتياطية: المحتوى نفسه ببصمة واحدة، ولا سرّ يدخل، والفكّ لا يمسّ مجلداً فيه شيء."""
+import json, tempfile, unittest, zipfile
+from pathlib import Path
+import backup
+
+
+class Backup(unittest.TestCase):
+    def setUp(self):
+        self.t = tempfile.TemporaryDirectory(); self.d = Path(self.t.name)
+        (self.d / 'a.json').write_text('{"line": "سؤال"}', encoding='utf-8'); (self.d / 'pic.png').write_bytes(b'\x89PNG\r\n\x1a\n' + b'x' * 50)
+
+    def tearDown(self):
+        self.t.cleanup()
+
+    def rows(self, *names):
+        return [(n, self.d / n) for n in names]
+
+    def test_same_content_same_name(self):
+        one, n, left = backup.build('t', self.rows('a.json', 'pic.png'), self.d / 'o1'); (self.d / 'a.json').touch()
+        two, _, _ = backup.build('t', self.rows('a.json', 'pic.png'), self.d / 'o2')
+        self.assertEqual((one.name, n, left), (two.name, 2, []))
+
+    def test_secret_is_left_out_and_named(self):
+        (self.d / 'k.md').write_text('api_key: ' + 'A1b2C3d4' * 3, encoding='utf-8'); (self.d / 'v.md').write_text('قيمة قيمةسرية123', encoding='utf-8')
+        out, n, left = backup.build('t', self.rows('a.json', 'k.md', 'v.md'), self.d / 'o', ['قيمةسرية123'])
+        self.assertEqual((n, left), (1, ['k.md', 'v.md'])); self.assertEqual(zipfile.ZipFile(out).namelist(), ['a.json'])
+
+    def test_variable_names_are_not_secrets(self):
+        self.assertFalse(backup.leaks('الأسماء فقط: GDRIVE_CLIENT_SECRET و`GDRIVE_REFRESH_TOKEN`، وكلمة password في نصّ.'))
+        self.assertTrue(backup.leaks('Authorization: Bearer abcdefghijklmnop')); self.assertTrue(backup.leaks('https://x.test/f?signature=abcdefgh12'))
+        self.assertEqual(backup.hidden({'MY_TOKEN': '12345678', 'KEY_FILE': '/tmp/aaaaaaa', 'SHORT_KEY': '1', 'NAME': 'xxxxxxxxxx'}), ['12345678'])
+
+    def test_open_only_into_new_folder(self):
+        out, _, _ = backup.build('t', self.rows('a.json'), self.d / 'o')
+        self.assertEqual(backup.unpack(out, self.d / 'new'), 1); self.assertEqual(json.loads((self.d / 'new/a.json').read_text(encoding='utf-8'))['line'], 'سؤال')
+        with self.assertRaises(SystemExit):
+            backup.unpack(out, self.d / 'new')
+        bad = self.d / 'bad.zip'
+        with zipfile.ZipFile(bad, 'w') as z:
+            z.writestr('../out.txt', 'x')
+        with self.assertRaises(SystemExit):
+            backup.unpack(bad, self.d / 'new2')
+
+
+if __name__ == '__main__':
+    unittest.main()

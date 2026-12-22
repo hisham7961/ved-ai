@@ -47,6 +47,7 @@ KINDS = {'.mp4': ('video/mp4', lambda b: b[4:8] == b'ftyp'), '.png': ('image/png
          '.jpg': ('image/jpeg', lambda b: b[:3] == b'\xff\xd8\xff'), '.jpeg': ('image/jpeg', lambda b: b[:3] == b'\xff\xd8\xff'),
          '.webp': ('image/webp', lambda b: b[:4] == b'RIFF' and b[8:12] == b'WEBP'), '.pdf': ('application/pdf', lambda b: b[:5] == b'%PDF-'),
          '.mp3': ('audio/mpeg', lambda b: b[:3] == b'ID3' or b[:1] == b'\xff'), '.json': ('application/json', lambda b: b.lstrip()[:1] in b'{['),
+         '.zip': ('application/zip', lambda b: b[:4] == b'PK\x03\x04'),
          '.svg': ('image/svg+xml', lambda b: b'<svg' in b or b'<?xml' in b), '.html': ('text/html', lambda b: b'<' in b),
          '.srt': ('application/x-subrip', lambda b: b'-->' in b), '.md': ('text/markdown', lambda b: True), '.txt': ('text/plain', lambda b: True)}
 
