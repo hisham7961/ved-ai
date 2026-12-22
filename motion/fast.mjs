@@ -46,29 +46,48 @@ export async function painter(work, entry = path.join(here, 'src/family/index.ts
     .replace(/<path d="([^"]*)"([^>]*?)pathLength="1" stroke-dasharray="([\d.e-]+) 2"/g, (_, d, mid, k) => { const L = len(d); return `<path d="${d}"${mid}stroke-dasharray="${(+k * L).toFixed(2)} ${(2 * L).toFixed(2)}"`; });
   return {mod, font, pics, svg: (body, w = W, h = H) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${fill(conv(body), zoom)}</svg>`};
 }
-export const raster = (svg, font, width = OUT) => new Resvg(svg, {font, fitTo: {mode: 'width', value: width}}).render();
+const odd = (span, side) => { const k = Math.ceil(span / (2 * side) + .01); return k < 2 ? 1 : k + 1 - k % 2; };
+/** SVG إلى بكسلات. resvg ينهار بلا خطأ يُلتقط حين يبعد عنصر شفاف ضعفي اللوحة عن أول المجموعة المقصوصة التي تحمله
+    (رُصد ٢٠٢٦-١٢-٢٢: أرضية عرضها ٣٤٢٠ خلف كاميرا متحرّكة). فما امتدّ رسمه إلى ذلك الحدّ يُرسم بلوحة أوسع بعدد فردي ويُؤخذ وسطها: البكسلات نفسها. */
+export const raster = (svg, font, width = OUT) => {
+  const r = new Resvg(svg, {font, fitTo: {mode: 'width', value: width}}), b = r.getBBox(), w = r.width, h = r.height, kx = b ? odd(b.width, w) : 1, ky = b ? odd(b.height, h) : 1;
+  if (kx * ky === 1) return r.render();
+  const box = (/viewBox="([^"]+)"/.exec(svg)?.[1] || `0 0 ${w} ${h}`).split(/[\s,]+/).map(Number), [x, y, vw, vh] = box;
+  const big = new Resvg(svg.replace(/^<svg\b[^>]*>/, `<svg xmlns="http://www.w3.org/2000/svg" width="${w * kx}" height="${h * ky}" viewBox="${x - vw * (kx - 1) / 2} ${y - vh * (ky - 1) / 2} ${vw * kx} ${vh * ky}">`), {font, fitTo: {mode: 'width', value: width * kx}}).render();
+  const tall = Math.round(big.height / ky), src = big.pixels, pixels = Buffer.allocUnsafe(width * tall * 4), left = width * (kx - 1) / 2, top = tall * (ky - 1) / 2;
+  for (let q = 0; q < tall; q++) src.copy(pixels, q * width * 4, ((q + top) * big.width + left) * 4, ((q + top) * big.width + left + width) * 4);
+  return {pixels, width, height: tall, asPng: () => { const c = createCanvas(width, tall), x = c.getContext('2d'), im = x.createImageData(width, tall); im.data.set(pixels); x.putImageData(im, 0, 0); return c.toBuffer('image/png'); }};
+};
 
-async function worker(planFile, work, k, n) {
+const piece = (work, c, mark = 'c') => path.join(work, `${mark}${String(c).padStart(5, '0')}.mp4`);
+async function worker(planFile, work, list) {
   const plan = JSON.parse(fs.readFileSync(planFile, 'utf8')), {mod, svg, font, pics} = await painter(work, undefined, plan, OUT / W);
-  for (let c = k; c * CHUNK < plan.frames; c += n) {
+  for (const c of list) {
     const ff = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${OUT}x${TALL}`, '-r', String(plan.fps), '-i', '-', '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p',
-      '-c:v', 'libx264', '-preset', 'fast', '-crf', '16', '-tune', 'animation', '-threads', '1', '-g', String(CHUNK), '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', path.join(work, `c${String(c).padStart(5, '0')}.mp4`)], {stdio: ['pipe', 'inherit', 'inherit']});
+      '-c:v', 'libx264', '-preset', 'fast', '-crf', '16', '-tune', 'animation', '-threads', '1', '-g', String(CHUNK), '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', piece(work, c, 'p')], {stdio: ['pipe', 'inherit', 'inherit']});
     const done = once(ff, 'close');
     for (let f = c * CHUNK; f < Math.min(plan.frames, (c + 1) * CHUNK); f++) if (!ff.stdin.write(raster(svg(mod.frame(plan, f / plan.fps)), font).pixels)) await once(ff.stdin, 'drain');
-    ff.stdin.end(); const [code] = await done; if (code) throw new Error('ffmpeg ' + code);
+    ff.stdin.end(); const [code] = await done; if (code !== 0) throw new Error('ffmpeg ' + code);
+    fs.renameSync(piece(work, c, 'p'), piece(work, c)); // لا يُسمّى مقطعاً قبل أن يكتمل
   }
   for (const p of pics) if (p.most > 1.05) console.log(`تنبيه · صورة مكبّرة ×${p.most.toFixed(2)} فوق مقاسها (${p.w} بكسل): ستظهر ناعمة. هات ملفاً أكبر أو صغّرها.`);
 }
 export async function render(planFile, out) {
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'fast-')), plan = JSON.parse(fs.readFileSync(planFile, 'utf8')), n = Number(process.env.STUDIO_CONCURRENCY || Math.max(1, os.cpus().length));
   try {
-    const codes = await Promise.all(Array.from({length: n}, async (_, k) => { const p = spawn(process.execPath, [fileURLToPath(import.meta.url), '--worker', planFile, work, String(k), String(n)], {stdio: ['ignore', 'inherit', 'inherit']}); return (await once(p, 'close'))[0]; }));
-    if (codes.some(Boolean)) throw new Error('عامل تصيير فشل: ' + codes);
+    let left = Array.from({length: Math.ceil(plan.frames / CHUNK)}, (_, c) => c);
+    for (let round = 1; left.length; round++) {
+      const ends = await Promise.all(Array.from({length: Math.min(n, left.length)}, async (_, k) => { const p = spawn(process.execPath, [fileURLToPath(import.meta.url), '--worker', planFile, work, left.filter((_, i) => i % n === k).join(',')], {stdio: ['ignore', 'inherit', 'inherit']}), [code, signal] = await once(p, 'close'); return signal || code; }));
+      left = left.filter((c) => !fs.existsSync(piece(work, c))); if (!left.length) break;
+      // خطأ في الرسمة يعيد نفسه فيوقف التصيير. وعامل قتلته إشارة (ذاكرة أو انهيار) تُعاد مقاطعه وحدها مرة واحدة.
+      const where = `الثانية ${Math.round(left[0] * CHUNK / plan.fps)}`; if (round > 1 || !ends.some((x) => typeof x === 'string')) throw new Error(`عامل تصيير فشل: ${ends} · أول ناقص عند ${where}`);
+      console.log(`عامل توقّف (${ends.filter((x) => typeof x === 'string')}) عند ${where}: تُعاد ${left.length} مقاطع وحدها`);
+    }
     const parts = fs.readdirSync(work).filter((f) => /^c\d+\.mp4$/.test(f)).sort(); fs.writeFileSync(path.join(work, 'list.txt'), parts.map((f) => `file '${path.join(work, f)}'`).join('\n'));
     const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', path.join(work, 'list.txt'), '-c', 'copy', '-video_track_timescale', String(plan.fps * 256), out], {stdio: 'inherit'}); if (r.status) throw new Error('وصل المقاطع فشل');
     const q = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v', '-count_packets', '-show_entries', 'stream=nb_read_packets', '-of', 'csv=p=0', out], {encoding: 'utf8'}), got = parseInt(q.stdout, 10);
     if (got !== plan.frames) throw new Error(`الإطارات ${got} والمطلوب ${plan.frames}`);
   } finally { fs.rmSync(work, {recursive: true, force: true}); }
 }
-if (process.argv[2] === '--worker') await worker(process.argv[3], process.argv[4], +process.argv[5], +process.argv[6]);
+if (process.argv[2] === '--worker') await worker(process.argv[3], process.argv[4], process.argv[5].split(',').map(Number));
 else if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) { const [, , planFile, out] = process.argv; if (!planFile || !out) throw new Error('Use: node motion/fast.mjs plan.json out.mp4'); await render(planFile, out); console.log('رُسم', out); }

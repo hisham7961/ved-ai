@@ -1,4 +1,4 @@
-import {type Shot, type Skin} from './skin';
+import {type Shot, type Skin, bleed} from './skin';
 import {skins} from './skins';
 /* تركيب العائلة: خلفية اللون، افتتاحية العنوان، شعار ثابت، ثم مشهد مرسوم لكل سطر.
    الانتقال يذوب بمربّعات من شعار لنوميا نفسه. */
@@ -50,6 +50,10 @@ import {UNDOFRIDAY} from './undofriday';
 import {LOCKNAME} from './lockname';
 import {FIRSTHELLO} from './firsthello';
 import {SECONDSALE} from './secondsale';
+import {FIVEMINUTES} from './fiveminutes';
+import {MAKEUPOFF} from './makeupoff';
+import {READBOX} from './readbox';
+import {THEREST} from './therest';
 import {DAYSHOP2} from './dayshop2';
 export type Beat = {art: string; tone?: 'vivid' | 'light' | 'deep'; mark?: string};
 export type Word = {w: string; s: number};
@@ -60,7 +64,7 @@ export type Mark = {palette: Pal; logo: string; logoOn: string; url: string; ban
 export type FamilyPlan = {skin?: string; cta?: string; app?: string; ratio?: number; wide?: number; /** ثواني بطاقة الختام بعد آخر كلمة */ sign?: number; /** صور المنتجات الحقيقية ونسبة عرض كل واحدة إلى ارتفاعها */ pics?: Record<string, string>; picRatio?: Record<string, number>; fps: number; frames: number; lang?: 'ar' | 'en'; palette: Pal; logo: string; logoOn: string; brand: string; url: string; example?: string; band?: boolean | Strip; marks?: Record<string, Mark>;
   cues: {start: number; end: number}[]; words: Word[][]; phrases: {t: string; s: number; e: number}[]; captions: string[]; beats: Beat[]};
 type Scene = (c: Ctx) => string;
-const ART: Record<string, Scene> = {...QR, ...TRACK, ...OTP, ...SOCIAL, ...STORE, ...DELIVERY, ...RUBIK, ...LAVKOO, ...ANALYSIS, ...DOMAINS, ...MAIL, ...WATCH, ...SERVERS, ...WAPI, ...IRAQ, ...SYRIACOS, ...AROUS, ...HYDROGEN, ...NEXORA, ...PAPER, ...BELLS, ...PRICECUBE, ...KEYS, ...OLDPHONE, ...CASHLINE, ...FLYERS, ...REPLAY, ...FIVEDOORS, ...WALLET, ...KEYRING, ...UPSTAIRS, ...TOYSHELF, ...DRESSA, ...DRESSB, ...DAYSHOP, ...DAYSHOP2, ...GUESTS, ...COMPANYDAY, ...GOODSLAV, ...GOODSIQ, ...GOODSSY, ...HAKAWATI, ...BARBERWAIT, ...ROADJAM, ...UNDOFRIDAY, ...LOCKNAME, ...FIRSTHELLO, ...SECONDSALE};
+const ART: Record<string, Scene> = {...QR, ...TRACK, ...OTP, ...SOCIAL, ...STORE, ...DELIVERY, ...RUBIK, ...LAVKOO, ...ANALYSIS, ...DOMAINS, ...MAIL, ...WATCH, ...SERVERS, ...WAPI, ...IRAQ, ...SYRIACOS, ...AROUS, ...HYDROGEN, ...NEXORA, ...PAPER, ...BELLS, ...PRICECUBE, ...KEYS, ...OLDPHONE, ...CASHLINE, ...FLYERS, ...REPLAY, ...FIVEDOORS, ...WALLET, ...KEYRING, ...UPSTAIRS, ...TOYSHELF, ...DRESSA, ...DRESSB, ...DAYSHOP, ...DAYSHOP2, ...GUESTS, ...COMPANYDAY, ...GOODSLAV, ...GOODSIQ, ...GOODSSY, ...HAKAWATI, ...BARBERWAIT, ...ROADJAM, ...UNDOFRIDAY, ...LOCKNAME, ...FIRSTHELLO, ...SECONDSALE, ...FIVEMINUTES, ...MAKEUPOFF, ...READBOX, ...THEREST};
 const bare = (s: string) => s.replace(/[\u064B-\u0652\u0640،؟.,?!«»]/g, '').toLowerCase();
 /** كلمات انتظرتها رسمة ولم ينطقها سطر مشهدها، فوقعت على توقيتها الاحتياطي بصمت: يقرؤها reach.mjs ويسمّيها. */
 const MISS = new Map<number, Set<string>>();
@@ -127,5 +131,5 @@ export function frame(p: FamilyPlan, t: number): string {
   return o;
 }
 /** الإطار مرتين عند لحظة، برسمته وبدونها: لأداة تقيس هل تلامس الرسمة العنوان أو سطر الكلام */
-export const layers = (p: FamilyPlan, t: number) => { let i = 0; while (i + 1 < p.cues.length && t >= p.cues[i + 1].start) i++; const skin = SKINS[p.skin || 'lynomia'], s = shot(p, i, t, skin), go = (x: Shot) => withFont(skin.font, () => skin.compose(x)); return {i, name: s.name, full: go(s), bare: go({...s, art: ''})}; };
+export const layers = (p: FamilyPlan, t: number) => { let i = 0; while (i + 1 < p.cues.length && t >= p.cues[i + 1].start) i++; const skin = SKINS[p.skin || 'lynomia'], s = shot(p, i, t, skin), go = (x: Shot) => withFont(skin.font, () => skin.compose(x)), floor = bleed(s.art) === s.art ? '' : '<rect x="-60" y="1398" width="1200" height="2" fill="none"/>'; /* مشهد بأرض ممتدّة يبدّل بعض الهيئات تخطيطها له، فيبقى الأصل المقارَن به بأرض لا تُرى */ return {i, name: s.name, full: go(s), bare: go({...s, art: floor})}; };
 export {W, H, ART, FREE, BAND, MISS, drift, band, bare, AR as digits};
