@@ -93,6 +93,14 @@ def family(take, spec, cues, lang):
         w, h = int.from_bytes(head[:4], 'big'), int.from_bytes(head[4:], 'big')
         # أعرض ما يُرسم به الشعار وهو حادّ: بكسلاته على مقياس التصدير، فلا تكبّره بطاقة الختام فوق مقاسه
         return {'ratio': round(w / h, 4), 'wide': int(w * 1080 / int(os.environ.get('STUDIO_WIDTH') or 1440))}
+    # صور المنتجات الحقيقية: familyPics في creative.json يسمّي ملفات PNG شفافة داخل .studio-local، والمشاهد تستدعيها بـ c.pic
+    pics, ratios, store = {}, {}, (ROOT / '.studio-local').resolve()
+    for k, n in (spec.get('familyPics') or {}).items():
+        f = (store / n).resolve()
+        if store not in f.parents or f.suffix != '.png' or not f.is_file():
+            raise SystemExit(f'صورة منتج غير صالحة أو خارج .studio-local: {n}')
+        b = f.read_bytes(); w, h = int.from_bytes(b[16:20], 'big'), int.from_bytes(b[20:24], 'big')
+        pics[k], ratios[k] = 'data:image/png;base64,' + base64.b64encode(b).decode(), round(w / h, 4)
     skin = ident.get('skin')
     dress = {'skin': skin, 'sign': SIGN, 'cta': (ident.get('cta') or {}).get(lang, ''), **shape(ident['logo'])} if skin else {}
     # فيلم المنظومة: كل فصل يلبس لون منتجه وشعاره الرسمي ورابطه، والحافة تضيء لونه
@@ -108,7 +116,8 @@ def family(take, spec, cues, lang):
     return {'words': [[{'w': shown(w['w'], ident), 's': w['s']} for w in r] for r in rows], 'phrases': out,
             'palette': ident['palette'], 'url': ident['url'], 'brand': ident['brand'][lang],
             'band': band, 'captions': [shown(s['caption'], ident) for s in spec['scenes']],
-            'logo': uri(ident['logo']), 'logoOn': uri(ident['logoOn']), **({'marks': marks} if marks else {}), **dress}
+            'logo': uri(ident['logo']), 'logoOn': uri(ident['logoOn']), **({'marks': marks} if marks else {}),
+            **({'pics': pics, 'picRatio': ratios} if pics else {}), **dress}
 
 
 def shown(text, ident):

@@ -1,6 +1,6 @@
 /* صور العائلة الثابتة: بوستر وستوري وشرح، بالأدوات نفسها ومشاهد الفيديو نفسها مجمّدةً عند ثانية.
    كل نصّ ولون وشعار يأتي من ملف المواصفة: لا بيانات مشروع في هذا الملف. التشغيل: motion/still.mjs */
-import {W, T, TR, TL, R, C, D, P, G, edge, fit, lead, width, withFont, type Ctx, type Pal} from './kit';
+import {W, T, TR, TL, R, C, D, P, G, edge, fit, lead, width, withFont, picOf, type Ctx, type Pal} from './kit';
 import {type Shot, type Skin} from './skin';
 import {item, hand, GOLD, RED, GREEN, WOOD, BARK} from './goods';
 import {env, bell, lock, rackbox, cursor, face, cal, cart, NAVY, BLUE, SKY, MIST, WH} from './gear';
@@ -16,7 +16,8 @@ export type Still = {kind: 'poster' | 'story' | 'explainer'; lang?: 'ar' | 'en';
   title: string; line: string; size?: number;
   /** المشهد: اسمه وثانيته، و`cues` كلمة وثانيتها لتوقيت c.at، و`span` أعلى حبره وأسفله بإحداثياته فيملأ ما بين العنوان والتذييل ويقف على حافته، و`flip` يعكس اتجاهه، و`halo` نسبة قرص الخلفية (٠ بلا قرص)، و`hide` نصّ أو جزء من مسار يُحذف منه، و`swap` أزواج [نمط، بديل] تضبط الرسم نفسه حين لا تكفي لقطة الفيديو للصورة. */
   art?: string; at?: number; d?: number; cues?: Record<string, number>; span?: [number, number]; scale?: number; dx?: number; dy?: number; flip?: boolean; halo?: number; hide?: string[]; swap?: [string, string][];
-  layout?: string; steps?: Step[]; total?: [string, string]};
+  layout?: string; steps?: Step[]; total?: [string, string];
+  /** صور منتجات حقيقية يستدعيها الرسم بـ c.pic(المفتاح): المسار في المواصفة نسبي إلى ‎.studio-local */ pics?: Record<string, string>; picRatio?: Record<string, number>};
 export const tall = (s: Still) => s.kind === 'story' ? 1920 : 1350;
 /** أعلى التذييل: الستوري كالفيديو تماماً، والبوستر والشرح ينتهي تذييلهما عند الحافة. */
 const footAt = (s: Still) => s.kind === 'story' ? BAND : s.kind === 'explainer' ? 1160 : s.band ? 1074 : 1062;
@@ -25,7 +26,7 @@ const look = (s: Still) => { const p = s.palette, bg = s.bg || p[s.tone || 'vivi
 const latin = (s: Still) => s.lang === 'en';
 const ctx = (s: Still): Ctx => { const {bg, light, ink} = look(s), en = latin(s), t = s.at ?? 8;
   const at = (w: string, fb = .6) => { const want = w.split('|').map(bare), hit = Object.entries(s.cues || {}).find(([k]) => want.some((q) => bare(k).includes(q))); return hit ? hit[1] : fb; };
-  return {t, d: s.d ?? t + 1, at, p: s.palette, hi: light ? s.palette.vivid : s.palette.pop, ink, bg, logo: light ? s.logo : s.logoOn, en: s.flip ? !en : en, S: (a, z) => en ? z : a, N: (n) => en ? String(n) : digits(n)}; };
+  return {t, d: s.d ?? t + 1, at, p: s.palette, hi: light ? s.palette.vivid : s.palette.pop, ink, bg, logo: light ? s.logo : s.logoOn, en: s.flip ? !en : en, S: (a, z) => en ? z : a, N: (n) => en ? String(n) : digits(n), pic: picOf(s)}; };
 
 /* ── النص ── */
 const side = (en: boolean) => en ? 'left' as const : 'right' as const;

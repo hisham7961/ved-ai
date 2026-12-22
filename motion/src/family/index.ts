@@ -2,7 +2,7 @@ import {type Shot, type Skin} from './skin';
 import {skins} from './skins';
 /* تركيب العائلة: خلفية اللون، افتتاحية العنوان، شعار ثابت، ثم مشهد مرسوم لكل سطر.
    الانتقال يذوب بمربّعات من شعار لنوميا نفسه. */
-import {W, H, T, TR, TL, R, cl, e, sin, fit, lead, type Ctx, type Pal, withFont} from './kit';
+import {W, H, T, TR, TL, R, cl, e, sin, fit, lead, type Ctx, type Pal, withFont, picOf} from './kit';
 import {QR} from './qr';
 import {TRACK} from './track';
 import {OTP} from './otp';
@@ -47,7 +47,7 @@ export type Word = {w: string; s: number};
 export type Strip = {bg: string; fg: string; line: string; rail?: {k: string; c: string}[]};
 /** علامة فرعية: فيلم المنظومة يلبس في كل فصل لون منتجه وشعاره ورابطه. */
 export type Mark = {palette: Pal; logo: string; logoOn: string; url: string; band?: boolean | Strip; ratio?: number; wide?: number};
-export type FamilyPlan = {skin?: string; cta?: string; ratio?: number; wide?: number; /** ثواني بطاقة الختام بعد آخر كلمة */ sign?: number; fps: number; frames: number; lang?: 'ar' | 'en'; palette: Pal; logo: string; logoOn: string; brand: string; url: string; example?: string; band?: boolean | Strip; marks?: Record<string, Mark>;
+export type FamilyPlan = {skin?: string; cta?: string; ratio?: number; wide?: number; /** ثواني بطاقة الختام بعد آخر كلمة */ sign?: number; /** صور المنتجات الحقيقية ونسبة عرض كل واحدة إلى ارتفاعها */ pics?: Record<string, string>; picRatio?: Record<string, number>; fps: number; frames: number; lang?: 'ar' | 'en'; palette: Pal; logo: string; logoOn: string; brand: string; url: string; example?: string; band?: boolean | Strip; marks?: Record<string, Mark>;
   cues: {start: number; end: number}[]; words: Word[][]; phrases: {t: string; s: number; e: number}[]; captions: string[]; beats: Beat[]};
 type Scene = (c: Ctx) => string;
 const ART: Record<string, Scene> = {...QR, ...TRACK, ...OTP, ...SOCIAL, ...STORE, ...DELIVERY, ...RUBIK, ...LAVKOO, ...ANALYSIS, ...DOMAINS, ...MAIL, ...WATCH, ...SERVERS, ...WAPI, ...IRAQ, ...SYRIACOS, ...AROUS, ...HYDROGEN, ...NEXORA, ...PAPER, ...BELLS, ...PRICECUBE, ...KEYS, ...OLDPHONE, ...CASHLINE, ...FLYERS, ...REPLAY, ...FIVEDOORS, ...WALLET, ...KEYRING, ...UPSTAIRS, ...TOYSHELF, ...DRESSA, ...DRESSB, ...DAYSHOP, ...DAYSHOP2, ...GUESTS, ...COMPANYDAY};
@@ -72,7 +72,7 @@ function shot(p0: FamilyPlan, i: number, T0: number, skin: Skin): Shot {
   const p = look(p0, i), end = p.frames / p.fps, {start} = p.cues[i], next = i + 1 < p.cues.length ? p.cues[i + 1].start : end, last = i === p.cues.length - 1, en = p.lang === 'en', tone = p.beats[i].tone || 'light';
   const g = {...ground(p, i), hi: tone === 'light' ? p.palette.vivid : p.palette.pop, ...skin.ground?.(p.palette, tone)}, t = T0 - start, d = next - start, name = p.beats[i].art, sg = last ? p0.sign ?? 0 : 0, off = sg ? cl((T0 - (end - sg)) / Math.min(.9, sg * .5)) : 0;
   const at = (w: string, fb = .6) => { const want = w.split('|').map(bare); const hit = p.words[i].find((x) => want.some((q) => bare(x.w).includes(q))); return hit ? Math.max(0, hit.s - start - .06) : fb; };
-  const c: Ctx = {t, d, at, p: p.palette, hi: g.hi, ink: g.ink, logo: tone === 'light' ? p.logo : p.logoOn, bg: g.bg, en, S: (a, z) => en ? z : a, N: (n) => en ? String(n) : AR(n)};
+  const c: Ctx = {t, d, at, p: p.palette, hi: g.hi, ink: g.ink, logo: tone === 'light' ? p.logo : p.logoOn, bg: g.bg, en, S: (a, z) => en ? z : a, N: (n) => en ? String(n) : AR(n), pic: picOf(p0)};
   const ph = off ? undefined : p.phrases.filter((x) => x.s < next - .02 && x.s >= start - .05 && T0 >= x.s).pop();
   return {kind: 'film', H, T: T0, t, d, i, n: p.cues.length, last, k: T0 / end, en, tone, p: p.palette, ...g, title: p.captions[i], say: ph?.t || '', sayIn: ph ? T0 < .5 ? 1 : e(T0, ph.s, .22) : 0, sub: '', url: p.url, brand: p.brand, cta: p.cta || '', logo: p.logo, logoOn: p.logoOn, ratio: p.ratio || 1, wide: p.wide, name, mark: p.beats[i].mark || '', band: p.band, free: isFree(name), span: isFree(name) ? FULL : LOW, off, art: withFont(skin.artFont || skin.font, () => ART[name](c), true)};
 }
@@ -82,7 +82,7 @@ function scene(p0: FamilyPlan, i: number, T0: number) {
   const {start} = p.cues[i], next = i + 1 < p.cues.length ? p.cues[i + 1].start : p.frames / p.fps;
   const t = T0 - start, d = next - start, {bg, ink} = ground(p, i), en = p.lang === 'en', tone = p.beats[i].tone || 'light';
   const at = (w: string, fb = .6) => { const want = w.split('|').map(bare); const hit = p.words[i].find((x) => want.some((q) => bare(x.w).includes(q))); return hit ? Math.max(0, hit.s - start - .06) : fb; };
-  const c: Ctx = {t, d, at, p: p.palette, hi: tone === 'light' ? p.palette.vivid : p.palette.pop, ink, logo: tone === 'light' ? p.logo : p.logoOn, bg, en, S: (a, z) => en ? z : a, N: (n) => en ? String(n) : AR(n)};
+  const c: Ctx = {t, d, at, p: p.palette, hi: tone === 'light' ? p.palette.vivid : p.palette.pop, ink, logo: tone === 'light' ? p.logo : p.logoOn, bg, en, S: (a, z) => en ? z : a, N: (n) => en ? String(n) : AR(n), pic: picOf(p0)};
   const art = p.beats[i].art; let o = R(0, 0, W, H, 0, bg) + drift(T0, ink);
   const free = FREE.has(art) || art.endsWith('poster'); o += free ? ART[art](c) : `<g transform="translate(540 960) scale(.9) translate(-540 -1040)">${ART[art](c)}</g>`;
   const cap = fit(p.captions[i], 952, 146, 2), y0 = cap.rows.length === 1 ? 410 : 326;

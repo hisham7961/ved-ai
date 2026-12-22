@@ -3,7 +3,13 @@
 import QR from 'qrcode';
 export const W = 1080, H = 1920;
 export type Pal = {vivid: string; light: string; ink: string; on: string; pop: string; soft: string; deep: string};
-export type Ctx = {t: number; d: number; at: (w: string, fallback?: number) => number; p: Pal; hi: string; ink: string; bg: string; logo: string; S: (ar: string, en: string) => string; N: (n: number | string) => string; en: boolean};
+export type Ctx = {t: number; d: number; at: (w: string, fallback?: number) => number; p: Pal; hi: string; ink: string; bg: string; logo: string; S: (ar: string, en: string) => string; N: (n: number | string) => string; en: boolean;
+  /** صورة منتج حقيقية بخلفية شفافة، كما هي بلا تلوين ولا رسم على ملصقها: المفتاح من familyPics، ثم مركز القاعدة (أو المركز مع mid) والارتفاع. */ pic: Pic};
+/** ظلّ أرضي ناعم تحت منتج أو غرض: تدرّج لا ترشيح، فلا يبطئ التصيير. */
+export const shade = (x: number, y: number, w: number, c = '#000000', op = .3, k = .13) => { const id = 'sh' + c.slice(1); return `<defs><radialGradient id="${id}"><stop offset="0" stop-color="${c}" stop-opacity="1"/><stop offset=".55" stop-color="${c}" stop-opacity=".5"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient></defs><ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${(w / 2).toFixed(1)}" ry="${(w * k / 2).toFixed(1)}" fill="url(#${id})" opacity="${op}"/>`; };
+export type Pic = (key: string, x: number, y: number, h: number, o?: {rot?: number; op?: number; mid?: boolean}) => string;
+export const picOf = (p: {pics?: Record<string, string>; picRatio?: Record<string, number>}): Pic => (key, x, y, h, {rot = 0, op = 1, mid = false} = {}) => { const u = p.pics?.[key], r = p.picRatio?.[key]; if (!u || !r) throw new Error('صورة غير مذكورة في familyPics: ' + key); const w = h * r;
+  return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${rot.toFixed(2)})"${op < 1 ? ` opacity="${Math.max(0, op).toFixed(3)}"` : ''}><image href="${u}" x="${(-w / 2).toFixed(1)}" y="${(mid ? -h / 2 : -h).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" preserveAspectRatio="xMidYMid meet"/></g>`; };
 const esc = (s: string) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const AR = /[\u0600-\u06FF]/;
 type Anc = 'start' | 'middle' | 'end';
