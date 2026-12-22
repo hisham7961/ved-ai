@@ -52,6 +52,9 @@ export type FamilyPlan = {skin?: string; cta?: string; ratio?: number; wide?: nu
 type Scene = (c: Ctx) => string;
 const ART: Record<string, Scene> = {...QR, ...TRACK, ...OTP, ...SOCIAL, ...STORE, ...DELIVERY, ...RUBIK, ...LAVKOO, ...ANALYSIS, ...DOMAINS, ...MAIL, ...WATCH, ...SERVERS, ...WAPI, ...IRAQ, ...SYRIACOS, ...AROUS, ...HYDROGEN, ...NEXORA, ...PAPER, ...BELLS, ...PRICECUBE, ...KEYS, ...OLDPHONE, ...CASHLINE, ...FLYERS, ...REPLAY, ...FIVEDOORS, ...WALLET, ...KEYRING, ...UPSTAIRS, ...TOYSHELF, ...DRESSA, ...DRESSB, ...DAYSHOP, ...DAYSHOP2, ...GUESTS, ...COMPANYDAY};
 const bare = (s: string) => s.replace(/[\u064B-\u0652\u0640،؟.,?!«»]/g, '').toLowerCase();
+/** كلمات انتظرتها رسمة ولم ينطقها سطر مشهدها، فوقعت على توقيتها الاحتياطي بصمت: يقرؤها reach.mjs ويسمّيها. */
+const MISS = new Map<number, Set<string>>();
+const cue = (p: FamilyPlan, i: number, start: number) => (w: string, fb = .6) => { const want = w.split('|').map(bare), hit = p.words[i].find((x) => want.some((q) => bare(x.w).includes(q))); if (hit) return Math.max(0, hit.s - start - .06); MISS.set(i, (MISS.get(i) || new Set()).add(w)); return fb; };
 const AR = (n: number | string) => String(n).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d]);
 const FADE = .5;
 const look = (p: FamilyPlan, i: number): FamilyPlan => { const m = p.marks?.[p.beats[i].mark || '']; return m ? {...p, ...m} : p; };
@@ -71,7 +74,7 @@ export const fontsOf = (p: {skin?: string}) => { const k = SKINS[p.skin || '']; 
 function shot(p0: FamilyPlan, i: number, T0: number, skin: Skin): Shot {
   const p = look(p0, i), end = p.frames / p.fps, {start} = p.cues[i], next = i + 1 < p.cues.length ? p.cues[i + 1].start : end, last = i === p.cues.length - 1, en = p.lang === 'en', tone = p.beats[i].tone || 'light';
   const g = {...ground(p, i), hi: tone === 'light' ? p.palette.vivid : p.palette.pop, ...skin.ground?.(p.palette, tone)}, t = T0 - start, d = next - start, name = p.beats[i].art, sg = last ? p0.sign ?? 0 : 0, off = sg ? cl((T0 - (end - sg)) / Math.min(.9, sg * .5)) : 0;
-  const at = (w: string, fb = .6) => { const want = w.split('|').map(bare); const hit = p.words[i].find((x) => want.some((q) => bare(x.w).includes(q))); return hit ? Math.max(0, hit.s - start - .06) : fb; };
+  const at = cue(p, i, start);
   const c: Ctx = {t, d, at, p: p.palette, hi: g.hi, ink: g.ink, logo: tone === 'light' ? p.logo : p.logoOn, bg: g.bg, en, S: (a, z) => en ? z : a, N: (n) => en ? String(n) : AR(n), pic: picOf(p0)};
   const ph = off ? undefined : p.phrases.filter((x) => x.s < next - .02 && x.s >= start - .05 && T0 >= x.s).pop();
   return {kind: 'film', H, T: T0, t, d, i, n: p.cues.length, last, k: T0 / end, en, tone, p: p.palette, ...g, title: p.captions[i], say: ph?.t || '', sayIn: ph ? T0 < .5 ? 1 : e(T0, ph.s, .22) : 0, sub: '', url: p.url, brand: p.brand, cta: p.cta || '', logo: p.logo, logoOn: p.logoOn, ratio: p.ratio || 1, wide: p.wide, name, mark: p.beats[i].mark || '', band: p.band, free: isFree(name), span: isFree(name) ? FULL : LOW, off, art: withFont(skin.artFont || skin.font, () => ART[name](c), true)};
@@ -81,7 +84,7 @@ function scene(p0: FamilyPlan, i: number, T0: number) {
   const p = look(p0, i);
   const {start} = p.cues[i], next = i + 1 < p.cues.length ? p.cues[i + 1].start : p.frames / p.fps;
   const t = T0 - start, d = next - start, {bg, ink} = ground(p, i), en = p.lang === 'en', tone = p.beats[i].tone || 'light';
-  const at = (w: string, fb = .6) => { const want = w.split('|').map(bare); const hit = p.words[i].find((x) => want.some((q) => bare(x.w).includes(q))); return hit ? Math.max(0, hit.s - start - .06) : fb; };
+  const at = cue(p, i, start);
   const c: Ctx = {t, d, at, p: p.palette, hi: tone === 'light' ? p.palette.vivid : p.palette.pop, ink, logo: tone === 'light' ? p.logo : p.logoOn, bg, en, S: (a, z) => en ? z : a, N: (n) => en ? String(n) : AR(n), pic: picOf(p0)};
   const art = p.beats[i].art; let o = R(0, 0, W, H, 0, bg) + drift(T0, ink);
   const free = FREE.has(art) || art.endsWith('poster'); o += free ? ART[art](c) : `<g transform="translate(540 960) scale(.9) translate(-540 -1040)">${ART[art](c)}</g>`;
@@ -115,4 +118,4 @@ export function frame(p: FamilyPlan, t: number): string {
 }
 /** الإطار مرتين عند لحظة، برسمته وبدونها: لأداة تقيس هل تلامس الرسمة العنوان أو سطر الكلام */
 export const layers = (p: FamilyPlan, t: number) => { let i = 0; while (i + 1 < p.cues.length && t >= p.cues[i + 1].start) i++; const skin = SKINS[p.skin || 'lynomia'], s = shot(p, i, t, skin), go = (x: Shot) => withFont(skin.font, () => skin.compose(x)); return {i, name: s.name, full: go(s), bare: go({...s, art: ''})}; };
-export {W, H, ART, FREE, BAND, drift, band, bare, AR as digits};
+export {W, H, ART, FREE, BAND, MISS, drift, band, bare, AR as digits};

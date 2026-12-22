@@ -15,7 +15,9 @@ export function reach({mod, svg, font}, plan, per = 4, only) {
       if (up + low > worst.n) worst = {n: up + low, title: up, say: low, at: t, name: s.name}; }
     if (worst.title > FEW || worst.say > FEW) bad.push({i, ...worst}); });
   return bad; }
+/** رسمة تنتظر كلمة لم ينطقها سطرها: تتحرّك على توقيت احتياطي لا على الكلام. تنبيه لا رفض، فبعض الرسمات تُعاد في فيلم آخر عمداً. */
+export const lost = ({mod}, plan) => [...(mod.MISS || [])].sort((a, b) => a[0] - b[0]).map(([i, w]) => `  المشهد ${i} ${plan.beats[i].art}: ${[...w].map((x) => `«${x}»`).join(' ')} ← ${plan.words[i].map((x) => x.w).join(' ')}`);
 export const say = (bad) => bad.map((x) => `  المشهد ${x.i} ${x.name} عند ${x.at.toFixed(1)} ث: ` + [x.title > FEW && `العنوان ${x.title}`, x.say > FEW && `سطر الكلام ${x.say}`].filter(Boolean).join(' · ')).join('\n');
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) { const [, , file, per = 4, only] = process.argv; if (!file) throw new Error('Use: node motion/reach.mjs plan.json [per] [indexes]');
   const plan = JSON.parse(fs.readFileSync(file, 'utf8')), work = fs.mkdtempSync(path.join(os.tmpdir(), 'reach-')), kit = await painter(work, process.env.STUDIO_ENTRY || undefined, plan, Z / 1080), bad = reach(kit, plan, +per, only?.split(',')); fs.rmSync(work, {recursive: true, force: true});
-  console.log(bad.length ? 'تنبيه · رسمة تلامس الكلام (بكسلات على عرض ٣٦٠):\n' + say(bad) : `سليم · ${plan.cues.length} مشهداً بلا تلامس`); process.exit(bad.length ? 1 : 0); }
+  console.log(bad.length ? 'تنبيه · رسمة تلامس الكلام (بكسلات على عرض ٣٦٠):\n' + say(bad) : `سليم · ${plan.cues.length} مشهداً بلا تلامس`); const gone = lost(kit, plan); if (gone.length) console.log('تنبيه · كلمة توقيت ليست في السطر:\n' + gone.join('\n')); process.exit(bad.length ? 1 : 0); }
