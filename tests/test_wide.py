@@ -6,13 +6,13 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 os.environ['STUDIO_PROJECT'] = os.environ.get('STUDIO_PROJECT') or 'studio-test'
 import project
 with mock.patch.object(project, 'parent', return_value='home'):
-    import deliver, film_kit as K, remotion_build as B
+    import deliver, film_kit as K, remotion_build as B, theme
 
 
 class Base(unittest.TestCase):
     def setUp(self):
         t = tempfile.TemporaryDirectory(); self.addCleanup(t.cleanup); self.root = pathlib.Path(t.name)
-        for m in (deliver, K, B): p = mock.patch.object(m, 'ROOT', self.root); p.start(); self.addCleanup(p.stop)
+        for m in (deliver, K, B, theme): p = mock.patch.object(m, 'ROOT', self.root); p.start(); self.addCleanup(p.stop)
 
     def write(self, name, data=''):
         f = self.root / name; f.parent.mkdir(parents=True, exist_ok=True)
