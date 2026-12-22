@@ -173,7 +173,7 @@ def dress(p,listed):
              apps=apps,appsMissing=[k for k in SHOPS if ident.get("app") and k not in {a["shop"] for a in apps}],**memory(pid))
     for v in p["videos"]: v["hold"]=held_back(p,v["pair"],v["edition"])
     p["narrators"]=narrators(p)
-    p["next"]=upcoming(p)
+    p["next"]=upcoming(p,bool((board.cycle_state() or {}).get("stopped")))
 
 # ---- المشروع -------------------------------------------------------------
 def shops(ident):
@@ -240,7 +240,7 @@ def narrators(p):
     if not p["arabicOnly"] and isinstance(en,dict) and en.get("name"):
         out.append(dict(lang="en",name=soft(en["name"],80),dialect="",locked=bool(en.get("locked")),at=soft(en.get("chosenAt"))[:10]))
     return out
-def upcoming(p):
+def upcoming(p,stopped=False):
     """الخطوة التالية كما كُتبت، إلا إن كذّبتها السجلات: طلب صوت وقد ثُبّت، أو «أول فيديو» وقد سُلّم.
 
     بقيت سبع عشرة لوحة تقول «أول فيديو» بعد تسليمه، واثنتان تطلبان من المالك صوتاً اختاره."""
@@ -252,7 +252,8 @@ def upcoming(p):
         t=" · ".join(x for x in t.split(" · ") if not re.search("(ينتظر|بانتظار).*(صوت|راوي)",x))
     if t and not old: return t
     now=list(dict.fromkeys(v["title"] for v in p["videos"] if v["state"]=="making" and v["lang"]=="ar"))
-    return soft("يُجهَّز الآن: "+"، ".join("«"+x+"»" for x in now[:3]),200) if now else ""
+    head="متوقّف بطلبك، ويكمل حين تقول «كمّل»: " if stopped else "يُجهَّز الآن: "   # أوقف المالك العمل، فلا يُقال إنه جارٍ
+    return soft(head+"، ".join("«"+x+"»" for x in now[:3]),200) if now else ""
 
 # ---- الصور المصغّرة -------------------------------------------------------
 class Shelf:

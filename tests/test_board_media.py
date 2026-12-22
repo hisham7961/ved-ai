@@ -216,6 +216,11 @@ class Films(Case):
         self.assertEqual(self.project()["next"],"")
         self.script("queue",title="آخر الدور")
         self.assertEqual(self.project()["next"],"يُجهَّز الآن: «آخر الدور»")
+        off=board.meter.STATE/"studio"/"cycle.json"
+        off.parent.mkdir(parents=True,exist_ok=True)
+        off.write_text('{"version":1,"stopped":true}',encoding="utf-8")
+        self.assertEqual(self.project()["next"],"متوقّف بطلبك، ويكمل حين تقول «كمّل»: «آخر الدور»")
+        off.unlink()
         self.card(next="الفيديو الثاني عن الدور")
         self.assertEqual(self.project()["next"],"الفيديو الثاني عن الدور")
         p=dict(next="تصوير المقهى · ينتظر اختيارك للصوت",videos=[],studio=dict(brand=dict(voiceLocked=True)))
