@@ -463,7 +463,7 @@ export const COMPANYDAY: Record<string, Sc> = {
     if (t > pr) o += G(bx + 178, 904, D('M-15 -70 H15 L8 16 H-8Z', GOLD) + C(0, 41, 14, GOLD), b(t, pr, .3), 14);
     return o + '</g>'; },
   /* الختام: كومة المشهد الأول صارت درجاً مرتّباً، وكل طرد بملصقه. عشر مناديب قاعدين مثل صورة فريق، كل واحد بحضنه طرد واحد، وصاحبهم بالنصّ برجل على رجل وقهوته بإيده */
-  tomorrowposter: (c) => { const {t, p} = c, hu = c.at('مية', .61), kl = c.at('كل', 2.2), sh = c.at('شو', 3.25), al = c.at('عليه', 4.15), de = c.at('دليفري', 4.73);
+  tomorrowposter: (c) => { const {t, p} = c, hu = c.at('مية', .61), kl = c.at('جرب', 2.03), sh = c.at('أول', 2.4) + .35, al = c.at('منهن', 3), de = c.at('دليفري', 4.73);
     let o = '<defs><clipPath id="cdtm"><rect x="-60" y="588" width="1200" height="698"/></clipPath></defs><g clip-path="url(#cdtm)">';
     // شمس بكرا
     const sy = lerp(1060, 900, e(t, -.1, 2.6)); o += `<defs><linearGradient id="cdry" gradientUnits="userSpaceOnUse" x1="0" y1="600" x2="0" y2="900"><stop offset="0" stop-color="${p.soft}" stop-opacity="0"/><stop offset="1" stop-color="${p.soft}" stop-opacity=".5"/></linearGradient></defs>` + D(Array.from({length: 18}, (_, i) => { const q = (i * 20 + t * 3) * Math.PI / 180, v = (r: number, d: number) => `${f1(540 + r * Math.cos(q + d))} ${f1(sy + r * Math.sin(q + d))}`; return `M${v(300, -.085)} L${v(900, -.085)} L${v(900, .085)} L${v(300, .085)}Z`; }).join(''), 'url(#cdry)') + C(540, sy, 304, p.light) + C(540, sy, 304, 'none', `stroke="${GOLD}" stroke-width="12"`);

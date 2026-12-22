@@ -148,7 +148,7 @@ export const REPLAY: Record<string, Sc> = {
     const tag = (x: number, y: number, s: string, on1: boolean, col: string, kk: number) => { const z = c.en ? 50 : 56, w = width(s, z) + 60; return G(x, y, R(-w / 2, -47, w, 94, 24, on1 ? col : WH, `stroke="${on1 ? col : p.soft}" stroke-width="6"`) + T(0, z * .34, s, z, on1 ? (col === p.pop ? p.ink : WH) : p.soft), on1 ? lerp(.9, 1, kk) : .9); };
     return M(c, o) + watch + tag(X(c, 786), 824, S('وين وقف', 'Where'), lit[0], p.pop, k[0]) + tag(540, 1152, S('كم طوّل', 'How long'), lit[1], p.ink, k[1]) + tag(X(c, 290), 824, S('متى تحرّك', 'When'), lit[2], GREEN, k[2]); },
   /* ٤ · بيت مقطوع بالنصف: السائق عند الباب ومكانه مثبت، والجوال يرنّ تحت المخدّة */
-  atdoor: (c) => { const {t, d, p} = c, H = c.at('الباب|door', d * .22), V = c.at('وصل|arrive', d * .48), Q = Math.max(V + .5, c.at('ويمكن|maybe', d * .66) - .35), GY = 1392, park = io(t, -.35, H * .85), vx = lerp(-300, 106, park), W0 = H - .25, out = io(t, W0, .9), dx = lerp(-130, 322, out), put = io(t, H + .42, .25), lift = io(t, H + .62, .2), K0 = H + .8, call = b(t, V - .25, .35), ring = t > Q ? 1 : 0, beat = ring * Math.exp(-((t - Q) % 1.05) * 1.6), sh = 7 * beat * Math.sin(t * 46), kn = t > K0 && t < V - .05 ? Math.max(0, sin(t - K0, 2.6)) : 0;
+  atdoor: (c) => { const {t, d, p} = c, H = c.at('الباب|door', d * .22), V = c.at('وصل|arrive', d * .48), Q = Math.max(V + .5, c.at('ويمكن|maybe', d * .66) - .35), GY = 1392, park = io(t, -.35, H * .85), vx = lerp(-300, 106, park), W0 = H - .25, out = io(t, W0, .9), dx = lerp(-130, 322, out), call = b(t, V - .25, .35), ring = t > Q ? 1 : 0, beat = ring * Math.exp(-((t - Q) % 1.05) * 1.6), sh = 7 * beat * Math.sin(t * 46);
     let o = R(-60, GY, 1200, 14, 0, p.ink) + G(170, 690, D('M-90 40 a44 44 0 0 1 6 -88 a62 62 0 0 1 116 -16 a50 50 0 0 1 62 104Z', WH, 'opacity=".22"'), 1.2 + .02 * sin(t, .2));
     // البيت: واجهة فيها الباب، ثم الصالة مكشوفة
     o += R(400, 690, 210, 702, 0, p.light) + R(394, 696, 14, 696, 0, p.soft) + R(606, 690, 560, 702, 0, CREAM) + R(594, 690, 20, 702, 0, p.ink) + R(368, 652, 800, 44, 10, p.ink) + R(614, 1360, 560, 32, 0, WOOD);
@@ -164,9 +164,9 @@ export const REPLAY: Record<string, Sc> = {
     o += G(vx, GY, van(t, vx * 1.4, park < 1 ? 1 : 0), .8);
     // المكان مثبت: دبّوس السيارة صار فيه صح
     const pk = b(t, H - .15, .45); if (pk > 0) o += spot(c, 92, 1186 - 10 * Math.abs(sin(t, .7)), 2.65 * pk, p.pop, cl((t - V) / .3));
-    // السائق يجي من خلف سيارته حامل الطرد، يحطه عند الباب ويدق
-    if (t > W0) o += G(dx, GY, fig(c, 'drv', t, {walk: out > 0 && out < 1 ? 1 : 0, lk: {x: 1, y: 0, mouth: call > .5 ? says(t, V, d) : 'smile', brow: .4}, l: [lerp(-130, -78, call), lerp(-158, -476, call)], hl: call > .3 ? G(-4, -4, R(-16, -52, 32, 96, 8, TYRE), 1, 8) : '', r: [lerp(lerp(118, 150, put), 164 + 14 * kn, lift), lerp(lerp(-190, -92, put), -312, lift)]}), .8) + ping(474, 1136, kn > 0 ? .25 + .5 * (1 - kn) : 0, p.ink, 26, 3, -120, -60);
-    if (t > W0) o += G(dx + lerp(84, 130, put), lerp(GY - 150, GY, put * put), parcel(118, 88));
+    // السائق يجي من خلف سيارته حامل الطرد ويتصل من عند الباب
+    if (t > W0) o += G(dx, GY, fig(c, 'drv', t, {walk: out > 0 && out < 1 ? 1 : 0, lk: {x: 1, y: 0, mouth: call > .5 ? says(t, V, d) : 'smile', brow: .4}, l: [lerp(-130, -78, call), lerp(-158, -476, call)], hl: call > .3 ? G(-4, -4, R(-16, -52, 32, 96, 8, TYRE), 1, 8) : '', r: [118, -190]}), .8);
+    if (t > W0) o += G(dx + 84, GY - 150, parcel(118, 88));
     // خيط النداء من جواله إلى الجوال الذي تحت المخدّة
     if (ring) { const w = 'M262 990 C262 800 520 744 630 800 C716 846 706 960 690 1050', n = cl((t - Q) / .45); o += Array.from({length: 14}, (_, i) => { const k = (i / 14 + t * .4) % 1; if (k > n) return ''; const g = on(w, k); return C(g.x, g.y, 11, p.pop, `stroke="${WH}" stroke-width="4"`); }).join(''); }
     return M(c, o); },

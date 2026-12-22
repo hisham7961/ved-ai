@@ -1,11 +1,12 @@
-"""يحذف مشاهد من تسجيل قائم بلا توليد جديد وبلا رصيد.
+"""يحذف مشاهد من تسجيل قائم أو يطيل وقفة بعد مشهد، بلا توليد جديد وبلا رصيد.
 
-python3 trim_take.py PROJECT VIDEO TAKE NEWTAKE --drop 8,20-25 [--dry]
+python3 trim_take.py PROJECT VIDEO TAKE NEWTAKE [--drop 8,20-25] [--pad 13:1.7,14:1] [--dry]
 
 الأرقام من الصفر كما في familyBeats. يقصّ الصوت عند أهدأ لحظة قبل كل جملة، ويزيح التوقيت الخام معه، ويسجّل
 التسجيل الجديد ببصمة السطور الباقية وبأصله، ثم يحذف المشاهد نفسها من creative.json. لا يمسّ التسجيل الأصلي.
-الافتتاح والختام لا يُحذفان: من يريد غيرهما يكتب سطراً جديداً ويولّده."""
-import json,subprocess,sys
+الافتتاح والختام لا يُحذفان: من يريد غيرهما يكتب سطراً جديداً ويولّده.
+والوقفة صمت يُضاف بعد كلام المشهد (بالثواني): سؤال قصير يحتاج لحظة تُرى فيها رسمته قبل الجواب."""
+import argparse,json,subprocess,sys
 from array import array
 from tools import reel,voice
 import atelier as lab
@@ -20,6 +21,15 @@ def picks(text,count):
         out|=set(range(int(a),int(b or a)+1))
     lab.require(out and min(out)>0 and max(out)<count-1,'Drop middle scenes only: the opening and the closing stay')
     return sorted(out)
+
+def rests(text,count):
+    """'13:1.7,14:1' -> {13:1.7,14:1.0}"""
+    out={}
+    for part in filter(None,(text or '').split(',')):
+        i,_,sec=part.partition(':')
+        out[int(i)]=float(sec)
+    lab.require(all(0<=i<count and .1<=x<=4 for i,x in out.items()),'Pads are scene:seconds, between 0.1 and 4 seconds')
+    return out
 
 def runs(drop):
     """[8,20,21,22] -> [(8,8),(20,22)]"""
@@ -60,6 +70,28 @@ def splice(pcm,rate,channels,cuts):
     out.extend(pcm[pos*channels:])
     return out
 
+def soft(part,channels,n,start,end):
+    """يخفت أول المقطع أو آخره على n عيّنة."""
+    n=min(n,len(part)//channels)
+    for i in range(n):
+        for ch in range(channels):
+            for j in ([i*channels+ch] if start else [])+([len(part)-(i+1)*channels+ch] if end else []):
+                part[j]=int(part[j]*i/n)
+    return part
+
+def stretch(pcm,align,rate,channels,pads):
+    """يُدخل صمتاً [(موضع بالعيّنات، طوله)] ويؤخّر ما بعده: الحافتان تخفتان وتعودان فلا طقّة، والحرف الذي يعبر الموضع يمتدّ."""
+    out=array('h')
+    pos=0
+    n=int(rate*FADE)
+    for at,size in sorted(pads):
+        out.extend(soft(pcm[pos*channels:at*channels],channels,n,pos>0,True))
+        out.extend(array('h',bytes(2*size*channels)))
+        pos=at
+    out.extend(soft(pcm[pos*channels:],channels,n,pos>0,False))
+    late=lambda t:round(t+sum(size for at,size in pads if t*rate>=at)/rate,4)
+    return out,dict(align,**{k:[late(t) for t in align[k]] for k in ('character_start_times_seconds','character_end_times_seconds')})
+
 def shift(align,lines,drop,cuts,rate):
     """التوقيت الخام بلا حروف المشاهد المحذوفة، وما بعد كل قصّة يتقدّم بطولها."""
     size=[len(''.join(x.split())) for x in lines]
@@ -78,7 +110,7 @@ def shift(align,lines,drop,cuts,rate):
         a1.append(at(b))
     return dict(characters=chars,character_start_times_seconds=a0,character_end_times_seconds=a1)
 
-def main(pid,vid,take,new,which,dry=False):
+def main(pid,vid,take,new,which='',dry=False,pad=''):
     d=lab.load(pid)
     edit=reel.folder(pid,vid)/'edit'
     spec=board.read(lab.local(edit,'creative.json'),{})
@@ -91,7 +123,10 @@ def main(pid,vid,take,new,which,dry=False):
     receipt=board.read(lab.local(src,'receipt.json'),{})
     lab.require(receipt.get('digest')==lab.sha(lab.local(src,'voice.mp3')),'Recording and receipt differ')
     lab.require(receipt.get('fingerprint')==voice.fingerprint(lines,v,model),'This recording was made from another script. Restore its lines before trimming')
-    drop=picks(which,len(rows))
+    drop=picks(which,len(rows)) if which else []
+    pads=rests(pad,len(rows))
+    lab.require(drop or pads,'Name scenes to drop or pauses to add')
+    lab.require(not set(pads)&set(drop),'A dropped scene cannot take a pause')
     align=board.read(lab.local(src,'raw-timing.json'),{})
     cues=voice.scene_cues(lines,align)
     probe=json.loads(subprocess.check_output(['ffprobe','-v','error','-select_streams','a:0','-show_entries','stream=sample_rate,channels','-of','json',str(src/'voice.mp3')],timeout=20))['streams'][0]
@@ -102,21 +137,26 @@ def main(pid,vid,take,new,which,dry=False):
     cuts=[(quiet(pcm,rate,channels,cues[a]['startSec'],cues[a-1]['startSec']),quiet(pcm,rate,channels,cues[b+1]['startSec'],cues[b]['startSec'])) for a,b in runs(drop)]
     left=[x for i,x in enumerate(lines) if i not in drop]
     gone=sum(b-a for a,b in cuts)/rate
-    note=f'{pid}/{vid}: يحذف {len(drop)} من {len(lines)} مشاهد، {gone:.2f} ث من {len(pcm)/channels/rate:.2f} ث'
-    print(note)
-    if dry:return dict(seconds=len(pcm)/channels/rate-gone,cuts=cuts)
+    more=sum(pads.values())
+    print(f'{pid}/{vid}: يحذف {len(drop)} من {len(lines)} مشاهد ({gone:.2f} ث) ويطيل {len(pads)} وقفات ({more:.2f} ث) من {len(pcm)/channels/rate:.2f} ث')
+    if dry:return dict(seconds=len(pcm)/channels/rate-gone+more,cuts=cuts)
     dst=lab.local(edit,studio.slug(new),exists=False)
     lab.require(not dst.exists(),'Take exists. Choose a new name')
     dst.mkdir()
     sound=splice(pcm,rate,channels,cuts)
+    timing=shift(align,lines,set(drop),cuts,rate)
+    if pads:
+        now=voice.scene_cues(left,timing)
+        kept=[i for i in range(len(lines)) if i not in drop]
+        spots=[(quiet(sound,rate,channels,now[k+1]['startSec'],now[k]['startSec']) if k+1<len(kept) else len(sound)//channels,int(pads[i]*rate)) for k,i in enumerate(kept) if i in pads]
+        sound,timing=stretch(sound,timing,rate,channels,spots)
     if sys.byteorder!='little':sound.byteswap()
     subprocess.run(['ffmpeg','-v','error','-f','s16le','-ar',str(rate),'-ac',str(channels),'-i','-','-c:a','libmp3lame','-b:a','192k',str(dst/'voice.mp3')],input=sound.tobytes(),check=True,timeout=60)
-    timing=shift(align,lines,set(drop),cuts,rate)
     duration=float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',str(dst/'voice.mp3')],timeout=15))
     sig=voice.fingerprint(left,v,model)
     meta=dict(provider=voice.PROVIDER,model=model,characters=len('\n'.join(left)),fingerprint=sig)
     voice.write_json(dst/'request.json',meta)
-    meta.update(credits=0,digest=lab.sha(dst/'voice.mp3'),trimmedFrom=dict(take=studio.slug(take),digest=receipt['digest'],scenes=drop))
+    meta.update(credits=0,digest=lab.sha(dst/'voice.mp3'),trimmedFrom=dict(take=studio.slug(take),digest=receipt['digest'],scenes=drop,**({'pads':{str(k):v for k,v in pads.items()}} if pads else {})))
     voice.write_json(dst/'receipt.json',meta)
     voice.write_json(dst/'raw-timing.json',timing)
     voice.export_cues(voice.scene_cues(left,timing),duration,60,dst)
@@ -132,7 +172,11 @@ def main(pid,vid,take,new,which,dry=False):
     return dict(seconds=duration,cuts=cuts)
 
 if __name__=='__main__':
-    args=[a for a in sys.argv[1:] if a!='--dry']
-    if len(args)!=6 or args[4]!='--drop':sys.exit(__doc__)
-    try:main(args[0],args[1],args[2],args[3],args[5],'--dry' in sys.argv)
+    ap=argparse.ArgumentParser(usage=__doc__)
+    for k in ('project','video','take','newtake'):ap.add_argument(k)
+    ap.add_argument('--drop',default='')
+    ap.add_argument('--pad',default='')
+    ap.add_argument('--dry',action='store_true')
+    o=ap.parse_args()
+    try:main(o.project,o.video,o.take,o.newtake,o.drop,o.dry,o.pad)
     except (ValueError,OSError,KeyError,subprocess.SubprocessError) as exc:sys.exit('توقّف: '+str(exc))

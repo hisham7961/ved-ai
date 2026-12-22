@@ -47,5 +47,37 @@ class Trim(unittest.TestCase):
         self.assertTrue(all(b >= a for a, b in zip(starts, starts[1:])))
 
 
+class Pause(unittest.TestCase):
+    """وقفة بعد سؤال: صمت يُضاف، وما بعده وحده يتأخّر بطوله."""
+
+    def test_rests_reads_pairs_and_refuses_odd_ones(self):
+        self.assertEqual(tt.rests('13:1.7,14:1', 15), {13: 1.7, 14: 1.0})
+        for bad in ('15:1', '3:9', '3:0'):
+            with self.assertRaises(ValueError):
+                tt.rests(bad, 15)
+
+    def test_silence_goes_in_and_only_later_letters_move(self):
+        rate = 1000
+        pcm = array('h', [1000] * 2000)
+        align = dict(characters=list('ab\ncd'),
+                     character_start_times_seconds=[0, .5, .9, 1.2, 1.6],
+                     character_end_times_seconds=[.5, .9, 1.2, 1.6, 2])
+        out, late = tt.stretch(pcm, align, rate, 1, [(1100, 700)])
+        self.assertEqual(len(out), 2700)
+        self.assertEqual(set(out[1100:1800]), {0})
+        self.assertEqual((out[0], out[1900]), (1000, 1000))
+        # الحافة تخفت قبل الصمت وتعود بعده
+        self.assertLess(out[1099], 200)
+        self.assertLess(out[1800], 200)
+        self.assertEqual(late['character_start_times_seconds'], [0, .5, .9, 1.9, 2.3])
+        self.assertEqual(late['character_end_times_seconds'], [.5, .9, 1.9, 2.3, 2.7])
+
+    def test_pause_after_the_last_line_lengthens_the_end(self):
+        pcm = array('h', [500] * 100)
+        out, late = tt.stretch(pcm, dict(characters=['a'], character_start_times_seconds=[0], character_end_times_seconds=[.09]), 1000, 1, [(100, 50)])
+        self.assertEqual(len(out), 150)
+        self.assertEqual(late['character_end_times_seconds'], [.09])
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -101,8 +101,9 @@ def family(take, spec, cues, lang):
             raise SystemExit(f'صورة منتج غير صالحة أو خارج .studio-local: {n}')
         b = f.read_bytes(); w, h = int.from_bytes(b[16:20], 'big'), int.from_bytes(b[20:24], 'big')
         pics[k], ratios[k] = 'data:image/png;base64,' + base64.b64encode(b).decode(), round(w / h, 4)
+    # familyCta: دعوة هذا الفيلم على بطاقة الختام، هي فعل السطر الأخير نفسه فلا يسمع المشاهد أمراً ويقرأ غيره
     skin = ident.get('skin')
-    dress = {'skin': skin, 'sign': SIGN, 'cta': (ident.get('cta') or {}).get(lang, ''), **shape(ident['logo'])} if skin else {}
+    dress = {'skin': skin, 'sign': SIGN, 'cta': spec.get('familyCta') or (ident.get('cta') or {}).get(lang, ''), **shape(ident['logo'])} if skin else {}
     # فيلم المنظومة: كل فصل يلبس لون منتجه وشعاره الرسمي ورابطه، والحافة تضيء لونه
     rail = [{'k': k, 'c': m['c']} for k, m in (ident.get('marks') or {}).items()]
     marks, band = {}, ident.get('band') or False
