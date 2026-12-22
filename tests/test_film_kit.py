@@ -56,6 +56,16 @@ class Kit(unittest.TestCase):
         self.assertEqual(K.pairs(['3=سطر\\nثاني', 'cover=غلاف'], '--title'), {'3': 'سطر\nثاني', 'cover': 'غلاف'})
         with self.assertRaises(SystemExit): K.pairs(['بلا رقم'], '--title')
 
+    def test_choices_come_from_the_film_folder_and_the_command_wins(self):
+        import argparse, json, pathlib, tempfile
+        with tempfile.TemporaryDirectory() as d:
+            f = pathlib.Path(d) / 'kit.json'; o = argparse.Namespace(pick='', cover=None, title=[], line=['2=من الأمر'], at=[])
+            self.assertEqual(K.choices(f, o), {'title': {}, 'line': {'2': 'من الأمر'}, 'at': {}, 'pick': [], 'cover': 0})
+            f.write_text(json.dumps({'pick': [0, 2], 'cover': 2, 'line': {'0': 'سطر\nثاني', '2': 'من الملف'}, 'at': {'2': 1.5}}))
+            got = K.choices(f, o); self.assertEqual((got['pick'], got['cover'], got['line'], got['at']), ([0, 2], 2, {'0': 'سطر\nثاني', '2': 'من الأمر'}, {'2': '1.5'}))
+            f.write_text(json.dumps({'picks': [0]}))
+            with self.assertRaises(SystemExit): K.choices(f, o)
+
 
 if __name__ == '__main__':
     unittest.main()

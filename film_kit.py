@@ -13,12 +13,15 @@
     --at N=ثانية      لحظة الرسمة من بداية المشهد، وللغلاف: --at cover=ثانية
     --dry            الجدول وحده بلا رسم
 
+الاختيارات نفسها تُكتب مرة في edit/kit.json بجانب السكربت: {"pick": [0, 2], "cover": 0, "title": {"2": "…"}, "line": {"2": "…"}, "at": {}}،
+فتخرج الحزمة فور خروج الفيلم. وما يُكتب في الأمر يغلب الملف.
+
 الناتج في export/kit/: cover.png (٢١٦٠×٣٨٤٠)، وcard-01.png … (٢١٦٠×٢٧٠٠)، وcaptions.srt، وsheet.png للمشاهدة، وkit.json.
 """
 import argparse, hashlib, json, os, pathlib, re, subprocess, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent
-CARDS, ROW, SAY = 10, 42, 84      # بطاقات بلا اختيار، ومحارف سطر الترجمة، ومحارف سطر البطاقة
+CARDS, ROW, SAY, LONG = 10, 42, 84, 38      # بطاقات بلا اختيار، ومحارف سطر الترجمة، ومحارف سطر البطاقة كله، ثم أطول صفّ فيه
 LEAST, GAP, PACE = 1.0, .04, 17   # أقصر كتلة ترجمة، والفسحة بين كتلتين، ومحارف مقروءة بالثانية
 
 
@@ -107,6 +110,16 @@ def pairs(items, name):
     return out
 
 
+def choices(file, o):
+    """اختيارات الحزمة: من edit/kit.json، ثم ما كُتب في الأمر فوقه."""
+    saved = json.loads(file.read_text(encoding='utf-8')) if file.is_file() else {}
+    odd = set(saved) - {'pick', 'cover', 'title', 'line', 'at'}
+    if odd:
+        sys.exit(f'توقف: حقل غير معروف في {file.name}: {"، ".join(sorted(odd))}')
+    out = {k: {**pairs([f'{a}={b}' for a, b in (saved.get(k) or {}).items()], f'{k} في {file.name}'), **pairs(getattr(o, k), f'--{k}')} for k in ('title', 'line', 'at')}
+    return {**out, 'pick': [int(x) for x in o.pick.split(',') if x.strip()] if o.pick else list(saved.get('pick') or []), 'cover': saved.get('cover', 0) if o.cover is None else o.cover}
+
+
 def upload(project, video, kit, meta):
     """الغلاف والترجمة بجانب الفيلم، والبطاقات في مجلد الصور وحده. كل ملف ببصمته."""
     import drive_upload as D
@@ -138,7 +151,7 @@ def upload(project, video, kit, meta):
 
 def main(argv=None):
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    a.add_argument('project'); a.add_argument('video'); a.add_argument('--pick', default=''); a.add_argument('--cover', type=int, default=0)
+    a.add_argument('project'); a.add_argument('video'); a.add_argument('--pick', default=''); a.add_argument('--cover', type=int)
     for f in ('--title', '--line', '--at'): a.add_argument(f, action='append', default=[])
     a.add_argument('--dry', action='store_true'); a.add_argument('--upload', action='store_true')
     o = a.parse_args(argv)
@@ -154,9 +167,9 @@ def main(argv=None):
         return upload(o.project, o.video, kit, meta)
     ident = json.loads((ROOT / 'studio-state' / o.project / 'family.json').read_text(encoding='utf-8'))
     spec = json.loads((V / 'edit/creative.json').read_text(encoding='utf-8'))
-    S, T, L, A = scenes(plan, spec, ident), pairs(o.title, '--title'), pairs(o.line, '--line'), pairs(o.at, '--at')
-    picks = [int(x) for x in o.pick.split(',') if x.strip()] if o.pick else [s['i'] for s in S]
-    bad = [i for i in picks + [o.cover] if not 0 <= i < len(S)]
+    S, mine = scenes(plan, spec, ident), choices(V / 'edit/kit.json', o); T, L, A, front = mine['title'], mine['line'], mine['at'], mine['cover']
+    picks = mine['pick'] or [s['i'] for s in S]
+    bad = [i for i in picks + [front] + [int(k) for d in (T, L, A) for k in d if k != 'cover'] if not 0 <= i < len(S)]
     if bad:
         sys.exit(f'توقف: لا مشهد برقم {bad[0]}. المشاهد من 0 إلى {len(S) - 1}.')
     last = picks[-1]
@@ -164,11 +177,11 @@ def main(argv=None):
         k = str(s['i']); s['head'] = T.get(k, s['title']); s['foot'] = L.get(k) or brief(s['say'])
         s['at'] = min(float(A.get(k, s['at'])), s['d'])
         cut = k not in L and len(brief(s['say'])) < len(s['say'].rstrip('.'))
-        print(('▣' if s['i'] in picks else '·'), f"{s['i']:>2}", f"{s['at']:>5}/{s['d']:<5}", s['head'].replace('\n', ' / '), '|', s['foot'].replace('\n', ' / ') + (' (قُصّ أول الكلام)' if cut else ''))
+        print(('▣' if s['i'] in picks else '·'), f"{s['i']:>2}", f"{s['at']:>5}/{s['d']:<5}", s['head'].replace('\n', ' / '), '|', rows(s['foot'], 34).replace('\n', ' / ') + (' (قُصّ أول الكلام)' if cut else '') + (f' (سطر طويل: {most})' if (most := max(map(len, rows(s['foot'], 34).split(chr(10))))) > LONG else ''))
     if o.dry:
         return 0
-    if not o.pick and len(S) > CARDS:
-        sys.exit(f'{len(S)} مشهداً: اختر حتى {CARDS} بطاقات بـ --pick، واقرأها متتابعة كحكاية واحدة.')
+    if not mine['pick'] and len(S) > CARDS:
+        sys.exit(f'{len(S)} مشهداً: اختر حتى {CARDS} بطاقات بـ --pick أو في edit/kit.json، واقرأها متتابعة كحكاية واحدة.')
     kit.mkdir(parents=True, exist_ok=True)
     marks = ident.get('marks') or {}
 
@@ -177,7 +190,7 @@ def main(argv=None):
         x = {'project': own, 'kind': 'poster', 'lang': plan['lang'], 'title': rows(title), 'line': rows(line, 34), 'art': s['beat']['art'],
              'tone': s['beat'].get('tone', 'light'), 'at': at, 'd': s['d'], 'cues': s['cues'], 'pics': spec.get('familyPics') or {}}
         return x if app else {**x, 'app': ''}      # الشارتان على البطاقة الأخيرة وحدها
-    c = S[o.cover]
+    c = S[front]
     jobs = [('cover', still(c, T.get('cover', c['head']), L.get('cover', c['foot']), False, min(float(A.get('cover', c['at'])), c['d'])))]
     jobs += [(f'card-{k:02d}', still(S[i], S[i]['head'], S[i]['foot'], i == last, S[i]['at'])) for k, i in enumerate(picks, 1)]
     for old in kit.glob('card-*'): old.unlink()
@@ -193,7 +206,7 @@ def main(argv=None):
     cards = [{'file': f'card-{k:02d}.png', 'scene': i, 'title': jobs[k][1]['title'], 'line': jobs[k][1]['line']} for k, i in enumerate(picks, 1)]
     sheet(kit, [x['file'] for x in cards], kit / 'sheet.png')
     (kit / 'kit.json').write_text(json.dumps({'project': o.project, 'video': o.video, 'lang': plan['lang'], 'plan': stamp,
-        'cover': {'file': 'cover.png', 'scene': o.cover, 'title': jobs[0][1]['title']}, 'cards': cards, 'srt': 'captions.srt',
+        'cover': {'file': 'cover.png', 'scene': front, 'title': jobs[0][1]['title']}, 'cards': cards, 'srt': 'captions.srt',
         **({'products': list(spec['familyPics'])} if spec.get('familyPics') else {})}, ensure_ascii=False, indent=1), encoding='utf-8')
     for f in kit.glob('*.json'):
         if f.name != 'kit.json': f.unlink()
