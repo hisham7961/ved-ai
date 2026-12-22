@@ -16,7 +16,7 @@ export type Still = {kind: 'poster' | 'story' | 'explainer'; lang?: 'ar' | 'en';
   title: string; line: string; size?: number;
   /** المشهد: اسمه وثانيته، و`cues` كلمة وثانيتها لتوقيت c.at، و`span` أعلى حبره وأسفله بإحداثياته فيملأ ما بين العنوان والتذييل ويقف على حافته، و`flip` يعكس اتجاهه، و`halo` نسبة قرص الخلفية (٠ بلا قرص)، و`hide` نصّ أو جزء من مسار يُحذف منه، و`swap` أزواج [نمط، بديل] تضبط الرسم نفسه حين لا تكفي لقطة الفيديو للصورة. */
   art?: string; at?: number; d?: number; cues?: Record<string, number>; span?: [number, number]; scale?: number; dx?: number; dy?: number; flip?: boolean; halo?: number; hide?: string[]; swap?: [string, string][];
-  layout?: string; steps?: Step[]; total?: [string, string];
+  layout?: string; steps?: Step[]; total?: [string, string]; /** تنبيه لازم مع المنتج: يُكتب صغيراً وواضحاً */ note?: string; /** مفاتيح من pics تقف بطلةً في صورة الشرح. ورسمة الخطوة `"art": "pack:المفتاح"` تضع العبوة داخل خطوتها */ packs?: string[];
   /** صور منتجات حقيقية يستدعيها الرسم بـ c.pic(المفتاح): المسار في المواصفة نسبي إلى ‎.studio-local */ pics?: Record<string, string>; picRatio?: Record<string, number>};
 export const tall = (s: Still) => s.kind === 'story' ? 1920 : 1350;
 /** أعلى التذييل: الستوري كالفيديو تماماً، والبوستر والشرح ينتهي تذييلهما عند الحافة. */
@@ -107,7 +107,7 @@ const MINI: Record<string, (c: Ctx) => string> = {
   shade: (c) => ['#F6D5B5', '#A8683F', '#DDA877'].map((f, i) => G([-74, 74, 0][i], i === 2 ? -4 : 6, C(0, 0, i === 2 ? 62 : 42, WH) + C(0, 0, i === 2 ? 53 : 34, f))).join('') + G(0, 66, C(0, 0, 29, c.p.ink) + G(0, 0, tick(WH, 15), .56)),
   wash: () => pot.wash('#7FB7A6'), serum: () => pot.serum('#D9793B', '#4B2614'), cream: () => pot.jar('#F3E2CF', '#C9482E'), sun: () => pot.tube('#FFF8EC', '#4B2614') + C(0, -18, 27, GOLD) + Array.from({length: 8}, (_, i) => G(0, -18, D('M-6 -31 L6 -31 L0 -42Z', GOLD), 1, i * 45)).join(''),
 };
-const mini = (c: Ctx, st: Step, x: number, y: number, k = 1, r = 0) => { if (!MINI[st.art]) throw new Error('لا رسمة خطوة بهذا الاسم: ' + st.art); return G(x, y, MINI[st.art](c), k, r); };
+const mini = (c: Ctx, st: Step, x: number, y: number, k = 1, r = 0) => { if (st.art.startsWith('pack:')) return G(x, y, `<g data-pack="${st.art.slice(5)}">${c.pic(st.art.slice(5), 0, 92, 184)}</g>`, k, r); if (!MINI[st.art]) throw new Error('لا رسمة خطوة بهذا الاسم: ' + st.art); return G(x, y, MINI[st.art](c), k, r); };
 
 /* ── تخطيطات الشرح ── كل واحد شكلٌ يحمل الخطوات، من top إلى end. يُرسم بترتيب العربية، وX وmir يعكسانه للإنجليزي. */
 export type Lay = (c: Ctx, st: Step[], s: Still, top: number, end: number, X: (x: number) => number, mir: (z: string) => string) => string;
@@ -180,9 +180,11 @@ function explain(s: Still) {
 function dressed(s: Still, skin: Skin): string {
   const tone = s.tone === 'light' || s.tone === 'deep' ? s.tone : 'vivid', own = s.bg || s.tone === 'pop' ? {} : skin.ground?.(s.palette, tone) || {}, l = look(s), g = {bg: l.bg, ink: l.ink, hi: l.light ? s.palette.vivid : s.palette.pop, ...own}, q: Still = {...s, bg: g.bg}, art = <Q,>(fn: () => Q) => withFont(skin.artFont || skin.font, fn, true);
   const free = !!s.art && (FREE.has(s.art) || s.art.endsWith('poster')), c = {...ctx(q), ink: g.ink, hi: g.hi}, seen = art(() => s.kind === 'explainer' ? explain(q) : heroArt(q)), n = (s.steps || []).length;
-  const shot: Shot = {kind: s.kind, H: tall(s), T: s.grain ?? 3, t: s.at ?? 8, d: (s.at ?? 8) + 1, i: 0, n: 1, last: true, k: 1, en: latin(s), tone, p: s.palette, ...g, title: s.title, say: s.line, sayIn: 1, sub: '', url: s.url, brand: s.brand || '', cta: s.cta || '', app: s.app, logo: s.logo, logoOn: s.logoOn, ratio: s.ratio, band: s.band,
+  const shot: Shot = {kind: s.kind, H: tall(s), T: s.grain ?? 3, t: s.at ?? 8, d: (s.at ?? 8) + 1, i: 0, n: 1, last: true, k: 1, en: latin(s), tone, p: s.palette, ...g, title: s.title, say: s.line, sayIn: 1, sub: '', note: s.note || '', packs: (s.packs || []).map((key) => ({key, ratio: s.picRatio?.[key] || 1, draw: (x, y, h) => `<g data-pack="${key}">${c.pic(key, x, y, h)}</g>`})), url: s.url, brand: s.brand || '', cta: s.cta || '', app: s.app, logo: s.logo, logoOn: s.logoOn, ratio: s.ratio, band: s.band,
     name: s.art || s.layout || '', mark: '', art: seen, free, span: s.span || (free ? [590, 1290] : [596, 1400]), off: 0, total: s.total, steps: n ? s.steps!.map((x, i) => ({n: c.N(i + 1), h: x.h, s: x.s, pic: (a, b, k = 1, r = 0) => art(() => mini(c, x, a, b, k, r))})) : undefined};
-  return skin.compose(shot);
+  const out = skin.compose(shot); if (s.note && !out.includes('data-note')) throw new Error('الهيئة لم تكتب التنبيه اللازم: ' + s.note);
+  const gone = [...(s.packs || []), ...(s.steps || []).filter((x) => x.art.startsWith('pack:')).map((x) => x.art.slice(5))].filter((k) => !out.includes(`data-pack="${k}"`)); if (gone.length) throw new Error('عبوة لم تظهر في الصورة: ' + gone.join('، '));
+  return out;
 }
 export function still(s: Still): string {
   if (s.skin) { const k = SKINS[s.skin]; if (!k) throw new Error('هيئة غير معروفة: ' + s.skin); return withFont(k.font, () => dressed(s, k)); }

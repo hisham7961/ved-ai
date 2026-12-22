@@ -11,7 +11,8 @@ export type Shot = {
   en: boolean; tone: Tone; p: Pal; bg: string; ink: string; hi: string;
   title: string;
   /** المنطوق الجاري وتقدّم دخوله، أو سطر الشرح في الصورة. فارغ بين الجمل. */ say: string; sayIn: number;
-  /** سطر شرح ثانٍ في الصورة وحدها */ sub: string;
+  /** سطر شرح ثانٍ في الصورة وحدها */ sub: string; /** تنبيه لازم مع المنتج (في الصور وحدها): الهيئة تكتبه داخل <g data-note> بحرف لا يقلّ عن ٣٨، وإلا رُفضت الصورة */ note?: string;
+  /** عبوات حقيقية في صورة الشرح: كل واحدة ترسم نفسها، وسطها x وتقف على y بارتفاع h. الهيئة تعطيها مكان البطل */ packs?: {key: string; ratio: number; draw: (x: number, y: number, h: number) => string}[];
   url: string; brand: string; cta: string; /** للمشروع تطبيق على المتجرين: بطاقة الختام تعرض الشارتين (stores). فارغ لمن لا تطبيق له */ app?: string;
   /** الشعار بألوانه لأرضية فاتحة، ونسخته لأرضية قوية، ونسبة عرضه إلى ارتفاعه */ logo: string; logoOn: string; ratio: number;
   /** أعرض ما يُرسم به الشعار وهو حادّ: mark يقف عنده مهما طلبت الهيئة */ wide?: number;
