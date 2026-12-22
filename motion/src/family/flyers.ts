@@ -1,9 +1,9 @@
 /* مشاهد «أيّ إعلان اشتغل معك؟» للنوميا كيو آر: ورقة وكيس ولوحة، مشتبه فيهم أول، ثم عدّائين، والورقة آخرها تتكلّم.
-   كل كود هنا زينة على شبكة ١٥×١٥: ليس كوداً صالحاً ولا يُمسح. والعدّادات حزم خطوط، لا رقم يُقرأ كإحصاء. */
-import {T, R, C, D, P, PD, G, b, e, io, cl, lerp, sin, on, width, type Ctx} from './kit';
+   كل كود هنا حقيقي يفتح qr.lynomia.com. والعدّادات حزم خطوط، لا رقم يُقرأ كإحصاء. */
+import {T, R, C, D, P, PD, G, b, e, io, cl, lerp, sin, on, width, qr, type Ctx} from './kit';
 import {RED, GREEN, GOLD, WOOD, BARK, SKIN} from './goods';
 import {spark} from './gear';
-import {WH, HAIR, TAN, NECK, ASH, STEEL, LEAD, KRAFT, TAPE, rnd, boss, sleeves, type Look} from './folk';
+import {WH, HAIR, TAN, NECK, ASH, STEEL, LEAD, KRAFT, TAPE, boss, sleeves, type Look} from './folk';
 type K = Ctx & {m: boolean};
 type Sc = (c: Ctx) => string;
 type XY = [number, number];
@@ -17,11 +17,8 @@ const TONE = [SKY, RED, GREEN], PRINT = [BLUE, RED, GREEN];
 
 /* ─── الكود ─── */
 const memo = new Map<string, string>();
-/** كود زينة: ثلاث زوايا وحشوة عشوائية ثابتة لكل بذرة. المرساة مركزه. */
-const code = (seed: number, s: number, col: string) => { const u = s / 15, h = s / 2, key = seed + '|' + s; let d = memo.get(key);
-  if (!d) { d = ''; for (let y = 0; y < 15; y++) for (let x = 0; x < 15; x++) { if ((x < 6 && y < 6) || (x > 8 && y < 6) || (x < 6 && y > 8) || (x > 9 && y > 9 && x < 14 && y < 14)) continue; if (rnd(seed * 61 + y * 15 + x) > .47) d += `M${(x * u - h).toFixed(1)} ${(y * u - h).toFixed(1)}h${(u + .4).toFixed(1)}v${(u + .4).toFixed(1)}h-${(u + .4).toFixed(1)}z`; } memo.set(key, d); }
-  const eye = (x: number, y: number) => R(x * u - h, y * u - h, 5 * u, 5 * u, u, col) + R((x + 1) * u - h, (y + 1) * u - h, 3 * u, 3 * u, u * .5, WH) + R((x + 1.6) * u - h, (y + 1.6) * u - h, 1.8 * u, 1.8 * u, u * .35, col);
-  return D(d, col) + eye(0, 0) + eye(10, 0) + eye(0, 10) + R(10 * u - h, 10 * u - h, 3 * u, 3 * u, 0, col) + R(11 * u - h, 11 * u - h, u, u, 0, WH); };
+/** كود حقيقي لكل مكان، يفتح موقع لنوميا كيو آر. المرساة مركزه. */
+const code = (place: number, s: number, col: string) => G(-s / 2, -s / 2, qr('https://qr.lynomia.com/?' + place, s, col));
 
 /* ─── الأبطال الثلاثة: ٠ ورقة، ١ كيس، ٢ لوحة رول ─── */
 type Mood = 'smile' | 'grin' | 'sly' | 'worry' | 'sleep' | 'joy' | 'go' | 'oh';
