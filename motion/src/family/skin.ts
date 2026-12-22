@@ -17,13 +17,13 @@ export type Shot = {
   /** رسمة المشهد جاهزة، وأعلى حبرها وأسفله؛ عرض حبرها ٦٠–١٠٢٠ */ art: string; span: [number, number]; free: boolean; name: string; mark: string; band?: unknown;
   /** خطوات الشرح في الصورة: عنوان الخطوة وسطرها ورسمتها حول الصفر (نصف قطرها نحو ٨٠). وart في صورة الشرح جسمُ التخطيط المشترك جاهزاً من ٠ إلى ١١٦٠ لمن لا يرسم تخطيطه. */
   steps?: {n: string; h: string; s: string; pic: (x: number, y: number, k?: number, r?: number) => string}[]; total?: [string, string];
-  /** بطاقة الختام: ٠ قبلها، ثم ترتفع إلى ١ */ off: number};
+  /** بطاقة الختام: ٠ قبلها، ثم ترتفع إلى ١ */ off: number; /** المشهد يغادر: ٠ في وقته ثم ١ خلال سدس ثانية */ gone?: number};
 export type Skin = {
   /** خطّ العلامة من motion/fonts/faces.mjs، وما يلزم معه */ font: string; more?: string[];
   /** خطّ الكلمات المرسومة داخل المشاهد: خطّ العلامة ما لم يُذكر غيره */ artFont?: string;
   /** ألوان الأرضية لكل نغمة حين تختلف عن لوحة المشروع */ ground?: (p: Pal, tone: Tone) => Partial<{bg: string; ink: string; hi: string}>;
   /** الإطار كاملاً: أرضية وعنوان ونافذة رسم ومنطوق وتوقيع. حين off > 0 ترسم أيضاً بطاقة الختام. */ compose: (s: Shot) => string;
-  /** الانتقال بين مشهدين: k من ٠ إلى ١. بدونه قطع مباشر. */ wipe?: (prev: string, next: string, k: number, s: Shot) => string; wipeDur?: number};
+  /** الانتقال بين مشهدين: k من ٠ إلى ١. بدونه قطع مباشر. */ wipe?: (prev: string, next: string, k: number, s: Shot) => string; wipeDur?: number; /** انتقال يذوب: السابق يبقى حيّاً ونصّه يخرج أولاً */ melt?: boolean};
 let n = 0; export const uid = (s: string) => `${s}${(n = (n + 1) % 1e6)}`;
 /** يقصّ ما بداخله على شكل. shape عنصر SVG واحد أو أكثر بلا ألوان. */
 export const clip = (shape: string, inner: string) => { const id = uid('k'); return `<defs><clipPath id="${id}">${shape}</clipPath></defs><g clip-path="url(#${id})">${inner}</g>`; };

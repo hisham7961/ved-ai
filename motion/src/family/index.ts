@@ -76,8 +76,8 @@ function shot(p0: FamilyPlan, i: number, T0: number, skin: Skin): Shot {
   const g = {...ground(p, i), hi: tone === 'light' ? p.palette.vivid : p.palette.pop, ...skin.ground?.(p.palette, tone)}, t = T0 - start, d = next - start, name = p.beats[i].art, sg = last ? p0.sign ?? 0 : 0, off = sg ? cl((T0 - (end - sg)) / Math.min(.9, sg * .5)) : 0;
   const at = cue(p, i, start);
   const c: Ctx = {t, d, at, p: p.palette, hi: g.hi, ink: g.ink, logo: tone === 'light' ? p.logo : p.logoOn, bg: g.bg, en, S: (a, z) => en ? z : a, N: (n) => en ? String(n) : AR(n), pic: picOf(p0)};
-  const ph = off ? undefined : p.phrases.filter((x) => x.s < next - .02 && x.s >= start - .05 && T0 >= x.s).pop();
-  return {kind: 'film', H, T: T0, t, d, i, n: p.cues.length, last, k: T0 / end, en, tone, p: p.palette, ...g, title: p.captions[i], say: ph?.t || '', sayIn: ph ? T0 < .5 ? 1 : e(T0, ph.s, .22) : 0, sub: '', url: p.url, brand: p.brand, cta: p.cta || '', logo: p.logo, logoOn: p.logoOn, ratio: p.ratio || 1, wide: p.wide, name, mark: p.beats[i].mark || '', band: p.band, free: isFree(name), span: isFree(name) ? FULL : LOW, off, art: withFont(skin.artFont || skin.font, () => ART[name](c), true)};
+  const v = T0 >= next && !last ? i + 1 : i, vs = p.cues[v].start, vn = v + 1 < p.cues.length ? p.cues[v + 1].start : end, ph = off ? undefined : p.phrases.filter((x) => x.s < vn - .02 && x.s >= vs - .05 && T0 >= x.s).pop();
+  return {gone: last ? 0 : cl((T0 - next) / .16), kind: 'film', H, T: T0, t, d, i, n: p.cues.length, last, k: T0 / end, en, tone, p: p.palette, ...g, title: p.captions[i], say: ph?.t || '', sayIn: ph ? T0 < .5 ? 1 : e(T0, ph.s, .22) : 0, sub: '', url: p.url, brand: p.brand, cta: p.cta || '', logo: p.logo, logoOn: p.logoOn, ratio: p.ratio || 1, wide: p.wide, name, mark: p.beats[i].mark || '', band: p.band, free: isFree(name), span: isFree(name) ? FULL : LOW, off, art: withFont(skin.artFont || skin.font, () => ART[name](c), true)};
 }
 const dressed = (p: FamilyPlan, i: number, T0: number, skin: Skin) => withFont(skin.font, () => skin.compose(shot(p, i, T0, skin)));
 function scene(p0: FamilyPlan, i: number, T0: number) {
@@ -106,7 +106,7 @@ function scene(p0: FamilyPlan, i: number, T0: number) {
 export function frame(p: FamilyPlan, t: number): string {
   let i = 0; while (i + 1 < p.cues.length && t >= p.cues[i + 1].start) i++;
   if (p.skin) { const skin = SKINS[p.skin]; if (!skin) throw new Error('هيئة غير معروفة: ' + p.skin); const l = t - p.cues[i].start, dur = skin.wipeDur ?? .5, now = dressed(p, i, t, skin);
-    return i && skin.wipe && l < dur ? withFont(skin.font, () => skin.wipe!(dressed(p, i - 1, p.cues[i].start - .001, skin), now, cl(l / dur), shot(p, i, t, skin))) : now; }
+    return i && skin.wipe && l < dur ? withFont(skin.font, () => skin.wipe!(dressed(p, i - 1, skin.melt ? t : p.cues[i].start - .001, skin), now, cl(l / dur), shot(p, i, t, skin))) : now; }
   const local = t - p.cues[i].start; let o = '';
   if (i && local < FADE) {
     // المشهد السابق يبقى تحت مربّعات تُكشف من جهة بداية القراءة
