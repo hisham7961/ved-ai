@@ -137,8 +137,10 @@ def project_data(pid):
     # مسلَّماً: `board_media.dress` يقرأ عنوانه وحاله من ملفاته.
     for vid in sorted(extras-listed):
         videos.append(dict(id=vid,title=vid,stage="idea"))
+    away=board_media.archived(pid)
     for row in videos:
         vid=studio.slug(row["id"])
+        if vid in away: continue
         if vid in seen or row.get("stage") not in STAGES: raise ValueError("Check video id and stage in "+pid)
         seen.add(vid)
         v={k:clean(row.get(k)) for k in ("title","channel","next","version","filename","owner","note")}

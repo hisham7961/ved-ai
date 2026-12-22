@@ -226,6 +226,17 @@ class Films(Case):
         p=dict(next="تصوير المقهى · ينتظر اختيارك للصوت",videos=[],studio=dict(brand=dict(voiceLocked=True)))
         self.assertEqual(m.upcoming(p),"تصوير المقهى")
 
+class Shelf(Case):
+    """ما أرشفه المالك يخرج من اللوحة، والنسخة الحيّة تبقيه."""
+    def test_archived_film_leaves_the_board_even_when_its_files_are_local(self):
+        self.card(dict(id="old-look",title="قديم",stage="hold"),dict(id="new-look",title="جديد",stage="ready",filename="menu-new-look-ar-v1.mp4"))
+        self.script("old-look"); self.deliver("old-look","menu-old-look-ar-v1.mp4",archived="2026-12-22"); self.deliver("new-look","menu-new-look-ar-v1.mp4")
+        self.assertEqual([v["id"] for v in self.project()["videos"]],["new-look"]); self.assertEqual(m.archived("menu"),{"old-look"})
+    def test_a_live_version_keeps_the_film(self):
+        self.deliver("which","menu-which-ar-v1.mp4",archived="2026-12-22"); self.deliver("which","menu-which-ar-v2.mp4")
+        self.assertEqual(m.archived("menu"),set())
+
+
 class Studio(Case):
     def cycle(self,since,**k):
         board.write(meter.STATE/"studio"/"cycle.json",dict(dict(version=1,cycles=3,lock=dict(task="t1",project="menu",since=since,trigger="owner"),

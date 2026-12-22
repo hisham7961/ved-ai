@@ -102,6 +102,15 @@ def receipts(pid):
         if link: out.setdefault(vid,[]).append(row)
     for rows in out.values(): rows.sort(key=lambda r:(edition(r["name"]),r["at"] or ""))
     return out
+def archived(pid):
+    """أفلام نقلها المالك إلى «مؤجل غير صالح»: كل إيصالاتها تحمل `archived`. تخرج من اللوحة، وملفاتها وإيصالاتها باقية."""
+    out={}
+    for f in (board.state()/pid/"receipts").glob("*/*.mp4.json"):
+        try:
+            r=board.read(f,{})
+            out.setdefault(studio.slug(r["video"]),[]).append(bool(r.get("archived")))
+        except (KeyError,TypeError,ValueError,AttributeError,argparse.ArgumentTypeError): continue
+    return {vid for vid,rows in out.items() if all(rows)}
 def opening(pid,vid):
     """المشهد الأول من نصّ الفيلم المحلي."""
     s=stored(home(pid,vid)/"edit"/"creative.json",{}).get("scenes")
@@ -582,7 +591,7 @@ def finish(data,seconds=9):
     for pid,v in sorted(films,key=lambda x:x[1]["deliveredAt"] or x[1]["workedAt"] or "",reverse=True):
         source=movie(pid,v["id"],runs.get((pid,v["id"])) if v["delivered"] else "")
         v["thumb"]=shelf.uri(shelf.get("film",pid+"/"+v["id"],source,frame,CUT))
-    register,find,later=stored(board.state()/"images.json",[]),originals(),[]
+    register,find,later=[r for r in stored(board.state()/"images.json",[]) if not (isinstance(r,dict) and r.get("archived"))],originals(),[]
     for p in projects:
         p["pictures"],rest=gallery(shelf,p,register,find)
         later+=rest
