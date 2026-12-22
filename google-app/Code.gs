@@ -25,7 +25,7 @@ function doGet() {
     list.sort((a,b)=>b.modified-a.modified);
     // A broken newest export is shown as an error instead of silently showing older figures.
     const file=list[0].f;
-    if(file.getSize()>5000000 || file.getSize()<2) return info_('ملف التقرير فارغ أو كبير. اطلب أرشفة السجل القديم وإعادة التصدير.');
+    if(file.getSize()>12000000 || file.getSize()<2) return info_('ملف التقرير فارغ أو كبير. اطلب أرشفة السجل القديم وإعادة التصدير.');
     if(file.getSharingAccess()!==DriveApp.Access.PRIVATE || file.getEditors().length || file.getViewers().length)
       return info_('التقرير ليس خاصاً بالمالك وحده. راجع صلاحيات الملف.');
     const d=JSON.parse(file.getBlob().getDataAsString('UTF-8'));

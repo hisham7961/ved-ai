@@ -1,5 +1,5 @@
 """حارس قاموس العارض: ما لا يعرفه القالب المركّب خلف الرابط الدائم لا يُرفع إليه، فلا تظهر صفحة بيضاء."""
-import json, sys, tempfile, unittest
+import json, re, sys, tempfile, unittest
 from pathlib import Path
 from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -39,6 +39,24 @@ class Vocab(unittest.TestCase):
         there, here = json.loads(pb.DEPLOYED.read_text(encoding='utf-8')), pb.template_dicts()
         for k in pb.DICTS:
             self.assertLessEqual(set(there[k]), here[k], k)
+
+
+class Room(unittest.TestCase):
+    def test_limit_follows_what_the_owner_installed(self):
+        with tempfile.TemporaryDirectory() as t:
+            f = Path(t) / 'deployed.json'
+            with mock.patch.object(pb, 'DEPLOYED', f), mock.patch('builtins.print'):
+                self.assertEqual(pb.limit(), 5_000_000)
+                f.write_text(json.dumps(OLD), encoding='utf-8')
+                pb.installed()
+                self.assertEqual(pb.limit(), 5_000_000)
+                pb.installed(True)
+                self.assertGreater(pb.limit(), 5_000_000)
+
+    def test_page_and_script_accept_the_same_size(self):
+        page = (pb.ROOT / 'google-app' / 'Dashboard.html').read_text(encoding='utf-8')
+        code = (pb.ROOT / 'google-app' / 'Code.gs').read_text(encoding='utf-8')
+        self.assertEqual(re.search(r'f\.size>(\d+)', page).group(1), re.search(r'getSize\(\)>(\d+)', code).group(1))
 
 
 if __name__ == '__main__':

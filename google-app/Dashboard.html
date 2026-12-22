@@ -1904,7 +1904,7 @@ document.addEventListener('keydown',ev=>{
 let resized;window.addEventListener('resize',()=>{clearTimeout(resized);resized=setTimeout(()=>{if(Math.abs(room()-seenRoom)<3)return;if($('dlg').open)stale=true;else paint(true)},140)});
 $('file').onchange=async ev=>{
   const f=ev.target.files[0];if(!f)return;const old=D,was=broken;
-  try{if(f.size>5000000)throw Error('size');assign(JSON.parse(await f.text()));broken=false;go('home',{replace:true});toast('فُتح التقرير على جهازك')}
+  try{if(f.size>12000000)throw Error('size');assign(JSON.parse(await f.text()));broken=false;go('home',{replace:true});toast('فُتح التقرير على جهازك')}
   catch{if(old)assign(old);broken=was;paint(true);toast('تعذّر فتح الملف. اختر ملف التقرير كما وصلك في المحادثة، حتى ٥ ميغابايت.')}
 };
 $('dlg').addEventListener('close',()=>{if($('dlg').open)return;layers=[];$('dtext').replaceChildren();$('dfoot').replaceChildren();W=M=null;if(stale)paint(true)});

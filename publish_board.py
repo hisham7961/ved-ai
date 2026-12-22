@@ -12,6 +12,7 @@
 
     python3 publish_board.py [--dry]
     python3 publish_board.py --installed   # بعد أن ينسخ المالك القالب الجديد إلى مشروعه
+    python3 publish_board.py --installed --code   # ونسخ معه ملف Code الجديد: يتّسع التقرير لما يقبله
 """
 import datetime, hashlib, json, pathlib, re, subprocess, sys, urllib.request
 
@@ -42,9 +43,16 @@ def viewer_dicts():
     return {k: here[k] & set(there[k]) for k in DICTS}
 
 
-def installed():
-    """المالك نسخ القالب الحالي إلى مشروعه: من الآن يُقبل كل ما يعرفه."""
+def limit():
+    """أكبر تقرير يقبله العارض المركّب عند المالك، لا الذي في المستودع."""
+    return json.loads(DEPLOYED.read_text(encoding='utf-8')).get('limit', 5_000_000) if DEPLOYED.is_file() else 5_000_000
+
+
+def installed(code=False):
+    """المالك نسخ القالب الحالي إلى مشروعه: من الآن يُقبل كل ما يعرفه. code: ونسخ معه ملف Code بسعته."""
     row = json.loads(DEPLOYED.read_text(encoding='utf-8')) if DEPLOYED.is_file() else {}
+    if code:
+        row['limit'] = int(re.search(r'getSize\(\)>(\d+)', (ROOT / 'google-app' / 'Code.gs').read_text(encoding='utf-8')).group(1))
     html = (ROOT / 'google-app' / 'Dashboard.html').read_text(encoding='utf-8')
     row.update(since=str(datetime.date.today()), sha256=hashlib.sha256(html.encode()).hexdigest(),
                **{k: sorted(v) for k, v in template_dicts().items()})
@@ -111,7 +119,7 @@ def main(dry=False):
     if not isinstance(d.get('projects'), list) or len(d['projects']) > 500:
         return fail('projects ليست قائمة أو تتجاوز ٥٠٠')
     size = src.stat().st_size
-    if not 2 <= size <= 5_000_000:
+    if not 2 <= size <= limit():
         return fail(f'الحجم {size} خارج ما يقبله العارض')
     vids = [v for p in d['projects'] for v in p.get('videos', [])]
     linked = [v for v in vids if v.get('drive')]
@@ -166,4 +174,4 @@ def main(dry=False):
 
 
 if __name__ == '__main__':
-    sys.exit(installed() if '--installed' in sys.argv else main('--dry' in sys.argv))
+    sys.exit(installed('--code' in sys.argv) if '--installed' in sys.argv else main('--dry' in sys.argv))

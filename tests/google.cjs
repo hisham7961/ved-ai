@@ -32,7 +32,7 @@ files.push(file(6,{...one,demo:true}));
 assert.match(render(),/لا يتطابق/);
 files=[file(4,one,{getViewers:()=>[1]})];
 assert.match(render(),/راجع صلاحيات/);
-files=[file(5,one,{getSize:()=>6000000})];
+files=[file(5,one,{getSize:()=>13000000})];
 assert.match(render(),/فارغ أو كبير/);
 
 /* ── الصفحة كما يستلمها إطار Google ── الملف يقرأه العارض، والقالب يعمل من داخله بلا إذن نسخ */
