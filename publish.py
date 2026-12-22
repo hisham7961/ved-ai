@@ -26,6 +26,7 @@ import csv, datetime as dt, difflib, functools, io, json, math, os, pathlib, re,
 from collections import namedtuple
 from types import SimpleNamespace
 
+import product_rules
 from chapters import stamp
 from lint_copy import brand_slip, echoes, forbidden, gender_slip, gender_slips, lazim, num_values
 
@@ -704,7 +705,7 @@ class Studio:
             item, lang = base_item(stem)
             item, lang = item.removeprefix(pid + '-'), lang or 'ar'       # `poster`، أو `IDEA-poster` حين تكون للصورة فكرتها
             asset = dict(name=r['name'], fileId=r['fileId'], url=drive(r['fileId']), seconds=None, kind=r['kind'] if txt(r.get('kind')) in KINDS else 'image',
-                         version=edition(stem), at=txt(r.get('verifiedAt')), video='', run='')
+                         version=edition(stem), at=txt(r.get('verifiedAt')), video='', run='', **({'products': strs(r['products'])} if r.get('products') else {}))
             newer = lambda old: old is None or (asset['version'], asset['at']) >= (old['version'], old['at'])
             if slide := SLIDE.fullmatch(stem):
                 deck, n = decks.setdefault((slide[1].removeprefix(pid + '-'), slide[2] or 'ar'), {}), int(slide[3])
@@ -742,6 +743,12 @@ class Studio:
         # الصور الأولى حُفظت محلياً بلا لغة ولا رقم نسخة، والتصميم الواحد مقاسه واحد.
         names = [asset['name'], re.sub(r'-v\d+(?=\.\w+$)', '', asset['name']), re.sub(r'-(?:ar|en)(?:-v\d+)?(?=\.\w+$)', '', asset['name'])]
         return next((f for f in (self.local / 'images' / n for n in names) if f.is_file()), None)
+
+    def products(self, pid, asset):
+        """المنتجات الحقيقية الظاهرة في المادة: من صور السكربت، أو من صفّ الصورة في السجلّ."""
+        if not asset or not asset.get('video'): return strs(obj(asset).get('products'))
+        data, _ = read_json(self.local / 'projects' / pid / 'videos' / asset['video'] / 'edit/creative.json')
+        return strs(list(obj(obj(data).get('familyPics'))))
 
     def plan(self, pid, asset):
         """مشاهد السكربت الذي خرج منه الملف بإملاء الشاشة، أو قائمة فارغة إن لم يكن على هذا الجهاز."""
@@ -1028,7 +1035,22 @@ class Check(Report):
             else: self.platform(p, post, self.studio.limits[p])
         self.repeats(posts)
         self.figures(posts)
+        self.goods(posts)
         return self.result()
+
+    def goods(self, posts):
+        """المنتج الحقيقي: الجمل اللازمة في نصّ كل منصّة، والممنوع في كل خانة حتى الوسوم. والستوري ملصق رابط، فلا جمل لازمة فيه."""
+        ids = list(dict.fromkeys(strs(self.pack.get('products')) + self.studio.products(self.ctx.id, self.asset)))
+        if not ids: return
+        try: rules = product_rules.load(self.studio.root)
+        except (OSError, ValueError) as e: return self.no('products', f'studio-state/products/rules.json لا يُقرأ: {e}. لا تُعتمد مادة منتج بلا قواعده.')
+        if not rules: return self.no('products', f'مادة تعرض {"، ".join(ids)} ولا قواعد منتجات في studio-state/products/rules.json: اكتبها من دليل المنتج أولاً.')
+        texts = [('cover', [('cover', self.cover)], False)] + [
+            (p, [(f'{p}.{f}', txt(post.get(f))) for f in SAID] + [(f'{p}.{f}', ' '.join(strs(post.get(f))).replace('_', ' ')) for f in ('hashtags', 'tags')], post.get('format') != 'story')
+            for p, post in posts.items() if isinstance(post, dict)]
+        for p, units, every in texts:
+            for level, where, why, text in product_rules.faults(ids, units, rules, every):
+                (self.no if level == NO else self.warn)('products' if where == 'المنتجات' else where if '.' in where or where == 'cover' else p, why, text)
 
     def identity(self):
         pack, m = self.pack, re.fullmatch(r'([a-z0-9][a-z0-9_-]*)-(ar|en)', self.stem)
@@ -1441,6 +1463,7 @@ def cmd_new(studio, pid, item, lang):
             'asset': {'name': asset['name'], 'fileId': asset['fileId'], 'url': asset['url'], 'seconds': asset['seconds'], 'ratio': ratio},
             'message': '', 'audience': '', 'keywords': [], 'cover': cover_of(scenes), 'platforms': posts,
             'claims': [{'text': c, 'evidence': f'المشهد {i}: {e}'} for i, c, e in proofs if c and e and not NOT_A_CLAIM.match(c) and not NOT_A_CLAIM.match(e)],
+            **({'products': goods} if (goods := studio.products(pid, asset)) else {}),
             'status': 'draft', 'by': 'studio-publish', 'reviewedBy': '', 'updatedAt': dt.datetime.now(TZ).date().isoformat()}
     path = studio.state / pid / 'posts' / f'{name}-{lang}.json'
     path.parent.mkdir(exist_ok=True)
@@ -1456,6 +1479,10 @@ def cmd_new(studio, pid, item, lang):
         rules = [(LABEL[f], rule_of(spec, post['format'], f)) for f in post if f != 'format']
         print(f'  {txt(spec.get("name")) or p} ({post["format"]}): ' + ' · '.join(
             f'{f} {cap(r):g}' + (f' والظاهر {cap(r, "visible"):g}' if cap(r, 'visible') else '') for f, r in rules if cap(r)))
+    if goods:
+        rules = product_rules.load(studio.root).get('products', {})
+        need = [f'{k}: ' + ' · '.join(r['say'] for r in obj(rules.get(k)).get('must', [])) for k in dict.fromkeys(product_rules.product(g, {'products': rules}) for g in goods) if obj(rules.get(k)).get('must')]
+        print(f'  المنتجات في المادة: {"، ".join(goods)}.' + (' وتُذكر في كل منصّة: ' + ' | '.join(need) if need else ''))
     if not ratio: print('  النسبة لم تُقس (الملف ليس على هذا الجهاز): اكتبها في asset.ratio.')
     if any(not posts[p]['chapters'] for p in chaptered): print('  الفصول لم تُستخرج: شغّل chapters.py ثم انقل توقيتاتها المقيسة.')
     if scenes: print('المشاهد، وعدّها في الأدلة من 1 وفي cover.scene من 0:')

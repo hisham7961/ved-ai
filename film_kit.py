@@ -129,7 +129,8 @@ def upload(project, video, kit, meta):
     (kit / 'kit.json').write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding='utf-8')
     have = json.loads(reg.read_text(encoding='utf-8')) if reg.is_file() else []
     fresh = [{'project': project, 'kind': 'cover' if x['file'] == 'cover.png' else 'carousel', 'topic': home, 'lang': meta['lang'],
-              'name': x['name'], 'fileId': x['fileId'], 'sha256': x['sha256'], 'match': True} for x in done if x['file'].endswith('.png')]
+              'name': x['name'], 'fileId': x['fileId'], 'sha256': x['sha256'], 'match': True, **({'products': meta['products']} if meta.get('products') else {})}
+             for x in done if x['file'].endswith('.png')]
     names = {x['name'] for x in fresh}
     reg.write_text(json.dumps([x for x in have if x['name'] not in names] + fresh, ensure_ascii=False, indent=1), encoding='utf-8')
     return 0
@@ -192,7 +193,8 @@ def main(argv=None):
     cards = [{'file': f'card-{k:02d}.png', 'scene': i, 'title': jobs[k][1]['title'], 'line': jobs[k][1]['line']} for k, i in enumerate(picks, 1)]
     sheet(kit, [x['file'] for x in cards], kit / 'sheet.png')
     (kit / 'kit.json').write_text(json.dumps({'project': o.project, 'video': o.video, 'lang': plan['lang'], 'plan': stamp,
-        'cover': {'file': 'cover.png', 'scene': o.cover, 'title': jobs[0][1]['title']}, 'cards': cards, 'srt': 'captions.srt'}, ensure_ascii=False, indent=1), encoding='utf-8')
+        'cover': {'file': 'cover.png', 'scene': o.cover, 'title': jobs[0][1]['title']}, 'cards': cards, 'srt': 'captions.srt',
+        **({'products': list(spec['familyPics'])} if spec.get('familyPics') else {})}, ensure_ascii=False, indent=1), encoding='utf-8')
     for f in kit.glob('*.json'):
         if f.name != 'kit.json': f.unlink()
     print(f'الحزمة: {kit}\n** شاهد sheet.png والغلاف قبل --upload. **')

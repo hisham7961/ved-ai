@@ -749,6 +749,71 @@ class Images(Case):
         self.warns('facebook', ['لا ملصق رابط'], **self.shot('story', {'instagram': insta, 'facebook': insta}, 'story', '9:16'))
 
 
+class Goods(Case):
+    """المنتج الحقيقي: قواعد عبوته تُفحص في كل منصّة. المنتجات هنا متخيَّلة."""
+    RULES = {'hold': {'ladder': 'حتى يقرّر المالك'}, 'apart': [[['tonic', 'pill'], 'المكوّن نفسه في الاثنين']],
+             'any': {'never': [{'re': 'مضمون', 'why': 'لا نتيجة مضمونة'}]},
+             'products': {'tonic': {'must': [{'re': 'خارجي', 'say': 'للاستعمال الخارجي'}], 'never': [{'re': 'يطول', 'why': 'لا وعد بطول'}]}, 'pill': {}, 'ladder': {}}}
+    SAY = '\nللاستعمال الخارجي فقط.'
+
+    def setUp(self):
+        super().setUp()
+        self.ready()
+        self.write('studio-state/products/rules.json', self.RULES)
+
+    def all_say(self, *leave):
+        """الجملة اللازمة في منصّات الحزمة كلها إلا ما يُترك."""
+        return {f'{p}.{b}': POSTS[p][b] + self.SAY for p, b in (('instagram', 'caption'), ('tiktok', 'caption'), ('youtube', 'description'), ('facebook', 'caption')) if p not in leave}
+
+    def test_required_sentence_in_every_platform(self):
+        """الجملة اللازمة تغيب عن منصّة واحدة فتُرفض تلك وحدها."""
+        self.clean(self.all_say(), products=['tonic'])
+        got = self.found(self.all_say('tiktok'), products=['tonic'])
+        self.assertEqual([f.path for f in got if 'للاستعمال الخارجي' in f.why], ['tiktok'])
+        self.clean()                                                                    # ومادة بلا منتج لا تُسأل عنها
+
+    def test_forbidden_word_in_any_field(self):
+        """الممنوع يُرفض في النصّ والوسم وعنوان الغلاف."""
+        self.refuses('instagram.hashtags', ['لا وعد بطول'], {**self.all_say(), 'instagram.hashtags': ['#زرع_يطول']}, products=['tonic'])
+        self.refuses('youtube.title', ['لا نتيجة مضمونة'], {**self.all_say(), 'youtube.title': 'سقي الزرع وقت السفر، نموّه مضمون'}, products=['tonic'])
+        self.refuses('cover', ['لا وعد بطول'], {**self.all_say(), 'cover': {'title': 'كل أصيص يطول اليوم'}}, products=['tonic'])
+
+    def test_products_come_from_the_film(self):
+        """المنتج في صور السكربت يُفحص وإن لم تذكره الحزمة، والهيكل الجديد يكتبه ويذكّر بجمله."""
+        self.write('.studio-local/projects/rayhan/videos/which-pot/edit/creative.json', {'scenes': SCENES, 'familyPics': {'tonic': 'x.png'}})
+        self.refuses('instagram', ['للاستعمال الخارجي'])
+        (self.root / 'studio-state/rayhan/posts/which-pot-ar.json').unlink()
+        code, out = self.run_cli('rayhan', 'new', 'which-pot')
+        self.assertEqual((code, json.loads((self.root / 'studio-state/rayhan/posts/which-pot-ar.json').read_text(encoding='utf-8'))['products']), (0, ['tonic']))
+        self.assertIn('للاستعمال الخارجي', out)
+
+    def test_products_come_from_the_picture(self):
+        """صفّ الصورة في السجلّ يسمّي منتجاتها."""
+        self.image('rayhan-poster-ar-v1.png', products=['ladder'])
+        self.run_cli('rayhan', 'new', 'poster-ar')
+        got = next(f for stem, _, _, f in P.Studio(self.root).judged('rayhan') if stem == 'poster-ar')
+        self.assertTrue(any(f.path == 'products' and 'موقوف' in f.why for f in got), got)
+
+    def test_story_is_a_sticker(self):
+        """الستوري ملصق رابط: لا جمل لازمة، والممنوع يبقى ممنوعاً."""
+        self.image('rayhan-story-ar-v1.png', kind='story', products=['tonic'])
+        self.run_cli('rayhan', 'new', 'story-ar')
+        found = lambda: next(f for stem, _, _, f in P.Studio(self.root).judged('rayhan') if stem == 'story-ar')
+        self.assertFalse([f for f in found() if 'للاستعمال الخارجي' in f.why])
+        path = self.root / 'studio-state/rayhan/posts/story-ar.json'
+        d = json.loads(path.read_text(encoding='utf-8')); d['platforms']['instagram'].update(caption='نموّ مضمون', link=f'https://{URL}')
+        self.write(str(path.relative_to(self.root)), d)
+        self.assertTrue([f for f in found() if 'لا نتيجة مضمونة' in f.why])
+
+    def test_pair_and_missing_rules(self):
+        """منتجان لا يجتمعان يُرفضان، ومادة منتج بلا ملف قواعد لا تُعتمد."""
+        self.refuses('products', ['المكوّن نفسه'], self.all_say(), products=['tonic', 'pill'])
+        (self.root / 'studio-state/products/rules.json').unlink()
+        self.refuses('products', ['tonic', 'اكتبها من دليل المنتج'], self.all_say(), products=['tonic'])
+        self.write('studio-state/products/rules.json', '{')
+        self.refuses('products', ['لا يُقرأ'], self.all_say(), products=['tonic'])
+
+
 class New(Case):
     def setUp(self):
         super().setUp()
