@@ -9,7 +9,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import {spawnSync} from 'node:child_process';
 import {FACES} from './fonts/faces.mjs';
-import {broken} from './rules.mjs';
+import {broken} from './rules.mjs'; import {broken as torn, glue, names} from './names.mjs'; import {foreign} from './sites.mjs';
 import {picture, TINY} from './qr.mjs';
 const project = fileURLToPath(new URL('.', import.meta.url));
 if (process.argv[2]?.endsWith('.json')) { await family(process.argv.slice(2)); process.exit(0); }
@@ -44,6 +44,9 @@ async function load(file) {
   // قواعد المالك الخاصة بالمشروع (rules.json): نصّ ممنوع يوقف الصورة قبل رسمها، كما يوقف lint_copy.py السطر المنطوق
   const law = s.project ? await fs.readFile(path.join(repo, 'studio-state', s.project, 'rules.json'), 'utf8').then(JSON.parse, () => null) : null;
   for (const text of (function* all(v) { if (typeof v === 'string') yield v; else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) if (!['art', 'swap', 'layout', 'project', 'logo', 'pics'].includes(k)) yield* all(x); })(s)) { const r = broken(text, law?.never); if (r) throw new Error(`${path.basename(file)} · «${text.replace(/\n/g, ' ')}» · قاعدة المالك: ${r.why}`); }
+  // اسم العلامة كتلة واحدة: يُلصق في كل نصّ فلا ينكسر حين يلتفّ السطر، وكسره باليد يُعلَن
+  const known = names(repo), tie = (v) => { if (typeof v !== 'string') return v; const n = torn(v, known); if (n) console.log(`تنبيه · ${path.basename(file)} · الاسم «${n}» مكسور على سطرين: «${v.replace(/\n/g, ' ⏎ ')}»`); return glue(v, known); };
+  for (const k of ['title', 'line', 'note', 'total']) if (s[k]) s[k] = tie(s[k]); s.steps = s.steps?.map((x) => ({...x, h: tie(x.h), s: tie(x.s)}));
   // عبوة حقيقية في الصورة: الجمل اللازمة عنها وما لا يُقال، من القواعد نفسها التي توقف السطر المنطوق
   if (Object.keys(s.pics || {}).length) { const r = spawnSync('python3', [path.join(repo, 'product_rules.py'), path.resolve(file)], {encoding: 'utf8'}); if (r.status) throw new Error((r.stdout + r.stderr).trim() || 'product_rules.py: ' + r.error); if (r.stdout.trim()) console.log(r.stdout.trim()); }
   const lang = s.lang || 'ar', out = {palette: id.palette, url: id.url, band: id.band || false, skin: id.skin, brand: id.brand?.[lang], cta: id.cta?.[lang], app: id.app?.[lang], logo: id.logo, logoOn: id.logoOn, ...s}; out.logoOn ||= out.logo;
@@ -63,7 +66,8 @@ async function family(args) {
   for (let i = 0; i < args.length; i += 2) {
     const spec = await load(args[i]), out = path.resolve(args[i + 1]); await fs.mkdir(path.dirname(out), {recursive: true});
     const need = await p.evaluate((x) => ['Plex', ...Fam.fontsOf(x)], spec); await p.evaluate((l) => Promise.all(l.map((f) => document.fonts.load(f, 'ا a'))), [...new Set(need)].flatMap((k) => Object.keys(FACES[k][1]).map((w) => `${w} 20px ${k}`)));
-    const {H, bad} = await p.evaluate(inspect, spec);
+    const {H, bad, said} = await p.evaluate(inspect, spec);
+    for (const h of new Set(said.flatMap((x) => foreign(x, [spec.url])))) bad.push(`عنوان موقع ليس لنا: ${h}. اكتب example.com أو موقع المشروع`);
     for (const x of bad) console.log(`تنبيه · ${path.basename(out)} · ${x}`);
     await p.screenshot({path: out, clip: {x: 0, y: 0, width: 1080, height: H}});
     const code = await picture(out); if (code && !code.url && code.size >= TINY) console.log(`تنبيه · ${path.basename(out)} · رمز QR بعرض ${code.size} لا يفتحه الجوال: ارسمه بـ qr() من kit.ts`); console.log('رُسم', out);
@@ -87,5 +91,5 @@ function inspect(spec) {
     for (const o of seen) { const w = Math.min(o.r.r, r.r) - Math.max(o.r.l, r.l), h = Math.min(o.r.b, r.b) - Math.max(o.r.t, r.t); if (w > 6 && h > 6) bad.push(`نصّ على نصّ: «${o.s}» مع «${s}»`); }
     seen.push({r, s});
   }
-  return {H, bad};
+  return {H, bad, said: seen.map((o) => o.s)};
 }

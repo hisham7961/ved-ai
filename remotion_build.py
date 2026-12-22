@@ -20,6 +20,7 @@
 """
 import base64, json, os, pathlib, subprocess, sys, re
 
+from brand_names import GLUE, glue, names
 from project import P
 ROOT = pathlib.Path(__file__).parent
 SIGN = 2.0   # ثواني بطاقة الختام بعد آخر كلمة: الشعار كبيراً والرابط والفعل المطلوب
@@ -37,14 +38,17 @@ LINK = set('and or but with to for in on at from that so before after because if
            + 'في من على مع إلى عند قبل بعد حتى إذا لما لمّا اللي يلّي بس عشان مشان لين بدل بلا'.split())
 
 
-def split(words):
-    """أين تُقسم جملة طويلة على سطرين متتابعين: قرب المنتصف، ويُفضَّل ما قبل حرف ربط فلا تنفصل صفة عن موصوفها."""
+def split(words, ident=None, known=()):
+    """أين تُقسم جملة طويلة على سطرين متتابعين: قرب المنتصف، ويُفضَّل ما قبل حرف ربط فلا تنفصل صفة عن موصوفها.
+    ولا قسمة داخل اسم علامة: «لنوميا» في سطر و«شات» في الذي بعده ليسا اسماً."""
     size = lambda q: len(' '.join(x['w'] for x in q))
+    seen = lambda q: shown(' '.join(x['w'] for x in q), ident or {})
+    whole = glue(seen(words), known) + ' '
 
     def cost(k):
         w = re.sub('[\u064B-\u0650\u0652]', '', words[k]['w']).lower()
         link = w in LINK or (w[0] == 'و' and len(w) > 3)
-        return abs(size(words[:k]) - size(words[k:])) - 18 * link
+        return abs(size(words[:k]) - size(words[k:])) - 18 * link + 999 * (whole[min(len(seen(words[:k])), len(whole) - 1)] == GLUE)
     return min(range(1, len(words)), key=cost)
 
 
@@ -69,6 +73,7 @@ def family(take, spec, cues, lang):
                 cur['w'] += want; cur['e'] = en[i]
             i += 1
         rows.append(words)
+    ident, known = json.loads((ROOT / 'studio-state' / P / 'family.json').read_text(encoding='utf-8')), names()
     phrases = []
     for words in rows:
         parts, cur = [], []
@@ -88,17 +93,16 @@ def family(take, spec, cues, lang):
                 merged.append(p)
         for p in merged:
             while len(' '.join(x['w'] for x in p)) > 60:
-                half = split(p)
+                half = split(p, ident, known)
                 phrases.append(p[:half]); p = p[half:]
             phrases.append(p)
     out = [{'t': ' '.join(x['w'] for x in p).strip('.،,'), 's': p[0]['s'], 'e': p[-1]['e']} for p in phrases]
     for a, b in zip(out, out[1:]):
         a['e'] = b['s'] if b['s'] - a['e'] < .6 else a['e'] + .3
     out[-1]['e'] += 1
-    ident = json.loads((ROOT / 'studio-state' / P / 'family.json').read_text(encoding='utf-8'))
-    # المكتوب غير المنطوق: الحركات تُرشد المحرّك ولا تُعرض، والاسم يُكتب كما يكتبه صاحبه
+    # المكتوب غير المنطوق: الحركات تُرشد المحرّك ولا تُعرض، والاسم يُكتب كما يكتبه صاحبه، كتلةً واحدة
     for x in out:
-        x['t'] = shown(x['t'], ident)
+        x['t'] = glue(shown(x['t'], ident), known)
     uri = lambda n, p=P: 'data:image/png;base64,' + base64.b64encode(
         (ROOT / '.studio-local/projects' / p / 'library' / n).read_bytes()).decode()
     # عرض الشعار إلى ارتفاعه من رأس ملف PNG نفسه، فلا يُمطّ في أي هيئة
@@ -130,7 +134,7 @@ def family(take, spec, cues, lang):
                         'band': {'bg': '#FFFFFF', 'fg': '#0A2846', 'line': m['c'], 'rail': rail}}
     return {'words': [[{'w': shown(w['w'], ident), 's': w['s']} for w in r] for r in rows], 'phrases': out,
             'palette': ident['palette'], 'url': ident['url'], 'brand': ident['brand'][lang],
-            'band': band, 'captions': [shown(s['caption'], ident) for s in spec['scenes']],
+            'band': band, 'captions': [glue(shown(s['caption'], ident), known) for s in spec['scenes']],
             'logo': uri(ident['logo']), 'logoOn': uri(ident['logoOn']), **({'marks': marks} if marks else {}),
             **({'pics': pics, 'picRatio': ratios} if pics else {}), **dress}
 

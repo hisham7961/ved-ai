@@ -29,7 +29,7 @@ LEAST, GAP, PACE = 1.0, .04, 17   # أقصر كتلة ترجمة، والفسح�
 def rows(text, least=13):
     """سطران متوازنان: الكسر بعد علامة وقف إن قاربت المنتصف، وإلا قبل حرف ربط."""
     from remotion_build import LINK
-    w = text.split()
+    w = text.split(' ')   # المسافة العادية وحدها: اسم العلامة ملصوق فلا ينكسر
     if '\n' in text or len(w) < 2 or len(text) < least:
         return text
     def cost(k):
@@ -52,9 +52,11 @@ def brief(text, most=SAY):
 
 def scenes(plan, spec, ident):
     """كل مشهد بمدّته المرئية ومنطوقه بإملاء الشاشة. بطاقة التوقيع بعد آخر كلمة ليست من المشهد."""
+    from brand_names import glue, names, plain
     from remotion_build import shown
+    known = names()
     cues, end, out = plan['cues'], plan['frames'] / plan['fps'] - plan.get('sign', 0), []
-    if [shown(s['caption'], ident) for s in spec['scenes']] != plan['captions']:
+    if [shown(s['caption'], ident) for s in spec['scenes']] != [plain(c) for c in plan['captions']]:
         sys.exit('توقف: الخطة أقدم من السكربت. ابنها من جديد: remotion_build.py VIDEO take plan')
     for i, c in enumerate(cues):
         d = (cues[i + 1]['start'] if i + 1 < len(cues) else end) - c['start']
@@ -62,18 +64,19 @@ def scenes(plan, spec, ident):
         for w in plan['words'][i]:      # أول ورود للكلمة هو الذي يوقّت الرسمة، كما في الفيديو
             heard.setdefault(w['w'], round(max(0, w['s'] - c['start'] - .06), 2))
         out.append({'i': i, 'd': round(d, 2), 'at': round(max(.1, min(d * .9, d - .35)), 2), 'cues': heard,
-                    'title': plan['captions'][i], 'say': shown(spec['scenes'][i]['line'], ident), 'beat': plan['beats'][i]})
+                    'title': glue(plan['captions'][i], known), 'say': glue(shown(spec['scenes'][i]['line'], ident), known), 'beat': plan['beats'][i]})
     return out
 
 
 def srt(plan):
     """كتلة لكل جملة على الشاشة: تبقى ما يكفي لقراءتها ولا تركب على التي بعدها."""
+    from brand_names import plain
     ph, end, out = plan['phrases'], plan['frames'] / plan['fps'], []
     clock = lambda x: '%02d:%02d:%02d,%03d' % (x // 3600, x // 60 % 60, x % 60, round(x % 1 * 1000) % 1000)
     for i, x in enumerate(ph):
         z = min(max(x['e'], x['s'] + LEAST, x['s'] + len(x['t']) / PACE),
                 ph[i + 1]['s'] - GAP if i + 1 < len(ph) else end)
-        text = x['t'] if len(x['t']) <= ROW else rows(x['t'])
+        text = plain(x['t'] if len(x['t']) <= ROW else rows(x['t']))
         out.append(f"{i + 1}\n{clock(x['s'])} --> {clock(z)}\n{text}\n")
     return '\n'.join(out)
 
