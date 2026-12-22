@@ -531,6 +531,8 @@ MIX = ('pitch.range', 'pitch.motion', 'level.range')    # رتبة السطر: �
 FEW = 10        # دون هذا العدد لا يُحسب عُشر: الحدّ أدنى ما سُجّل أو أعلاه، ويُكتب مؤقّتاً
 # خفوت الصوت عطب لا أسلوب، فلا يُعدّ عادةً وإن كثر: بلغ ٣ ديسيبل في ٢١ من ٧٠ تسجيلاً لراوٍ واحد، ولم يبلغها أيٌّ من ١١١ عند غيره
 FAULT = {'drift.level': -3.}
+# وفراغ طويل يسمعه المشاهد انقطاعاً، ولا سقف له عند الراوي نفسه. أطول وقفة سليمة في ١٨١ تسجيلاً ١٫٨٧ ث، وخرجت ٣٫٢٧ ث من ‎[pause] على v3 بلا إنذار
+CAP = {'pauseMax': 2.}
 GRID = np.arange(0, 101, 5)
 
 
@@ -568,10 +570,16 @@ def beyond(x, f):
     return 'low' if x < f.get('low', -np.inf) - slack else 'high' if x > f.get('high', np.inf) + slack else None
 
 
+def bounds(own, key):
+    """توزيع المؤشّر عند الراوي بحدّيه، ومعه السقف الذي لا يأتي من عادته."""
+    f = own['film'].get(key)
+    return {**f, 'high': CAP[key]} if f and key in CAP else f
+
+
 def alarms(film, own, skip=()):
     out = []
     for key in FILM:
-        f, x = own['film'].get(key), pick(film, key)
+        f, x = bounds(own, key), pick(film, key)
         side = None if key in skip else beyond(x, f)
         if side:
             out.append(dict(key=key, value=x, limit=f[side], usual=f['median']))
@@ -625,7 +633,7 @@ def report(got, own=None):
         out.append(f"صوت بلا كلمة: {number(f['extra'])} ث (ضحكة أو تنهيدة أو وسم نُطق، ولا يُعرف أيّها إلا بالسمع)")
     hit = {a['key'] for a in got.get('alarms', ())}
     for key, (label, unit, _) in FILM.items():
-        x, usual = pick(f, key), own and own['film'].get(key)
+        x, usual = pick(f, key), own and bounds(own, key)
         line = f"{'!' if key in hit else ' '} {label}: {number(x)} {unit}"
         if usual:
             limit = ' أو '.join(number(usual[k]) for k in ('low', 'high') if k in usual)

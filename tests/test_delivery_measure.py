@@ -273,6 +273,12 @@ class Baseline(unittest.TestCase):
         self.assertTrue(all('drift.level' in {a['key'] for a in d.alarms(f['film'], own)} for f in faded))
         self.assertGreater(d.baseline(self.films)['أول']['film']['drift.level']['low'], -3)
 
+    def test_a_long_hole_rings_though_the_narrator_never_set_a_ceiling(self):
+        own = d.baseline(self.films)['أول']
+        self.assertNotIn('high', own['film']['pauseMax'])
+        rings = lambda s: [a for a in d.alarms({**self.films[0]['film'], 'pauseMax': s}, own) if a['key'] == 'pauseMax' and a['limit'] == 2]
+        self.assertTrue(rings(3.27)); self.assertFalse(rings(1.87))
+
     def test_cut_gaps_do_not_enter_the_baseline(self):
         marked = [dict(f, skip=['gapCv']) if i < 3 else f for i, f in enumerate(self.films)]
         self.assertEqual(d.baseline(marked)['أول']['film']['gapCv']['n'], 9)
