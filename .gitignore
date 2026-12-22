@@ -55,3 +55,6 @@ test-results/
 .venv-manim/
 media/
 skills/vendor/*/skills/**/*.gif
+lux/env/
+lux/render.lock
+lux/__pycache__/
