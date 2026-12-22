@@ -1,4 +1,9 @@
-/* سجلّ الهيئات: مفتاح skin في family.json للمشروع ← ملف هيئته. */
-import {type Skin} from '../skin';
+/* هيئة لكل علامة. مفتاحها هو قيمة skin في family.json الخاص بالمشروع. */
+import type {Skin} from '../skin';
 import lynomia from './lynomia';
-export const skins: Record<string, Skin> = {lynomia};
+import storesyria from './storesyria';
+import deliverysyria from './deliverysyria';
+import rubik from './rubik';
+import hydrogen from './hydrogen';
+import nexora from './nexora';
+export const skins: Record<string, Skin> = {lynomia, storesyria, deliverysyria, rubik, hydrogen, nexora};

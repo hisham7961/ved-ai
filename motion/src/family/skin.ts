@@ -2,6 +2,7 @@
    العنوان والمنطوق والتوقيع والإطار والانتقال وبطاقة الختام. لكل مشروع مستقل هيئة في skins/،
    وعائلة لنوميا تتقاسم هيئة واحدة (توجيه المالك ٢٠٢٦-١٢-٢٢، التفصيل في docs/Identity.md). */
 import {W, H, R, T, TL, TR, G, cl, e, fit, lead, width, withFont, type Pal} from './kit';
+import {APPLE, PLAY} from './stores';
 export type Tone = 'vivid' | 'light' | 'deep';
 /** كل ما تحتاجه هيئة لترسم إطاراً واحداً. الأزمنة بالثواني: T من أول الفيلم، وt من أول المشهد. */
 export type Shot = {
@@ -11,7 +12,7 @@ export type Shot = {
   title: string;
   /** المنطوق الجاري وتقدّم دخوله، أو سطر الشرح في الصورة. فارغ بين الجمل. */ say: string; sayIn: number;
   /** سطر شرح ثانٍ في الصورة وحدها */ sub: string;
-  url: string; brand: string; cta: string;
+  url: string; brand: string; cta: string; /** للمشروع تطبيق على المتجرين: بطاقة الختام تعرض الشارتين (stores). فارغ لمن لا تطبيق له */ app?: string;
   /** الشعار بألوانه لأرضية فاتحة، ونسخته لأرضية قوية، ونسبة عرضه إلى ارتفاعه */ logo: string; logoOn: string; ratio: number;
   /** أعرض ما يُرسم به الشعار وهو حادّ: mark يقف عنده مهما طلبت الهيئة */ wide?: number;
   /** رسمة المشهد جاهزة، وأعلى حبرها وأسفله؛ عرض حبرها ٦٠–١٠٢٠ */ art: string; span: [number, number]; free: boolean; name: string; mark: string; band?: unknown;
@@ -50,6 +51,9 @@ export const rows = (t: string, o: {x: number; y: number; max: number; z: number
 export const halo = (bg: string, w = 18) => `stroke="${bg}" stroke-width="${w}" stroke-linejoin="round" paint-order="stroke"`;
 /** شعار بارتفاع أو عرض أقصى، مركزه x وy. */
 export const mark = (s: Shot, x: number, y: number, mw: number, mh: number, on = false, op = 1) => { const h = Math.min(mh, Math.min(mw, s.wide || mw) / s.ratio), w = h * s.ratio; return `<image href="${on ? s.logoOn : s.logo}" x="${(x - w / 2).toFixed(1)}" y="${(y - h / 2).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" preserveAspectRatio="xMidYMid meet"${op < 1 ? ` opacity="${op.toFixed(3)}"` : ''}/>`; };
+/** شارتا المتجرين جنباً إلى جنب، وسطهما x وy وارتفاعهما h. تظهران كاملتين معاً ولا يُغيَّر فيهما لون ولا نسبة. */
+export const stores = (s: Shot, x: number, y: number, h: number, op = 1) => { if (!s.app || op <= 0) return ''; const k = s.en ? 'en' : 'ar', a = APPLE.w / APPLE.h * h, g = PLAY.w / PLAY.h * h, gap = h * .3, l = x - (a + g + gap) / 2, put = (b: typeof APPLE, at: number) => `<g transform="translate(${at.toFixed(1)} ${(y - h / 2).toFixed(1)}) scale(${(h / b.h).toFixed(4)})">${b[k]}</g>`;
+  return `<g opacity="${op.toFixed(2)}">${put(APPLE, s.en ? l : l + g + gap)}${put(PLAY, s.en ? l + a + gap : l)}</g>`; };
 /** دخول العنوان المعتاد: أول مشهد حاضر من أول إطار، وما بعده يصعد سطراً سطراً. */
 export const enter = (s: Shot, a = .08, step = .09, dur = .45) => (i: number) => s.kind === 'film' && s.i ? e(s.t, a + i * step, dur) : 1;
 export const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));

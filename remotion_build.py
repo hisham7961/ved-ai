@@ -117,7 +117,7 @@ def family(take, spec, cues, lang):
         pics[k], ratios[k] = 'data:image/png;base64,' + base64.b64encode(b).decode(), round(w / h, 4)
     # familyCta: دعوة هذا الفيلم على بطاقة الختام، هي فعل السطر الأخير نفسه فلا يسمع المشاهد أمراً ويقرأ غيره
     skin = ident.get('skin')
-    dress = {'skin': skin, 'sign': SIGN, 'cta': spec.get('familyCta') or (ident.get('cta') or {}).get(lang, ''), **shape(ident['logo'])} if skin else {}
+    dress = {'skin': skin, 'sign': SIGN, 'cta': spec.get('familyCta') or (ident.get('cta') or {}).get(lang, ''), 'app': (ident.get('app') or {}).get(lang, ''), **shape(ident['logo'])} if skin else {}
     # فيلم المنظومة: كل فصل يلبس لون منتجه وشعاره الرسمي ورابطه، والحافة تضيء لونه
     rail = [{'k': k, 'c': m['c']} for k, m in (ident.get('marks') or {}).items()]
     marks, band = {}, ident.get('band') or False
@@ -228,7 +228,7 @@ def main(video, take, cut):
         print('فشل التصيير:', (err or out)[-600:]); return 1
 
     code, _, err = run(f'ffmpeg -v error -i "{silent}" -i "{V}/edit/{take}/voice.mp3" '
-                       f'-af apad=whole_dur={plan["frames"] / fps:.3f} -c:v copy -c:a aac -b:a 192k -shortest -movflags +faststart "{final}"')
+                       f'-af apad=whole_dur={plan["frames"] / fps:.3f} -c:v copy -c:a aac -b:a 192k -movflags +faststart "{final}"')
     if code:
         print('فشل المزج:', err[-300:]); return 1
 
@@ -244,7 +244,11 @@ def main(video, take, cut):
     low = lowest > d['limit']
     if low and key == 'familyBeats':
         code, out, _ = run(f'node motion/safe.mjs "{plan_path}"')
-        q = json.loads(out); low = not q['ok']
+        try:
+            q = json.loads(out)
+        except ValueError:
+            print('تعذّر فحص المقروء: أعد `node motion/safe.mjs` على الخطة قبل التسليم.'); return 1
+        low = not q['ok']
         print(f"المقروء: أدنى نصّ أو شعار {q['lowest']} · الحدّ {q['limit']} · {'سليم' if q['ok'] else 'خرق'} (ما تحته زخرفة أرضية)")
     bad = low or blank or (m.get('stillShare') or 0) > .25
     if not bad:

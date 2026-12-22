@@ -1,7 +1,7 @@
 /* هيئة عائلة لنوميا: أرضية بلون المنتج، وشريط أبيض بعرض الشاشة تتكسّر حافتاه إلى مربّعات الشعار نفسه.
    الشعار بألوانه الرسمية على الشريط بلا صندوق حوله، والرابط على سطره، والمنطوق وحده فوقه. وفي الختام
    يمتدّ الشريط مربّعاً مربّعاً حتى يملأ الشاشة، ويكبر الشعار نفسه إلى وسطها: توقيع واحد لا اثنان. */
-import {type Skin, type Shot, W, R, T, TL, TR, G, place, rows, mark, enter, noise, halo} from '../skin';
+import {type Skin, type Shot, W, R, T, TL, TR, G, place, rows, mark, stores, enter, noise, halo} from '../skin';
 import {cl, e, b, lerp, sin, width} from '../kit';
 const Z = 54, COLS = 20;
 type Strip = {bg: string; fg: string; line: string; rail?: {k: string; c: string}[]};
@@ -32,7 +32,7 @@ function compose(s: Shot) {
   // امتداد الشريط ثم الشعار: ما كان في السطر يكبر إلى المركز
   const k = b(s.off, .3, .7); o += panel(s, f, top, 4, cl(s.off / .7)); if (s.off >= 1) o += drift(s.T, s.p.vivid === f.bg ? f.line : s.p.vivid, .09, 9);
   o += mark(s, lerp(lx, 540, k), lerp(cy, 760, k), lerp(bw, 640, k), lerp(bh, 560, k));
-  if (s.off) { const u = e(s.off, .55, .45), dark = s.p.vivid === f.bg, w = width(s.url, 66) + 130; o += G(540, 1262, R(-w / 2, -72, w, 144, 0, dark ? f.line : s.p.vivid) + T(0, 23, s.url, 66, dark ? f.fg : s.p.on), lerp(.86, 1, u), 0, u) + (s.cta ? T(540, 1140, s.cta, 60, f.fg, 'middle', 700, `opacity="${u.toFixed(2)}"`) : ''); }
+  if (s.off) { const u = e(s.off, .55, .45), dark = s.p.vivid === f.bg, w = width(s.url, 66) + 130; o += G(540, 1262, R(-w / 2, -72, w, 144, 0, dark ? f.line : s.p.vivid) + T(0, 23, s.url, 66, dark ? f.fg : s.p.on), lerp(.86, 1, u), 0, u) + (s.cta ? T(540, 1140, s.cta, 60, f.fg, 'middle', 700, `opacity="${u.toFixed(2)}"`) : '') + stores(s, 540, 1446, 112, u); }
   if (s.off < .3) o += T(X(s, 64), cy + 15, s.url, 44, f.fg, s.en ? 'end' : 'start', 700, s.off ? `opacity="${(1 - s.off / .3).toFixed(2)}"` : '');
   return o;
 }
