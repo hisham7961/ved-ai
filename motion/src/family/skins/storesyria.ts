@@ -10,7 +10,7 @@ const WH = '#FFFFFF', GOLD = '#F2B233', WARM = '#FFF3D2', F = 'Baloo', AIR = 23,
 /** مقاسات الواجهة: bar حافة المظلّة وlip شراشيبها، fas أسفل اللافتة، z العنوان بسطرين وone بسطر، wy وwh الفترينة، sz المنطوق بسطرين وsy بسطر،
     base أرض الرصيف، lh الشعار، tz حرف البطاقة. وpale كم صار الحائط فاتحاً: ١ في المشهد الفاتح، ويرجع سماوياً في الختام. */
 type Lay = {bar: number; lip: number; fas: number; z: number; one: number; wy: number; wh: number; sz: number; sy: number; base: number; lh: number; tz: number; pale: number};
-const lay = (s: Shot): Lay => ({...(s.H === 1920 ? {bar: 82, lip: 50, fas: 468, z: 118, one: 164, wy: 492, wh: 668, sz: 54, sy: 62, base: 1576, lh: 150, tz: 40}
+const lay = (s: Shot): Lay => ({...(s.kind === 'story' && s.app ? {bar: 82, lip: 50, fas: 430, z: 112, one: 150, wy: 454, wh: 600, sz: 54, sy: 62, base: 1468, lh: 150, tz: 40} : s.H === 1920 ? {bar: 82, lip: 50, fas: 468, z: 118, one: 164, wy: 492, wh: 668, sz: 54, sy: 62, base: 1576, lh: 150, tz: 40}
   : s.kind === 'explainer' ? {bar: 18, lip: 44, fas: 360, z: 110, one: 140, wy: 379, wh: 649, sz: 46, sy: 50, base: 1316, lh: 118, tz: 38}
   : {bar: 24, lip: 44, fas: 382, z: 114, one: 156, wy: 402, wh: 562, sz: 48, sy: 56, base: 1316, lh: 118, tz: 38}), pale: s.tone === 'light' ? 1 - e(s.off, .46, .4) : 0});
 
@@ -65,7 +65,7 @@ const tag = (s: Shot, L: Lay, x: number, y: number, z: number, act = '') => { co
 /** الرصيف: حافته حجارة مدهونة كأطاريف شوارعنا على إيقاع المظلّة، وتحتها شارع داكن هادئ لا كلام فيه */
 const walk = (s: Shot, y: number, n = 9) => { const p = s.p, w = W / n; let o = R(0, y - 6, W, 6, 0, p.ink, 'opacity=".12"') + R(0, y + 8, W, s.H - y - 8, 0, p.ink) + R(0, y + 12, W, 46, 0, p.pop);
   for (let i = 1; i < n; i += 2) o += R(i * w, y + 12, w, 46, 0, mix(p.pop, WH, .8));
-  o += R(0, y, W, 14, 0, p.light) + R(0, y + 14, W, 6, 0, p.ink, 'opacity=".14"') + R(0, y + 58, W, 9, 0, night(s)); if (s.H > y + 100) for (let i = -1; i < 4; i++) o += D(`M${i * 330 + 60} ${y + 196} h190 l-14 20 h-196Z`, mix(p.ink, p.soft, .26)); return o; };
+  o += R(0, y, W, 14, 0, p.light) + R(0, y + 14, W, 6, 0, p.ink, 'opacity=".14"') + R(0, y + 58, W, 9, 0, night(s)); if (s.H > y + 100) for (let i = -1; i < 4; i++) o += D(`M${i * 330 + 60} ${y + (s.kind === 'story' && s.app ? 262 : 196)} h190 l-14 20 h-196Z`, mix(p.ink, p.soft, .26)); return o; };
 /** حزم ضوء تنزل وتذوب: من تحت المظلّة على اللافتة، ومن تحت الدرّابة على الرصيف */
 const beam = (d: string, c: string, op: number) => { const id = uid('g'); return op <= 0 ? '' : `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c}" stop-opacity="${op.toFixed(3)}"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></linearGradient></defs>` + D(d, `url(#${id})`); };
 
@@ -82,7 +82,7 @@ function compose(s: Shot) {
   // التوقيع: الكيس على الرصيف وبطاقته بجنبه، والمنطوق وحده على الحائط فوقهما بمسافة لا تقلّ عن OFF
   const lw = L.lh * s.ratio, call = film ? '' : s.cta, all = lw + 30 + tagW(s, L.tz, call), x0 = 540 - all / 2, tx = x0 + lw + 30, cx = x0 + lw / 2, cy = L.base - L.lh / 2, ty = film ? cy + 6 : cy, roof = Math.min(L.base - L.lh, ty - tagH(L.tz, call) / 2);
   if (s.say && s.off < 1) { const one = s.kind === 'explainer', say = one ? s.say.replace(/\n/g, ' ') : s.say; o += `<g opacity="${(.2 + .8 * s.sayIn).toFixed(2)}">${sign(say, 540, L.wy + L.wh + (one ? 48 : 54), roof - OFF, one ? 960 : 820, L.sz, L.sy, p.ink, .18, one ? 0 : L.sz)}</g>`; }
-  if (!s.off) return o + `<ellipse cx="${(x0 + lw * .665).toFixed(1)}" cy="${L.base + 5}" rx="${(lw * .2).toFixed(1)}" ry="5" fill="${p.ink}" opacity=".24"/>` + mark(s, cx, cy, lw, L.lh, !light) + tag(s, L, tx, ty, L.tz, call);
+  if (!s.off) return o + `<ellipse cx="${(x0 + lw * .665).toFixed(1)}" cy="${L.base + 5}" rx="${(lw * .2).toFixed(1)}" ry="5" fill="${p.ink}" opacity=".24"/>` + mark(s, cx, cy, lw, L.lh, !light) + tag(s, L, tx, ty, L.tz, call) + (s.kind === 'story' ? stores(s, 540, L.base + 138, 92) : '');
   // وفي الختام يصعد الكيس إلى الدرّابة ويأخذ ألوانه، ثم تتوسّط بطاقته تحته
   const q = s.off < .36 ? (s.off / .36) ** 2 : 1, k = b(s.off, .3, .6), g = light ? 1 : e(s.off, .3, .6), v = e(s.off, .44, .5), up = e(cl((1.05 - s.d + s.t) / .5), 0, 1), z = L.wy + L.wh;
   const at: [number, number, number, number] = [lerp(cx, 520, k), lerp(cy, L.wy + L.wh / 2 - 14, k) - 26 * up, lerp(lw, 560, k), lerp(L.lh, 500, k)];

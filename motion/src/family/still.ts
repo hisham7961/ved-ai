@@ -9,7 +9,7 @@ import {ART, FREE, BAND, SKINS, drift, band, bare, digits, type Strip} from './i
 export {fontsOf} from './index';
 import * as SHOPS from './still_shops'; import * as LYN from './still_lyn'; import * as LYN2 from './still_lyn2';   // إضافات لكل دفعة: MINI وLAYOUT وOWN، وكل ملف لكاتب واحد
 export type Step = {h: string; s: string; art: string};
-export type Still = {kind: 'poster' | 'story' | 'explainer'; lang?: 'ar' | 'en'; palette: Pal; logo: string; logoOn: string; ratio: number; url: string; band?: boolean | Strip; /** هيئة العلامة من skins/، وبدونها الشكل الأول */ skin?: string; brand?: string; cta?: string;
+export type Still = {kind: 'poster' | 'story' | 'explainer'; lang?: 'ar' | 'en'; palette: Pal; logo: string; logoOn: string; ratio: number; url: string; band?: boolean | Strip; /** هيئة العلامة من skins/، وبدونها الشكل الأول */ skin?: string; brand?: string; cta?: string; /** للمشروع تطبيق: الملصق والستوري يعرضان شارتي المتجرين حيث أعطتهما الهيئة مكاناً. `"app": ""` في المواصفة يخفيهما */ app?: string;
   /** الأرضية: نغمة من ألوان المشروع، أو `bg` لون من هويته الرسمية؛ ولون النص يُختار من سطوعها. */
   tone?: 'vivid' | 'light' | 'deep' | 'pop'; bg?: string; grain?: number;
   /** \n يكسر السطر حيث أراد الكاتب. سطر التذييل الأول عريض والثاني أخفّ. */
@@ -180,7 +180,7 @@ function explain(s: Still) {
 function dressed(s: Still, skin: Skin): string {
   const tone = s.tone === 'light' || s.tone === 'deep' ? s.tone : 'vivid', own = s.bg || s.tone === 'pop' ? {} : skin.ground?.(s.palette, tone) || {}, l = look(s), g = {bg: l.bg, ink: l.ink, hi: l.light ? s.palette.vivid : s.palette.pop, ...own}, q: Still = {...s, bg: g.bg}, art = <Q,>(fn: () => Q) => withFont(skin.artFont || skin.font, fn, true);
   const free = !!s.art && (FREE.has(s.art) || s.art.endsWith('poster')), c = {...ctx(q), ink: g.ink, hi: g.hi}, seen = art(() => s.kind === 'explainer' ? explain(q) : heroArt(q)), n = (s.steps || []).length;
-  const shot: Shot = {kind: s.kind, H: tall(s), T: s.grain ?? 3, t: s.at ?? 8, d: (s.at ?? 8) + 1, i: 0, n: 1, last: true, k: 1, en: latin(s), tone, p: s.palette, ...g, title: s.title, say: s.line, sayIn: 1, sub: '', url: s.url, brand: s.brand || '', cta: s.cta || '', logo: s.logo, logoOn: s.logoOn, ratio: s.ratio, band: s.band,
+  const shot: Shot = {kind: s.kind, H: tall(s), T: s.grain ?? 3, t: s.at ?? 8, d: (s.at ?? 8) + 1, i: 0, n: 1, last: true, k: 1, en: latin(s), tone, p: s.palette, ...g, title: s.title, say: s.line, sayIn: 1, sub: '', url: s.url, brand: s.brand || '', cta: s.cta || '', app: s.app, logo: s.logo, logoOn: s.logoOn, ratio: s.ratio, band: s.band,
     name: s.art || s.layout || '', mark: '', art: seen, free, span: s.span || (free ? [590, 1290] : [596, 1400]), off: 0, total: s.total, steps: n ? s.steps!.map((x, i) => ({n: c.N(i + 1), h: x.h, s: x.s, pic: (a, b, k = 1, r = 0) => art(() => mini(c, x, a, b, k, r))})) : undefined};
   return skin.compose(shot);
 }

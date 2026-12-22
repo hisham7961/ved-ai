@@ -79,9 +79,9 @@ const face = (s: Shot) => { const big = tile(g, FILM.t, F, FILM.a + FILM.ah - FI
 function compose(s: Shot) {
   const film = s.H === 1920, ink = s.p.ink, body = R(0, 0, W, s.H, 0, ink);
   if (s.kind === 'explainer') return body + steps(s);
-  const y = film ? FILM : POST, top = A + (film ? wall(off(s)) : '') + title(s, y.t, y.th) + B + view(s, y.a, y.ah) + Z, sg = sign(s, y.g, y.gh), end = s.k > 0 ? s.T / s.k : 1e9, say = speak(s, y.a + y.ah, y.g), lh = y.gh - 2 * INSET;
-  const homes = film ? rooms(s, y.g + y.gh + g, (i) => s.kind === 'film' ? cl((s.T - (end - 2.4) * (TURN[i] + .6) / 12) / .42) : +(i % 6 > 1)) : '';
-  if (!s.off) return body + top + say + sg.svg + mark(s, sg.x, sg.y, 300, lh, true) + homes;
+  const ad = s.kind === 'story' && s.app ? 126 : 0, y = film ? {...FILM, ah: FILM.ah - ad, g: FILM.g - ad} : POST, top = A + (film ? wall(off(s)) : '') + title(s, y.t, y.th) + B + view(s, y.a, y.ah) + Z, sg = sign(s, y.g, y.gh), end = s.k > 0 ? s.T / s.k : 1e9, say = speak(s, y.a + y.ah, y.g), lh = y.gh - 2 * INSET;
+  const shops = ad ? tile(g, y.g + y.gh + g, F, ad - g, WH) + shine(g, y.g + y.gh + g, s.p.soft, .6) + stores(s, 540, y.g + y.gh + g + (ad - g) / 2, 84) : '', homes = film ? rooms(s, y.g + ad + y.gh + g, (i) => s.kind === 'film' ? cl((s.T - (end - 2.4) * (TURN[i] + .6) / 12) / .42) : +(i % 6 > 1)) : '';
+  if (!s.off) return body + top + say + sg.svg + mark(s, sg.x, sg.y, 300, lh, true) + shops + homes;
   // الختام بالترتيب: الوجه ينحلّ أولاً، ثم يصعد الشعار من بلاطته إلى وسطه، ثم تلفّ بلاطتا الفعل والرابط بعد أن يغادر، والاسم آخراً
   const o = s.off, k = io(o, .34, .58), left = end - s.T, q = e(1.24 - left, 0, .32), done = o >= .56, L = FILM.a + FILM.ah;
   const act = tile(g, L + g, F, FILM.g - L - 2 * g, s.p.pop) + shine(g, L + g, WH, .7) + T(540, L + 137, s.cta || s.brand, 92, ink, 'middle', 800), go = tile(g, FILM.g, F, FILM.gh, WH) + shine(g, FILM.g, s.p.soft, .6) + T(540, FILM.g + (s.app ? 112 : 160), s.url, one(s.url, 112, 930), ink, 'middle', 800) + stores(s, 540, FILM.g + 188, 84);

@@ -3,7 +3,7 @@
    بيضاء تنقلب ذيلاً فيروزياً ينزل بجانب التوقيع، وفيروزية تصعد بجانب العنوان. وبينهما الشريط مفتوح نافذةً تحمل المشاهد.
    في كل انتقال يعبر مائلُ الحرف النافذةَ أفقياً فيكتمل الحرف لحظةً، وفي الختام يقف فيكتمل ثم يهدأ ظلاً على الأرضية،
    والشعار نفسه يكبر فوقه من مكانه إلى الوسط. الإنجليزية تعكس القراءة والحركة وحدهما: الحرف شعار فلا يُعكس. */
-import {type Skin, type Shot, type Tone, W, R, T, TL, TR, G, place, mark, clip, mix, stores} from '../skin';
+import {type Skin, type Shot, type Tone, W, R, T, TL, TR, G, place, mark, clip, mix, stores, storesWide} from '../skin';
 import {D, cl, e, edge, io, lead, lerp, width, type Pal, type Side} from '../kit';
 /** ميل كل قصّة في الشعار (٣٣ درجة)، وفراغ الساق عن النافذة، وسماكة خيط المائل، والفراغ بين خيطيه، ومساحة الأمان من الساق. */
 const TAN = .65, INS = 12, THICK = 92, CROSS = 15, SAFE = 44, SAY = 500, WH = '#FFFFFF';
@@ -58,8 +58,8 @@ const wipe = (prev: string, next: string, k: number, s: Shot) => { const g = geo
   return next.replace(z, () => mid).replace(nt, () => (out > 0 ? `<g opacity="${out.toFixed(3)}" transform="translate(${f1((s.en ? -1 : 1) * (1 - out) * 64)} 0)">${part(prev, 'title')}</g>` : '') + nt); };
 /* ── التوقيع والختام ── */
 /** التوقيع في الجهة المقابلة لبداية القراءة، فلا يقف الشعار تحت جملة تتبدّل: الشعار ثم الرابط، وفوقه في الستوري الفعل المطلوب. */
-const LH = 172, CY = 1488, sign = (s: Shot, g: Geo) => { const w = LH * s.ratio, x = s.en ? W - g.lw - SAFE - w / 2 : g.lw + SAFE + w / 2, act = s.kind === 'story' && !!s.cta, a = s.en ? 'end' as const : 'start' as const, X = f1(x + (s.en ? -1 : 1) * (w / 2 + 32));
-  return {w, x, url: (op: number) => op <= 0 ? '' : (op < 1 ? `<g opacity="${op.toFixed(2)}">` : '<g>') + (act ? T(X, CY - 14, s.cta, 50, WH, a, 700) : '') + T(X, CY + (act ? 52 : 15), s.url, 44, s.p.soft, a, 700) + '</g>'}; };
+const LH = 172, CY = 1488, sign = (s: Shot, g: Geo) => { const w = LH * s.ratio, x = s.en ? W - g.lw - SAFE - w / 2 : g.lw + SAFE + w / 2, act = s.kind === 'story' && !!s.cta, S = s.en ? TR : TL, X = f1(x + (s.en ? -1 : 1) * (w / 2 + 32));
+  return {w, x, url: (op: number) => op <= 0 ? '' : (op < 1 ? `<g opacity="${op.toFixed(2)}">` : '<g>') + (act ? S(X, CY - 14, s.cta, 50, WH) : '') + S(X, CY + (act ? 52 : 15), s.url, 44, s.p.soft) + (act ? stores(s, X + (s.en ? -1 : 1) * storesWide(88) / 2, CY + 138, 88) : '') + '</g>'}; };
 /** الرابط على شريط ينفرد من الوسط بين ساقين صغيرتين: هيئة الفيلم نفسها مصغّرة. */
 const strip = (s: Shot, cy: number, q: number) => { const z = 70, h = 142, l = 54, c = l * TAN, w = (width(s.url, z) + 130) * q, x = 540 - w / 2, y = cy - h / 2, url = T(540, cy + 25, s.url, z, s.p.ink); return R(f1(x), y, f1(w), h, 0, s.p.vivid) + (q < 1 ? clip(box(x, y, w, h), url) : url) + bar(x - 10 - l, l, y, y + h + 30 * q, WH) + bar(x + w + 10, l, y - 30 * q - c, y + h - c, s.p.vivid); };
 /** الاسم بخطّ الهيئة بلوني الشعار: الكلمة الأولى بيضاء والباقي فيروزي. */
@@ -94,7 +94,7 @@ function compose(s: Shot): string {
   const ground = R(0, 0, W, s.H, 0, s.p.ink); if (s.kind === 'explainer') { if (s.steps?.length) return ground + ladder(s); s = {...s, span: [0, 1160]}; }
   const g = geo(s); if (s.off > 0) return ground + finale(s, g);
   const base = (s.kind === 'film' ? tag('panel', panel(s, g)) + sheet(s, g) : ground + clip(box(g.lw + INS, g.top, W - 2 * (g.lw + INS), g.bot - g.top), panel(s, g))) + tag('title', headline(s, g, 124, s.H === 1920 ? 154 : 52)) + legs(s, g) + flow(s, g);
-  if (s.H !== 1920) { const lh = 180, w = lh * s.ratio, x = s.en ? W - g.lw - INS - w / 2 : g.lw + SAFE + w / 2; const S = s.en ? TL : TR, X = start(s, g); return base + speech(s, g, s.cta ? 1106 : 1118, Math.abs(X - x) - w / 2 - 36, 48) + (s.cta ? S(X, 1240, s.cta, 42, WH) : '') + S(X, s.cta ? 1296 : 1262, s.url, s.cta ? 42 : 46, s.p.soft) + mark(s, x, 1188, w, lh, true); }
+  if (s.H !== 1920) { const lh = 180, w = lh * s.ratio, x = s.en ? W - g.lw - INS - w / 2 : g.lw + SAFE + w / 2; const S = s.en ? TL : TR, X = start(s, g); return base + speech(s, g, s.app ? 1098 : s.cta ? 1106 : 1118, Math.abs(X - x) - w / 2 - 36, 48) + (s.app ? S(X, 1210, s.url, 42, s.p.soft) + stores(s, X - (s.en ? -1 : 1) * storesWide(76) / 2, 1276, 76) : (s.cta ? S(X, 1240, s.cta, 42, WH) : '') + S(X, s.cta ? 1296 : 1262, s.url, s.cta ? 42 : 46, s.p.soft)) + mark(s, x, 1188, w, lh, true); }
   const sg = sign(s, g); return base + (s.say ? `<g opacity="${(.15 + .85 * s.sayIn).toFixed(2)}">${speech(s, g, g.bot + 80, W - 2 * (g.lw + SAFE), 50)}</g>` : '') + mark(s, sg.x, CY, sg.w, LH, true) + sg.url(1);
 }
 /** النغمة العميقة بترولي ليلي لا كحلي: الصفحة كحلية، والمشاهد ترسم بالكحلي بدلات وغيوماً، فلو كانت النافذة كحلية لغابت وغابت معها. */

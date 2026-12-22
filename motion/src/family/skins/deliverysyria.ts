@@ -91,8 +91,8 @@ function compose(s: Shot) {
   const k = look(s), film = s.H === 1920, o = carton(s, k.print);
   if (s.kind === 'explainer' && s.steps) return o + title(s, 40, 338, 124, 124, 648) + waybill(s, 350);
   if (!film) return o + place(s, 60, 354, 960, 686, {max: 1}) + title(s, 40, 352, 104, 136) + stub(s, 1048, 262);
-  const seen = 1 - io(s.off, .28, .36), low = twoRows(s, 110) ? 25 : 0, art = seen > 0 ? place(s, 60, 489 + low, 960, 686 - low, {max: .92}) : '';
-  return o + (seen < 1 && art ? `<g opacity="${seen.toFixed(2)}">${art}</g>` : art) + (s.off < .3 ? title(s, 170, 498, 110) : '') + label(s, 1196, 426);
+  const seen = 1 - io(s.off, .28, .36), low = twoRows(s, 110) ? 25 : 0, up = s.kind === 'story' && s.app ? 112 : 0, art = seen > 0 ? place(s, 60, 489 + low, 960, 686 - low - up, {max: .92}) : '';
+  return o + (seen < 1 && art ? `<g opacity="${seen.toFixed(2)}">${art}</g>` : art) + (s.off < .3 ? title(s, 170, 498, 110) : '') + label(s, 1196 - up, 426) + (up ? stores(s, 540, 1582, 88) : '');
 }
 
 /* ── الانتقال ── شريط بعرض الكرتونة يُسحب من اليمين: قدّامه المشهد القديم ووراءه الكرتونة التالية */
