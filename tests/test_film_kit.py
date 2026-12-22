@@ -52,6 +52,20 @@ class Kit(unittest.TestCase):
             crop = (h - w * 4 / 3) / 2
             self.assertLess(crop, top + 500 * .04)      # أعلى 3:4 يقع فوق عنوان البوستر
 
+    def test_a_bare_kit_uploads_beside_the_film_and_opens_no_carousel_folder(self):
+        from unittest import mock
+        import drive_upload as D, project
+        made = []
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(K, 'ROOT', pathlib.Path(d)), mock.patch.object(project, 'parent', return_value='home'), \
+                mock.patch.object(D, 'access_token', return_value='t'), mock.patch.object(D, 'kind', return_value='image/png'), \
+                mock.patch.object(D, 'ensure_folder', side_effect=lambda t, where, name: made.append(name) or name), \
+                mock.patch.object(D, 'upload', side_effect=lambda f, where, name, kind: {'match': True, 'files': [{'id': where, 'name': name}], 'localSha256': 'x'}):
+            state = pathlib.Path(d) / 'studio-state'; state.mkdir(); (state / 'drive.json').write_text('{"images": "img"}'); kit = pathlib.Path(d) / 'kit'; kit.mkdir()
+            self.assertEqual(K.upload('shop', 'film-en', kit, {'lang': 'en', 'cards': []}), 0)
+            rows = json.loads((state / 'images.json').read_text())
+        self.assertEqual(made, ['film'])
+        self.assertEqual([(r['kind'], r['name'], r['fileId']) for r in rows], [('cover', 'shop-film-cover-en-v1.png', 'film')])
+
     def test_options_need_a_scene_number(self):
         self.assertEqual(K.pairs(['3=سطر\\nثاني', 'cover=غلاف'], '--title'), {'3': 'سطر\nثاني', 'cover': 'غلاف'})
         with self.assertRaises(SystemExit): K.pairs(['بلا رقم'], '--title')

@@ -12,6 +12,7 @@
     --line N=نص      سطر غير منطوق المشهد، وللغلاف: --line cover=نص
     --at N=ثانية      لحظة الرسمة من بداية المشهد، وللغلاف: --at cover=ثانية
     --dry            الجدول وحده بلا رسم
+    --bare           الغلاف والترجمة وحدهما: لفيلم سُلّم قبل الحزمة، فتنتظم شبكة الصفحة ولا يُمسّ الفيلم
 
 الاختيارات نفسها تُكتب مرة في edit/kit.json بجانب السكربت: {"pick": [0, 2], "cover": 0, "title": {"2": "…"}, "line": {"2": "…"}, "at": {}}،
 فتخرج الحزمة فور خروج الفيلم. وما يُكتب في الأمر يغلب الملف.
@@ -127,7 +128,7 @@ def upload(project, video, kit, meta):
     home, token = video[:-3] if video.endswith('-en') else video, D.access_token()
     images = json.loads((ROOT / 'studio-state/drive.json').read_text(encoding='utf-8'))['images']
     film = D.ensure_folder(token, parent(), home)
-    deck = D.ensure_folder(token, D.ensure_folder(token, images, project), f"carousel-{home}-{meta['lang']}")
+    deck = meta['cards'] and D.ensure_folder(token, D.ensure_folder(token, images, project), f"carousel-{home}-{meta['lang']}")
     base, done, reg = f"{project}-{home}", [], ROOT / 'studio-state/images.json'
     todo = [('cover.png', film, f"{base}-cover-{meta['lang']}-v1.png"), ('captions.srt', film, f"{base}-captions-{meta['lang']}-v1.srt")]
     todo += [(c['file'], deck, f"{base}-carousel-{meta['lang']}-{k:02d}-v1.png") for k, c in enumerate(meta['cards'], 1)]
@@ -154,6 +155,7 @@ def main(argv=None):
     a.add_argument('project'); a.add_argument('video'); a.add_argument('--pick', default=''); a.add_argument('--cover', type=int)
     for f in ('--title', '--line', '--at'): a.add_argument(f, action='append', default=[])
     a.add_argument('--dry', action='store_true'); a.add_argument('--upload', action='store_true')
+    a.add_argument('--bare', action='store_true', help='الغلاف والترجمة وحدهما: لفيلم سُلّم قبل الحزمة')
     o = a.parse_args(argv)
     os.environ['STUDIO_PROJECT'] = o.project
     V = ROOT / '.studio-local/projects' / o.project / 'videos' / o.video; kit = V / 'export/kit'
@@ -168,11 +170,11 @@ def main(argv=None):
     ident = json.loads((ROOT / 'studio-state' / o.project / 'family.json').read_text(encoding='utf-8'))
     spec = json.loads((V / 'edit/creative.json').read_text(encoding='utf-8'))
     S, mine = scenes(plan, spec, ident), choices(V / 'edit/kit.json', o); T, L, A, front = mine['title'], mine['line'], mine['at'], mine['cover']
-    picks = mine['pick'] or [s['i'] for s in S]
+    picks = [] if o.bare else mine['pick'] or [s['i'] for s in S]
     bad = [i for i in picks + [front] + [int(k) for d in (T, L, A) for k in d if k != 'cover'] if not 0 <= i < len(S)]
     if bad:
         sys.exit(f'توقف: لا مشهد برقم {bad[0]}. المشاهد من 0 إلى {len(S) - 1}.')
-    last = picks[-1]
+    last = picks[-1] if picks else -1
     for s in S:
         k = str(s['i']); s['head'] = T.get(k, s['title']); s['foot'] = L.get(k) or brief(s['say'])
         s['at'] = min(float(A.get(k, s['at'])), s['d'])
@@ -180,7 +182,7 @@ def main(argv=None):
         print(('▣' if s['i'] in picks else '·'), f"{s['i']:>2}", f"{s['at']:>5}/{s['d']:<5}", s['head'].replace('\n', ' / '), '|', rows(s['foot'], 34).replace('\n', ' / ') + (' (قُصّ أول الكلام)' if cut else '') + (f' (سطر طويل: {most})' if (most := max(map(len, rows(s['foot'], 34).split(chr(10))))) > LONG else ''))
     if o.dry:
         return 0
-    if not mine['pick'] and len(S) > CARDS:
+    if len(picks) > CARDS and not mine['pick']:
         sys.exit(f'{len(S)} مشهداً: اختر حتى {CARDS} بطاقات بـ --pick أو في edit/kit.json، واقرأها متتابعة كحكاية واحدة.')
     kit.mkdir(parents=True, exist_ok=True)
     marks = ident.get('marks') or {}
