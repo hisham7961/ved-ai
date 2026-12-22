@@ -77,6 +77,22 @@ def judge(spec, project=None):
     return named, on_screen, shots
 
 
+def first_named(spec, project=None):
+    """أول مشهد يُنطق فيه اسم المنتج: (رقمه من واحد، عدد المشاهد)، وصفر إن لم يُنطق."""
+    scenes = spec.get('scenes', [])
+    for i, s in enumerate(scenes, 1):
+        if judge({'scenes': [{'line': s.get('line')}]}, project)[0]:
+            return i, len(scenes)
+    return 0, len(scenes)
+
+
+def late(spec, project=None):
+    """المتوسط والطويل يسمّيان المنتج قبل منتصفهما. الاسم في السطر الأخير وحده كان يمرّ،
+    فينصرف من يغادر مبكّراً ولا يعرف منتج مَن شاهد (اقتراح محرّر السكربت ٢٠٢٦-١٢-٢٢)."""
+    at, n = first_named(spec, project)
+    return n >= 10 and at > (n + 1) // 2
+
+
 def one(project, video):
     p = ROOT / '.studio-local/projects' / project / 'videos' / video / 'edit/creative.json'
     if not p.is_file():
@@ -85,6 +101,9 @@ def one(project, video):
     named, on_screen, shots = judge(spec, project)
     print(f'المنتج في المنطوق: {"نعم" if named else "لا"} · '
           f'على الشاشة: {"نعم" if on_screen else "لا"} · لقطات حقيقية: {shots}')
+    if late(spec, project):
+        print('[إنذار] أول ذكر منطوق للمنتج في المشهد %d من %d. قدّمه إلى النصف الأول.'
+              % first_named(spec, project))
     if named or on_screen or shots:
         print('النتيجة: 0 رفض')
         return 0

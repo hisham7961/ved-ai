@@ -48,5 +48,15 @@ class Melted(unittest.TestCase):
             self.assertFalse(lint_copy.melted_s(t), t)
 
 
+class LoneHour(unittest.TestCase):
+    def test_time_without_an_hour_warns(self):
+        for t in ('المغرب. غيّرت العرض، والكود مطبوع.', 'الظهر. جاك طلب كبير.', 'الليل. لحقت العشا مع أهلك.'):
+            self.assertTrue(lint_copy.lone_hour(t), t)
+
+    def test_named_hour_passes(self):
+        for t in ('الساعة ست المغرب. غيّرت العرض.', 'سكّرت المحل، وتجهّز العَشا.', 'بعد صلاة العشاء نفتح.', 'الظهران مدينة.'):
+            self.assertFalse(lint_copy.lone_hour(t), t)
+
+
 if __name__ == '__main__':
     unittest.main()

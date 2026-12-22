@@ -31,12 +31,13 @@ const calm = (p: Pl, mood = 1, rx = 46) => `<ellipse cx="0" cy="0" rx="${rx}" ry
 const cap = D('M-51 2 C-60 -72 -26 -82 0 -82 C26 -82 60 -72 51 2 L44 2 C45 -18 37 -37 16 -47 C-4 -30 -28 -28 -40 -16 C-43 -10 -44 -4 -44 2Z', HAIR);
 /** رأس بكعكة شعر. */
 const bun = (p: Pl, mood = 1, top = '') => C(0, -88, 25, HAIR) + P('M-14 -94 q14 -12 28 0', WH, 2.6, 'opacity=".28"') + C(-46, 6, 8, SKIN) + C(46, 6, 8, SKIN) + calm(p, mood) + cap + C(-47, 22, 5.6, p.pop) + C(47, 22, 5.6, p.pop) + top;
-/** رأس العروس من الخلف، ثم يلتفت. k من ٠ (ظهرها لنا) إلى ١ (تنظر إلى الذيل). */
-const headBack = (p: Pl, k: number, t: number) => { const sx = Math.max(.12, Math.abs(Math.cos(cl(k) * Math.PI))), bl = Math.sin(t * 2.1) > .97 ? .15 : 1;
-  const back = R(-17, 30, 34, 52, 12, SKIN) + C(-51, 6, 9, SKIN) + C(51, 6, 9, SKIN) + C(-52, 22, 5.6, p.pop) + C(52, 22, 5.6, p.pop) + D('M-52 4 C-56 -66 56 -66 52 4 C50 34 26 46 0 46 C-26 46 -50 34 -52 4Z', HAIR) + C(0, 32, 29, HAIR) + P('M-15 34 q15 14 30 0 M-12 46 q12 9 24 0', WH, 2.6, 'opacity=".28"') + flower(-29, 14, .52, WH, p.pop) + flower(29, 14, .52, WH, p.pop, 30) + flower(0, 4, .56, p.soft, p.pop, 12);
+/** رأس العروس: k من ٠ (وجهها لنا، فرحانة) إلى ١ (تنظر إلى الذيل، متفاجئة). */
+const headTurn = (p: Pl, k: number, t: number) => { const sx = Math.max(.12, Math.abs(Math.cos(cl(k) * Math.PI))), bl = Math.sin(t * 2.1) > .97 ? .15 : 1;
+  // تبدأ بوجهها لنا: الرأس من الخلف بكعكة منخفضة كان يُقرأ وجهاً بلحية في أول إطار
+  const front = R(-17, 40, 34, 44, 12, SKIN) + R(-17, 54, 34, 12, 6, p.ink, 'opacity=".13"') + C(-46, 6, 8, SKIN) + C(46, 6, 8, SKIN) + calm(p, 2) + cap + C(-47, 22, 5.6, p.pop) + C(47, 22, 5.6, p.pop) + flower(-44, -40, .5, WH, p.pop) + flower(44, -40, .5, WH, p.pop, 30);
   const side = D('M-4 34 L-10 82 H28 L24 24Z', SKIN) + D('M-9 58 L-10 82 H28 L26 50 Q8 62 -9 58Z', p.ink, 'opacity=".13"') + D('M8 -50 C-24 -56 -46 -38 -47 -14 C-47 -8 -53 1 -60 10 C-62 14 -55 16 -51 17 C-53 20 -51 23 -49 25 C-51 28 -50 32 -47 34 C-47 46 -36 53 -22 50 C-6 47 8 38 16 26 L24 -20Z', SKIN) + D('M-40 -30 C-36 -66 20 -74 44 -46 C62 -24 58 12 42 30 C32 40 20 36 16 24 C14 6 8 -12 -4 -26 C-14 -34 -28 -34 -40 -30Z', HAIR) + C(52, 22, 27, HAIR) + P('M42 14 q12 -10 24 2', WH, 2.6, 'opacity=".28"') + C(12, 12, 8, SKIN) + C(12, 27, 5.6, p.pop) + flower(33, 2, .54, WH, p.pop) + flower(55, 1, .46, p.soft, p.pop, 30)
     + `<ellipse cx="-30" cy="-7" rx="9.5" ry="${12.5 * bl}" fill="${WH}"/><ellipse cx="-33.5" cy="-4" rx="5.4" ry="${7.6 * bl}" fill="${HAIR}"/>` + P('M-47 -30 q11 -9 22 -2', HAIR, 4.6) + `<ellipse cx="-42" cy="32" rx="7" ry="9" fill="${p.deep}"/>` + C(-15, 20, 10.5, p.vivid, 'opacity=".35"');
-  return `<g transform="scale(${sx.toFixed(3)} 1)">` + (k < .5 ? back : side) + G(k < .5 ? 0 : 4, k < .5 ? -37 : -43, tiara(p, .88), 1, k < .5 ? 0 : 5) + '</g>'; };
+  return `<g transform="scale(${sx.toFixed(3)} 1)">` + (k < .5 ? front : side) + G(k < .5 ? 0 : 4, k < .5 ? -60 : -43, tiara(p, k < .5 ? 1 : .88), 1, k < .5 ? 0 : 5) + '</g>'; };
 /** فستان على قالب خياطة: المرساة منتصف الخصر، والذيل عند ٢٦٠. */
 const gown = (p: Pl, stand = true, sash = p.pop) => (stand ? R(-13, -196, 26, 60, 8, WOOD) + C(0, -200, 19, WOOD) : '')
   + [-1, 1].map((q) => `<g transform="scale(${q} 1)">` + D('M-62 -140 C-100 -124 -110 -60 -124 30 Q-110 40 -96 34 C-86 -24 -74 -66 -54 -96Z', p.light, 'opacity=".9"') + P('M-121 28 Q-109 36 -98 32', p.soft, 6) + '</g>').join('')
@@ -72,11 +73,11 @@ export const AROUS: Record<string, Sc> = {
     for (let i = 0; i < 5; i++) { if (Y[i + 1] > yE + 30) continue; const y = (Y[i] + Y[i + 1]) / 2, s = hw(y) / 432, u = .5 * Math.max(0, 1 - Math.abs(t - mn - i * .13) / .16), z = [330, 250, 390, 330, 430][i];
       o += (i < 4 ? P(`M${mx(Y[i + 1]) - hw(Y[i + 1]) + 12} ${Y[i + 1]} H${mx(Y[i + 1]) + hw(Y[i + 1]) - 12}`, p.soft, 5 * s) : '') + G(mx(y), y - 1, G(330, 0, R(-33, -33, 66, 66, 13, WH, `stroke="${p.ink}" stroke-width="10"`), 1 + .4 * u) + G(222, 0, ic[ORDER[i]](p), .84) + R(146 - z, -23, z, 16, 8, p.soft) + R(146 - z * .62, 7, z * .62, 16, 8, p.soft), s); }
     o += G(mx(yE), yE, `<ellipse cx="0" cy="42" rx="476" ry="16" fill="${p.ink}" opacity=".35"/>` + R(-436, -42, 872, 84, 30, WH) + P('M-398 -41 H398', p.soft, 5) + R(-436, 4, 872, 38, 18, p.light) + R(-436, 24, 872, 18, 9, p.soft) + [-1, 1].map((q) => G(q * 436, 0, C(0, 0, 44, WH) + C(0, 0, 41, 'none', `stroke="${p.soft}" stroke-width="6"`) + P('M0 0 a8 8 0 0 1 16 0 a17 17 0 0 1 -34 0 a26 26 0 0 1 52 0', p.vivid, 7, `transform="rotate(${(700 * un + t * 30).toFixed(1)})"`))).join(''), hw(yE) / 432);
-    // العروس من الخلف، تلتفت مع «ولسّا»
+    // العروس بوجهها لنا، وتلتفت إلى الذيل مع «ولسّا»
     const turn = io(t, lk - .1, .32), arm = io(t, lk, .4), hx = lerp(X - 104, X - 72, arm), hy = lerp(978, 826, arm), ex = lerp(X - 122, X - 142, arm), ey = lerp(904, 922, arm);
     o += P(`M${X + 68} 862 L${X + 138} 930 L${X + 62} 972`, p.light, 36) + C(X + 60, 974, 17, SKIN) + P(`M${X - 68} 862 L${ex} ${ey} L${hx} ${hy}`, p.light, 36) + C(hx, hy, 18, SKIN);
     o += D(`M${X - 24} 828 C${X - 66} 830 ${X - 90} 842 ${X - 86} 866 C${X - 80} 910 ${X - 60} 944 ${X - 52} ${W0 + 4} H${X + 52} C${X + 60} 944 ${X + 80} 910 ${X + 86} 866 C${X + 90} 842 ${X + 66} 830 ${X + 24} 828Z`, WH) + [0, 1, 2, 3].map((i) => C(X, 884 + i * 25, 5.5, p.soft)).join('') + P(`M${X - 74} 872 q74 40 148 0`, p.soft, 4.5);
-    return o + G(X, 982, bow(.86, p.pop, GOLD, 4 * sin(t, .4), .46)) + G(X, 763, headBack(p, turn, t), 1.13, turn > .5 ? -7 + 2 * sin(t, .5) : 2 * sin(t, .4)); },
+    return o + G(X, 982, bow(.86, p.pop, GOLD, 4 * sin(t, .4), .46)) + G(X, 763, headTurn(p, turn, t), 1.13, turn > .5 ? -7 + 2 * sin(t, .5) : 2 * sin(t, .4)); },
   shopsmap: (c) => { const {t, p} = c, A = [c.at('فستان', .55), c.at('طرحة', 1.6), c.at('مكياج', 2.55)], end = Math.min(c.at('البلد', 4.3), c.d - .8);
     const X = [40, 290, 540, 790, 1040], fy = (i: number) => i % 2 ? 28 : 0, hz = (y: number) => 'M' + X.map((x, i) => `${x} ${y + fy(i)}`).join(' L'), fold = (i: number, f: string, z = '') => D(`M${X[i]} ${566 + fy(i)} L${X[i + 1]} ${566 + fy(i + 1)} V${1372 + fy(i + 1)} L${X[i]} ${1372 + fy(i)}Z`, f, z);
     let o = `<ellipse cx="540" cy="1404" rx="520" ry="20" fill="${p.ink}" opacity=".14"/>` + [0, 1, 2, 3].map((i) => fold(i, p.soft) + (i % 2 ? fold(i, p.deep, 'opacity=".1"') : '')).join('');
