@@ -43,7 +43,7 @@ const strip = (L: number, h: number, c: string) => D(`M${-L} ${-h}H${L}l-9 ${h /
 /** الزبون نفسه الذي في البوستر، من الجنب ووجهه لليمين. القدمان عند ١٦٦. */
 const asker = (x: number, y: number, s: number, cap: string, legs: string, line: string) => G(x, y, [-32, 5].map((q) => R(q, 70, 27, 96, 10, legs) + R(q, 150, 41, 16, 8, legs)).join('') + R(-13, -60, 27, 40, 10, SKIN) + D('M-48 92V4C-48 -30 -24 -38 2 -38C32 -38 46 -14 46 12V92Z', GOLD)
   + G(0, -42, C(0, -36, 37, SKIN) + D('M26 -50C38 -44 48 -34 46 -28C44 -21 33 -21 26 -22Z', SKIN) + O(12, -14, 22, 17, SKIN) + D('M-38 -44C-40 -14 -32 -2 -23 3C-24 -16 -20 -30 -8 -40Z', HAIR) + D('M-39 -42C-42 -90 34 -92 36 -50L66 -45Q71 -36 60 -36L-36 -37Z', cap) + C(-9, -26, 8, SKIN) + C(24, -34, 4.6, HAIR) + P('M20 -10 q6 4 12 0', HAIR, 3.4), 1, -8)
-  + P('M-4 2L4 54L34 6', line, 30, 'opacity=".35"') + P('M-4 2L4 54L34 6', GOLD, 23) + C(36, -2, 13, SKIN), s);
+  + `<clipPath id="hycoat"><path d="M-48 92V4C-48 -30 -24 -38 2 -38C32 -38 46 -14 46 12V92Z"/></clipPath>` + P('M-4 2L4 54L34 6', line, 30, 'opacity=".35" clip-path="url(#hycoat)"') + P('M-4 2L4 54L34 6', GOLD, 23) + C(36, -2, 13, SKIN), s);
 
 /* ── نكسورا أو بي ── */
 /** بلاطة رقم كما في البوستر. */
@@ -109,8 +109,8 @@ export const LAYOUT: Record<string, Lay> = {
     // الوجه: فتح تمّه وصار يحكي، ولاصق ✕ البوستر مرميّ بالزاوية
     o += G(540, cy - 32, [-70, 70].map((x) => C(x, 0, 42, WH) + C(x - 9, -6, 21, p.ink) + C(x - 16, -14, 6.5, WH)).join('') + P('M-108 -66 q36 -26 66 -8 M42 -74 q34 -18 66 8', p.ink, 10) + D('M-58 62 Q0 78 58 62 Q52 128 0 128 Q-52 128 -58 62Z', p.ink) + D('M-34 112 Q0 82 34 112 Q18 128 0 128 Q-18 128 -34 112Z', RED));
     o += G(L - 158, B + 128, `<g transform="translate(4 10)" opacity=".45">${G(0, 0, strip(88, 23, '#12082A'), 1, 38) + G(0, 0, strip(88, 23, '#12082A'), 1, -58)}</g>` + G(0, 0, strip(88, 23, CARD), 1, 38) + G(0, 0, strip(88, 23, TAPE), 1, -58)) + [[Rt + 96, B + 92, 34], [Rt + 196, B + 150, 58], [Rt + 84, B + 206, 22]].map(([x, y, r]) => plusAt(x, y, r, p.deep)).join('');
-    box.forEach(([x, y, w, h], i) => { const q = st[i], cx = x + w / 2 + (i === 1 ? 5 : i === 2 ? -5 : 0), rows = q.s.split('\n'), hh = 100 + 58 + rows.length * 42, y2 = y + (h - hh) / 2 + (i === 3 ? 6 : -2), z = Math.min(34, ...rows.map((r) => one(r, 34, w - 34, 500)));
-      o += mini(c, q, cx, y2 + 50, .64) + num(x + w - 46, y + 44, c.N(i + 1), p.deep, WH, 1, 28) + T(cx, y2 + 146, q.h, one(q.h, 47, w - 48), p.ink) + rows.map((r, k) => T(cx, y2 + 190 + k * 42, r, z, p.ink, 'middle', 500)).join(''); });
+    box.forEach(([x, y, w, h], i) => { const q = st[i], cx = x + w / 2 + (i === 1 ? 5 : i === 2 ? -5 : 0), rows = q.s.split('\n'), hh = 100 + 58 + rows.length * 42, y2 = y + (h - hh) / 2 + (i === 3 ? 6 : -2), up = rows.length > 1 ? 7 : 0, z = Math.min(34, ...rows.map((r) => one(r, 34, w - 34, 500)));
+      o += mini(c, q, cx, y2 + 50 - up, up ? .57 : .64) + num(x + w - 46, y + 44, c.N(i + 1), p.deep, WH, 1, 28) + T(cx, y2 + 146 - up, q.h, one(q.h, 47, w - 48), p.ink) + rows.map((r, k) => T(cx, y2 + 190 - up + k * 47, r, z, p.ink, 'middle', 500)).join(''); });
     // فوق الجنبين: مين يسأل، وشو كان جوّا
     const ask = 1.62; return o + asker(150, T0 - 166 * ask, ask, p.deep, p.soft, p.ink) + G(362, T0 - 484, D('M-70 34 L-104 94 L-20 48Z', p.pop) + R(-114, -54, 228, 108, 40, p.pop) + T(0, 18, 'شو فيها؟', 51, WH)) + G(Rt + ah * .62, T0 - 100 * 1.06, pot.jar(p.pop, GOLD), 1.06) + G(Rt + ah * .2, T0 - 100 * .84, pot.tube(p.soft, p.deep), .84); },
   /** جريدة الصباح: المدير وراها يطلّ بجنب العنوان، والمانشيت أول سؤال، وتحته ثلاثة أبواب: المصدر والطقس والرأي. */

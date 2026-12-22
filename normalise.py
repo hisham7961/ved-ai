@@ -36,7 +36,9 @@ TARGET, TP, LRA = -14.0, -1.0, 11.0
 
 
 def probe(path, target):
-    r = subprocess.run(['ffmpeg', '-nostats', '-i', str(path), '-af',
+    # ‎`-vn`: القياس للصوت وحده. بدونها كان ffmpeg يفكّ كل إطارات الصورة في كل
+    # قياس، ثلاث مرّات لكل فيديو: ١٨ ثانية بدل أقل من ثانية (٢٠٢٦-١٢-٢٢).
+    r = subprocess.run(['ffmpeg', '-nostats', '-i', str(path), '-vn', '-af',
                         f'loudnorm=I={target}:TP={TP}:LRA={LRA}:print_format=json',
                         '-f', 'null', '-'], capture_output=True, text=True)
     m = re.search(r'\{[^{}]*\}', r.stderr, re.S)

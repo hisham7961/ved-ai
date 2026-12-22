@@ -31,7 +31,7 @@ def motion(f, dur, n=12):
                     verdict='فيه حركة' if spread > .02 else 'شبه جامد — راجع يدوياً')
 
 def audio(f):
-    c, _, err = run('ffmpeg', '-v', 'info', '-i', f, '-af',
+    c, _, err = run('ffmpeg', '-v', 'info', '-i', f, '-vn', '-af',
                     'silencedetect=noise=-38dB:d=0.16,volumedetect', '-f', 'null', '-')
     mean = re.search(r'mean_volume:\s*(-?[\d.]+) dB', err)
     peak = re.search(r'max_volume:\s*(-?[\d.]+) dB', err)

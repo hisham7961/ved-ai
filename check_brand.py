@@ -89,6 +89,29 @@ def residual_palette(p):
     return best
 
 
+def measure(px):
+    """نسبة ما خرج عن اللوحة، ونسبة لون المشروع، وحصّة كل لون، من إطار واحد.
+
+    كل **لون** يُحسب مرة ويُوزن بعدد بكسلاته، وأزواج اللوحة تُحسب لما بقي خارجها
+    فقط. النتيجة هي نفسها حرفياً، لأن خطّي الأبيض والأسود من بين الأزواج أصلاً.
+    قيس ٢٠٢٦-١٢-٢٢: إطار مسطّح فيه مئة ألف بكسل وبضعة آلاف لون، ولوحة من ٤٠
+    لوناً تعني ٨٦١ زوجاً، فكان الفحص يأخذ دقائق والجهاز مشغول.
+    """
+    import numpy as np
+    px = np.asarray(px).reshape(-1, 3).astype(np.uint32)
+    code, count = np.unique(px[:, 0] << 16 | px[:, 1] << 8 | px[:, 2], return_counts=True)
+    col = np.stack([code >> 16, code >> 8 & 255, code & 255], axis=-1).astype(float)
+    w = count / count.sum()
+    res = np.stack([residual(col, c) for c in PALETTE.values()])
+    # القرب يُقاس عن كل خطوط المزج بين لونين من اللوحة، والانتماء
+    # يبقى لأقرب لون مفرد (لحساب الحصص ونسبة لون التأكيد).
+    nearest, on = res.argmin(axis=0), res.min(axis=0) <= 24
+    if not on.all():
+        on[~on] = residual_palette(col[~on]) <= 24
+    share = {n: float(w[(nearest == i) & on].sum()) for i, n in enumerate(PALETTE)}
+    return float(w[~on].sum()), share[ACCENT], share
+
+
 def main(path, frames=8, off_limit=0.006, accent_limit=0.25):
     import numpy as np
     from PIL import Image
@@ -103,21 +126,12 @@ def main(path, frames=8, off_limit=0.006, accent_limit=0.25):
             subprocess.run(['ffmpeg', '-y', '-v', 'error', '-ss', f'{at:.2f}',
                             '-i', path, '-frames:v', '1', '-vf', 'scale=240:-1', str(f)],
                            check=True)
-            px = np.asarray(Image.open(f).convert('RGB'), dtype=float).reshape(-1, 3)
-            res = np.stack([residual(px, c) for c in PALETTE.values()])
-            nearest = res.argmin(axis=0)
-            # القرب يُقاس عن كل خطوط المزج بين لونين من اللوحة، والانتماء
-            # يبقى لأقرب لون مفرد (لحساب الحصص ونسبة لون التأكيد).
-            mind = residual_palette(px)
-            off = float((mind > 24).mean())
+            off, acc, share = measure(np.asarray(Image.open(f).convert('RGB')))
             if off > worst_off:
                 worst_off, worst_at = off, at
-            names = list(PALETTE)
-            on = mind <= 24
-            acc = float(((nearest == names.index(ACCENT)) & on).mean())
             accent_max = max(accent_max, acc)
-            for i, n in enumerate(names):
-                shares[n] = shares.get(n, 0.0) + float(((nearest == i) & on).mean()) / frames
+            for n, v in share.items():
+                shares[n] = shares.get(n, 0.0) + v / frames
     bad = []
     if worst_off > off_limit:
         bad.append(f'[رفض] {worst_off*100:.1f}٪ من البكسل خارج لوحة العلامة '
