@@ -9,6 +9,9 @@ import {Resvg} from '@resvg/resvg-js'; import {createCanvas, loadImage, GlobalFo
 const here = fileURLToPath(new URL('.', import.meta.url)), CHUNK = 120;
 /** عرض التصدير بالبكسل. ١٤٤٠ تقبله كل المنصّات (سقف إنستغرام ١٩٢٠ عموداً)، ولونه أدقّ من ١٠٨٠ لأن yuv420p يخزّن اللون بنصف الدقّة، وزمنه مرّة وثلث. */
 const OUT = Number(process.env.STUDIO_WIDTH || 1440);
+/** إعداد الترميز «preset:crf» يعطيه الأب لعمّاله كلهم، فلا يختلط إعدادان في ملف واحد. veryfast:14 قيس ٢٠٢٦-١٢-٢٢ على رسومنا:
+    ٥٢٫٧ ديسيبل PSNR مقابل ٥٤٫٦ لـ fast:16 (كلاهما بلا فرق تراه عين)، بأقلّ من نصف زمن الترميز، والملف أكبر بـ١١٪. */
+const X264 = process.env.STUDIO_X264 || 'veryfast:14';
 /** إطار الخطة بوحدات الرسم (كما في sizeOf داخل family/index.ts)، ومقاس ملفّها بالبكسل. العريض ٢٥٦٠×١٤٤٠: البكسلات نفسها بالاتجاه الآخر. */
 export const sizeOf = (plan) => { const [w, h] = plan?.shape === 'wide' ? [1920, 1080] : [1080, 1920], out = Number(process.env.STUDIO_WIDTH || (w > h ? 2560 : 1440)); return {w, h, out, tall: Math.round(out * h / w / 2) * 2}; };
 import {FACES} from './fonts/faces.mjs';
@@ -65,10 +68,11 @@ export const raster = (svg, font, width = OUT) => {
 
 const piece = (work, c, mark = 'c') => path.join(work, `${mark}${String(c).padStart(5, '0')}.mp4`);
 async function worker(planFile, work, list) {
+  const [preset, crf] = (process.env.STUDIO_X264 || 'fast:16').split(':');
   const plan = JSON.parse(fs.readFileSync(planFile, 'utf8')), {w, out, tall} = sizeOf(plan), {mod, svg, font, pics} = await painter(work, undefined, plan, out / w);
   for (const c of list) {
     const ff = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${out}x${tall}`, '-r', String(plan.fps), '-i', '-', '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p',
-      '-c:v', 'libx264', '-preset', 'fast', '-crf', '16', '-tune', 'animation', '-threads', '1', '-g', String(CHUNK), '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', piece(work, c, 'p')], {stdio: ['pipe', 'inherit', 'inherit']});
+      '-c:v', 'libx264', '-preset', preset, '-crf', crf, '-tune', 'animation', '-threads', '1', '-g', String(CHUNK), '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', piece(work, c, 'p')], {stdio: ['pipe', 'inherit', 'inherit']});
     const done = once(ff, 'close');
     for (let f = c * CHUNK; f < Math.min(plan.frames, (c + 1) * CHUNK); f++) if (!ff.stdin.write(raster(svg(mod.frame(plan, f / plan.fps)), font, out).pixels)) await once(ff.stdin, 'drain');
     ff.stdin.end(); const [code] = await done; if (code !== 0) throw new Error('ffmpeg ' + code);
@@ -81,7 +85,7 @@ export async function render(planFile, out) {
   try {
     let left = Array.from({length: Math.ceil(plan.frames / CHUNK)}, (_, c) => c);
     for (let round = 1; left.length; round++) {
-      const ends = await Promise.all(Array.from({length: Math.min(n, left.length)}, async (_, k) => { const p = spawn(process.execPath, [fileURLToPath(import.meta.url), '--worker', planFile, work, left.filter((_, i) => i % n === k).join(',')], {stdio: ['ignore', 'inherit', 'inherit']}), [code, signal] = await once(p, 'close'); return signal || code; }));
+      const ends = await Promise.all(Array.from({length: Math.min(n, left.length)}, async (_, k) => { const p = spawn(process.execPath, [fileURLToPath(import.meta.url), '--worker', planFile, work, left.filter((_, i) => i % n === k).join(',')], {stdio: ['ignore', 'inherit', 'inherit'], env: {...process.env, STUDIO_X264: X264}}), [code, signal] = await once(p, 'close'); return signal || code; }));
       left = left.filter((c) => !fs.existsSync(piece(work, c))); if (!left.length) break;
       // خطأ في الرسمة يعيد نفسه فيوقف التصيير. وعامل قتلته إشارة (ذاكرة أو انهيار) تُعاد مقاطعه وحدها مرة واحدة.
       const where = `الثانية ${Math.round(left[0] * CHUNK / plan.fps)}`; if (round > 1 || !ends.some((x) => typeof x === 'string')) throw new Error(`عامل تصيير فشل: ${ends} · أول ناقص عند ${where}`);
