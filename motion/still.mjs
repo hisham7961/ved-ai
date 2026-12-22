@@ -9,6 +9,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import {spawnSync} from 'node:child_process';
 import {FACES} from './fonts/faces.mjs';
+import {broken} from './rules.mjs';
 const project = fileURLToPath(new URL('.', import.meta.url));
 if (process.argv[2]?.endsWith('.json')) { await family(process.argv.slice(2)); process.exit(0); }
 const [root, compId, planFile, outDir, secs] = process.argv.slice(2);
@@ -41,7 +42,7 @@ async function load(file) {
   const id = s.project ? JSON.parse(await fs.readFile(path.join(repo, 'studio-state', s.project, 'family.json'), 'utf8')) : {}, lib = s.project ? path.join(repo, '.studio-local/projects', s.project, 'library') : path.dirname(path.resolve(file));
   // قواعد المالك الخاصة بالمشروع (rules.json): نصّ ممنوع يوقف الصورة قبل رسمها، كما يوقف lint_copy.py السطر المنطوق
   const law = s.project ? await fs.readFile(path.join(repo, 'studio-state', s.project, 'rules.json'), 'utf8').then(JSON.parse, () => null) : null;
-  for (const text of (function* all(v) { if (typeof v === 'string') yield v; else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) if (!['art', 'swap', 'layout', 'project', 'logo', 'pics'].includes(k)) yield* all(x); })(s)) for (const r of law?.never || []) { const bare = text.replace(/[\u064B-\u0652\u0640]/g, ''); if (new RegExp(r.re).test(bare) && !(r.allow && new RegExp(r.allow).test(bare))) throw new Error(`${path.basename(file)} · «${text.replace(/\n/g, ' ')}» · قاعدة المالك: ${r.why}`); }
+  for (const text of (function* all(v) { if (typeof v === 'string') yield v; else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) if (!['art', 'swap', 'layout', 'project', 'logo', 'pics'].includes(k)) yield* all(x); })(s)) { const r = broken(text, law?.never); if (r) throw new Error(`${path.basename(file)} · «${text.replace(/\n/g, ' ')}» · قاعدة المالك: ${r.why}`); }
   // عبوة حقيقية في الصورة: الجمل اللازمة عنها وما لا يُقال، من القواعد نفسها التي توقف السطر المنطوق
   if (Object.keys(s.pics || {}).length) { const r = spawnSync('python3', [path.join(repo, 'product_rules.py'), path.resolve(file)], {encoding: 'utf8'}); if (r.status) throw new Error((r.stdout + r.stderr).trim() || 'product_rules.py: ' + r.error); if (r.stdout.trim()) console.log(r.stdout.trim()); }
   const lang = s.lang || 'ar', out = {palette: id.palette, url: id.url, band: id.band || false, skin: id.skin, brand: id.brand?.[lang], cta: id.cta?.[lang], app: id.app?.[lang], logo: id.logo, logoOn: id.logoOn, ...s}; out.logoOn ||= out.logo;

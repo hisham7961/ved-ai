@@ -90,7 +90,7 @@ const tabl = (q: string) => P('M-84 -30 C-70 -150 70 -150 84 -30', BARK, 11) + R
 /** قلم حمرة بوجه: المرساة أسفله داخل الشنطة، عرضه ١٣٠ وارتفاعه ٣٣٠. */
 const rouge = (c: Ctx, t: number, g: Gaze) => { const q = c.p.pop, k = over(c, q); return D('M-42 -196 V-282 Q-40 -322 34 -338 Q42 -338 42 -326 V-196Z', RED) + D('M-42 -282 Q-40 -322 34 -338 Q42 -338 42 -326 Q-6 -318 -20 -268 V-196 H-42Z', WH, 'opacity=".22"') + R(-54, -206, 108, 46, 8, GOLD) + R(-54, -206, 24, 46, 8, WH, 'opacity=".4"') + R(-66, -168, 132, 240, 14, q) + R(38, -168, 28, 240, 14, '#000', 'opacity=".14"') + G(0, -92, traits(t, g, k), 1.02); };
 /** مشط بوجه على ظهره المقوّس، وأسنانه الطويلة نازلة في الشنطة: المرساة أسفله، عرضه ١٦٤ وارتفاعه ٣٤٠. */
-const comb = (c: Ctx, t: number, g: Gaze) => { const q = c.p.vivid, k = over(c, q); return Array.from({length: 7}, (_, i) => R(-55.5 + i * 17, -214, 9, 240, 4, q)).join('') + Q.map((s) => R(s * 72 - 10, -230, 20, 256, 8, q)).join('') + D('M-82 -204 V-262 Q-82 -340 0 -340 Q82 -340 82 -262 V-204 Q82 -194 72 -194 H-72 Q-82 -194 -82 -204Z', q) + P('M-63 -268 Q-58 -318 -8 -323', WH, 8, 'opacity=".3"') + R(-82, -212, 164, 18, 8, '#000', 'opacity=".12"') + G(0, -268, traits(t, g, k), .92); };
+const comb = (c: Ctx, t: number, g: Gaze) => { const q = cast(c).dk ? c.p.vivid : c.p.ink, k = over(c, q); return Array.from({length: 7}, (_, i) => R(-55.5 + i * 17, -214, 9, 240, 4, q)).join('') + Q.map((s) => R(s * 72 - 10, -230, 20, 256, 8, q)).join('') + D('M-82 -204 V-262 Q-82 -340 0 -340 Q82 -340 82 -262 V-204 Q82 -194 72 -194 H-72 Q-82 -194 -82 -204Z', q) + P('M-63 -268 Q-58 -318 -8 -323', WH, 8, 'opacity=".3"') + R(-82, -212, 164, 18, 8, '#000', 'opacity=".12"') + G(0, -268, traits(t, g, k), .92); };
 /** واجهة متجر صغيرة: المرساة وسط العتبة، عرضها ٤٣٠ وارتفاعها ٣٤٠. open فتح بابها، وman صاحبها على العتبة. */
 const shopette = (c: Ctx, t: number, open: number, ring: number, man: string) => { const p = c.p, k = cast(c).dk ? p.vivid : p.pop, a = open * 1.95, ww = 206 * Math.cos(a), z = 38 * Math.sin(a), hx = -103, show = (x: number, s: string) => R(x - 45, -222, 90, 158, 8, WH) + R(x - 38, -215, 76, 144, 5, CREAM) + s;
   return R(-215, -300, 430, 300, 10, k) + R(-215, -40, 430, 40, 0, '#000', 'opacity=".18"') + show(-158, G(-158, -212, gown(c, t, {hang: true}), .235)) + show(158, G(158, -108, D('M-24 -20 H24 L28 32 H-28Z', p.pop) + P('M-12 -20 C-12 -48 12 -48 12 -20', BARK, 6), 1.02))
@@ -130,7 +130,7 @@ const puss = (t: number, wake: number, sq: number, look = 1) => { const br = 1 +
   return M(0, 0, D('M-128 0 C-150 -92 -58 -132 34 -124 C126 -114 156 -52 140 0Z', GOLD) + P('M18 -122 v30 M54 -118 v32 M90 -102 v28', RUST, 13) + P('M126 -16 C70 12 -10 8 -52 -8', RUST, 28), lerp(1, .62, sq), lerp(1, 1.26, sq) * br)
     + G(lerp(-92, -22, sq), lerp(-58, -142, sq) + 1.5 * sin(t, .4), D('M-60 -22 L-54 -86 L-10 -48Z M58 -22 L50 -86 L8 -48Z', GOLD) + D('M-49 -40 L-46 -68 L-25 -48Z M47 -40 L43 -68 L23 -48Z', RUST) + O(0, 0, 66, 54, GOLD) + P('M-14 -50 v16 M2 -52 v20 M18 -50 v16', RUST, 8) + (wake > .5 ? Q.map((s) => C(-3 + s * 27, -4, 16, WH) + C(-3 + s * 27 + 6 * look, -2, 9, HAIR)).join('') : P('M-44 -6 q14 14 28 0 M10 -6 q14 14 28 0', HAIR, 8)) + O(-6, 24, 30, 18, WH) + D('M-15 11 H3 L-6 22Z', HAIR) + (wake > .5 ? P('M-18 27 q6 8 12 0 q6 8 12 0', HAIR, 4) : ''), 1, -4); };
 /** الشال الراجع مطويّ على رفّه: المرساة أسفله، عرضه ٢٥٠ وارتفاعه ١١٦. */
-const stowed = (t: number, g: Gaze) => R(-125, -60, 250, 60, 22, GREEN) + R(-125, -22, 250, 22, 11, '#000', 'opacity=".16"') + R(-118, -116, 236, 72, 24, GREEN) + [-84, 84].map((x) => R(x - 10, -116, 20, 116, 0, '#000', 'opacity=".15"')).join('') + P('M-118 -52 H118', CREAM, 5) + P('M-62 -116 V-2 M62 -116 V-2', CREAM, 5) + Array.from({length: 6}, (_, i) => P(`M${-120 - (i % 2) * 2} ${-50 + i * 9} l-15 ${f1(1.5 * sin(t, .8, i))}`, CREAM, 6)).join('') + O(0, -72, 66, 43, GREEN) + rosy((g.look || 0) * 10, -62, 36, 13, 9) + G(0, -80, traits(t, g, WH, false), .68);
+const stowed = (t: number, g: Gaze) => R(-125, -60, 250, 60, 22, GREEN) + R(-125, -22, 250, 22, 11, '#000', 'opacity=".16"') + R(-118, -116, 236, 72, 24, GREEN) + [-84, 84].map((x) => R(x - 10, -116, 20, 116, 0, '#000', 'opacity=".15"')).join('') + P('M-118 -52 H118', CREAM, 5) + P('M-62 -116 V-2 M62 -116 V-2', CREAM, 5) + Array.from({length: 5}, (_, i) => P(`M-122 ${-50 + i * 11} l-19 ${f1(3 + 1.5 * sin(t, .8, i))}`, GREEN, 6.5) + C(-121, -50 + i * 11, 3.8, CREAM)).join('') + O(0, -72, 66, 43, GREEN) + rosy((g.look || 0) * 10, -62, 36, 13, 9) + G(0, -80, traits(t, g, WH, false), .68);
 
 export const SECONDSALE: Record<string, Sc> = {
   /* الطلب يمشي لبيتها على رجليه والفستان على علّاقته فيه، وكل فانوس يضوّي وقت يوصل تحته، والأخير فوق بابها */
@@ -150,7 +150,7 @@ export const SECONDSALE: Record<string, Sc> = {
     // بيتها: حائط بإفريز فاتح، وباب مفتوح وهي فيه، والفانوس الثالث يتدلّى من الإفريز فوقه
     const low = io(t, A2 + .15, .5), near = io(t, A3 - .34, .4), X3 = x3 - 166 * Z, hd: [number, number] = [(X3 + 7 - H0) / Z, (PY - (60 + 168 + 178) * Z - 1352) / Z], hands: Hands = near > 0 ? [[lerp(-58, -96, near), lerp(-246, -290, near)], [lerp(58, hd[0], near), lerp(-246, hd[1], near)]] : [[lerp(-50, -58, low), lerp(-452, -246, low)], [lerp(50, 58, low), lerp(-452, -246, low)]];
     const worn = low > .5 ? P('M-50 -392 C-46 -340 -38 -316 -28 -298 M50 -392 C46 -340 38 -316 28 -298', RUST, 8) + G(0, -272, binos(c, home), .58) : '';
-    o += R(-150, 614, 502, 750, 0, p.soft) + [0, 1, 2, 3, 4].map((i) => R([-34, 286, 292, -44, 298][i], [690, 716, 1010, 900, 1190][i], 48, 18, 5, p.ink, 'opacity=".1"')).join('') + R(-150, 626, 502, 9, 0, p.ink, 'opacity=".16"') + R(-150, 602, 520, 26, 7, k.dk ? p.light : WH);
+    o += R(-150, 614, 502, 750, 0, p.soft) + [0, 1, 2, 3, 4].map((i) => R([-34, 286, 292, -44, 298][i], [690, 716, 1010, 900, 1190][i], 48, 18, 5, p.ink, 'opacity=".1"')).join('') + R(-150, 628, 502, 8, 0, p.ink, 'opacity=".16"') + R(-150, 602, 520, 28, 7, p.soft) + R(-150, 602, 520, 28, 7, p.ink, 'opacity=".34"') + spark(H0, 752, (t - A3) / .5, CREAM, 96, 146, 12);
     o += R(H0 - 146, 842, 292, 516, 10, k.dk ? WH : p.ink) + R(H0 - 128, 858, 256, 500, 4, CREAM) + R(H0 - 128, 858, 256, 500, 4, GOLD, op(.16 + .3 * home)) + R(H0 - 128, 858, 256, 500, 4, p.ink, op(.62 * (1 - Math.max(home, .55 * low))));
     o += G(H0, 1352, her(z, t, {look: 1, up: near > .5 ? .2 : 0, mood: home > .3 ? 'grin' : 'smile', arms: hands, side: 1, held: worn}) + (low < .5 ? G(10, -462, binos(c, .3 + .55 * cl(lift(A1))), .74) + Q.map((s) => C(s * 62 + 10, -452, 24.5, SKIN)).join('') : ''), Z);
     o += D(`M${H0 - 128} 858 L${H0 - 178} 840 V1378 L${H0 - 128} 1358Z`, k.dk ? p.pop : p.ink) + C(H0 - 164, 1120, 9, GOLD) + R(H0 - 162, 1352, 332, 24, 6, STEEL) + (home > 0 ? D(`M${H0 - 128} 1376 H${H0 + 128} L${H0 + 300} 1410 H${H0 - 230}Z`, GOLD, op(.3 * home)) : '');
@@ -159,7 +159,7 @@ export const SECONDSALE: Record<string, Sc> = {
     const hey = io(t, A2 + .05, .25) * (1 - io(t, go2 - .15, .3)), swing = still ? 0 : 1;
     o += G(x, PY - 10 * hop(A2 + .02) - 12 * hop(A3 + .1), parcel(z, t, {ph, walk: swing, look: -1, up: t > A2 && t < A2 + .5 ? -.8 : 0, mood: t > A3 - .1 || hey > .5 ? 'grin' : 'smile', sl: lerp(lerp(22 + 12 * Math.sin(ph) * swing, 104 + 14 * sin(t, 1.7), hey), 60, near), sr: lerp(22 - 12 * Math.sin(ph) * swing, 78 + 12 * sin(t, 1.6), near)}), Z);
     if (near > .6) { const hx = H0 + lerp(58, hd[0], near) * Z, hy = 1352 + lerp(-246, hd[1], near) * Z; o += C(hx, hy, 22, SKIN) + P(`M${f1(hx + 2)} ${f1(hy - 14)} l22 -5 M${f1(hx + 4)} ${f1(hy + 2)} l24 -1`, SKIN, 14); }
-    o += spark(x1, 780, (t - A1) / .5, CREAM, 112, 168, 11) + spark(x2, 780, (t - A2) / .5, CREAM, 112, 168, 11) + spark(H0, 770, (t - A3) / .5, CREAM, 104, 156, 11);
+    o += spark(x1, 780, (t - A1) / .5, CREAM, 112, 168, 11) + spark(x2, 780, (t - A2) / .5, CREAM, 112, 168, 11);
     return flip(c, o); },
   /* الشال ما ناسبها: تهزّ راسها له بلطف، فتوقف له كرتونة الإرجاع كتاكسي وتفتح بابها، ويروّح وحده والفستان مكانه */
   shawlhome: (c) => { const {t, d, p, S} = c, z = ar(c), no = Math.min(c.at('ناسب|suit', d * .3), d - 3.6) - .1, wr = Math.min(c.at('اكتب|خلي|say', d * .44), d - 2.9) - .1, po = Math.max(wr + .35, c.at('سياسة|policy', d * .54) - .05), go = Math.max(po + .9, Math.min(c.at('ترجع|send', d * .78), d - 1.5) - .15), bye = Math.max(go + .45, Math.min(c.at('وحد|لحال|just', d * .9), d - .9) - .05), GY = 1392;
@@ -167,7 +167,7 @@ export const SECONDSALE: Record<string, Sc> = {
     let o = C(612, 1000, 366, p.soft, 'opacity=".3"') + R(-70, GY - 2, 1220, 14, 6, p.soft);
     // الفستان على ماسورته، فخور بنفسه
     const proud = io(t, bye - .05, .35);
-    o += Q.map((s) => C(882 + s * 150, 632, 15, LEAD)).join('') + R(732, 625, 300, 14, 7, LEAD) + G(882, 640, gown(z, t, {face: true, look: off ? -1 : -.7, up: off && !inn ? .4 : 0, mood: proud > .4 ? 'grin' : t > no && t < no + 1.1 ? 'calm' : 'smile', sl: lerp(12, 27, proud) + 3 * sin(t, .5), sr: lerp(14, 58, proud) + (3 + 7 * proud) * sin(t, lerp(.5, 1.5, proud), 1)}), 1.12, 1.6 * sin(t, .33));
+    o += Q.map((s) => C(882 + s * 150, 632, 15, LEAD)).join('') + R(732, 625, 300, 14, 7, LEAD) + G(882, 640, gown(z, t, {face: true, look: off ? -1 : -.7, up: off && !inn ? .4 : 0, mood: proud > .4 ? 'grin' : t > no && t < no + 1.1 ? 'calm' : 'smile', sl: lerp(12, 27, proud) + 3 * sin(t, .5), sr: lerp(12, 33, proud) + (3 + 4 * proud) * sin(t, .5 + proud, 1)}), 1.12, 1.6 * sin(t, .33));
     // هي بينهما
     const sh = t > no && t < no + 1.15 ? Math.sin((t - no) * 11) * (1 - (t - no) / 1.15) : 0, up1 = wav, hx = lerp(HX, 398 + 18 * sin(t, 1.7), wav), hy = lerp(HY, 822, wav);
     o += G(566, GY, her(z, t, {look: sh ? sh * .95 : off ? -.9 : -.75, up: off ? .35 : .1, mood: t > no && t < no + .95 ? 'shut' : t > bye - .1 ? 'grin' : t < no ? 'doubt' : 'smile', side: -1, arms: [[(hx - 566) / SZ, (hy - GY) / SZ], [lerp(34, 26, up1), lerp(-330, -306, up1)]]}), SZ);
@@ -184,7 +184,7 @@ export const SECONDSALE: Record<string, Sc> = {
     const q = e(t, wr, .4), pinned = b(t, po, .3), px = X(c, 176), txt = S('سياسة الإرجاع', 'Return policy'), zt = c.en ? 47 : 50, side = c.en ? -1 : 1;
     const sheet = q > 0 ? G(px, lerp(556, 700, q), R(-152, -96, 304, 188, 12, '#000', 'opacity=".12"') + R(-156, -104, 312, 188, 12, WH) + T(0, -18, txt, zt, p.ink) + R(-126, 8, 252, 17, 8, p.soft) + R(side > 0 ? -44 : -126, 42, 170, 17, 8, p.soft) + (pinned > 0 ? G(0, -88, D('M-4 0 L0 26 L4 0Z', LEAD) + C(0, -4, 17, RED) + C(-5, -9, 5, WH), lerp(1.9, 1, cl(pinned))) : ''), 1, side * (pinned > 0 ? 2.5 * Math.exp(-(t - po) * 3) * Math.sin((t - po) * 14) - 1.5 : lerp(-9, -5, q)), cl(q * 2)) : '';
     return flip(c, o) + sheet; },
-  /* عرس شغّال، وبنت خالتها تسأل عن الفستان: على الكلمة يوقف كل شي مكانه، والعصيّ بالهوا والكعكة مايلة تسمع */
+  /* عرس شغّال وهنّ يدبكن يداً بيد، وبنت خالتها تترك يدها وتسأل عن الفستان: على الكلمة يوقف كل شي مكانه، والعصيّ بالهوا والكعكة مايلة تسمع */
   whosedress: (c) => { const {t, d, p} = c, z = ar(c), k = cast(c), ask = c.at('سأل|question', d * .4) - .05, F = Math.max(ask + .8, Math.min(c.at('فستان|dress', d * .78), d - 1.05) - .04), m = Math.min(t, F), fz = cl((t - F) / .22), after = t - F, GY = 1392, beat = Math.abs(Math.sin(m * Math.PI * 2.1)), who = io(t, ask - .15, .4), stare = fz > 0;
     // القاعة: أرضية وأضواء، وضوء واحد ينزل عليها حين يسكتون
     let o = O(530, 1010, 520, 330, p.soft, 'opacity=".2"') + R(-70, GY - 74, 1220, 92, 0, k.dk ? p.ink : p.pop, 'opacity=".5"') + R(-70, GY - 76, 1220, 8, 0, p.soft, 'opacity=".7"');
@@ -201,12 +201,14 @@ export const SECONDSALE: Record<string, Sc> = {
     // الكعكة على طاولتها
     o += G(112, GY, D('M-104 -126 H104 L118 0 H-118Z', WH) + [-70, -24, 24, 70].map((x) => P(`M${x} -114 L${x * 1.1} -8`, ASH, 6)).join('') + R(-118, -140, 236, 22, 10, k.dk ? RED : p.pop) + G(0, -140, cake(t, stare ? {look: 1, up: -.2, mood: 'wow'} : {look: .5, mood: 'grin'}, lerp(3 * Math.sin(m * Math.PI * 2.1), 14 + 1.5 * sin(t, .5), b(t, F, .4)), stare ? 0 : beat), .9));
     // الزبونة والفستان عليها
-    const warm = b(t, F + .16, .45), sw = stare ? 0 : 2 * Math.sin(m * Math.PI * 2.1);
-    o += G(512, GY, wearer(z, t, {look: stare ? .2 : who > .4 ? .9 : -.2, up: 0, mood: stare ? 'grin' : who > .4 ? 'smile' : 'grin', hands: [[lerp(-138, -128, cl(warm)), lerp(-250 - 26 * (stare ? 0 : beat), -212, cl(warm))], [lerp(136, 34, cl(warm)), lerp(-250 - 26 * (stare ? 0 : beat), -312, cl(warm))]], dress: stare ? {look: -.25, up: .1, mood: 'shut'} : {look: who > .4 ? .8 : 0, up: -.2, mood: 'smile'}, blush: warm, sway: stare ? .3 : 2.4}), 1.17, sw);
+    const warm = b(t, F + .16, .45), step = Math.sin(m * Math.PI * 2.1), sw = stare ? 0 : 2 * step, jig = 13 * beat * (1 - who), rot = (x: number, y: number, a: number): [number, number] => [x * Math.cos(a * Math.PI / 180) - y * Math.sin(a * Math.PI / 180), x * Math.sin(a * Math.PI / 180) + y * Math.cos(a * Math.PI / 180)];
+    o += G(512, GY - jig, wearer(z, t, {look: stare ? .2 : who > .4 ? .9 : -.2, up: 0, mood: stare ? 'grin' : who > .4 ? 'smile' : 'grin', hands: [[lerp(-138, -128, cl(warm)), lerp(-250 - 26 * (stare ? 0 : beat), -212, cl(warm))], [lerp(136, 34, cl(warm)), lerp(-250 - 26 * (stare ? 0 : beat), -312, cl(warm))]], dress: stare ? {look: -.25, up: .1, mood: 'shut'} : {look: who > .4 ? .8 : 0, up: -.2, mood: 'smile'}, blush: warm, sway: stare ? .3 : 2.4}), 1.17, sw);
     // بنت خالتها تشير بكفّها المفتوحة، وقدّامها الطفلة على رجل واحدة
-    const S1 = 1.1, hx = -166, hy = -262, clap = stare ? 0 : 10 * Math.sin(m * Math.PI * 4.2) * (1 - who);
-    o += G(846, GY - 6, guest(z, stare ? F : t, {look: -1, up: who > .4 ? .35 : 0, mood: who > .4 ? 'wow' : 'grin', side: -1, arms: [[lerp(-44 + clap, hx, who), lerp(-262, hy, who)], [lerp(44 - clap, 40, who), lerp(-262, -330, who)]]}, CREAM, GREEN) + (who > .3 ? palm(hx + 4, hy, .66, -98) : ''), S1);
-    o += G(974, GY + 4 - (stare ? 0 : 24 * beat), kid(z, m, stare ? {look: -1, up: -.5, mood: 'wow'} : {look: -.3, mood: 'grin'}, stare ? 1 : .5 + .5 * Math.sin(m * Math.PI * 2.1), stare ? -6 + 2.4 * Math.sin(after * 8) * Math.exp(-after * .9) : 8 * Math.sin(m * Math.PI * 2.1), stare ? .9 : .3 + .7 * beat), .96);
+    const S1 = 1.1, hx = -166, hy = -262, flap = stare ? .9 : .3 + .7 * beat, tilt = stare ? -6 + 2.4 * Math.sin(after * 8) * Math.exp(-after * .9) : 8 * step, [wx, wy] = rot(136 * 1.17, (-250 - 26 * beat) * 1.17, 2 * step), [vx, vy] = rot(-106 * .96, (-210 - 62 * flap) * .96, tilt);
+    // قبل السؤال يدها بيد الزبونة واليد الثانية بيد الطفلة
+    const [gx, gy] = rot((512 + wx - 846) / S1, (GY - jig + wy - GY + 6 + jig) / S1, -2 * step * (1 - who)), [kx1, ky1] = rot((974 + vx - 846) / S1, (4 - 24 * beat + vy + 6 + jig) / S1, -2 * step * (1 - who));
+    o += G(846, GY - 6 - jig, guest(z, stare ? F : t, {look: -1, up: who > .4 ? .35 : 0, mood: who > .4 ? 'wow' : 'grin', side: -1, arms: [[lerp(gx, hx, who), lerp(gy, hy, who)], [lerp(kx1, 40, who), lerp(ky1, -330, who)]]}, CREAM, GREEN) + (who > .3 ? palm(hx + 4, hy, .66, -98) : ''), S1, 2 * step * (1 - who));
+    o += G(974, GY + 4 - (stare ? 0 : 24 * beat), kid(z, m, stare ? {look: -1, up: -.5, mood: 'wow'} : {look: -.3, mood: 'grin'}, stare ? 1 : .5 + .5 * step, tilt, flap), .96);
     // الفستان يلمع من الفخر
     o += [[388, 1180, 0], [648, 1214, .12], [420, 1312, .22]].map(([x, y, a]) => { const q = b(t, F + .3 + a, .35) * (1 + .2 * sin(t, 1.2, x)); return q <= 0 ? '' : G(x, y, D('M0 -26 C4 -6 6 -4 24 0 C6 4 4 6 0 26 C-4 6 -6 4 -24 0 C-6 -4 -4 -6 0 -26Z', CREAM), q); }).join('');
     return flip(c, o); },
@@ -263,8 +265,8 @@ export const SECONDSALE: Record<string, Sc> = {
     const sl = io(t, wed, .32), st = b(t, wed + .26, .34), IX = 118; if (sl > 0) o += `<clipPath id="ss6slit"><rect x="-70" y="${TY - 2}" width="700" height="240"/></clipPath><g clip-path="url(#ss6slit)">` + (st > 0 ? '' : M(IX, lerp(TY - 6, 1366, sl), invite(t, {}, 0), 1, .46)) + '</g>' + (st > 0 ? M(IX, 1382 - 22 * hop(wed + .5), O(0, 2, 104, 10, '#000', 'opacity=".16"') + invite(t, {look: .8, up: -.3, mood: 'grin'}, b(t, wed + .42, .4)), 1.04, 1.04 * lerp(.46, 1, st)) : '');
     return flip(c, o); },
   /* الختام: الزبونة رجعت ومعها بنت خالتها، فيُفرش لهما الطريق، والقطّ يفسح مكاناً ويمدّ صاحب المتجر رجليه أخيراً */
-  feetdoneposter: (c) => { const {t, d, p} = c, z = ar(c), k = cast(c), pv = Math.max(1.9, Math.min(c.at('جهز|pave', d * .37), d - 3.9)) - .05, nm = Math.max(pv + 1, Math.min(c.at('لنوميا|ستور|lynomia', d * .56), d - 2.6)), FL = 1285, MX = 504, FY = 868, S0 = .84;
-    const wake = cl((t - nm + .62) / .1), scoot = b(t, nm - .34, .36), legs = b(t, nm - .55, .62), rest = io(t, nm - .15, .5), ding = t > nm - .06 ? Math.exp(-(t - nm) * .75) : 0, by = 4 * sin(t, .35);
+  feetdoneposter: (c) => { const {t, d, p} = c, z = ar(c), k = cast(c), pv = Math.max(1.9, Math.min(c.at('جهز|pave', d * .37), d - 3.9)) - .05, nm = Math.max(pv + 1, Math.min(c.at('لنوميا|ستور|lynomia', d * .56), d - 2.6)), ft = Math.min(nm, pv + .9), FL = 1285, MX = 504, FY = 868, S0 = .84;
+    const wake = cl((t - ft + .96) / .1), scoot = b(t, ft - .76, .34), legs = b(t, ft - .5, .62), rest = io(t, ft - .1, .5), ding = t > nm - .06 ? Math.exp(-(t - nm) * .75) : 0, by = 4 * sin(t, .35);
     // الحائط والأرض، ورفّ عليه الشال، وبرواز القلب
     let o = R(-70, 1176, 1220, FL - 1176, 0, p.soft, 'opacity=".3"') + R(-70, 1168, 1220, 10, 0, p.soft);
     o += G(196, 846, stowed(t, {look: t > .7 && t < pv ? .8 : .2, up: t > nm ? .5 : 0, mood: t > .8 ? 'grin' : 'smile'}), 1) + R(56, 846, 280, 18, 6, BARK) + Q.map((s) => P(`M${196 + s * 96} 864 V884 L${196 + s * 70} 864`, BARK, 9)).join('');
@@ -286,20 +288,20 @@ export const SECONDSALE: Record<string, Sc> = {
     o += G(436, 1200, desk(c, 380, 170)) + G(286, 1032, P('M-9 -58 q-10 -16 0 -30 t0 -30', p.soft, 6, op(.55 + .3 * sin(t, .5))) + P('M11 -60 q10 -14 0 -28 t0 -28', p.soft, 6, op(.55 + .3 * sin(t, .5, 2))) + D('M-22 -46 H22 L15 0 H-15Z', RUST) + D('M-24 -54 H24 L22 -40 H-22Z', WH, 'opacity=".9"') + R(-28, -5, 56, 8, 4, WH));
     // البوف والقطّ
     o += R(40, 1141, 230, 118, 26, k.dk ? p.vivid : p.pop) + R(40, 1190, 230, 11, 0, WH, 'opacity=".3"') + Q.map((s) => R(155 + s * 84 - 10, 1256, 20, 29, 5, BARK)).join('');
-    o += G(lerp(152, 100, scoot), 1146, puss(t, wake * (t > nm + 1.5 ? 0 : 1), scoot), .78);
+    o += G(lerp(152, 100, scoot), 1146, puss(t, wake * (t > nm + 1.1 ? 0 : 1), scoot), .78);
     // كرسيه نفسه
     o += R(MX - 124, 762, 248, 400, 82, p.soft) + R(MX - 100, 786, 200, 340, 64, '#000', 'opacity=".07"');
     const arm = (s: number, e1: [number, number], h1: [number, number]) => P(`M${f1(MX + s * 116)} ${f1(FY + 156 + by)} L${f1(MX + e1[0])} ${f1(FY + e1[1] + by)} L${f1(MX + h1[0])} ${f1(FY + h1[1] + by)}`, p.pop, 53) + C(MX + h1[0], FY + h1[1] + by, 28, SKIN);
     const back = rest > .45, la = arm(-1, [lerp(-176, -202, rest), lerp(238, 72, rest)], [lerp(-128, -84, rest), lerp(262, -4, rest)]);
     if (back) o += la;
-    o += G(MX, FY + by, torso(c, 330) + head(t, rest > .5 ? {x: 0, y: -.1, eyes: 'calm', mouth: 'smile'} : t < pv ? {x: .9, y: 0, mouth: 'grin', brow: .7} : t < nm - .6 ? {x: .55, y: .7, mouth: 'smile'} : {x: -.9, y: .8, mouth: 'smile', brow: .5}), S0, lerp(0, -2.4, rest));
+    o += G(MX, FY + by, torso(c, 330) + head(t, rest > .5 ? {x: 0, y: -.1, eyes: 'calm', mouth: 'smile'} : t < pv ? {x: .9, y: 0, mouth: 'grin', brow: .7} : t < ft - .5 ? {x: .55, y: .7, mouth: 'smile'} : {x: -.9, y: .8, mouth: 'smile', brow: .5}), S0, lerp(0, -2.4, rest));
     // المقعد، ثم رجلاه من الأرض إلى البوف
     o += R(MX - 134, 1140, 268, 56, 24, p.soft) + R(MX - 134, 1174, 268, 22, 11, '#000', 'opacity=".1"') + Q.map((s) => P(`M${MX + s * 104} 1194 L${MX + s * 116} 1276`, BARK, 17)).join('');
-    const kx = 350, ky = lerp(1112, 1112, legs), wig = t > nm + .1 ? 5 * sin(t, 1.4) : 0; o += R(MX - 92, 1086, 178, 72, 34, p.ink);
+    const kx = 350, ky = lerp(1112, 1112, legs), wig = t > ft + .2 ? 5 * sin(t, 1.4) : 0; o += R(MX - 92, 1086, 178, 72, 34, p.ink);
     o += [[22, -13, 0], [0, 0, 1]].map(([dx, dy, i]) => P(`M${MX - 40 + dx} ${1118 + dy} L${kx + dx} ${ky + dy}`, p.ink, 57) + G(kx + dx, ky + dy, shin(c, cl(legs) + (legs > 1 ? (legs - 1) * .5 : 0), !!i, i ? wig : -wig))).join('');
     if (!back) o += la;
     // الجوال بيده وظهره لنا
-    const tap = t > pv - .35 && t < nm ? 1 : 0, hx = MX + lerp(92, 74, rest), hy = FY + lerp(196, 214, rest) + by;
+    const tap = t > pv - .35 && t < ft ? 1 : 0, hx = MX + lerp(92, 74, rest), hy = FY + lerp(196, 214, rest) + by;
     o += P(`M${MX + 116} ${f1(FY + 156 + by)} L${MX + 146} ${f1(FY + 250 + by)} L${f1(hx + 18)} ${f1(hy + 40)}`, p.pop, 53) + G(hx, hy, R(-33, -62, 66, 122, 13, ASH) + R(-33, -62, 60, 122, 13, WH) + R(-24, -53, 24, 34, 9, LEAD) + C(-12, -43, 5, HAIR) + C(-12, -30, 5, HAIR), 1 + (tap ? .03 * sin(t, 1.8) : 0), lerp(-9, -24, rest)) + C(hx + 16, hy + 40, 28, SKIN) + [0, 1, 2].map((i) => P(`M${f1(hx + 26 - i * 2)} ${f1(hy + 12 + i * 17)} h-30`, SKIN, 15)).join('');
     const app = c.at('تطبيق|app', nm - .6); o += spark(hx, hy - 6, (t - pv + .25) / .55, k.dk ? p.pop : p.vivid, 74, 112, 9) + spark(hx, hy - 6, (t - app) / .55, k.dk ? p.pop : p.vivid, 74, 112, 9);
     if (t > nm + .1) o += [[84, 948, .62], [150, 912, .46]].map(([x, y, q], i) => { const u = ((t - nm - .1) * .55 + i * .45) % 1; return G(x + 8 * Math.sin(u * 7), y + 40 - 60 * u, D(HEART, RED), q * Math.min(1, u * 5), 8 * Math.sin(u * 6), Math.min(1, (1 - u) * 3)); }).join('');

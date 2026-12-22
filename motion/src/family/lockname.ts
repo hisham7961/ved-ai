@@ -243,7 +243,7 @@ export const LOCKNAME: Record<string, Sc> = {
     if (blow > 0) o += [0, 1, 2].map((i) => { const k = (t * 2.6 + i / 3) % 1, r = 46 + 92 * k; return P(`M${324 - r * .72} ${1116 - r * .66} Q${324 - r * 1.32} 1116 ${324 - r * .72} ${1116 + r * .66}`, GOLD, 11 * (1 - k) + 3, `opacity="${(blow * Math.sin(k * Math.PI)).toFixed(2)}"`); }).join('');
     return flip(c, o); },
   /* ١ · داخل الثلاجة: القفل حمّض بين أكواب اللبن، وقصاصته تنقلب إلى «انتهى» فتطيح الذبابة في صحن البيض */
-  sourpadlock: (c) => { const {t, p} = c, A = Math.min(c.at('تاريخه|date', 2.3), 2.9), F1 = A + .26, F2 = F1 + .56, H1 = c.at('قفل|padlock', 1.2), turn = io(t, A - .06, .4), fall = cl((t - F1) / (F2 - F1)), LY = 1186, sag = 4 * sin(t, .55), hic = hop(t, H1 - .1, .45);
+  sourpadlock: (c) => { const {t, p} = c, A = Math.min(c.at('انتهى|past', 2), 2.9), F1 = A + .26, F2 = F1 + .56, H1 = c.at('قفل|padlock', 1.2), turn = io(t, A - .06, .4), fall = cl((t - F1) / (F2 - F1)), LY = 1186, sag = 4 * sin(t, .55), hic = hop(t, H1 - .1, .45);
     // جسم الثلاجة وبابها المفتوح ورفوفه
     let o = D('M876 640 L1128 612 Q1146 610 1146 630 V1372 Q1146 1392 1128 1390 L876 1360Z', BLUE) + D('M892 664 L1112 640 Q1122 639 1122 650 V1354 Q1122 1364 1112 1363 L892 1338Z', WH);
     const rack = (y: number, y2: number, goods: string) => goods + D(`M888 ${y - 66} L1126 ${y2 - 66} V${y2} L888 ${y}Z`, p.soft) + P(`M888 ${y - 66} L1126 ${y2 - 66}`, WH, 7);
