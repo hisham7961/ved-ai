@@ -238,6 +238,24 @@ class Production(unittest.TestCase):
             with self.assertRaises(TimeoutError):reel.speech('menu','latte','first',None,True)
             with self.assertRaises(ValueError):reel.speech('menu','latte','second',None,True)
             self.assertEqual(m.call_count,1)
+    @unittest.skipUnless(shutil.which('ffmpeg') and shutil.which('ffprobe'),'FFmpeg needed')
+    def test_clear_refusal_leaves_no_block(self):
+        # ٤٢٩ رفض قبل التوليد: لا مجلد ولا علامة، والمحاولة التالية تصل إلى المزوّد
+        self.pick()
+        from tools import voice
+        from urllib.error import HTTPError
+        from unittest.mock import MagicMock
+        client=MagicMock()
+        client.open.side_effect=HTTPError('url',429,'busy',None,None)
+        with patch.dict(os.environ,{'ELEVENLABS_API_KEY':'test-only','ELEVENLABS_VOICE_ID':'voice-a'}),patch.object(voice.request,'build_opener',return_value=client):
+            for _ in range(2):
+                with self.assertRaises(voice.Refused):reel.speech('menu','latte','first',None,True)
+            self.assertEqual(client.open.call_count,2)
+            self.assertFalse((self.folder/'edit/first').exists())
+            client.open.side_effect=HTTPError('url',500,'down',None,None)
+            for _ in range(2):
+                with self.assertRaises(ValueError):reel.speech('menu','latte','first',None,True)
+            self.assertEqual(client.open.call_count,3)
     def test_audio_alignment(self):
         self.pick()
         folder=self.folder/'edit/rec'

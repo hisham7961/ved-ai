@@ -106,6 +106,9 @@ def speech(pid,vid,take,hook,approved):
     voice.write_json(marker,dict(video=vid,take=name,at=board.now().isoformat()))
     try:
         result=voice.generate(path,lines,v,model,True)
+    except voice.Refused:
+        marker.unlink()
+        raise
     except Exception:
         if (path/'receipt.json').is_file():
             receipt=board.read(lab.local(path,'receipt.json'),{})

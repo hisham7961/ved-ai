@@ -22,6 +22,9 @@ def secret():
     if not key or any(c.isspace() for c in key):raise ValueError("Set ELEVENLABS_API_KEY in private environment secrets")
     return key
 
+class Refused(ValueError):
+    """رفض صريح من ElevenLabs قبل أي توليد: لا صوت ولا كلفة، فلا يبقى أثر يمنع محاولة لاحقة."""
+
 class NoRedirect(request.HTTPRedirectHandler):
     def redirect_request(self,*args,**kwargs):return None
 
@@ -40,7 +43,8 @@ def api(path,body=None):
     except error.HTTPError as exc:
         hint={401:'key or permissions',402:'plan or balance',403:'scope or access',404:'voice or API path',
               422:'model, language or input',429:'rate or quota'}.get(exc.code,'request failed')
-        raise ValueError(f'ElevenLabs HTTP {exc.code} ({hint}). No fallback or automatic retry.') from None
+        kind=Refused if 400<=exc.code<500 else ValueError
+        raise kind(f'ElevenLabs HTTP {exc.code} ({hint}). No fallback or automatic retry.') from None
     except (OSError,ValueError,TimeoutError) as exc:
         raise ValueError('ElevenLabs response unavailable ('+type(exc).__name__+'). Check usage before retrying.') from None
 
@@ -177,7 +181,11 @@ def generate(folder,lines,vid,model,approved=False,fps=60):
     if folder.exists():raise FileExistsError('Take already exists. Reuse it or inspect before trying another take.')
     folder.mkdir(parents=True)
     write_json(folder/'request.json',meta)
-    audio,align,cost=synth(text,vid,model)
+    try:audio,align,cost=synth(text,vid,model)
+    except Refused:
+        (folder/'request.json').unlink()
+        folder.rmdir()
+        raise
     media=folder/'voice.mp3'
     media.write_bytes(audio)
     meta.update(credits=cost,digest=hashlib.sha256(audio).hexdigest())
