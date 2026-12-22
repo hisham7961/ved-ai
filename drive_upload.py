@@ -40,6 +40,25 @@ def access_token():
     need(out.get('access_token'), 'الرد لا يحمل رمز وصول')
     return out['access_token']
 
+# نوع الملف يُقرأ من محتواه لا من قيمة افتراضية. في ٢٠٢٦-١٢-٢٢ رُفعت ٩٢ صورة بنوع
+# video/mp4 لأن الأداة كانت تفترض الفيديو، ففتحها المالك من Drive مكسورة مع أن بصمتها
+# مطابقة: البصمة تثبت البايتات ولا تثبت أن Drive سيعرضها.
+KINDS = {'.mp4': ('video/mp4', lambda b: b[4:8] == b'ftyp'), '.png': ('image/png', lambda b: b[:8] == b'\x89PNG\r\n\x1a\n'),
+         '.jpg': ('image/jpeg', lambda b: b[:3] == b'\xff\xd8\xff'), '.jpeg': ('image/jpeg', lambda b: b[:3] == b'\xff\xd8\xff'),
+         '.webp': ('image/webp', lambda b: b[:4] == b'RIFF' and b[8:12] == b'WEBP'), '.pdf': ('application/pdf', lambda b: b[:5] == b'%PDF-'),
+         '.mp3': ('audio/mpeg', lambda b: b[:3] == b'ID3' or b[:1] == b'\xff'), '.json': ('application/json', lambda b: b.lstrip()[:1] in b'{['),
+         '.svg': ('image/svg+xml', lambda b: b'<svg' in b or b'<?xml' in b), '.html': ('text/html', lambda b: b'<' in b),
+         '.srt': ('application/x-subrip', lambda b: b'-->' in b), '.md': ('text/markdown', lambda b: True), '.txt': ('text/plain', lambda b: True)}
+
+def kind(path):
+    """نوع MIME من الامتداد، بشرط أن يصدّقه محتوى الملف نفسه."""
+    known = KINDS.get(Path(path).suffix.lower())
+    need(known, 'امتداد غير معروف للرفع: ' + Path(path).name)
+    with open(path, 'rb') as f:
+        head = f.read(4096)
+    need(known[1](head), 'محتوى الملف لا يطابق امتداده: ' + Path(path).name)
+    return known[0]
+
 def digest(path):
     h = hashlib.sha256()
     with open(path, 'rb') as f:
@@ -50,7 +69,7 @@ def digest(path):
 def find_existing(token, parent, name):
     """لا تُنشأ نسخة ثانية لملف موجود."""
     q = urllib.parse.quote(f"name='{name}' and '{parent}' in parents and trashed=false")
-    url = f'{META_URL}?q={q}&fields=files(id,name,size,sha256Checksum)'
+    url = f'{META_URL}?q={q}&fields=files(id,name,size,sha256Checksum,mimeType)'
     req = urllib.request.Request(url, headers={'Authorization': 'Bearer ' + token})
     with urllib.request.urlopen(req, timeout=60) as r:
         return json.loads(r.read()).get('files', [])
@@ -79,7 +98,7 @@ def ensure_folder(token, parent, name):
 
 def start_session(token, parent, name, size, mime):
     meta = json.dumps({'name': name, 'parents': [parent]}).encode()
-    req = urllib.request.Request(UPLOAD_URL + '?uploadType=resumable&fields=id,name,size,sha256Checksum',
+    req = urllib.request.Request(UPLOAD_URL + '?uploadType=resumable&fields=id,name,size,sha256Checksum,mimeType',
                                  meta, method='POST', headers={
         'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json; charset=UTF-8',
         'X-Upload-Content-Type': mime, 'X-Upload-Content-Length': str(size)})
@@ -124,6 +143,8 @@ def upload(path, parent, name, mime):
     # الاسم وحده لا يكفي: التسليم يثبت بالبصمة الكاملة.
     same = find_existing(token, parent, name)
     match = [f for f in same if f.get('sha256Checksum') == local]
+    wrong = [f for f in match if f.get('mimeType') not in (None, mime)]
+    need(not wrong, 'الملف موجود على Drive بنوع خاطئ (' + str(wrong and wrong[0].get('mimeType')) + ')، فلن يُفتح. صحّح نوعه أولاً.')
     if match:
         return dict(skipped=True, reason='مُسلّم سابقاً · البصمة الكاملة مطابقة',
                     files=match, localSha256=local, match=True)
@@ -166,9 +187,31 @@ def upload(path, parent, name, mime):
             print(f'  {sent*100//size}%  ({sent:,}/{size:,})', file=sys.stderr)
     out = dict(skipped=False, localSha256=local, size=size, drive=result,
                match=result.get('sha256Checksum') == local if result.get('sha256Checksum') else None)
+    # التسليم يثبت بشرطين: البايتات نفسها، ونوع يفتحه Drive على حقيقته
+    need(result.get('mimeType') in (None, mime), 'Drive سجّل الملف بنوع ' + str(result.get('mimeType')) + ' بدل ' + mime)
+    out['opened'] = opened(token, result['id'], path, mime) if result.get('id') else None
+    if out['opened'] is False:
+        out['match'] = False      # البايتات وصلت، لكن Drive لم يقرأها صورةً: ليس تسليماً
     if versioned:
         out['versioned'] = versioned
     return out
+
+def opened(token, fid, path, mime, tries=8):
+    """هل يفتح Drive الصورة فعلاً؟ يقرأ أبعادها من عنده ويقارنها بالملف. غير الصور: None."""
+    if mime != 'image/png':
+        return None
+    head = Path(path).read_bytes()[16:24]
+    want = (int.from_bytes(head[:4], 'big'), int.from_bytes(head[4:], 'big'))
+    for _ in range(tries):
+        req = urllib.request.Request(f'{META_URL}/{fid}?fields=mimeType,hasThumbnail,imageMediaMetadata(width,height)',
+                                     headers={'Authorization': 'Bearer ' + token})
+        with urllib.request.urlopen(req, timeout=60) as r:
+            got = json.loads(r.read())
+        size = got.get('imageMediaMetadata') or {}
+        if got.get('hasThumbnail') and (size.get('width'), size.get('height')) == want:
+            return True
+        time.sleep(2)
+    return False
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
@@ -176,7 +219,7 @@ def main():
     p.add_argument('--parent', required=True, help='معرّف مجلد Drive')
     p.add_argument('--subfolder', help='اسم مجلد داخل الأب — يُنشأ إن لم يوجد')
     p.add_argument('--name', default='')
-    p.add_argument('--mime', default='video/mp4')
+    p.add_argument('--mime', default='', help='يُستنتج من الملف؛ لا يُكتب إلا لنوع لا تعرفه الأداة')
     p.add_argument('--expect-sha256', default='', help='البصمة المعتمدة؛ يتوقف إن لم تطابق')
     a = p.parse_args()
     path = Path(a.file).resolve()
@@ -187,7 +230,7 @@ def main():
     parent = a.parent
     if a.subfolder:
         parent = ensure_folder(access_token(), a.parent, a.subfolder)
-    out = upload(path, parent, a.name or path.name, a.mime)
+    out = upload(path, parent, a.name or path.name, a.mime or kind(path))
     if a.subfolder:
         out['folder'] = {'name': a.subfolder, 'id': parent}
     return out
