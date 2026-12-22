@@ -113,13 +113,53 @@ def measure(px):
     return float(w[~on].sum()), share[ACCENT], share
 
 
+def pack_colours(png, most=6, least=.03):
+    """ألوان العبوة الحقيقية الغالبة التي لا تغطّيها اللوحة بعد، ويزيدها عليها.
+
+    العبوة صورة لا تصميم: لونها من ملصقها، وما رُسم حولها يأخذ منه عمداً. قيس ٢٠٢٦-١٢-٢٢:
+    ملصق بنفسجي في فيلم أخضر أعطى ٤٫٦٪ «خارج اللوحة»، وكلّها من العبوة وممّن لبس لونها."""
+    import numpy as np
+    from PIL import Image
+    im = Image.open(png).convert('RGBA')
+    im.thumbnail((240, 240))
+    px = np.asarray(im).reshape(-1, 4)
+    px = px[px[:, 3] > 200][:, :3]
+    if not len(px):
+        return []
+    q = Image.fromarray(px.reshape(1, -1, 3).copy()).quantize(12)
+    table, new = q.getpalette(), []
+    for count, k in sorted(q.getcolors(), reverse=True):
+        c = tuple(table[3 * k:3 * k + 3])
+        if count / len(px) < least or len(new) == most:
+            break
+        if residual_palette(np.array([c], dtype=float))[0] > 24:
+            PALETTE[f'عبوة {pathlib.Path(png).parent.parent.name} {len(new) + 1}'] = c
+            new.append(c)
+    return new
+
+
+def strangers(px, most=3):
+    """أكثر الألوان خارج اللوحة في إطار: الرفض الذي لا يسمّي اللون لا يُصلَح إلا بالبحث عنه."""
+    import numpy as np
+    from PIL import Image
+    code, n = np.unique(np.asarray(px).reshape(-1, 3).astype(np.uint32) @ (65536, 256, 1), return_counts=True)
+    col = np.stack([code >> 16, code >> 8 & 255, code & 255], axis=-1).astype(float)
+    off = residual_palette(col) > 24
+    if not off.any():
+        return ''
+    q = Image.fromarray(np.repeat(col[off].astype('uint8'), n[off], axis=0).reshape(1, -1, 3)).quantize(6)
+    p = q.getpalette()
+    return ' · '.join('#%02X%02X%02X %.1f٪' % (*p[3 * i:3 * i + 3], 100 * k / n.sum())
+                      for k, i in sorted(q.getcolors(), reverse=True)[:most])
+
+
 def main(path, frames=8, off_limit=0.006, accent_limit=0.25):
     import numpy as np
     from PIL import Image
     dur = float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries',
                                 'format=duration', '-of', 'default=nw=1:nk=1', path],
                                capture_output=True, text=True).stdout.strip())
-    worst_off, worst_at, accent_max, shares = 0.0, 0.0, 0.0, {}
+    worst_off, worst_at, accent_max, shares, who = 0.0, 0.0, 0.0, {}, ''
     with tempfile.TemporaryDirectory() as tmp:
         for k in range(frames):
             at = dur * (k + 0.5) / frames
@@ -127,9 +167,11 @@ def main(path, frames=8, off_limit=0.006, accent_limit=0.25):
             subprocess.run(['ffmpeg', '-y', '-v', 'error', '-ss', f'{at:.2f}',
                             '-i', path, '-frames:v', '1', '-vf', 'scale=240:-1', str(f)],
                            check=True)
-            off, acc, share = measure(np.asarray(Image.open(f).convert('RGB')))
+            px = np.asarray(Image.open(f).convert('RGB'))
+            off, acc, share = measure(px)
             if off > worst_off:
                 worst_off, worst_at = off, at
+                who = strangers(px) if off > off_limit else ''
             accent_max = max(accent_max, acc)
             for n, v in share.items():
                 shares[n] = shares.get(n, 0.0) + v / frames
@@ -137,7 +179,7 @@ def main(path, frames=8, off_limit=0.006, accent_limit=0.25):
     if worst_off > off_limit:
         bad.append(f'[رفض] {worst_off*100:.1f}٪ من البكسل خارج لوحة العلامة '
                    f'عند الثانية {worst_at:.1f} (الحدّ {off_limit*100:.0f}٪). '
-                   'اللوحة: أبيض وكحلي و#DB2777 والأزرق والرماديات.')
+                   f'الغالب منه: {who}. لونٌ مقصود في الرسم يُسجَّل باسمه في brandColors بملف family.json، وما عداه يُصلَح.')
     if accent_max > accent_limit:
         bad.append(f'[رفض] لون المشروع يملأ {accent_max*100:.0f}٪ من الإطار '
                    f'(الحدّ {accent_limit*100:.0f}٪). «للتأكيد واللمسات لا لملء المساحات».')
@@ -169,4 +211,10 @@ if __name__ == '__main__':
             rgb = lambda h: tuple(int(h[k:k + 2], 16) for k in (1, 3, 5))
             PALETTE = {n: rgb(h) for n, h in {**d['brandColors'], **DRAWING}.items()}
             ACCENT, share = next(iter(PALETTE)), 1.0
+        # فيلم فيه عبوات حقيقية: ألوان ملصقاتها ليست لوناً غريباً
+        script = pathlib.Path(args[0]).resolve().parent.parent / 'edit' / 'creative.json'
+        if script.is_file():
+            home = pathlib.Path(__file__).parent / '.studio-local'
+            for pic in (json.loads(script.read_text(encoding='utf-8')).get('familyPics') or {}).values():
+                pack_colours(home / pic)
     sys.exit(main(args[0], n, lim, share))

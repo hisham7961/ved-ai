@@ -35,6 +35,26 @@ class Brand(unittest.TestCase):
         px[:4] = (0xE1, 0xAD, 0x01)      # الخردلي المرفوض
         self.assertAlmostEqual(cb.measure(px)[0], .1, places=9)
 
+    def test_a_real_pack_brings_its_own_colours_only(self):
+        import pathlib, tempfile
+        import numpy as np
+        from PIL import Image
+        kept = dict(cb.PALETTE)
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                pack = np.zeros((60, 40, 4), dtype="uint8")
+                pack[5:55, 5:35] = (255, 255, 255, 255)      # جسم أبيض: في اللوحة أصلاً
+                pack[20:50, 5:35] = (0x5B, 0x2A, 0x9D, 255)  # ملصق بنفسجي
+                f = pathlib.Path(tmp) / "front.png"
+                Image.fromarray(pack).save(f)
+                self.assertEqual([tuple(c) for c in cb.pack_colours(f)], [(0x5B, 0x2A, 0x9D)])
+                px = np.full((40, 40, 3), 255, dtype="uint8")
+                px[:4], px[4:8] = (0x5B, 0x2A, 0x9D), (0xE1, 0xAD, 0x01)
+                self.assertAlmostEqual(cb.measure(px)[0], .1, places=9)   # البنفسجي قُبل، والخردلي ما زال غريباً
+        finally:
+            cb.PALETTE.clear()
+            cb.PALETTE.update(kept)
+
 
 if __name__ == "__main__":
     unittest.main()
