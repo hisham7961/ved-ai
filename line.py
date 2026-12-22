@@ -5,7 +5,7 @@
     python3 line.py link ملف:اسم …                    يربط وحدة مشاهد بالمحرّك، ويرفض اسماً مكرراً أو خطأ أنواع
     python3 line.py check PROJECT VIDEO…              التلامس والكلمات على الخطة قبل حجز المعالج للتصيير
     python3 line.py cues PROJECT VIDEO [0,3]          كلمات كل مشهد بثوانيها داخله
-    python3 line.py add PROJECT VIDEO… [--cut cut-02] إلى طابور التصيير
+    python3 line.py add PROJECT VIDEO… [--cut cut-02] [--take take-02] إلى طابور التصيير، وtake للتسجيل المعاد
     python3 line.py run [--idle 120]                  العامل في الخلفية: يصيّر، ويفحص ما خرج، ويسلّم ما أُذن به
     python3 line.py deliver PROJECT VIDEO "ملاحظة" [--name NAME.mp4]   بعد مشاهدة الورقة والإطارات
     python3 line.py status                            ماذا يعمل الآن، وماذا ينتظر المشاهدة، وماذا تعثّر
@@ -64,7 +64,7 @@ def jobs(log_rows=None):
         k, who = r.get('kind'), (r.get('project'), r.get('video'))
         if not who[1]: continue
         if k == 'add':
-            out.pop(who, None); out[who] = {'stage': 'queued', 'cut': r.get('cut', 'cut-01'), 'at': r['at']}
+            out.pop(who, None); out[who] = {'stage': 'queued', 'cut': r.get('cut', 'cut-01'), 'take': r.get('take', 'take-01'), 'at': r['at']}
             continue
         j = out.setdefault(who, {'cut': r.get('cut', 'cut-01')})
         if k == 'ask': j['ask'] = r
@@ -129,7 +129,7 @@ def hand(p, v, ask):
 def step(name):
     """خطوة واحدة من مرحلة، وترجع هل وُجد عمل. كل مرحلة في خيطها، فالتسليم لا ينتظر التصيير."""
     all_jobs = jobs()
-    if name == 'render' and (x := due(('queued', 'start'), all_jobs)): render(*x[0], x[1]['cut']); return True
+    if name == 'render' and (x := due(('queued', 'start'), all_jobs)): render(*x[0], x[1]['cut'], x[1].get('take', 'take-01')); return True
     if name == 'check' and (x := due(('rendered',), all_jobs)): inspect(*x[0], x[1]['cut']); return True
     if name == 'deliver' and (x := next(((w, j) for w, j in all_jobs.items() if j.get('ask')), None)): hand(*x[0], x[1]['ask']); return True
     return False
@@ -224,7 +224,7 @@ def main(argv=None):
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); s = a.add_subparsers(dest='do', required=True)
     for n in ('voice', 'check', 'add'):
         x = s.add_parser(n); x.add_argument('project'); x.add_argument('videos', nargs='+')
-        if n == 'add': x.add_argument('--cut', default='cut-01')
+        if n == 'add': x.add_argument('--cut', default='cut-01'); x.add_argument('--take', default='take-01')
     x = s.add_parser('link'); x.add_argument('pairs', nargs='+')
     x = s.add_parser('cues'); x.add_argument('project'); x.add_argument('video'); x.add_argument('only', nargs='?', default='')
     x = s.add_parser('deliver'); x.add_argument('project'); x.add_argument('video'); x.add_argument('note'); x.add_argument('--name', default='')
@@ -241,7 +241,7 @@ def main(argv=None):
         for v in o.videos:
             if not (home(o.project, v) / 'edit/creative.json').is_file(): sys.exit(f'توقف: لا سكربت في {home(o.project, v)}')
             if (home(o.project, v) / 'export' / f'{o.cut}.mp4').is_file(): sys.exit(f'توقف: {o.cut} موجود للفيلم {v}. نسخة جديدة؟ أضف --cut cut-02')
-            log('add', o.project, v, cut=o.cut); print('إلى الطابور:', o.project, v)
+            log('add', o.project, v, cut=o.cut, take=o.take); print('إلى الطابور:', o.project, v)
         if not alive(): print('العامل متوقف: python3 line.py run')
         return 0
     if o.do == 'deliver':

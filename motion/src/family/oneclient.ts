@@ -595,4 +595,7 @@ const steadyposter: Sc = (c) => { const {t, p, d} = c, K = p.ink, a1 = c.at('ا�
     + A(px, py, airliner(c, t), .7, .7, ang));
 };
 
-export const ONECLIENT: Record<string, Sc> = {bigsneeze, moodbutler, flamingoentry, solemnrow, airportfarewell, flamingotower, onesheep, sheepmeeting, slippersdesk, emptytophat, fourlegs, magnetgift, steadyposter};
+/** رأس المدير كان يلامس حافة النافذة في الثيمات الضيّقة: المشهد كله أصغر قليلاً وقدماه مكانهما. */
+const roomy: Sc = (c) => `<g transform="translate(540 1285) scale(.92) translate(-540 -1285)">${steadyposter(c)}</g>`;
+
+export const ONECLIENT: Record<string, Sc> = {bigsneeze, moodbutler, flamingoentry, solemnrow, airportfarewell, flamingotower, onesheep, sheepmeeting, slippersdesk, emptytophat, fourlegs, magnetgift, steadyposter: roomy};

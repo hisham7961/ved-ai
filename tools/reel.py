@@ -1,5 +1,5 @@
 """Build immutable render instructions, prepare rights-cleared assets, mix original sounds."""
-import pathlib, math, random, shutil, subprocess, sys, tempfile, wave
+import pathlib, math, random, shutil, subprocess, sys, tempfile, time, wave
 from array import array
 from pathlib import Path
 from tools import draft, meter, voice
@@ -131,13 +131,20 @@ def speech(pid,vid,take,hook,approved):
     except Exception:
         if (path/'receipt.json').is_file():
             receipt=board.read(lab.local(path,'receipt.json'),{})
-            index[sig]=dict(receipt,video=vid,take=name,narrator=b.get("voiceLabel"),status='check',at=board.now().isoformat())
-            lab.save(d)
+            enter(d,sig,dict(receipt,video=vid,take=name,narrator=b.get("voiceLabel"),status='check',at=board.now().isoformat()))
         raise
-    index[sig]=dict(video=vid,take=name,narrator=b.get("voiceLabel"),at=board.now().isoformat(),status='ready',provider=voice.PROVIDER,
-            credits=result['credits'],characters=result['characters'],seconds=result['seconds'],digest=result['digest'],model=model)
-    lab.save(d)
+    enter(d,sig,dict(video=vid,take=name,narrator=b.get("voiceLabel"),at=board.now().isoformat(),status='ready',provider=voice.PROVIDER,
+            credits=result['credits'],characters=result['characters'],seconds=result['seconds'],digest=result['digest'],model=model))
     return result
+
+def enter(d,sig,row):
+    """يقيّد تسجيلاً دُفع ثمنه ولا يضيّعه: فيلمان للمشروع نفسه يُسجَّلان معاً، فالثاني يعيد قراءة الدفتر ويضيف سطره وحده."""
+    for n in range(8):
+        d.setdefault('narrations',{})[sig]=row
+        try:return lab.save(d)
+        except (ValueError,FileExistsError):
+            if n==7:raise
+            time.sleep(.2*(n+1));d=lab.load(d['project'])
 
 def timeline(spec,report,edit,take,fps):
     if not take:

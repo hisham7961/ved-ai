@@ -70,6 +70,7 @@ import {MIDNIGHTPRICES} from './midnightprices';
 import {PEELINGPRICES} from './peelingprices';
 import {FRIDGEDIG} from './fridgedig';
 import {ASKTHREE} from './askthree';
+import {HYDPOSTERS} from './hydposters';
 import {DAYSHOP2} from './dayshop2';
 export type Beat = {art: string; tone?: 'vivid' | 'light' | 'deep'; mark?: string};
 export type Word = {w: string; s: number};
@@ -80,7 +81,7 @@ export type Mark = {palette: Pal; logo: string; logoOn: string; url: string; ban
 export type FamilyPlan = {/** الإطار: عمودي ما لم يُذكر، و'wide' هو 16:9 ليوتيوب (docs/Wide.md) */ shape?: 'wide'; /** نافذة كل مشهد على المسرح العريض كما قاسها view.mjs */ view?: ([number, number] | null)[]; skin?: string; cta?: string; app?: string; ratio?: number; wide?: number; /** ثواني بطاقة الختام بعد آخر كلمة */ sign?: number; /** صور المنتجات الحقيقية ونسبة عرض كل واحدة إلى ارتفاعها */ pics?: Record<string, string>; picRatio?: Record<string, number>; fps: number; frames: number; lang?: 'ar' | 'en'; palette: Pal; logo: string; logoOn: string; brand: string; url: string; example?: string; band?: boolean | Strip; marks?: Record<string, Mark>;
   cues: {start: number; end: number}[]; words: Word[][]; phrases: {t: string; s: number; e: number}[]; captions: string[]; beats: Beat[]};
 type Scene = (c: Ctx) => string;
-const ART: Record<string, Scene> = {...QR, ...TRACK, ...OTP, ...SOCIAL, ...STORE, ...DELIVERY, ...RUBIK, ...LAVKOO, ...ANALYSIS, ...DOMAINS, ...MAIL, ...WATCH, ...SERVERS, ...WAPI, ...IRAQ, ...SYRIACOS, ...AROUS, ...HYDROGEN, ...NEXORA, ...PAPER, ...BELLS, ...PRICECUBE, ...KEYS, ...OLDPHONE, ...CASHLINE, ...FLYERS, ...REPLAY, ...FIVEDOORS, ...WALLET, ...KEYRING, ...UPSTAIRS, ...TOYSHELF, ...DRESSA, ...DRESSB, ...DAYSHOP, ...DAYSHOP2, ...GUESTS, ...COMPANYDAY, ...GOODSLAV, ...GOODSIQ, ...GOODSSY, ...HAKAWATI, ...BARBERWAIT, ...ROADJAM, ...UNDOFRIDAY, ...LOCKNAME, ...FIRSTHELLO, ...SECONDSALE, ...FIVEMINUTES, ...MAKEUPOFF, ...READBOX, ...THEREST, ...DIARYA, ...DIARYB, ...ICEPROMISE, ...CASHEND, ...TODAMASCUS, ...ONECLIENT, ...SERUMFIRST, ...NIGHTSHIFT, ...PARKINGSUN, ...TWOLIDS, ...LITTLEFACE, ...FOURDROPS, ...MIDNIGHTPRICES, ...PEELINGPRICES, ...FRIDGEDIG, ...ASKTHREE};
+const ART: Record<string, Scene> = {...QR, ...TRACK, ...OTP, ...SOCIAL, ...STORE, ...DELIVERY, ...RUBIK, ...LAVKOO, ...ANALYSIS, ...DOMAINS, ...MAIL, ...WATCH, ...SERVERS, ...WAPI, ...IRAQ, ...SYRIACOS, ...AROUS, ...HYDROGEN, ...NEXORA, ...PAPER, ...BELLS, ...PRICECUBE, ...KEYS, ...OLDPHONE, ...CASHLINE, ...FLYERS, ...REPLAY, ...FIVEDOORS, ...WALLET, ...KEYRING, ...UPSTAIRS, ...TOYSHELF, ...DRESSA, ...DRESSB, ...DAYSHOP, ...DAYSHOP2, ...GUESTS, ...COMPANYDAY, ...GOODSLAV, ...GOODSIQ, ...GOODSSY, ...HAKAWATI, ...BARBERWAIT, ...ROADJAM, ...UNDOFRIDAY, ...LOCKNAME, ...FIRSTHELLO, ...SECONDSALE, ...FIVEMINUTES, ...MAKEUPOFF, ...READBOX, ...THEREST, ...DIARYA, ...DIARYB, ...ICEPROMISE, ...CASHEND, ...TODAMASCUS, ...ONECLIENT, ...SERUMFIRST, ...NIGHTSHIFT, ...PARKINGSUN, ...TWOLIDS, ...LITTLEFACE, ...FOURDROPS, ...MIDNIGHTPRICES, ...PEELINGPRICES, ...FRIDGEDIG, ...ASKTHREE, ...HYDPOSTERS};
 const bare = (s: string) => s.replace(/[\u064B-\u0652\u0640،؟.,?!«»]/g, '').toLowerCase();
 /** كلمات انتظرتها رسمة ولم ينطقها سطر مشهدها، فوقعت على توقيتها الاحتياطي بصمت: يقرؤها reach.mjs ويسمّيها. */
 const MISS = new Map<number, Set<string>>();

@@ -46,7 +46,7 @@ class Log(Base):
 
     def test_a_second_cut_starts_over_at_the_end_of_the_queue(self):
         line.log('add', 'a', 'x', cut='cut-01'); line.log('failed', 'a', 'x', cut='cut-01', why='…'); line.log('add', 'a', 'y', cut='cut-01'); line.log('add', 'a', 'x', cut='cut-02')
-        self.assertEqual(list(line.jobs()), [('a', 'y'), ('a', 'x')]); self.assertEqual(line.jobs()[('a', 'x')], {'stage': 'queued', 'cut': 'cut-02', 'at': mock.ANY})
+        self.assertEqual(list(line.jobs()), [('a', 'y'), ('a', 'x')]); self.assertEqual(line.jobs()[('a', 'x')], {'stage': 'queued', 'cut': 'cut-02', 'take': 'take-01', 'at': mock.ANY})
 
 
 class Work(Base):
@@ -117,7 +117,7 @@ class Add(Base):
         d = self.film(); (d / 'export/cut-01.mp4').write_text('v')
         for a in (['add', 'demo', 'one'], ['add', 'demo', 'nothing']):
             with self.assertRaises(SystemExit): line.main(a)
-        self.assertEqual(line.main(['add', 'demo', 'one', '--cut', 'cut-02']), 0); self.assertEqual(line.jobs()[('demo', 'one')]['cut'], 'cut-02')
+        self.assertEqual(line.main(['add', 'demo', 'one', '--cut', 'cut-02', '--take', 'take-02']), 0); self.assertEqual([line.jobs()[('demo', 'one')][k] for k in ('cut', 'take')], ['cut-02', 'take-02'])
 
 
 if __name__ == '__main__':

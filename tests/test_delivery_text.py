@@ -367,6 +367,13 @@ class Film(unittest.TestCase):
                          ['captions.srt', 'raw-timing.json', 'receipt.json', 'request.json', 'timings.json', 'voice.mp3'])
         self.assertEqual(set(json.loads((self.edit / 'take-01/request.json').read_text())), {'provider', 'model', 'characters', 'fingerprint'})
 
+    def test_two_films_recorded_at_the_same_time_both_enter_the_ledger(self):
+        mine, theirs = lab.load('menu'), lab.load('menu')
+        theirs['narrations']['other'] = {'video': 'tea', 'status': 'ready'}
+        lab.save(theirs)
+        reel.enter(mine, 'sig', {'video': 'latte', 'status': 'ready'})
+        self.assertEqual({k: v['video'] for k, v in lab.load('menu')['narrations'].items()}, {'other': 'tea', 'sig': 'latte'})
+
     @unittest.skipUnless(MEDIA, 'FFmpeg needed')
     def test_timing_that_does_not_match_keeps_the_audio_and_is_mended_without_credits(self):
         self.engine(lambda text: text.replace('السعر', ''))
