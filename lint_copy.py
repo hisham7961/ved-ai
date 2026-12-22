@@ -9,12 +9,13 @@
   5. افتتاحية طويلة                             (درس ٢)
   6. فعل أمر بضمير متصل في نص التعليق           (cr-cut-03: «فاختره» نُطقت «فاختارَه» فانقلبت ماضياً)
   7. كلمة لاتينية داخل نص منطوق                  (campaign-skip-10: «View analytics» و«Skipped» و«Failed» نُطقت بصوتيات عربية)
+وتوجيه الأداء (say وdelivery) يُفحص معه بقواعد delivery_text.py.
 
 الاستعمال:  python3 lint_copy.py PROJECT VIDEO
 الخروج ١ عند أي رفض. الإنذار لا يوقف.
 """
 import json, pathlib, re, sys
-import product_rules
+import delivery_text, product_rules
 
 AR_DIGITS = '٠١٢٣٤٥٦٧٨٩'
 # ألفاظ دفتر الإنتاج التي لا مكان لها على الشاشة
@@ -261,6 +262,26 @@ def misheard(line):
 def bare_lam(line):
     """«لنوميا» بلا كسرة في المنطوق: تُقرأ اللام أداة تعريف فيُسمع «النوميا» (جُرّب ٢٠٢٦-١٢-٢١)."""
     return bool(re.search(r'ل(?!\u0650)[\u064B-\u0652]?نومي', line or ''))
+
+
+# بعد حرف الجر لم ينفصل الاسم في السمع ولا مرة من ٢٩، وفي غيره انفصل ٥ من ٣١ (تفريغ تسجيلات الراوي العربي، ٢٠٢٦-١٢-٢٢).
+_BEFORE_NAME = set('في من على مع عند عبر إلى عن بـ ومن ومع وعلى وفي'.split())
+
+
+def loose_name(line):
+    """الكلمة التي قبل «لِنوميا» إن لم تكن حرف جر، أو «أول الجملة». None حين يكون الاسم في مكانه الآمن."""
+    w = re.findall(r'\w+ـ?|[^\w\s]', _HARAKAT.sub('', line or ''))
+    for i, x in enumerate(w):
+        if x.startswith('لنوميا'):
+            before = w[i - 1] if i else ''
+            if before not in _BEFORE_NAME:
+                return before if re.match(r'\w', before) else 'أول الجملة'
+    return None
+
+
+# أسطر الأمر بـ«افتح» أرتب ما يقوله الرواة: أقل بنحو ١٥ درجة من ١٠٠ في تنوّع النغمة، والختام باسم العلامة معها أدناها
+# (قياس ١٨١ تسجيلاً، ٢٠٢٦-١٢-٢٢). ولا حكم من أذن.
+_FLAT_CLOSE = re.compile(r'\s*(?:افتح(?:ي|وا)?|open)\b', re.I)
 
 
 # كلمات لا تحمل المعنى: تكرارها بين العنوان والسطر ليس إعادة
@@ -552,6 +573,9 @@ def main(project, video):
         line_raw = s.get('line') or ''
         for why in misheard(line_raw):
             out.append(('إنذار', f'مشهد {n} · line', 'تُسمع غير ما كُتبت: ' + why, line_raw))
+        if n == len(c['scenes']) and not made and _FLAT_CLOSE.match(_HARAKAT.sub('', line_raw)):
+            out.append(('إنذار', f'مشهد {n} · line',
+                        'سطر الختام الذي يبدأ بـ«افتح» أرتب ما يقوله الراوي. ابدأه بالموقف أو بالاسم بعد حرف جر.', line_raw))
         if english:
             # مرآة القاعدة السابعة: الحرف العربي داخل سطر إنجليزي منطوق يخرج
             # بصوتيات غريبة أو يُسقَط. اسم العلامة يُكتب بحروف لاتينية في الإنجليزية.
@@ -565,6 +589,11 @@ def main(project, video):
                 out.append(('رفض', f'مشهد {n} · line', f'اسم العلامة «{brand_slip(line_raw)}» (تصحيح المالك).', line_raw))
             elif bare_lam(line_raw):
                 out.append(('رفض', f'مشهد {n} · line', 'اكتب «لِنوميا» بكسرة تحت اللام في المنطوق، وإلا سُمعت «النوميا».', line_raw))
+            elif bare_lam(str(s.get('say') or '')):
+                out.append(('رفض', f'مشهد {n} · say', 'سقطت كسرة «لِنوميا» من التوجيه وهو ما يُنطق، فتُسمع «النوميا».', s['say']))
+            if not made and loose_name(line_raw):
+                out.append(('إنذار', f'مشهد {n} · line',
+                            f'«لِنوميا» بعد «{loose_name(line_raw)}» قد تنفصل في السمع. ضعها بعد حرف جر إن أمكن (في، مع، من، على)، وإلا فافحصها أول شيء في التفريغ.', line_raw))
             if melted_s(line_raw):
                 out.append(('إنذار', f'مشهد {n} · line', '«بس» تذوب في الشين أو السين بعدها فيضيع أول الكلمة. قل «لكن» أو قدّم كلمة أخرى.', line_raw))
             if lone_hour(line_raw):
@@ -715,6 +744,9 @@ def main(project, video):
             out.append(('رفض', f'لقطة {shot}',
                         f'اللقطة نفسها في {n} مشاهد {idx} — الصورة تثبت والمشاهد يظنّ الفيديو متوقفاً. '
                         f'التقط لكل مشهد لقطته.', shot))
+
+    # توجيه الأداء (say): ما يُنطق غير ما يُكتب على الشاشة، فله فحصه: الكلمات نفسها، ووسم من القائمة، وإعداد يقبله المحرّك
+    out += delivery_text.faults(c, delivery_text.narrator(project, c)[0], recorded=any(base.glob('*/voice.mp3')))
 
     rejects = [o for o in out if o[0] == 'رفض']
     for lvl, where, why, txt in out:

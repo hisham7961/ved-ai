@@ -105,5 +105,23 @@ class TitleEcho(unittest.TestCase):
         self.assertFalse(lint_copy.echoes('ابن إختك طلع بريء', 'البيّاع باع الدبدوب، ونسي يسجّله.'))
 
 
+class NamePlace(unittest.TestCase):
+    """قيس على تفريغ تسجيلات الراوي العربي ٢٠٢٦-١٢-٢٢: بعد حرف الجر لم ينفصل الاسم، وفي غيره انفصل ٥ من ٣١."""
+    def test_after_a_preposition_passes(self):
+        for t in ('ولأن المفتاح واحد في لِنوميا أو تي بي', 'مع لِنوميا شات كل محادثة لها صاحب', 'ابدأ من لِنوميا ستور.', 'بلا اسم'):
+            self.assertIsNone(lint_copy.loose_name(t), t)
+
+    def test_elsewhere_warns_with_the_word_before(self):
+        self.assertEqual(lint_copy.loose_name('نقلنا الموقع إلى خوادم لِنوميا.'), 'خوادم')
+        self.assertEqual(lint_copy.loose_name('جرّبها. لِنوميا شات يوصلك'), 'أول الجملة')
+        self.assertEqual(lint_copy.loose_name('لِنوميا شات'), 'أول الجملة')
+
+    def test_flat_closing(self):
+        for t in ('افتح تطبيق المتجر', 'افتحي الدرج', 'Open the app'):
+            self.assertTrue(lint_copy._FLAT_CLOSE.match(t), t)
+        for t in ('الليلة، افتح الدرج', 'مفتوح لك', 'Openly'):
+            self.assertFalse(lint_copy._FLAT_CLOSE.match(t), t)
+
+
 if __name__ == '__main__':
     unittest.main()

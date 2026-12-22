@@ -41,12 +41,15 @@ def main(video, trans_file):
         # العنوان يُرسم أعلى كل إطار. بلا ترجمته تخرج النسخة الإنجليزية
         # بعناوين عربية فوق تسميات إنجليزية — كشفته المشاهدة في فيديو ٢٨.
         scene['title'] = row.get('title') or row['caption']
+        # توجيه الأداء كُتب لراوٍ ومحرّك آخرين: للإنجليزي توجيهه بعد الترجمة (delivery_text.py apply)
+        scene.pop('say', None)
         # الادعاء ودليله يبقيان بالعربية: هما قيدٌ داخلي لا نصّ شاشة
     # الافتتاحيات تأتي من ملف الترجمة؛ وبغيابها تُكرَّر المختارة ولا تُختلق بديلة
     if hooks and len(hooks) == 3:
         spec['hooks'] = list(hooks)
     else:
         spec['hooks'] = [rows[0]['line']] * 3
+    spec.pop('delivery', None)
     spec['selected'] = 1
     spec['lang'] = 'en'
     spec['translatedFrom'] = video

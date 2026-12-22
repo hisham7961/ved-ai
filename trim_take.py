@@ -122,7 +122,8 @@ def main(pid,vid,take,new,which='',dry=False,pad=''):
     src=edit/studio.slug(take)
     receipt=board.read(lab.local(src,'receipt.json'),{})
     lab.require(receipt.get('digest')==lab.sha(lab.local(src,'voice.mp3')),'Recording and receipt differ')
-    lab.require(receipt.get('fingerprint')==voice.fingerprint(lines,v,model),'This recording was made from another script. Restore its lines before trimming')
+    said,settings=reel.delivery(spec,lines)
+    lab.require(receipt.get('fingerprint')==voice.fingerprint(lines,v,model,said,settings),'This recording was made from another script or direction. Restore its lines before trimming')
     drop=picks(which,len(rows)) if which else []
     pads=rests(pad,len(rows))
     lab.require(drop or pads,'Name scenes to drop or pauses to add')
@@ -153,9 +154,12 @@ def main(pid,vid,take,new,which='',dry=False,pad=''):
     if sys.byteorder!='little':sound.byteswap()
     subprocess.run(['ffmpeg','-v','error','-f','s16le','-ar',str(rate),'-ac',str(channels),'-i','-','-c:a','libmp3lame','-b:a','192k',str(dst/'voice.mp3')],input=sound.tobytes(),check=True,timeout=60)
     duration=float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',str(dst/'voice.mp3')],timeout=15))
-    sig=voice.fingerprint(left,v,model)
-    meta=dict(provider=voice.PROVIDER,model=model,characters=len('\n'.join(left)),fingerprint=sig)
-    voice.write_json(dst/'request.json',meta)
+    # توجيه المشاهد الباقية يبقى معها: البصمة هي ما ستحسبه الخطة من creative.json بعد الحذف
+    left_said=voice.spoken(left,[x for i,x in enumerate(said or lines) if i not in drop])
+    sig=voice.fingerprint(left,v,model,left_said,settings)
+    meta=dict(provider=voice.PROVIDER,model=model,characters=len('\n'.join(left_said or left)),fingerprint=sig)
+    if 'settings' in receipt:meta['settings']=receipt['settings']
+    voice.write_json(dst/'request.json',dict(meta,lines=left,said=left_said) if left_said else meta)
     meta.update(credits=0,digest=lab.sha(dst/'voice.mp3'),trimmedFrom=dict(take=studio.slug(take),digest=receipt['digest'],scenes=drop,**({'pads':{str(k):v for k,v in pads.items()}} if pads else {})))
     voice.write_json(dst/'receipt.json',meta)
     voice.write_json(dst/'raw-timing.json',timing)

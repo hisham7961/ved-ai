@@ -1,5 +1,5 @@
 """ElevenLabs-only Arabic voice generation. Never send a script from a dry run."""
-import argparse, base64, hashlib, json, math, os, re, shutil, subprocess, sys
+import argparse, base64, hashlib, itertools, json, math, os, re, shutil, subprocess, sys, unicodedata
 from pathlib import Path
 from urllib import request, error, parse
 
@@ -68,12 +68,148 @@ def balance():
     r,_=api('/v1/user/subscription')
     return {k:r.get(k) for k in ('tier','character_count','character_limit','max_credit_limit_extension','next_character_count_reset_unix')}
 
-def synth(text,vid,model):
+# ——— التوجيه: كيف يُقال السطر، لا ماذا يقول ———
+# line هو النصّ المعتمد، وعليه الترجمة والتوقيت. وsay ما يُرسل: الكلمات نفسها ومعها وسوم ووقفات وتشكيل.
+ACTS=('eleven_v3','eleven_v4')   # يؤدّيان الوسم [sighs] والأبجدية الصوتية /…/، وغيرهما يقرؤهما كلاماً
+RANGES={'stability':(0,1),'similarity_boost':(0,1),'style':(0,1),'speed':(.7,1.2)}
+ACCEPTS={'eleven_v3':('stability',),'eleven_v4':('stability','similarity_boost'),'eleven_multilingual_v2':tuple(RANGES)}
+V3_STABILITY=(0,.5,1)            # Creative وNatural وRobust، ولا قيمة بينها
+MARKS='\u0300-\u036f\u0610-\u061a\u0640\u064b-\u065f\u0670\u06d6-\u06dc\u06df-\u06e4\u06e7\u06e8\u06ea-\u06ed\u200b-\u200f\u202a-\u202e\u2060-\u2069'
+MARKUP=re.compile(r'\[[^\[\]\n]*\]|<break\b[^<>\n]*>',re.I)
+IPA=re.compile(rf'(?<![\w{MARKS}/])/[^\s/\u0600-\u06ff]+/(?![\w{MARKS}/])')
+WORD=re.compile(IPA.pattern+rf"|[^\W_](?:[^\W_]|[{MARKS}]|['’ʼ](?=[^\W_])|(?<=\d)[.,:/٫٬](?=\d))*|[%٪&@#+=$€£°]")
+
+def tuned(model,settings):
+    """إعدادات التوليد كما يقبلها هذا المحرّك وحده، بترتيب وصيغة ثابتين فلا تفرّق البصمة بين 1 و1.0. فارغة حين لا إعداد."""
+    if not settings:return {}
+    if not isinstance(settings,dict):raise ValueError('Settings are an object of names and numbers')
+    model=model_id(model)
+    left={k:v for k,v in settings.items() if v is not None}
+    seed=left.pop('seed',None)
+    out={}
+    for key in ACCEPTS[model]:
+        if key not in left:continue
+        value=left.pop(key)
+        lo,hi=RANGES[key]
+        if type(value) not in (int,float) or not lo<=value<=hi:raise ValueError(f'{key} goes from {lo} to {hi}')
+        if model=='eleven_v3' and value not in V3_STABILITY:raise ValueError('eleven_v3 has three stability values: 0, 0.5 and 1')
+        out[key]=float(value) or 0.0
+    if left:raise ValueError(f"{model} takes {', '.join(ACCEPTS[model])} and seed, not {', '.join(sorted(map(str,left)))}")
+    if seed is not None:
+        if type(seed) is not int or not 0<=seed<=4294967295:raise ValueError('seed is a whole number from 0 to 4294967295')
+        out['seed']=seed
+    return out
+
+EDGES=re.compile(r'(\S*)(.*?)(\S*)\Z',re.S)
+
+def words(text):
+    """الكلمات المنطوقة ومواضعها [(الكلمة، أولها، ما بعد آخرها)]. الوسم والترقيم لا يُعدّان، والأبجدية الصوتية /…/ كلمة واحدة."""
+    return [(m[0],m.start(),m.end()) for m in WORD.finditer(MARKUP.sub(lambda m:' '*len(m[0]),text))]
+
+def bare(word):
+    """الكلمة بلا تشكيل ولا كشيدة ولا حالة أحرف: «لِنوميا» و«لنوميا» كلمة واحدة، و«إلى» و«الى» كلمتان."""
+    kept=''.join(c for c in unicodedata.normalize('NFKC',word) if c!='ـ' and unicodedata.category(c) not in ('Mn','Cf'))
+    return kept.replace('’',"'").replace('ʼ',"'").casefold()
+
+def differs(line,say):
+    """أول موضع يختلف فيه كلام التوجيه عن السطر (كلمة السطر، كلمة التوجيه)، أو None. الكلمة بأبجديتها الصوتية تُقبل مكان كلمتها."""
+    for a,b in itertools.zip_longest(words(line),words(say)):
+        a,b=(x[0] if x else '' for x in (a,b))
+        if not (a and b and (b[0]=='/' or bare(a)==bare(b))):return a,b
+
+def spoken(lines,say):
+    """ما يُرسل سطراً سطراً، أو None حين لا يزيد التوجيه شيئاً. سطر بلا توجيه يُرسل كما هو، وكلمة مختلفة تُرفض قبل أي رصيد."""
+    if not say:return None
+    if len(say)!=len(lines):raise ValueError(f'{len(say)} directions for {len(lines)} lines')
+    said=[s or line for line,s in zip(lines,say)]
+    for n,(line,s) in enumerate(zip(lines,said),1):
+        if '\n' in s or '\r' in s:raise ValueError(f'Direction {n} is one line')
+        gap=differs(line,s)
+        if gap:raise ValueError(f'Direction {n} changes the approved words: «{gap[0]}» became «{gap[1]}»')
+    return None if said==list(lines) else said
+
+def opening(line,options):
+    """توجيه هذه الافتتاحية من بين ما كُتب: أول ما كلماته كلماتها، أو None. فالمكتوب قد يكون لافتتاحية بديلة."""
+    return next((x for x in options if x and not differs(line,x)),None)
+
+def direct(lines,model,say=None,settings=None):
+    """(ما يُرسل سطراً سطراً أو None، الإعدادات) بعد رفض ما لا يفهمه هذا المحرّك، قبل أي طلب."""
+    said=spoken(lines,say)
+    joined='\n'.join(said or ())
+    if model in ACTS and '<' in joined:raise ValueError('<break> belongs to eleven_multilingual_v2. Write [pause] here')
+    if model not in ACTS and (re.search(r'[\[\]]',joined) or IPA.search(joined)):raise ValueError(model+' reads tags and phonetic spelling aloud. Direct it with punctuation')
+    return said,tuned(model,settings)
+
+class Misaligned(ValueError):
+    """رجع التوقيت بكلمات غير كلمات النصّ المعتمد. الصوت محفوظ، ولا يُبنى عليه توقيت بالتخمين."""
+
+def spread(n,a,b):
+    """يوزّع مدّة على n حرفاً بالتساوي."""
+    if n==1:return [(a,b)]
+    at=[round(a+(b-a)*i/n,4) for i in range(n+1)] if n else []
+    return list(zip(at,at[1:]))
+
+def realign(lines,raw,said=None):
+    """يردّ توقيت النصّ الموجَّه إلى النصّ المعتمد كلمة مقابل كلمة بالترتيب، فلا يرى ما بعده وسماً ولا ترقيماً زائداً.
+
+    raw ما رجع من المحرّك: محاذاة واحدة، أو {alignment, normalized_alignment} وتُجرَّب الأولى أولاً.
+    said ما أُرسل، وبه تُعرف الكلمات المكتوبة بأبجديتها الصوتية إن رجعت بلا شرطتين.
+    كتابة لم تتغيّر تأخذ أزمنتها حرفاً حرفاً، وما تغيّرت كتابته يتوزّع زمن كلمته على حروفه، وزمن الوسم والوقفة يقع على الفراغ بين الكلمتين.
+    وأول حرف في الفيلم يبدأ من الصفر ولو سبقه وسم: عليه يظهر المشهد الأول وترجمته، ولا إطار فارغ في أول الفيلم."""
+    raw=raw or {}
+    first=None
+    for align in [raw] if 'characters' in raw else [raw.get('alignment'),raw.get('normalized_alignment')]:
+        if not align:continue
+        try:return onto(lines,align,said)
+        except Misaligned as exc:first=first or exc
+    raise first or Misaligned('No character timing came back.')
+
+def onto(lines,align,said):
+    text='\n'.join(lines)
+    try:chars,starts,ends=(align[k] for k in ('characters','character_start_times_seconds','character_end_times_seconds'))
+    except (KeyError,TypeError):raise Misaligned('The timing has no characters.') from None
+    if not chars or not len(chars)==len(starts)==len(ends):raise Misaligned('The timing is incomplete.')
+    cells=[(c,*t) for part,a,b in zip(chars,starts,ends) for c,t in zip(part,spread(len(part),a,b))]
+    heard=''.join(c for c,_,_ in cells)
+    want,got=words(text),words(heard)
+    if not want:raise Misaligned('The script has no words.')
+    phonetic={i for i,w in enumerate(words('\n'.join(said or ()))) if w[0][0]=='/'}
+    for i,(a,b) in enumerate(itertools.zip_longest(want,got)):
+        if a and b and (i in phonetic or b[0][0]=='/' or bare(a[0])==bare(b[0])):continue
+        row=text.count('\n',0,(a or want[-1])[1])+1
+        raise Misaligned(f"Line {row}: the script has «{a[0] if a else ''}», the timing has «{b[0] if b else ''}» ({len(want)} words against {len(got)}).")
+    times=[]
+    def put(piece,x,y,a,b):
+        """حروف لم تتغيّر كتابتها تأخذ أزمنتها كما رجعت، وغيرها يتوزّع عليها ما بين a وb."""
+        times.extend([(s,e) for _,s,e in cells[x:y]] if heard[x:y]==piece else spread(len(piece),a,max(a,b)))
+    hush=MARKUP.sub(lambda m:' '*len(m[0]),heard)
+    top,x=want[0][1],got[0][1]
+    put(text[:top],x-top,x,cells[x][1],cells[x][1])
+    for (word,_,b),(_,x,y),(_,c,_),(_,z,_) in zip(want,got,want[1:]+[('',len(text),0)],got[1:]+[('',len(cells),0)]):
+        put(word,x,y,cells[x][1],cells[y-1][2])
+        # ما بين الكلمتين: ترقيم لاصق بالأولى، ثم فراغ، ثم ترقيم لاصق بالثانية
+        tail,space,lead=EDGES.match(text,b,c).groups()
+        after,_,before=EDGES.match(hush,y,z).groups()
+        k,n=y+len(after)*bool(tail),z-len(before)*bool(lead)
+        end=max(cells[y-1][2],cells[k-1][2])
+        begin=cells[z][1] if z<len(cells) else end
+        opens=cells[n][1] if n<z else begin
+        put(tail,y,k,cells[y-1][2],end)
+        put(space,k,n,end,opens)
+        put(lead,n,z,opens,begin)
+    return dict(characters=list(text),character_start_times_seconds=[0.0]+[a for a,_ in times[1:]],character_end_times_seconds=[b for _,b in times])
+
+def synth(text,vid,model,settings=None,both=False,lang='ar'):
+    """طلب واحد: (الصوت، المحاذاة، الكلفة). both تعيد المحاذاتين كما رجعتا {alignment, normalized_alignment}، وهو ما تحتاجه realign."""
     body={'text':text,'model_id':model_id(model)}
-    if model in ('eleven_v3','eleven_v4'):body['language_code']='ar'
+    if model in ACTS:body['language_code']=lang
+    settings=tuned(model,settings)
+    if 'seed' in settings:body['seed']=settings.pop('seed')
+    if settings:body['voice_settings']=settings
     obj,cost=api('/v1/text-to-speech/'+voice_id(vid)+'/with-timestamps?output_format=mp3_44100_128',body)
     audio=base64.b64decode(obj['audio_base64'],validate=True)
     if not audio:raise ValueError('Empty ElevenLabs audio. Check usage before retrying.')
+    if both:return audio,{k:obj.get(k) for k in ('alignment','normalized_alignment')},cost
     return audio,obj.get('alignment') or obj.get('normalized_alignment'),cost
 
 def captions(alignment):
@@ -161,27 +297,47 @@ def eleven(text,voice,model):
 def write_json(path,obj):
     with path.open('x',encoding='utf8') as f:json.dump(obj,f,ensure_ascii=False,indent=2,allow_nan=False)
 
-def fingerprint(lines,vid,model):
-    data=json.dumps([PROVIDER,vid,model,lines],ensure_ascii=False,separators=(',',':'))
+def fingerprint(lines,vid,model,say=None,settings=None):
+    """هوية التسجيل: به يُعرف القائم فلا يُولَّد مرتين. التوجيه والإعدادات تدخل حين توجد فقط، فتبقى بصمة كل قديم كما هي."""
+    extra={k:v for k,v in (('say',spoken(lines,say)),('settings',tuned(model,settings))) if v}
+    data=json.dumps([PROVIDER,vid,model,lines]+([extra] if extra else []),ensure_ascii=False,separators=(',',':'))
     return hashlib.sha256(data.encode('utf8')).hexdigest()
 
-def generate(folder,lines,vid,model,approved=False,fps=60):
+def settle(folder,lines,align,fps):
+    """المدّة من الملف نفسه، ثم timings.json وcaptions.srt من المحاذاة."""
+    media=str(folder/'voice.mp3')
+    duration=float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',media],timeout=15))
+    if not math.isfinite(duration) or not 0<duration<=600:raise ValueError('Unexpected length')
+    pcm=subprocess.check_output(['ffmpeg','-v','error','-xerror','-i',media,'-ac','1','-ar','16000','-f','s16le','-'],timeout=45)
+    if not any(pcm):raise ValueError('Silent recording')
+    cues=scene_cues(lines,align)
+    export_cues(cues,duration,fps,folder)
+    return duration,cues
+
+def generate(folder,lines,vid,model,approved=False,fps=60,say=None,settings=None,lang='ar'):
+    """يولّد مرة واحدة ويحفظ كل ما رجع. say توجيه لكل سطر وsettings إعدادات المحرّك؛ وبلاهما الطلب والبصمة والملفات كما كانت حرفاً بحرف."""
     folder=Path(folder).absolute()
     if folder.resolve()!=folder:raise ValueError('Use unlinked private storage')
     vid=voice_id(vid)
     model=model_id(model)
     if not lines or any(not line.strip() or '\n' in line or '\r' in line for line in lines):raise ValueError('One nonempty line per scene')
-    text='\n'.join(lines)
+    said,settings=direct(lines,model,say,settings)
+    text='\n'.join(said or lines)
     if len(text)>5000:raise ValueError('Split long scripts before generation')
-    sig=fingerprint(lines,vid,model)
+    sig=fingerprint(lines,vid,model,said,settings)
     meta=dict(provider=PROVIDER,model=model,characters=len(text),fingerprint=sig)
+    if settings:meta['settings']=settings
     if not approved:return dict(meta,sent=False)
     secret()
     if not all(shutil.which(k) for k in ('ffmpeg','ffprobe')):raise ValueError('Install ffmpeg and ffprobe before synthesis')
     if folder.exists():raise FileExistsError('Take already exists. Reuse it or inspect before trying another take.')
     folder.mkdir(parents=True)
-    write_json(folder/'request.json',meta)
-    try:audio,align,cost=synth(text,vid,model)
+    write_json(folder/'request.json',dict(meta,lines=lines,said=said) if said else meta)
+    extra={}
+    if settings:extra['settings']=settings
+    if said:extra['both']=True
+    if model in ACTS and lang!='ar':extra['lang']=lang
+    try:audio,align,cost=synth(text,vid,model,**extra)
     except Refused:
         (folder/'request.json').unlink()
         folder.rmdir()
@@ -190,14 +346,13 @@ def generate(folder,lines,vid,model,approved=False,fps=60):
     media.write_bytes(audio)
     meta.update(credits=cost,digest=hashlib.sha256(audio).hexdigest())
     write_json(folder/'receipt.json',meta)
+    if said:
+        write_json(folder/'raw-timing.said.json',align)
+        try:align=realign(lines,align,said)
+        except (ValueError,IndexError,KeyError,TypeError) as exc:
+            raise Misaligned('Audio, receipt and raw-timing.said.json saved, do not regenerate. '+str(exc)+' Once the mapping is fixed: python3 delivery_text.py realign PROJECT VIDEO TAKE') from None
     write_json(folder/'raw-timing.json',align)
-    try:
-        duration=float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',str(media)],timeout=15))
-        if not math.isfinite(duration) or not 0<duration<=600:raise ValueError('Unexpected length')
-        pcm=subprocess.check_output(['ffmpeg','-v','error','-xerror','-i',str(media),'-ac','1','-ar','16000','-f','s16le','-'],timeout=45)
-        if not any(pcm):raise ValueError('Silent recording')
-        cues=scene_cues(lines,align)
-        export_cues(cues,duration,fps,folder)
+    try:duration,cues=settle(folder,lines,align,fps)
     except (ValueError,IndexError,KeyError,TypeError,subprocess.SubprocessError) as exc:
         raise ValueError('Audio and receipt saved. Inspect the take and correct alignment locally. Do not regenerate. '+type(exc).__name__) from None
     return dict(meta,sent=True,seconds=duration,cues=len(cues),file=str(media))

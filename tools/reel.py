@@ -57,6 +57,19 @@ def narrator(pid,b,spec):
         return pick['voice'],voice.model_id(pick.get('model')),pick.get('name'),True,lang
     return b.get('voice'),voice.model_id(b.get('model')),b.get('voiceLabel'),locked(b),'ar'
 
+def delivery(spec,lines):
+    """توجيه الأداء في creative.json لهذه الأسطر: (ما يُرسل لكل سطر، إعدادات المحرّك)، وكلاهما None في فيلم بلا توجيه.
+
+    الافتتاحية في lines قد تكون البديلة، فيُؤخذ لها ما طابقت كلماته كلماتها من delivery.sayHook (نصّ، أو قائمة
+    على ترتيب الافتتاحيات) أو من say المشهد الأول. وتوجيه كُتب لافتتاحية أخرى لا يُسقط بصمت."""
+    note=spec.get('delivery') or {}
+    lab.require(isinstance(note,dict),'delivery in creative.json is an object')
+    hooks=note.get('sayHook')
+    written=[lab.short(x,900) for x in [*(hooks if isinstance(hooks,list) else [hooks]),spec['scenes'][0].get('say')] if x]
+    first=voice.opening(lines[0],written)
+    lab.require(first or not written,'The direction was written for another opening. Write this one in delivery.sayHook with the same words')
+    say=[first]+[lab.short(x['say'],900) if x.get('say') else None for x in spec['scenes'][1:]]
+    return voice.spoken(lines,say),note.get('settings') or None
 
 def speech(pid,vid,take,hook,approved):
     d=lab.load(pid)
@@ -72,9 +85,14 @@ def speech(pid,vid,take,hook,approved):
     # «لا تختَر صوتاً عن المالك» قائماً على اللغتين معاً.
     # ويُحسب **قبل** معاينة الجفاف: معاينة تسمّي راوياً غير الذي سيُستعمل كذبة.
     raw,model,label,ready,lang=narrator(pid,b,spec)
+    said,settings=voice.direct(lines,model,*delivery(spec,lines))
+    extra={k:v for k,v in (('say',said),('settings',settings)) if v}
     if not approved:
-        return dict(sent=False,provider=voice.PROVIDER,model=model,characters=len('\n'.join(lines)),
-                    selected=ready,name=label,lang=lang)
+        # المحسوب من الرصيد هو ما يُرسل: الوسوم والوقفات حروف مدفوعة
+        note=dict(lineCharacters=len('\n'.join(lines)),directed=sum(a!=b for a,b in zip(lines,said or lines)),
+                  settings=settings) if extra else {}
+        return dict(sent=False,provider=voice.PROVIDER,model=model,characters=len('\n'.join(said or lines)),
+                    selected=ready,name=label,lang=lang,**note)
     lab.require(ready,'Choose and lock a narrator for this project before generating a video.')
     v=voice.voice_id(raw)
     if hook:lab.require(hook in spec.get('reviewedHooks',[]),'Review the alternative narration first')
@@ -82,7 +100,7 @@ def speech(pid,vid,take,hook,approved):
     lab.require(all(x.get('privacyOK') is True and x.get('rightsOK') is True and
         (not x.get('claim') or x.get('verified') is True and x.get('evidence')) for x in spec['scenes']),
         'Check rights, privacy and claims before spending credits')
-    sig=voice.fingerprint(lines,v,model)
+    sig=voice.fingerprint(lines,v,model,**extra)
     index=d.setdefault('narrations',{})
     prior=index.get(sig)
     path=lab.local(edit,name,exists=False)
@@ -92,6 +110,7 @@ def speech(pid,vid,take,hook,approved):
         lab.require(lab.sha(src)==prior['digest'],'Restore the original take before retrying')
         if original!=path and not path.exists():
             files=[lab.local(original,k) for k in ('voice.mp3','raw-timing.json','timings.json','captions.srt','request.json','receipt.json')]
+            files+=[f for f in [original/'raw-timing.said.json'] if f.is_file()]
             path.mkdir()
             for f in files:shutil.copyfile(f,path/f.name)
         lab.require(lab.sha(lab.local(path,'voice.mp3'))==prior['digest'] and
@@ -105,7 +124,7 @@ def speech(pid,vid,take,hook,approved):
     marker.parent.mkdir(parents=True,exist_ok=True)
     voice.write_json(marker,dict(video=vid,take=name,at=board.now().isoformat()))
     try:
-        result=voice.generate(path,lines,v,model,True)
+        result=voice.generate(path,lines,v,model,True,**extra,**({} if lang=='ar' else {'lang':lang}))
     except voice.Refused:
         marker.unlink()
         raise
@@ -192,10 +211,10 @@ def plan(d,vid,key,variant=None,take=None,full=False):
         b=d['brand']
         vid_,model_,_lbl,ready_,_lang=narrator(pid,b,spec)
         lab.require(ready_,'Select the narrator with the owner first.')
-        expected=voice.fingerprint([lab.short(x['line'],360) for x in spec['scenes']],
-                                   voice.voice_id(vid_),model_)
+        lines_=[lab.short(x['line'],360) for x in spec['scenes']]
+        expected=voice.fingerprint(lines_,voice.voice_id(vid_),model_,*delivery(spec,lines_))
         receipt=board.read(lab.local(edit,studio.slug(take)+'/receipt.json'),{})
-        lab.require(receipt.get('fingerprint')==expected,'This recording does not match the locked voice, model or script')
+        lab.require(receipt.get('fingerprint')==expected,'This recording does not match the locked voice, model, script or delivery')
     times,audio=timeline(spec,report,edit,take,fps)
     b=d['brand']
     # اسم العلامة يتبع لغة النسخة: اسم عربي على شاشة إنجليزية عطبٌ رآه المدير

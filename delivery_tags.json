@@ -1,0 +1,27 @@
+{
+  "_": "الوسوم المقبولة في say على eleven_v3 وeleven_v4، ولا يُقبل سواها. المصدر الدليل الرسمي من ElevenLabs (creative_get_model_guide) كما قُرئ ٢٠٢٦-١٢-٢٢. وسم جديد يدخل بعد تجربة مقيسة، ووسم سقط يُنقل إلى refused بسببه.",
+  "allowed": {
+    "شعور": ["excited", "happy", "sad", "angry", "nervous", "curious", "sarcastic", "surprised", "tired", "warmly"],
+    "أداء": ["whispers", "shouting", "softly", "dramatically", "mischievously", "cautiously", "slowly"],
+    "غير لفظي": ["laughs", "laughs softly", "laughs harder", "chuckles", "giggles", "sighs", "frustrated sigh", "exhales", "gasps", "clears throat", "crying", "snorts"],
+    "وقفة": ["short pause", "pause", "long pause"],
+    "هيئة صوت": ["deep voice", "high voice", "raspy", "breathless", "trembling voice", "childlike voice", "elderly voice"]
+  },
+  "caution": {
+    "هيئة صوت": "يبدّل هيئة الراوي الذي ثبّته المالك. لجملة واحدة تقلّد شخصاً، وبعدها وسم يعيد الراوي إلى صوته"
+  },
+  "refused": {
+    "يصف فعلاً لا طريقة قول، فلا يُؤدّى": ["grinning", "pacing"],
+    "موسيقى أو غناء أو مؤثّر، وأفلامنا صوت الراوي وحده": ["music", "singing", "sing-song"],
+    "يُكتب بلا شرطة: [high voice]": ["high-pitched"],
+    "توقيت حوار بين متكلّمين، ولنا راوٍ واحد": ["interrupting", "jumping in", "overlapping"],
+    "اللهجة من الراوي المثبَّت لا من وسم": ["*accent"]
+  },
+  "limits": {
+    "_": "stack رفض، وbreak بالثواني من الدليل الرسمي. وline وfilm (وسوم لكل سطر في المتوسط) تنبيه من رأي الفريق لا من قياس، ويُعدَّلان بعد التجربة.",
+    "stack": 2,
+    "break": 3,
+    "line": 3,
+    "film": 0.75
+  }
+}

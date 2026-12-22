@@ -6,7 +6,7 @@
 
     python3 board_media.py --seconds 30     يجهّز اللقطات الناقصة دفعةً بعد دفعة
 """
-import argparse, base64, datetime as dt, hashlib, io, json, os, re, subprocess, sys, time
+import argparse, base64, datetime as dt, hashlib, io, json, os, pathlib, re, subprocess, sys, time
 import board, studio
 from tools import meter
 try: from PIL import Image, ImageChops, ImageFilter, ImageOps
@@ -21,7 +21,8 @@ STUCK="2026-12-19T17:00:00+03:00"
 # حدّ كل صورة وهي نصّ داخل التقرير، ثم حدّ التقرير كله (العارض يرفض ما فوق خمسة ملايين)
 FILM,PICTURE,PAGE,LOGO=5120,6144,2048,6144
 # سعة العارض المركّب عند المالك من سجلّه، وتحتها هامش. تكبر وحدها حين يركّب النسخة الجديدة ونسجّل ذلك.
-REPORT=int(json.loads((meter.ROOT/"google-app"/"deployed.json").read_text(encoding="utf-8")).get("limit",5_000_000)*.96)
+SEAT=pathlib.Path(__file__).resolve().parent/"google-app"/"deployed.json"   # بجانب الكود لا بجانب الحالة: الاختبار ينقل الحالة وحدها
+REPORT=int((json.loads(SEAT.read_text(encoding="utf-8")).get("limit",5_000_000) if SEAT.is_file() else 5_000_000)*.96)
 # وحين يضيق التقرير يخفّ وزن الأقدم إلى نحو نصفه قبل أن تُترك لقطة: الحدّ، ثم العرض وأقلّ جودة له
 LIGHT=dict(page=(1100,((104,25),(92,12),(84,4),(72,1))),film=(2700,((140,40),(130,25),(120,12),(110,4))),picture=(2900,((150,40),(140,25),(125,12),(110,4))))
 KINDS={"explainer":"شرح","poster":"ملصق","story":"ستوري","carousel":"صور متتابعة","cover":"غلاف فيديو"}
