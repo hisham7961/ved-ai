@@ -1,6 +1,6 @@
 /* هيئة دليفري سوريا: الكادر وجه كرتونة. العنوان على شريط لاصق يُسحب من حافة الشاشة، والرسمة مطبوعة على الكرتون،
    وتحتها ملصق الشحن: خانة المنطوق، ثم باركود يمشي عليه المندوب مع تقدّم الفيلم حتى يصل إلى الشعار، والرابط سطر الباركود. */
-import {type Skin, type Shot, W, R, T, TL, TR, G, clip, place, mark, mix, stores} from '../skin';
+import {type Skin, type Shot, W, R, T, TL, TR, G, clip, place, mark, mix, stores, storesWide} from '../skin';
 import {C, D, P, cl, io, lerp, sin, fit, width} from '../kit';
 const WH = '#FFFFFF', KRAFT = '#F2D3A0', INK = '#1B1410', WOOD = '#D9A25E', GOLD = '#F2B233', SKIN = '#F2C79A';
 const f1 = (v: number) => +v.toFixed(1);
@@ -68,9 +68,9 @@ function label(s: Shot, y: number, h: number) {
 }
 /** ملصق الصورة: لا زمن فيه، فالباركود عمود على حافة البداية، ثم الكلام وسطر الفعل، والشعار وحده في الطرف. */
 function stub(s: Shot, y: number, h: number) {
-  const ink = s.p.ink, X = 916, f = said(s.say, 600, 48), two = s.say.includes('\n'), n = f.rows.length, c = y + 84;
+  const ink = s.p.ink, X = 916, f = said(s.say, 600, 48), two = s.say.includes('\n'), n = f.rows.length, c = y + 84, big = s.app ? 214 : 180;
   return paper(y, h) + `<g transform="translate(1012 ${y + 24}) rotate(90)">${barcode(0, 0, h - 48, 60, 1e5, ink, ink)}</g>`
-    + f.rows.map((r, i) => TR(X, f1(c + f.z * .27 + (i - (n - 1) / 2) * f.z * 1.22), r, f.z, ink, i && two ? 600 : 800)).join('') + foot(s, X, y + h - 58, 596) + mark(s, 180, y + h / 2, 180, 191);
+    + f.rows.map((r, i) => TR(X, f1(c + f.z * .27 + (i - (n - 1) / 2) * f.z * 1.22), r, f.z, ink, i && two ? 600 : 800)).join('') + (s.app ? foot(s, X, y + 186, 596) + stores(s, X - storesWide(68) / 2, y + 270, 68) : foot(s, X, y + h - 58, 596)) + mark(s, 180, y + h / 2, big, 191 / 180 * big);
 }
 /** رسومات الخطوات المشتركة كحلية وزرقاء: تلبس هنا ألوان المشروع. */
 const dress = (svg: string, p: Shot['p']) => { const m: Record<string, string> = {'#0A2846': p.ink, '#1C59A4': p.deep, '#8FB4DC': p.soft, '#DCE7F4': '#FFF3D2', '#7C5CE0': GOLD, '#FF7A59': p.vivid, '#C98A12': GOLD}; return svg.replace(/#[0-9A-Fa-f]{6}/g, (h) => m[h.toUpperCase()] || h); };
@@ -90,7 +90,7 @@ function waybill(s: Shot, y: number) {
 function compose(s: Shot) {
   const k = look(s), film = s.H === 1920, o = carton(s, k.print);
   if (s.kind === 'explainer' && s.steps) return o + title(s, 40, 338, 124, 124, 648) + waybill(s, 350);
-  if (!film) return o + place(s, 60, 354, 960, 686, {max: 1}) + title(s, 40, 352, 104, 136) + stub(s, 1048, 262);
+  const more = s.app ? 78 : 0; if (!film) return o + place(s, 60, 354, 960, 686 - more, {max: 1}) + title(s, 40, 352, 104, 136) + stub(s, 1048 - more, 262 + more);
   const seen = 1 - io(s.off, .28, .36), low = twoRows(s, 110) ? 25 : 0, up = s.kind === 'story' && s.app ? 112 : 0, art = seen > 0 ? place(s, 60, 489 + low, 960, 686 - low - up, {max: .92}) : '';
   return o + (seen < 1 && art ? `<g opacity="${seen.toFixed(2)}">${art}</g>` : art) + (s.off < .3 ? title(s, 170, 498, 110) : '') + label(s, 1196 - up, 426) + (up ? stores(s, 540, 1582, 88) : '');
 }

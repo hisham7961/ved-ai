@@ -9,7 +9,7 @@ export const FACES = {
   Ruqaa: ['Aref Ruqaa', {400: 'Ruqaa-400.ttf', 700: 'Ruqaa-700.ttf'}],
   Amiri: ['Amiri', {400: 'Amiri-400.ttf', 700: 'Amiri-700.ttf'}],
   Readex: ['Readex Pro', {400: 'Readex-400.ttf', 700: 'Readex-700.ttf'}],
-  Kufi: ['Reem Kufi', {500: 'Kufi-500.ttf', 700: 'Kufi-700.ttf'}],
+  Kufam: ['Kufam', {500: 'Kufam-500.ttf', 700: 'Kufam-700.ttf'}],
   Tajawal: ['Tajawal', {300: 'Tajawal-300.ttf', 500: 'Tajawal-500.ttf', 800: 'Tajawal-800.ttf'}],
   Alexandria: ['Alexandria', {500: 'Alexandria-500.ttf', 800: 'Alexandria-800.ttf'}],
 };

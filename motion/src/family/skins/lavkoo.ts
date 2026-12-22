@@ -1,0 +1,105 @@
+/* هيئة لافكو: حرفا الـOO في الشعار مرآتا زينة بلمبات. الأولى مضاءة قدّامك وفيها الحكاية، وأمامها منصّة عرض
+   مكتوب عليها عنوان المتجر يقف عليها المنتج، والثانية تطلّ من أسفل الكادر مطفأة، وتصعد في الانتقال فتضيء.
+   وفي الختام يطير زجاج المرآتين إلى مكانه في الشعار، والشعار واقف على المنصّة مكان المنتج داخل الإطار المضاء. */
+import {type Skin, type Shot, W, R, T, TL, TR, G, place, bleed, mark, stores, clip, uid} from '../skin';
+import {C, P, cl, e, io, lerp, sin, width, edge, lead} from '../kit';
+type Look = {/** الصفحة حول المرآة، والنصّ عليها */ page: string; on: string; /** زجاج المرآة والنصّ عليه، وسطر العنوان الثاني، وقوة اللمعة */ glass: string; ink: string; twist: string; shine: number; /** الزجاج غامق؟ */ dark: boolean; /** المنصّة: سطحها وجانبها وظلّ طرفيها، وإطار المرآة من مادّتها */ top: string; side: string; edge: string; rim: string};
+/** أخضر الشعار والخوخي والنعناعي يتبادلون الأدوار الثلاثة: صفحة ومرآة ومنصّة. المرآة بلون أرضية المشهد لأن رسمته تعتمد عليه، إلا الشرح: رسومه الصغيرة خضراء غامقة فزجاجه فاتح دائماً. */
+const look = (s: Shot): Look => { const p = s.p, peach = {top: '#FADBD1', side: p.pop, edge: '#E39C89', rim: p.pop}, mint = {top: '#FFFFFF', side: p.light, edge: '#BFD6C7', rim: '#FFFFFF'}, pale = {glass: p.light, ink: p.ink, twist: '#A8432F', shine: .95, dark: false}, dim = s.kind === 'explainer' ? pale : {glass: s.bg, ink: s.ink, twist: p.pop, shine: .3, dark: true};
+  return s.bg === p.light ? {page: p.vivid, on: p.on, ...peach, ...pale} : s.bg === p.pop ? {page: p.vivid, on: p.on, ...mint, glass: p.pop, ink: p.ink, twist: p.ink, shine: .6, dark: false} : s.bg === p.deep ? {page: p.soft, on: p.ink, ...peach, ...dim} : {page: p.pop, on: p.ink, ...mint, ...dim}; };
+/* الخطوط الثابتة لكل مقاس، وبين كل كتلتين ٤٠ وحدة على الأقل: المرآة مركزها cy ونصف قطرها r، والشعار وسطه ly وعرضه lw، وحبر العنوان بين a وz ومقاسه size، والرسمة من art إلى وسط سطح
+   المنصّة py، والمنصّة نصف عرضها rx وسماكتها h ومقاس كلمتها link، وخطّا كتابة السطر تحتها say ومقاسه q (محسوبان على أعلى حرف «أ» وأعمق حرف «ي»)، وبعده شارتا المتجرين: وسطهما وارتفاعهما shops حين يكون للمشروع تطبيق. */
+const FILM = {r: 640, cy: 738, ly: 190, lw: 236, a: 268, z: 590, size: 146, art: 632, py: 1272, rx: 470, h: 84, link: 46, say: [1492, 1550], q: 52, shops: [0, 0]};
+type Lay = typeof FILM; const POST: Lay = {r: 493, cy: 555, ly: 148, lw: 208, a: 221, z: 450, size: 118, art: 492, py: 1027, rx: 470, h: 76, link: 44, say: [1235, 1289], q: 48, shops: [0, 0]}, LIST: Lay = {...POST, size: 90, z: 404, art: 444}, RACK: Lay = {...LIST, r: 600, cy: 662, py: 1062, h: 72};
+const STORY: Lay = {...FILM, r: 590, cy: 690, ly: 193, a: 271, z: 576, size: 138, art: 618, py: 1160, say: [1376, 1430], q: 48, shops: [1534, 86]}, SHEET: Lay = {...POST, r: 450, cy: 505, ly: 139, lw: 196, a: 210, z: 410, size: 104, art: 452, py: 930, rx: 440, h: 64, link: 41, say: [1120, 1171], q: 45, shops: [1270, 78]};
+/** المسافة بين المرآتين، ومدة الانتقال، وحدّ أزرار المنصّات */ const STEP = 1540, RISE = .6, LOW = 1575;
+const n1 = (v: number) => +v.toFixed(1), fade = (k: number, inner: string) => k <= .01 ? '' : k < .995 ? `<g opacity="${k.toFixed(2)}">${inner}</g>` : inner;
+const O = (x: number, y: number, rx: number, ry: number, f: string, x2 = '') => `<ellipse cx="${n1(x)}" cy="${n1(y)}" rx="${n1(rx)}" ry="${n1(ry)}" fill="${f}" ${x2}/>`;
+/** المنصّة: وسط سطحها y وسماكتها h، وry نصف عمق سطحها الظاهر. ما يقف عليه شيء يُرى من فوق قليلاً، والقاعدة تحت مشهد داخل المرآة تُرى من مستوى العين فلا يبقى سطح فارغ. */
+type Base = {y: number; h: number; ry: number};
+const plain = (g: Lay): Base => ({y: g.py, h: g.h, ry: g.rx * .1}), level = (g: Lay): Base => ({y: g.py + 15, h: g.h + g.rx * .1 - 27, ry: 12});
+/** المشهد مكان كامل بأرضه وجدرانه، لا أشياء تقف؟ */ const room = (s: Shot) => bleed(s.art) !== s.art;
+/** في الصورة تكبر مرآة المكان حتى تقطعها القاعدة حيث تقطعها في الفيلم، فلا تُقصّ زوايا الغرفة السفلى. most أكبر نصف قطر لا يلامس إطاره جانب الصورة، وما زاد عنه يُقسم بين أعلى المرآة وأسفلها. */
+const roomy = (g: Lay, most: number): Lay => { const top = g.cy - g.r, b = level(g), all = b.y - b.ry - top, r = Math.min(most, all / 1.845), d = (all - r * 1.845) / 2; return {...g, r, cy: top + d + r, ly: g.ly + d, a: g.a + d, z: g.z + d, art: g.art + d, py: g.py - d}; };
+/** أسطوانة عرض وسط سطحها (x, y). load ظلّ ما يقف عليها، وهو الظلّ الوحيد في الإطار، وunder نصف عرضه من عرضها، وback يسحبه إلى حافتها الخلفية حيث يقف الشعار. */
+const stand = (c: Look, rx: number, {y, h, ry}: Base, load = 1, x = 540, under = .5, back = 0) => { const a = uid('lv'), b = uid('lv');
+  return `<defs><linearGradient id="${a}"><stop offset="0" stop-color="${c.edge}"/><stop offset=".22" stop-color="${c.side}"/><stop offset=".6" stop-color="${c.side}"/><stop offset="1" stop-color="${c.edge}"/></linearGradient><radialGradient id="${b}"><stop offset="0" stop-color="${c.edge}"/><stop offset="1" stop-color="${c.edge}" stop-opacity="0"/></radialGradient></defs><path d="M${n1(x - rx)} ${n1(y)}V${n1(y + h)}A${n1(rx)} ${n1(ry)} 0 0 0 ${n1(x + rx)} ${n1(y + h)}V${n1(y)}Z" fill="url(#${a})"/>` + O(x, y, rx, ry, c.top) + (load > 0 ? O(x, y + 2 - ry * .42 * back, rx * under, ry * (.6 - .12 * back), `url(#${b})`, load < 1 ? `fill-opacity="${load.toFixed(2)}"` : '') : '') + O(x, y, rx * (.99 - .045 * Math.min(1, ry / 16)), ry * .85, 'none', `stroke="${c.edge}" stroke-width="3"`); };
+/** عنوان المتجر على جانب المنصّة، بين شرطتين كما يقف الاسم العربي في الشعار. */
+const plate = (s: Shot, rx: number, {y, h, ry}: Base, z: number) => { const yy = n1(y + ry + h * .5 + z * .2), w = width(s.url, z) / 2 + z * .7, L = Math.min(z * 2.4, rx - w - 90); return (L > 20 ? [-1, 1].map((k) => P(`M${n1(540 + k * w)} ${n1(yy - z * .24)}h${n1(k * L)}`, s.p.ink, 3)).join('') : '') + T(540, yy, s.url, n1(z), s.p.ink); };
+const arc = (x: number, y: number, r: number, a: number, z: number) => { const q = (d: number) => `${n1(x + r * Math.cos(d * Math.PI / 180))} ${n1(y + r * Math.sin(d * Math.PI / 180))}`; return `M${q(a)}A${n1(r)} ${n1(r)} 0 0 1 ${q(z)}`; };
+/** إطار المرآة من مادّة المنصّة: حافة غامقة رفيعة ثم الإطار. */
+const rim = (c: Look, x: number, y: number, r: number) => { const w = r * .028; return C(n1(x), n1(y), n1(r + w / 2 + 3), 'none', `stroke="${c.edge}" stroke-width="${n1(w + 6)}"`) + C(n1(x), n1(y), n1(r + w / 2), 'none', `stroke="${c.rim}" stroke-width="${n1(w)}"`); };
+/** لمبات مرآة الزينة حول أعلاها. on من ٠ إلى ١: تضيء من الوسط إلى الطرفين. */
+const lamps = (c: Look, y: number, r: number, on: number) => { const q = r * 1.084, z = n1(r * .022), id = uid('lv'); let glow = '', off = '', lit = '';
+  for (let i = -10; i <= 10; i++) { const a = i * 7.4, x = 540 + q * Math.sin(a * Math.PI / 180), v = n1(y - q * Math.cos(a * Math.PI / 180)), k = cl((on * 82 - Math.abs(a)) / 8), d = `M${n1(x - z)} ${v}a${z} ${z} 0 1 0 ${2 * z} 0a${z} ${z} 0 1 0 ${-2 * z} 0z`; if (Math.abs(x - 540) > 600) continue; if (k > .5) lit += d; else off += d; if (k > 0) glow += C(n1(x), v, n1(z * 3.1), `url(#${id})`, k < 1 ? `fill-opacity="${k.toFixed(2)}"` : ''); }
+  return (glow ? `<defs><radialGradient id="${id}"><stop offset=".3" stop-color="${c.top}" stop-opacity=".62"/><stop offset="1" stop-color="${c.top}" stop-opacity="0"/></radialGradient></defs>${glow}` : '') + (off ? `<path d="${off}" fill="${c.side}"/>` : '') + (lit ? `<path d="${lit}" fill="#FFFFFF"/>` : ''); };
+/** لمعة الزجاج: قوس ونقطة على الحافة يمشيان ببطء. هي حركة الإطار الدائمة الوحيدة. */
+const glint = (s: Shot, x: number, y: number, r: number, op: number) => { const a = 218 + 7 * sin(s.T, .09), i = r - Math.max(9, r * .053), w = n1(Math.max(5, r * .02)); return op <= .01 ? '' : P(`${arc(x, y, i, a, a + 20)}${arc(x, y, i, a + 25, a + 26.5)}`, '#FFFFFF', w, `stroke-opacity="${op.toFixed(2)}"`); };
+const mirror = (s: Shot, c: Look, y: number, r: number, op: number) => rim(c, 540, y, r) + C(540, n1(y), r, c.glass) + glint(s, 540, y, r, op);
+/** كلمة لا يقف السطر عندها لأنها معلّقة بما بعدها: جرّ ونفي وموصول واستفهام وعدد. */
+const HANG = /^و?(?:في|من|على|[إا]لى|عن|مع|ما|لا|لم|لن|مو|مب|يا|كل|أي|كم|وش|ليش|كيف|هل|اللي|بين|عند|قبل|بعد|بدون|بلا|غير|مثل|زي|هذا|هذي|أو|لو|[إا]ذا|[إأا]ن|حتى|(?:ال)?(?:ثلاث|أربع|خمس|ست|سبع|ثمان|تسع|عشر)ة?)$/;
+/** سطران على الأكثر: كسر الكاتب يبقى إن كان سطرين، وإلا فأكبر مقاس يعطيه الكسر، ويُفضَّل عند الوقفة ولا يُترك حرف معلّقاً في آخر السطر. m أوسع عرض لكل سطر. */
+const two = (t: string, m: [number, number], z: number, pause = false, w = 700) => { const L = t.split('\n'), q = L.join(' '), ws = q.split(' '), size = (r: string[]) => Math.min(z, ...r.map((x, i) => m[r.length > 1 ? i : 1] / width(x, 100, w) * 100)); if (L.length === 2) return {rows: L, z: size(L)};
+  const cuts = ws.slice(1).map((_, i) => [ws.slice(0, i + 1).join(' '), ws.slice(i + 1).join(' ')]), stop = (r: string[]) => /[،.؟!:]$/.test(r[0]) || r[1] === 'وبس', rate = (r: string[]) => size(r) * (HANG.test(r[0].replace(/[\u064B-\u0652]/g, '').split(' ').pop()!) ? .74 : stop(r) ? 1.1 : 1) - 1.6 * Math.max(...r.map((x) => width(x, 1, w)));
+  if (!cuts.length || size([q]) >= z && !(pause && cuts.some(stop))) return {rows: [q], z: size([q])}; const rows = cuts.reduce((a, b) => rate(b) > rate(a) ? b : a); return {rows, z: size(rows)}; };
+/** أعلى حبر السطر (سالب) وأسفله عن خطّ كتابته، لكل وحدة مقاس */
+const ink = (t: string, low: boolean) => { const v = edge(t, 100, 'center', low).filter((q) => q === q); return v.length ? (low ? Math.max(...v) : Math.min(...v)) / 100 : 0; };
+/** العنوان في وسط ما بين الشعار والرسمة بحبره لا بخطّه، ولا يخرج من قوس المرآة. */
+const head = (s: Shot, c: Look, g: Lay) => { const wide = (y: number, z: number) => 2 * Math.sqrt(Math.max(1, g.r ** 2 - (y - z * .42 - g.cy) ** 2)) - 90, row = (k: number) => Math.min(880, wide(lerp(g.a, g.z, k), g.size)), f = two(s.title, [row(.4), row(.86)], g.size, true), L = f.rows, up = ink(L[0], false), dn = ink(L[L.length - 1], true), gap = L.length > 1 ? lead(L[0], L[1], 100, 'center', {base: s.kind === 'explainer' ? 1.12 : 1.06, gap: 9}) / 100 : 0, all = gap + dn - up;
+  const at = (z: number) => (g.a + g.z - all * z) / 2 - up * z; let z = Math.min(f.z, (g.z - g.a) / all); for (let i = 0; i < 3; i++) z = Math.min(z, ...L.map((r, j) => Math.min(880, wide(at(z) + j * gap * z, z)) / width(r, 100) * 100));
+  const k = s.kind === 'film' && s.i ? e(s.t, .12, .6) : 1, y = at(z); return L.map((r, i) => T(540, n1(y + i * gap * z + 54 * (1 - k)), r, n1(z), i ? c.twist : c.ink)).join(''); };
+/** السطر تحت المنصّة: وحده على الصفحة، ويدخل آخر شيء. الثاني أخفّ إن كسره الكاتب، وخلاصة الشرح تسبقه. */
+const line = (s: Shot, c: Look, g: Lay) => { const t = s.total ? `${s.total.join(': ')}\n${s.say}` : s.sub ? `${s.say}\n${s.sub}` : s.say; if (!t) return ''; const f = two(t, [860, 860], g.q), one = f.rows.length === 1, soft = t.includes('\n'); return fade((.2 + .8 * s.sayIn) * (s.kind === 'film' && s.i ? e(s.t, RISE - .06, .2) : 1), f.rows.map((r, i) => T(540, one ? (g.say[0] + g.say[1]) / 2 : g.say[i], r, n1(f.z), c.on, 'middle', i && soft ? 500 : 700)).join('')); };
+/** ما يقف على المنصّة ظلّه منها وحدها: الظلّ العريض المرسوم تحت الرسمة يُحذف، فلا يجتمع ظلّان. */
+const bare = (a: string) => a.replace(/<ellipse\b[^>]*\brx="([\d.]+)"[^>]*\bry="([\d.]+)"[^>]*>/g, (m, rx, ry) => +rx > 240 && +ry < 40 && /opacity="0?\.[0-3]/.test(m) ? '' : m);
+/** المشهد إمّا أشياء تقف على المنصّة وأمامها، أو مكان كامل بأرضه وجدرانه: هذا يُرى في زجاج المرآة والمنصّة أمامه. */
+const art = (s: Shot, g: Lay): {far: string; near: string; under: number; base: Base} => { const inside = room(s), base = inside ? level(g) : plain(g), own = bare(s.art); return inside ? {far: clip(C(540, g.cy, g.r, '#000'), place(s, 60, g.art, 960, base.y - base.ry + 8 - g.art, {max: .9, bleed: true})), near: '', under: 0, base} : {far: '', base, near: place({...s, art: own}, 60, g.art, 960, g.py - g.art, {max: .86}), under: own === s.art ? .5 : .84}; };
+/** المشهد الصاعد يتكوّن وهو يصعد: ما أسفله y لا يُرى قبل أن يعبر حدّ أزرار المنصّة، فلا يمرّ كلام تحتها. soft مسافة ظهوره. */
+const seen = (s: Shot, y: number, inner: string, soft = 170) => s.kind === 'film' && s.i && s.t < RISE ? fade(cl((LOW - y - STEP * (1 - io(s.t / RISE, 0, 1))) / soft), inner) : inner;
+/** كلام الخطوة على وجه عمودها: سطر واحد ما دام مقروءاً، وإلا سطران. */
+const snug = (t: string, max: number, z: number, least: number, w = 700) => { const one = max / width(t, 100, w) * 100; return one >= least ? {rows: [t], z: Math.min(z, one)} : two(t, [max, max], z, false, w); };
+/** مقاسات أعمدة الشرح، أو فراغ حين لا يتّسع وجه العمود لكلام خطوته */
+const faces = (st: NonNullable<Shot['steps']>) => { const n = st.length, gap = 14, rx = Math.min(165, (912 - gap * (n - 1)) / n / 2), max = rx * 2 - Math.min(40, rx * .26), H = st.map((q) => snug(q.h, max, 54, 40)), S = st.map((q) => snug(q.s, max, 39, 35, 500)), hz = Math.min(...H.map((q) => q.z)), sz = Math.min(...S.map((q) => q.z)); return n > 4 || hz < 38 || sz < 34 ? null : {gap, rx, H, S, hz, sz}; };
+/** خطوات الشرح: كل خطوة واقفة على عمود فوق المنصّة نفسها، ورقمها وكلامها محفوران على وجهه، والأعمدة تنزل درجةً درجة مع القراءة. */
+const tiers = (s: Shot, c: Look, g: Lay, {gap, rx, H, S, hz, sz}: NonNullable<ReturnType<typeof faces>>): string => { const st = s.steps!, n = st.length, ry = rx * .1, nz = 60, low = Math.max(...st.map((_, i) => ry + nz + H[i].rows.length * hz * 1.08 + S[i].rows.length * sz * 1.18 + 32)), room = g.py - g.art - low, stair = n > 1 ? Math.min(58, Math.max(0, room - 165) / (n - 1)) : 0, k = Math.min(1.05, (room - stair * (n - 1)) / 200);
+  const at = (i: number) => [540 + (s.en ? -1 : 1) * ((n - 1) / 2 - i) * (2 * rx + gap), g.py - low - stair * (n - 1 - i)];
+  return st.map((q, i) => { const [x, y] = at(i); let t = y + ry + nz * .82; const num = T(n1(x), n1(t), q.n, nz, s.p.ink) + [-1, 1].map((d) => P(`M${n1(x + d * 34)} ${n1(t - nz * .3)}h${d * 26}`, s.p.ink, 3)).join(''); t += 8;
+    const h = H[i].rows.map((r) => T(n1(x), n1(t += hz * 1.08), r, n1(hz), s.p.ink)).join(''); t += sz * .12; const l = S[i].rows.map((r) => T(n1(x), n1(t += sz * 1.18), r, n1(sz), s.p.ink, 'middle', 500)).join('');
+    return stand(c, rx, {y, h: g.py - y, ry}, 1, x) + q.pic(+n1(x), +n1(y + 5 - 97 * k), k) + num + h + l; }).join(''); };
+/** كلام طويل أو خمس خطوات فأكثر: رفوف داخل المرآة، عمود واحد أو اثنان، والمنصّة تُرى من مستوى العين فهي الرفّ الأخير وعليها آخر خطوة. */
+const shelves = (s: Shot, c: Look, g: Lay): string => { const st = s.steps!, n = st.length, two = n > 4, rows = Math.ceil(n / (two ? 2 : 1)), h = (g.py - g.art) / rows, w = two ? 350 : 700, k = Math.min(two ? .56 : .72, (h - 26) / 200), X = (x: number) => n1(s.en ? W - x : x), tx = s.en ? TL : TR, ledge = c.glass === s.p.light ? ['#E39C89', s.p.pop] : [c.edge, c.rim];
+  const at = st.map((_, i) => ({x: two && i === n - 1 && i % 2 === 0 ? 540 + w / 2 : two ? 540 + (i % 2 ? -18 : w + 18) : 540 + w / 2, y: g.art + (Math.floor(two ? i / 2 : i) + 1) * h, last: Math.floor(two ? i / 2 : i) === rows - 1})), from = 220 * k + 24;
+  // نهاية السطر لا تعبر قوس المرآة، فآخر صفّ أضيق من أوّلها
+  const max = at.map(({x, y}) => Math.min(w - from - 8, x - from - (540 - Math.sqrt(g.r ** 2 - (y - 24 - g.cy) ** 2) + 34))), H = st.map((q, i) => snug(q.h, max[i], two ? 44 : 46, 20)), S = st.map((q, i) => snug(q.s, max[i], two ? 37 : 38, two ? 34 : 30, 500)), hz = Math.min(...H.map((q) => q.z)), sz = Math.min(...S.map((q) => q.z));
+  // الكلام في وسط ما بين الرفّين بحبره، وبُعده عنهما واحد في كل الصفوف
+  const num = Math.min(172 * k, h - 54), drop = sz * .82 + hz * .34, ends = Math.min(...H.map((q) => ink(q.rows[0], false))) * hz + Math.max(...S.map((q) => ink(q.rows[q.rows.length - 1], true))) * sz;
+  return st.map((q, i) => { const {x, y, last} = at[i], L = S[i].rows, px = +X(x - 112 * k), t = y - (h - 16 + ends - drop + (L.length - 1) * sz * 1.16) / 2;
+    return (last ? '' : R(+X(s.en ? x : x - w), n1(y), w, 16, 8, ledge[0]) + R(+X(s.en ? x : x - w), n1(y), w, 11, 5.5, ledge[1])) + q.pic(px, n1(y + 1 - 97 * k), k) + C(+X(x + 2), n1(y - num), 26, c.ink) + T(+X(x + 2), n1(y - num + 12), q.n, 33, c.glass)
+      + tx(+X(x - from), n1(t - drop), q.h, n1(hz), c.ink) + L.map((r, j) => tx(+X(x - from), n1(t + j * sz * 1.16), r, n1(sz), c.ink, 500)).join(''); }).join(''); };
+function compose(s: Shot) {
+  const c = look(s), tall = s.H === 1920, how = s.kind === 'explainer', shop = !!s.app && !how && s.kind !== 'film', face = how && s.steps?.length ? faces(s.steps) : null, lay = tall ? shop ? STORY : FILM : how ? face ? LIST : RACK : shop ? SHEET : POST, g = !how && s.kind !== 'film' && room(s) ? roomy(lay, tall ? 640 : 500) : lay, page = R(-10, -1700, W + 20, 5400, 0, c.page); if (s.off) return sign(s, c, g, page);
+  // شرح بلا خطوات مفصّلة: جسمه المشترك جاهز، وتحته التوقيع على لون الصفحة
+  if (how && !s.steps?.length) return R(0, 0, W, s.H, 0, s.bg) + s.art + R(0, 1160, W, 190, 0, c.page) + mark(s, s.en ? 210 : 870, 1255, 260, 90, true) + T(s.en ? 740 : 340, 1270, s.url, 46, c.on);
+  const late = s.kind === 'film' && s.i > 0, lit = late ? e(s.t, .34, .5) : 1, {far, near, under, base} = how ? {far: '', near: face ? tiers(s, c, g, face) : shelves(s, c, g), under: 0, base: face ? plain(g) : {y: g.py + 5, h: g.h, ry: 11}} : art(s, g);
+  // مرآة الرفوف أوسع من أن تخفي المنصّة أسفلها، فتقف مغروسة فيها
+  const glass = mirror(s, c, g.cy, g.r, c.shine), low = g.cy + g.r * 1.028 + 6 > base.y + base.h + base.ry;
+  return page + fade(late ? cl((s.t - .06) / .2) : 1, lamps(c, g.cy, g.r, lit)) + (low ? clip(R(-200, -200, W + 400, n1(base.y + base.h / 2 + 200), 0, '#000'), glass) : glass) + (tall ? mirror(s, c, g.cy + STEP, g.r, c.shine * .7) : '') + seen(s, g.py, far, 270) + stand(c, g.rx, base, under && 1, 540, under) + seen(s, g.py + 125, plate(s, g.rx, base, g.link))
+    + seen(s, g.py, near, 270) + seen(s, g.ly + 45, mark(s, 540, g.ly, g.lw, 90, c.dark)) + seen(s, g.z - 20, head(s, c, g)) + line(s, c, g) + (shop ? stores(s, 540, g.shops[0], g.shops[1]) : '');
+}
+/** الشعار وهو يكبر: مرسوم بمقاسه الأخير داخل إطار يتغيّر، فلا تُعاد معالجة صورته في كل إطار. */
+const grow = (s: Shot, y: number, w: number, full: number, on: boolean) => { const fh = full / s.ratio, h = w / s.ratio; return w > full - .5 ? mark(s, 540, y, full, 400, on) : `<svg x="${n1(540 - w / 2)}" y="${n1(y - h / 2)}" width="${n1(w)}" height="${n1(h)}" viewBox="0 0 ${n1(full)} ${n1(fh)}" overflow="visible"><image href="${on ? s.logoOn : s.logo}" width="${n1(full)}" height="${n1(fh)}"/></svg>`; };
+/** الختام: زجاج المرآتين يصغر حتى يصير حرفي الـOO، والشعار يكبر ويقف على المنصّة مكان المنتج، ولونه ينقلب عند حافة الزجاج، والإطار المضاء يبقى حوله. */
+function sign(s: Shot, c: Look, g: Lay, page: string) {
+  const k = s.off, out = 1 - cl(k / .24), m = io(k, .06, .68), u = e(k, .55, .45), full = Math.min(540, s.wide || 540), lw = lerp(g.lw, full, m), {far, near, under, base} = art(s, g), rx = lerp(g.rx, 420, m), foot: Base = {y: lerp(base.y, 826, m), h: lerp(base.h, 140, m), ry: lerp(base.ry, 42, m)};
+  const ly = lerp(g.ly, 826 - 42 - 6 - full / s.ratio / 2, m), oy = ly - lw / s.ratio * .17, r = lerp(lerp(g.r, lw * .1, m), 0, e(k, .72, .22)), hw = lw / 2, hh = hw / s.ratio, leave = (x: string) => x && fade(out, G(540, g.py, G(-540, -g.py, x), 1 - .06 * (1 - out)));
+  // موضعا الحرفين مقيسان من ملف الشعار: مركزاهما عند ٠٫٦٩٤ و٠٫٨٩٦ من عرضه
+  const low = [lerp(540, 540 + lw * .194, m), lerp(g.cy + STEP, oy, m)], main = [lerp(540, 540 + lw * .396, m), lerp(g.cy, oy, m)], within = ([x, y]: number[], a: number) => Math.hypot(Math.max(0, Math.abs(540 - x) + a * hw), Math.max(0, Math.abs(ly - y) + a * hh)) < r;
+  const disc = (d: number[]) => { if (r < 1) return ''; const o = C(n1(d[0]), n1(d[1]), n1(r), c.glass), l = () => grow(s, ly, lw, full, c.dark); return o + glint(s, d[0], d[1], r, c.shine * out) + (within(d, 1) ? l() : within(d, -1) ? clip(o, l()) : ''); };
+  return page + lamps(c, g.cy, g.r, 1) + rim(c, 540, g.cy, g.r) + C(540, g.cy, g.r, '#FFFFFF', 'fill-opacity=".06"') + glint(s, 540, g.cy, g.r, c.shine * .4 * m) + rim(c, 540, g.cy + STEP, g.r) + (within(main, 1) ? '' : grow(s, ly, lw, full, !c.dark)) + disc(low) + disc(main) + leave(far) + stand(c, rx, foot, Math.max(under && out, u), 540, lerp(under, .62, m), m) + plate(s, rx, foot, lerp(g.link, 78, m))
+    + leave(near + head(s, c, g)) + (s.cta ? fade(u, T(540, n1(lerp(1222, 1192, u)), s.cta, n1(Math.min(96, 760 / width(s.cta, 100) * 100)), c.on)) : '')
+    // شارتا المتجرين آخر ما يدخل، في وسط المسافة بين المرآتين حيث كان السطر المنطوق
+    + stores(s, 540, 1508, 100, e(k, .7, .3));
+}
+/** المرآة التالية تصعد من تحت: عمود المرايا يمشي مرآةً واحدة، والصفحة الجديدة تتّسع حول مرآتها. */
+const wipe = (prev: string, next: string, k: number) => { const q = io(k, 0, 1), y = STEP * (1 - q), r = n1(lerp(330, 1330, k)), cy = n1(FILM.cy + y); return G(0, n1(-STEP * q), prev) + clip(`<path d="M${540 - r} ${cy}A${r} ${r} 0 0 1 ${540 + r} ${cy}V4000H${540 - r}Z"/>`, G(0, n1(y), next)); };
+export default {font: 'Messiri', compose, wipe, wipeDur: RISE} as Skin;

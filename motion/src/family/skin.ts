@@ -54,6 +54,8 @@ export const mark = (s: Shot, x: number, y: number, mw: number, mh: number, on =
 /** عرض الشارتين معاً عند ارتفاع h: لمن يريد محاذاتهما إلى طرف لا إلى وسط. */
 export const storesWide = (h: number) => (APPLE.w / APPLE.h + PLAY.w / PLAY.h + .3) * h;
 /** شارتا المتجرين جنباً إلى جنب، وسطهما x وy وارتفاعهما h. تظهران كاملتين معاً ولا يُغيَّر فيهما لون ولا نسبة. */
+/** شارة واحدة مركزها x,y لمن يضع شارة على كل جانب: far للثانية باتجاه القراءة، أي Google Play. */
+export const badge = (s: Shot, far: boolean, x: number, y: number, h: number) => { if (!s.app) return ''; const b = far ? PLAY : APPLE, k = h / b.h; return `<g transform="translate(${(x - b.w * k / 2).toFixed(1)} ${(y - h / 2).toFixed(1)}) scale(${k.toFixed(4)})">${b[s.en ? 'en' : 'ar']}</g>`; };
 export const stores = (s: Shot, x: number, y: number, h: number, op = 1) => { if (!s.app || op <= 0) return ''; const k = s.en ? 'en' : 'ar', a = APPLE.w / APPLE.h * h, g = PLAY.w / PLAY.h * h, gap = h * .3, l = x - (a + g + gap) / 2, put = (b: typeof APPLE, at: number) => `<g transform="translate(${at.toFixed(1)} ${(y - h / 2).toFixed(1)}) scale(${(h / b.h).toFixed(4)})">${b[k]}</g>`;
   return `<g opacity="${op.toFixed(2)}">${put(APPLE, s.en ? l : l + g + gap)}${put(PLAY, s.en ? l + a + gap : l)}</g>`; };
 /** دخول العنوان المعتاد: أول مشهد حاضر من أول إطار، وما بعده يصعد سطراً سطراً. */

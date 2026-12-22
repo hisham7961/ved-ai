@@ -16,7 +16,8 @@ const panel = (s: Shot, f: Strip, top: number, tall: number, rise = 0, near = 7)
     const z = Z * k + (k >= 1 ? 1 : 0), x = s.en ? c * Z : W - (c + 1) * Z, y = top + r * Z, col = loose && !rise && rail.length ? rail[Math.floor(h * 97) % rail.length].c : f.bg;
     by[col] = (by[col] || '') + `M${(x + (Z - Z * k) / 2).toFixed(1)} ${(y + (Z - Z * k) / 2).toFixed(1)}h${z.toFixed(1)}v${z.toFixed(1)}h-${z.toFixed(1)}z`; }
   return Object.entries(by).map(([c, d]) => `<path d="${d}" fill="${c}"/>`).join(''); };
-const drift = (T0: number, ink: string, op = .055, n = 14) => { let o = ''; for (let k = 0; k < n; k++) { const z = 34 + (k * 13) % 54, y = 1980 - ((T0 * (26 + (k * 7) % 22) + k * 331) % 2060); o += R(+((k * 197 + 60) % 1040 + 16 * sin(T0, .11, k)).toFixed(1), +y.toFixed(1), z, z, 0, ink, `opacity="${op}"`); } return o; };
+/** hole مساحة لا تدخلها المربعات: تذوب قبلها بستين وحدة وترجع بعدها، فيبقى حول الشعار والشارتين فراغهما. */
+const drift = (T0: number, ink: string, op = .055, n = 14, hole?: number[]) => { let o = ''; for (let k = 0; k < n; k++) { const z = 34 + (k * 13) % 54, y = 1980 - ((T0 * (26 + (k * 7) % 22) + k * 331) % 2060), x = (k * 197 + 60) % 1040 + 16 * sin(T0, .11, k), far = hole ? cl(Math.max(hole[0] - x - z, x - hole[2], hole[1] - y - z, y - hole[3]) / 60) : 1; if (far > 0) o += R(+x.toFixed(1), +y.toFixed(1), z, z, 0, ink, `opacity="${far < 1 ? (op * far).toFixed(3) : op}"`); } return o; };
 function compose(s: Shot) {
   const f = strip(s), H = s.H, film = H === 1920, slim = s.kind === 'explainer', o0 = R(0, 0, W, H, 0, s.bg) + drift(s.T, s.ink);
   // خطوط الصفحة: لوح أعلاه top، ومركز سطر التوقيع cy، وصندوق الشعار
@@ -30,7 +31,7 @@ function compose(s: Shot) {
     if (s.say) o += `<g opacity="${(.2 + .8 * s.sayIn).toFixed(2)}">${rows(s.say, {...c, y: rows(s.say, {...c, y: 0}).n === 1 ? y : y - (film ? 12 : 26)}).svg}</g>`;
   }
   // امتداد الشريط ثم الشعار: ما كان في السطر يكبر إلى المركز
-  const k = b(s.off, .3, .7); o += panel(s, f, top, app ? 5 : 4, cl(s.off / .7)); if (s.off >= 1) o += drift(s.T, s.p.vivid === f.bg ? f.line : s.p.vivid, .09, 9);
+  const k = b(s.off, .3, .7); o += panel(s, f, top, app ? 5 : 4, cl(s.off / .7)); if (s.off >= 1) o += drift(s.T, s.p.vivid === f.bg ? f.line : s.p.vivid, .09, 9, [130, 500, 950, 1540]);
   o += mark(s, lerp(lx, 540, k), lerp(cy, 760, k), lerp(bw, 640, k), lerp(bh, 560, k));
   if (s.off) { const u = e(s.off, .55, .45), dark = s.p.vivid === f.bg, w = width(s.url, 66) + 130; o += G(540, 1262, R(-w / 2, -72, w, 144, 0, dark ? f.line : s.p.vivid) + T(0, 23, s.url, 66, dark ? f.fg : s.p.on), lerp(.86, 1, u), 0, u) + (s.cta ? T(540, 1140, s.cta, 60, f.fg, 'middle', 700, `opacity="${u.toFixed(2)}"`) : '') + stores(s, 540, 1446, 112, u); }
   if (app) { const h = film ? 76 : 84; o += T(X(s, 64), top + (film ? 96 : 108), s.url, 44, f.fg, s.en ? 'end' : 'start') + stores(s, X(s, 64 + storesWide(h) / 2), top + (film ? 160 : 178), h); }

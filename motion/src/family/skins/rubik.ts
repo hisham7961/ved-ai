@@ -53,14 +53,14 @@ const rooms = (s: Shot, y: number, solved: (i: number) => number) => { const at 
 
 /* ── المنطوق ── وحده على جسم المكعّب، بين الرسمة والتوقيع. السطر الواحد على خطّ كتابة ثابت فلا يقفز بين جملة وجملة، والسطران يتوسّطان بحبرهما،
    ولا يقترب حبرهما من الشعار أقلّ من ٥٦ بكسل. */
-const speak = (s: Shot, a: number, b: number) => { if (!s.say) return ''; const o = {x: 540, y: 0, max: s.kind === 'film' ? 820 : 900, z: s.H === 1920 ? 60 : 54, lead: 1.32, c: WH, a: 'middle' as const, en: s.en, w: 800}, one = rows(s.say, {...o, z: 64, lines: 1}), q = one.z >= o.z && one.n === 1 ? one : rows(s.say, o);
+const speak = (s: Shot, a: number, b: number) => { if (!s.say) return ''; const o = {x: 540, y: 0, max: s.kind === 'film' ? 820 : 900, z: s.H === 1920 ? 60 : s.app ? 52 : 54, lead: 1.32, c: WH, a: 'middle' as const, en: s.en, w: 800}, one = rows(s.say, {...o, z: 64, lines: 1}), q = one.z >= o.z && one.n === 1 ? one : rows(s.say, o);
   const L = q.n < 2 ? [] : s.say.includes('\n') ? s.say.split('\n') : fit(s.say, o.max, o.z, 2, 800).rows, u = L.length ? reach(L[0].split(' '))[0] : .76, d = L.length ? reach(L[L.length - 1].split(' '))[1] : .26, y = Math.min((a + b - q.top - q.bottom + (u - d) * q.z) / 2, b + INSET - 56 - q.bottom - d * q.z);
   return `<g transform="translate(0 ${(y + 14 * (1 - s.sayIn)).toFixed(1)})" opacity="${(.25 + .75 * s.sayIn).toFixed(2)}">${q.svg}</g>`; };
 
 /* ── التوقيع ── نصفان: الشعار حيث تبدأ القراءة العربية، والرابط يساره، فلا يقع حرف منه تحت أزرار تكتوك اليمنى. */
-const sign = (s: Shot, y: number, h: number) => { const [x, w] = cell(2, 1), [ux, uw] = cell(2, 0), film = s.kind === 'film', cx = ux + uw / 2, my = y + h / 2, max = uw - 2 * PAD, blue = tile(x, y, w, h, s.p.vivid) + shine(x, y);
-  return {x: x + w / 2, y: my, svg: blue + (film ? tile(ux, y, uw, h, s.p.vivid) + shine(ux, y) + T(cx, +(my + 15).toFixed(1), s.url, one(s.url, 56, max), WH, 'middle', 800)
-    : tile(ux, y, uw, h, s.p.pop) + shine(ux, y, WH, .7) + T(cx, +(my - 26).toFixed(1), s.cta || s.brand, one(s.cta || s.brand, 62, max), s.p.ink, 'middle', 800) + T(cx, +(my + 62).toFixed(1), s.url, one(s.url, 54, max), s.p.ink, 'middle', 800))}; };
+const sign = (s: Shot, y: number, h: number) => { const [x, w] = cell(2, 1), [ux, uw] = cell(2, 0), film = s.kind === 'film', shop = s.kind === 'poster' && !!s.app, cx = ux + uw / 2, my = y + h / 2 - (shop ? 46 : 0), max = uw - 2 * PAD, blue = tile(x, y, w, h, s.p.vivid) + shine(x, y);
+  return {x: x + w / 2, y: y + h / 2, svg: blue + (film ? tile(ux, y, uw, h, s.p.vivid) + shine(ux, y) + T(cx, +(my + 15).toFixed(1), s.url, one(s.url, 56, max), WH, 'middle', 800)
+    : tile(ux, y, uw, h, s.p.pop) + shine(ux, y, WH, .7) + T(cx, +(my - 26).toFixed(1), s.cta || s.brand, one(s.cta || s.brand, 62, max), s.p.ink, 'middle', 800) + T(cx, +(my + 62).toFixed(1), s.url, one(s.url, 54, max), s.p.ink, 'middle', 800) + (shop ? stores(s, cx, my + 132, 64) : ''))}; };
 
 /* ── الطبقات ── الإطار فوق المنطوق ثلاث طبقات: العنوان، ونصفا الرسمة. كل طبقة تلفّ ربع لفّة حول محور المكعّب.
    الحدود من مضاعفات ٣ فتقع على بكسل كامل عند ١٤٤٠ و٢١٦٠، ولا يظهر بينها خطّ. */
@@ -73,13 +73,13 @@ const spin = (p: string, n: string, k: (i: number) => number, ink: string) => LA
 
 const wall = (bg: string) => Array.from({length: 6}, (_, i) => { const [x, w] = cell(6, i); return tile(x, 136 - w, w, w, bg); }).join('');
 /** خطوط الصفحة: أعلى كل صفّ وارتفاعه. بلاطتا التوقيع في الفيلم تنزلان عن ١٥٨٠ لأنهما زخرفة، والشعار والرابط فوقه. */
-const FILM = {t: 150, th: 341, a: 505, ah: 616, g: 1338, gh: 256}, POST = {t: g, th: 330, a: 358, ah: 536, g: 1096, gh: 240}, INSET = 28;
+const FILM = {t: 150, th: 341, a: 505, ah: 616, g: 1338, gh: 256}, POST = {t: g, th: 330, a: 358, ah: 536, g: 1096, gh: 240}, /** للمشروع تطبيق: تطول بلاطتا التوقيع، والشارتان تحت الرابط على الصفراء */ SHOP = {t: g, th: 283, a: 311, ah: 516, g: 1024, gh: 312}, INSET = 28;
 /** الوجه وقد زبط: بلاطة واحدة كبيرة تنتظر الشعار. */
 const face = (s: Shot) => { const big = tile(g, FILM.t, F, FILM.a + FILM.ah - FILM.t, s.p.vivid) + shine(g, FILM.t, WH, .5, 60); return A + wall(s.p.vivid) + big + B + big + Z; };
 function compose(s: Shot) {
   const film = s.H === 1920, ink = s.p.ink, body = R(0, 0, W, s.H, 0, ink);
   if (s.kind === 'explainer') return body + steps(s);
-  const ad = s.kind === 'story' && s.app ? 126 : 0, y = film ? {...FILM, ah: FILM.ah - ad, g: FILM.g - ad} : POST, top = A + (film ? wall(off(s)) : '') + title(s, y.t, y.th) + B + view(s, y.a, y.ah) + Z, sg = sign(s, y.g, y.gh), end = s.k > 0 ? s.T / s.k : 1e9, say = speak(s, y.a + y.ah, y.g), lh = y.gh - 2 * INSET;
+  const ad = s.kind === 'story' && s.app ? 126 : 0, y = film ? {...FILM, ah: FILM.ah - ad, g: FILM.g - ad} : s.app ? SHOP : POST, top = A + (film ? wall(off(s)) : '') + title(s, y.t, y.th) + B + view(s, y.a, y.ah) + Z, sg = sign(s, y.g, y.gh), end = s.k > 0 ? s.T / s.k : 1e9, say = speak(s, y.a + y.ah, y.g), lh = y.gh - 2 * INSET;
   const shops = ad ? tile(g, y.g + y.gh + g, F, ad - g, WH) + shine(g, y.g + y.gh + g, s.p.soft, .6) + stores(s, 540, y.g + y.gh + g + (ad - g) / 2, 84) : '', homes = film ? rooms(s, y.g + ad + y.gh + g, (i) => s.kind === 'film' ? cl((s.T - (end - 2.4) * (TURN[i] + .6) / 12) / .42) : +(i % 6 > 1)) : '';
   if (!s.off) return body + top + say + sg.svg + mark(s, sg.x, sg.y, 300, lh, true) + shops + homes;
   // الختام بالترتيب: الوجه ينحلّ أولاً، ثم يصعد الشعار من بلاطته إلى وسطه، ثم تلفّ بلاطتا الفعل والرابط بعد أن يغادر، والاسم آخراً

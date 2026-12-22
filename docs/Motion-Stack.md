@@ -548,7 +548,7 @@ resvg بصمت، فيعالجهما `painter()`: الاتجاه محرفُ تض�
 | `Ruqaa` | Aref Ruqaa | `@expo-google-fonts/aref-ruqaa` | 0.4.1 |
 | `Amiri` | Amiri | `@expo-google-fonts/amiri` | 0.4.1 |
 | `Readex` | Readex Pro | `@expo-google-fonts/readex-pro` | 0.4.1 |
-| `Kufi` | Reem Kufi | `@expo-google-fonts/reem-kufi` | 0.4.2 |
+| `Kufam` | Kufam | `@expo-google-fonts/kufam` | 0.4.1 |
 | `Tajawal` | Tajawal | `@expo-google-fonts/tajawal` | 0.4.1 |
 | `Alexandria` | Alexandria | `@expo-google-fonts/alexandria` | 0.4.2 |
 
@@ -581,6 +581,7 @@ python3 film_kit.py PROJECT VIDEO --upload
 | انتقال بنصّ واحد: العنوان القديم يذوب قبل أن يدخل الجديد، فلا عنوانان فوق بعض | `Skin.melt` لهيئة لنوميا | فكرة من دليل حركة MIT، والكود كودنا |
 | غلاف وكاروسيل وترجمة مع كل فيلم | `film_kit.py` | كودنا |
 | تنبيه حين تنتظر الرسمة كلمة لم تُنطق | `motion/reach.mjs` | كودنا |
+| كلمة داخل الرسمة مقصوصة أو مغطّاة طول مشهدها توقف التصيير، والسريعة والباهتة ملاحظة | `motion/words.mjs`، واختباره `tests/words.mjs` | كودنا |
 
 ما رُفض وسببه، كي لا يُبحث مرة ثانية:
 
