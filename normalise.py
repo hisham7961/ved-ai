@@ -17,9 +17,14 @@ LUFS، أي نحو ٣ وحدات تحت ‎-14 المتداول مرجعاً ل�
 قصيرة. أي أن الحادّ يمسّ انفجارات الحروف لا نَفَس الراوي. ومع ذلك يُقاس
 `LRA` قبل وبعد، ويُرفض الناتج إن انكمش المدى أكثر من ١٫٥ وحدة.
 
-    python3 normalise.py IN.mp4 [OUT.mp4] [--target -14] [--limiter]
+**والخفوت يُسوّى قبل الكسب** (٢٠٢٦-١٢-٢٢، even.py): كسب واحد على الملف كله لا يصلح
+راوياً يبدأ بقوّته وينهي أهدأ بستّة ديسيبل. فيُعاكَس الخطّ البطيء أولاً، ثم يُحسب
+الكسب. وفيلم لا خفوت فيه يمرّ كما كان حرفاً بحرف، و`--as-is` توقف التسوية.
+
+    python3 normalise.py IN.mp4 [OUT.mp4] [--target -14] [--limiter] [--as-is]
 """
-import json, pathlib, re, subprocess, sys
+import json, pathlib, re, subprocess, sys, tempfile
+import even
 
 TARGET, TP, LRA = -14.0, -1.0, 11.0
 
@@ -47,7 +52,12 @@ def probe(path, target):
     return json.loads(m.group(0))
 
 
-def limited(src, dst, target, a, head=0.5):
+def feed(src, sound):
+    """مدخلات ffmpeg: الفيلم نفسه، أو صورته مع صوته المسوّى."""
+    return ['-i', str(src)] if sound == src else ['-i', str(src), '-i', str(sound), '-map', '0:v?', '-map', '1:a']
+
+
+def limited(src, dst, target, a, head=0.5, sound=None):
     """كسب كامل إلى الهدف، ثم حادّ ذروة يمسّ القمم وحدها، ثم تصحيح واحد.
 
     ثلاث حقائق مقاسة ٢٠٢٦-١٢-١٩ شكّلت هذه الدالة:
@@ -65,7 +75,7 @@ def limited(src, dst, target, a, head=0.5):
     for attempt in (1, 2):
         flt = (f'volume={gain:.2f}dB,'
                f'alimiter=limit={ceil:.4f}:level=disabled:attack=0.5:release=5')
-        r = subprocess.run(['ffmpeg', '-y', '-nostats', '-i', str(src), '-c:v', 'copy',
+        r = subprocess.run(['ffmpeg', '-y', '-nostats', *feed(src, sound or src), '-c:v', 'copy',
                             '-af', flt, '-c:a', 'aac', '-b:a', '192k', str(dst)],
                            capture_output=True, text=True)
         if r.returncode:
@@ -78,7 +88,25 @@ def limited(src, dst, target, a, head=0.5):
     return gain, got
 
 
-def main(src, dst=None, target=TARGET, limiter=False):
+def main(src, dst=None, target=TARGET, limiter=False, level=True):
+    """الخفوت أولاً إن وُجد، ثم الجهارة."""
+    src = pathlib.Path(src)
+    with tempfile.TemporaryDirectory() as box:
+        sound = src
+        if level:
+            flat = pathlib.Path(box) / 'even.wav'
+            try:
+                was, now = even.even(src, flat)
+            except (ImportError, ValueError, OSError, StopIteration, subprocess.SubprocessError) as exc:
+                was, now = None, None
+                print(f'تنبيه: لم يُقَس الخفوت ({type(exc).__name__}: {str(exc)[:120]})')
+            if now is not None:
+                sound = flat
+                print('خفوت مُسوّى: ' + even.say(was, now))
+        return loud(src, dst, target, limiter, sound)
+
+
+def loud(src, dst, target, limiter, sound):
     """كسب ثابت محسوب، لا `loudnorm` في المرّة الثانية.
 
     جُرّب `linear=true` مرّتين (بسقف ‎-1.5 ثم ‎-1.0 dBTP) فارتدّ ffmpeg إلى
@@ -86,12 +114,11 @@ def main(src, dst=None, target=TARGET, limiter=False):
     أن نحسب الكسب بأنفسنا ونطبّقه بـ`volume`: إزاحة واحدة على الملف كله،
     خطّية بالبناء لا بالوعد، ويحدّها سقف الذروة الحقيقية فلا تقصّ قمّة.
     """
-    src = pathlib.Path(src)
     dst = pathlib.Path(dst) if dst else src.with_name(src.stem + '-lufs.mp4')
-    a = probe(src, target)
+    a = probe(sound, target)
     before, peak, lra = float(a['input_i']), float(a['input_tp']), float(a['input_lra'])
     if limiter:
-        gain, _ = limited(src, dst, target, a)
+        gain, _ = limited(src, dst, target, a, sound=sound)
         if gain is None: return 1
         b = probe(dst, target)
         now, now_tp, now_lra = float(b['input_i']), float(b['input_tp']), float(b['input_lra'])
@@ -113,7 +140,7 @@ def main(src, dst=None, target=TARGET, limiter=False):
             for _ in range(3):
                 head += (now_tp - TP) + 0.4
                 print(f'الذروة {now_tp:+.2f} فوق السقف — يُوسَّع هامش الحادّ إلى {head:.2f}')
-                gain2, _ = limited(src, dst, target, a, head)
+                gain2, _ = limited(src, dst, target, a, head, sound)
                 if gain2 is None: return 1
                 c = probe(dst, target)
                 now, now_tp, now_lra = (float(c['input_i']), float(c['input_tp']),
@@ -132,7 +159,9 @@ def main(src, dst=None, target=TARGET, limiter=False):
             print(f'رفض: الناتج {now:+.2f} بعيد عن الهدف.'); return 1
         print('سليم:', dst); return 0
     gain = min(target - before, TP - peak)
-    if gain <= 0:
+    if gain <= 0 and sound != src:
+        gain = 0.0                                  # الصوت المسوّى يُكتب ولو لم يبقَ كسب
+    elif gain <= 0:
         if before < target - 1.0:
             print(f'محدود بالذروة: {before:+.2f} LUFS أهدأ من الهدف {target:+.1f} '
                   f'بـ{target - before:.2f} وحدة، لكن الذروة {peak:+.2f} dBTP تلامس '
@@ -141,7 +170,7 @@ def main(src, dst=None, target=TARGET, limiter=False):
         else:
             print(f'لا حاجة: {before:+.2f} LUFS وذروة {peak:+.2f} dBTP')
         return 0
-    r = subprocess.run(['ffmpeg', '-y', '-nostats', '-i', str(src), '-c:v', 'copy',
+    r = subprocess.run(['ffmpeg', '-y', '-nostats', *feed(src, sound), '-c:v', 'copy',
                         '-af', f'volume={gain:.2f}dB', '-c:a', 'aac', '-b:a', '192k',
                         str(dst)], capture_output=True, text=True)
     if r.returncode:
@@ -177,4 +206,4 @@ if __name__ == '__main__':
         if a == '--target': tgt = float(sys.argv[n + 1])
     if not args: print(__doc__); sys.exit(2)
     sys.exit(main(args[0], args[1] if len(args) > 1 else None, tgt,
-                  '--limiter' in sys.argv))
+                  '--limiter' in sys.argv, '--as-is' not in sys.argv))
