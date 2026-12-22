@@ -45,7 +45,7 @@ export type Def<X extends object = {}> = {
   /** دخول سطر العنوان i من n في الفيلم: شفافيته وإزاحته */ enter?: (s: Shot, i: number, n: number) => Partial<Move>;
   /** شرح يرسمه الثيم بيده داخل صندوق steps بدل ترتيب الشاسيه */ steps?: (s: Shot, L: Look<X>, g: Geo, box: Steps) => string;
   sign: (s: Shot, L: Look<X>, size: Size) => Sign; /** أرضية الختام: k من ٠ إلى ١ */ signBack?: (s: Shot, L: Look<X>, k: number, g: Geo) => string;
-  wipe?: (a: Parts, b: Parts, k: number, s: Shot, L: Look<X>) => string; wipeDur?: number; melt?: boolean};
+  wipe?: (a: Parts, b: Parts, k: number, s: Shot, L: Look<X>) => string; wipeDur?: number; melt?: boolean; arabic?: boolean};
 export type Theme = Skin & {sheet: (s: Shot) => Geo & {look: Look}};
 
 /* ═══ الخطوط ═══ خطّ كل هوية كما يُكتب: وزنه وفراغ كلماته وما يصلحه. الثيم يذكر اسم الخطّ وحده. */
@@ -229,4 +229,4 @@ export const theme = <X extends object = {}>(d: Def<X>): Theme => { const F: Fac
     if (!off || !end) return o + tag('url', draw(en, g.url, ink(L, P.url))) + tag('stores', badges(s, g.stores)); const rest = chair(s, end.logo), away = (q: Box | null, t: number) => { while (q && t < .7 && gulf(lerpBox(g.logo, rest, io(t, .06, .72)), q) < 40) t += .02; return t; }, pop = (t: number) => e(off, t, Math.min(.38, 1 - t));      // الكلام ينتظر حتى يعبر الشعار مكانه، والدعوة قبل الرابط قبل الشارتين
     const t1 = end.cta.at ?? away(g.cta, .42), t2 = end.url.at ?? Math.max(away(g.url, .52), t1 + .08), t3 = end.stores.at ?? Math.max(away(g.stores, .62), t2 + .08), q1 = pop(t1), q2 = pop(t2), q3 = pop(t3); return o + draw(en, g.cta, ink(L, end.cta), () => ({o: q1, y: (1 - q1) * 26})) + draw(en, g.url, ink(L, end.url), () => ({o: q2, y: (1 - q2) * 26})) + badges(s, g.stores, q3); };
   const wipe = d.wipe && ((a: string, b: string, k: number, s: Shot) => d.wipe!(cut(a), cut(b), k, s, tint(s)));
-  return {font: d.font, ...(more.length ? {more} : {}), ...(artFont ? {artFont} : {}), ...(d.look ? {ground: (p: Pal, tone: Tone) => { const {bg, ink, hi} = d.look!(p, tone, null); return {...(bg ? {bg} : {}), ...(ink ? {ink} : {}), ...(hi ? {hi} : {})}; }} : {}), compose, sheet, ...(wipe ? {wipe} : {}), ...(d.wipeDur ? {wipeDur: d.wipeDur} : {}), ...(d.melt ? {melt: true} : {})}; };
+  return {font: d.font, ...(d.arabic ? {arabic: true} : {}), ...(more.length ? {more} : {}), ...(artFont ? {artFont} : {}), ...(d.look ? {ground: (p: Pal, tone: Tone) => { const {bg, ink, hi} = d.look!(p, tone, null); return {...(bg ? {bg} : {}), ...(ink ? {ink} : {}), ...(hi ? {hi} : {})}; }} : {}), compose, sheet, ...(wipe ? {wipe} : {}), ...(d.wipeDur ? {wipeDur: d.wipeDur} : {}), ...(d.melt ? {melt: true} : {})}; };

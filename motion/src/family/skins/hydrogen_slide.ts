@@ -93,4 +93,4 @@ const slide = theme<Glass>({
   paint: (art, s) => dye(s, art),
 });
 
-export default {...slide, compose: (s: Shot) => slide.compose(dyed(s)), sheet: (s: Shot) => slide.sheet(dyed(s))} as Theme;
+export default {...slide, arabic: true, compose: (s: Shot) => slide.compose(dyed(s)), sheet: (s: Shot) => slide.sheet(dyed(s))} as Theme;

@@ -23,6 +23,7 @@ const loop = (x: number, y: number, end: number, c: string, k = 1) => { const r 
 const fold = (x: number, H: number, c: string, d: number, o: number) => { const id = uid('fold'), w = 90; return `<defs><linearGradient id="${id}" x1="${d > 0 ? 1 : 0}" x2="${d > 0 ? 0 : 1}"><stop offset="0" stop-color="${c}" stop-opacity="${(.34 * o).toFixed(3)}"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></linearGradient></defs>` + R(d > 0 ? x - w : x, 0, w, H, 0, `url(#${id})`); };
 
 export default theme({
+  arabic: true,
   font: 'Messiri',
   wipeDur: .6,
   look: (p, _tone, plate) => ({floor: plate?.bg ?? p.pop, back: plate?.bg ?? p.pop}),
