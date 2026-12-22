@@ -223,6 +223,12 @@ def main(video, take, cut):
         print(out.rstrip() or err[-300:])
         if code:
             print('توقف قبل التصيير: أبعد الرسمة عن الكلام، أو STUDIO_REACH=off إن شاهدت اللحظة ورضيت بها.'); return 1
+    # كلمة مرسومة داخل المشهد لا تُقرأ كاملة ثانية واحدة: مقصوصة عند الحافة أو مغطّاة
+    if key == 'familyBeats' and os.environ.get('STUDIO_WORDS') != 'off':
+        code, out, err = run(f'node motion/words.mjs "{plan_path}"')
+        print(out.rstrip()[-900:] or err[-300:])
+        if code:
+            print('توقف قبل التصيير: أظهر الكلمة كاملة في رسمتها، أو STUDIO_WORDS=off إن شاهدت اللحظة ورضيت بها.'); return 1
     code, out, err = run(f'node motion/{runner} "{plan_path}" "{silent}"')
     if code:
         print('فشل التصيير:', (err or out)[-600:]); return 1
