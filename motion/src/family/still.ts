@@ -7,7 +7,7 @@ import {env, bell, lock, rackbox, cursor, face, cal, cart, NAVY, BLUE, SKY, MIST
 import {pot, bust, lady, num} from './care';
 import {ART, FREE, BAND, SKINS, drift, band, bare, digits, type Strip} from './index';
 export {fontsOf} from './index';
-import * as SHOPS from './still_shops'; import * as LYN from './still_lyn'; import * as LYN2 from './still_lyn2';   // إضافات لكل دفعة: MINI وLAYOUT وOWN، وكل ملف لكاتب واحد
+import * as SHOPS from './still_shops'; import * as LYN from './still_lyn'; import * as LYN2 from './still_lyn2'; import * as LAV from './still_lavkoo'; import * as SYC from './still_sycos'; import * as IRAQ from './still_iraq';   // إضافات لكل دفعة: MINI وLAYOUT وOWN، وكل ملف لكاتب واحد
 export type Step = {h: string; s: string; art: string};
 export type Still = {kind: 'poster' | 'story' | 'explainer'; lang?: 'ar' | 'en'; palette: Pal; logo: string; logoOn: string; ratio: number; url: string; band?: boolean | Strip; /** هيئة العلامة من skins/، وبدونها الشكل الأول */ skin?: string; brand?: string; cta?: string; /** للمشروع تطبيق: الملصق والستوري يعرضان شارتي المتجرين حيث أعطتهما الهيئة مكاناً. `"app": ""` في المواصفة يخفيهما */ app?: string;
   /** الأرضية: نغمة من ألوان المشروع، أو `bg` لون من هويته الرسمية؛ ولون النص يُختار من سطوعها. */
@@ -167,7 +167,7 @@ const OWN: Record<string, (c: Ctx, st: Step[], s: Still, end: number) => string>
       + T(cx, y + 147, q.h, one(q.h, 58, w - 16), WH) + f.rows.map((r, k) => T(cx, y + 197 + k * 41, r, f.z, WH, 'middle', 500)).join('') + Array.from({length: n - 1 - i}, (_, k) => R(x2 - w + 16, g - (k + 1) * rise + 8, w - 32, rise - 16, 9, p.deep, 'opacity=".5"') + C(cx, g - (k + .5) * rise, 9, p.pop)).join(''); });
     return o + R(0, g, W, 18, 0, p.deep); },
 };
-for (const m of [SHOPS, LYN, LYN2]) { Object.assign(MINI, m.MINI); Object.assign(LAYOUT, m.LAYOUT); Object.assign(OWN, m.OWN); }
+for (const m of [SHOPS, LYN, LYN2, LAV, SYC, IRAQ]) { Object.assign(MINI, m.MINI); Object.assign(LAYOUT, m.LAYOUT); Object.assign(OWN, m.OWN); }
 /** للكتّاب في ملفاتهم: أدوات النص والخطوات والأيقونات نفسها. */
 export {title, say, mini, one, start, look, footAt, spin, tick, tick2, shield, pane};
 function explain(s: Still) {
@@ -179,7 +179,7 @@ function explain(s: Still) {
 /** الصورة بهيئة العلامة: المشهد والنصوص والخطوات تُسلَّم للهيئة جاهزة، وهي تركّب الإطار والتوقيع. */
 function dressed(s: Still, skin: Skin): string {
   const tone = s.tone === 'light' || s.tone === 'deep' ? s.tone : 'vivid', own = s.bg || s.tone === 'pop' ? {} : skin.ground?.(s.palette, tone) || {}, l = look(s), g = {bg: l.bg, ink: l.ink, hi: l.light ? s.palette.vivid : s.palette.pop, ...own}, q: Still = {...s, bg: g.bg}, art = <Q,>(fn: () => Q) => withFont(skin.artFont || skin.font, fn, true);
-  const free = !!s.art && (FREE.has(s.art) || s.art.endsWith('poster')), c = {...ctx(q), ink: g.ink, hi: g.hi}, seen = art(() => s.kind === 'explainer' ? explain(q) : heroArt(q)), n = (s.steps || []).length;
+  const free = !!s.art && (FREE.has(s.art) || s.art.endsWith('poster')), c = {...ctx(q), ink: g.ink, hi: g.hi}, seen = art(() => s.kind !== 'explainer' ? heroArt(q) : s.packs?.length || s.note ? '' : explain(q)), n = (s.steps || []).length;
   const shot: Shot = {kind: s.kind, H: tall(s), T: s.grain ?? 3, t: s.at ?? 8, d: (s.at ?? 8) + 1, i: 0, n: 1, last: true, k: 1, en: latin(s), tone, p: s.palette, ...g, title: s.title, say: s.line, sayIn: 1, sub: '', note: s.note || '', packs: (s.packs || []).map((key) => ({key, ratio: s.picRatio?.[key] || 1, draw: (x, y, h) => `<g data-pack="${key}">${c.pic(key, x, y, h)}</g>`})), url: s.url, brand: s.brand || '', cta: s.cta || '', app: s.app, logo: s.logo, logoOn: s.logoOn, ratio: s.ratio, band: s.band,
     name: s.art || s.layout || '', mark: '', art: seen, free, span: s.span || (free ? [590, 1290] : [596, 1400]), off: 0, total: s.total, steps: n ? s.steps!.map((x, i) => ({n: c.N(i + 1), h: x.h, s: x.s, pic: (a, b, k = 1, r = 0) => art(() => mini(c, x, a, b, k, r))})) : undefined};
   const out = skin.compose(shot); if (s.note && !out.includes('data-note')) throw new Error('الهيئة لم تكتب التنبيه اللازم: ' + s.note);

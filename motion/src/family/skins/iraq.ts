@@ -5,7 +5,7 @@
    الانتقال: تنسدّ الدرفتان على مشهد وتنفتحان على الذي بعده، فيطلع لون الجدار الجديد من الشباك.
    والختام: يضوي الشباك كله ويقف الشعار مكان المنتج. وما يتحرّك طول الفيلم شيء واحد: قلم يطلع من كمّه
    درجة بعد درجة من اليمين إلى اليسار، كأنه الدرجة المختارة. */
-import {type Skin, type Shot, type Tone, W, R, T, TL, TR, G, place, clip, mark, mix, stores, storesWide, width, withFont} from '../skin';
+import {type Skin, type Shot, type Tone, W, R, T, TL, TR, G, place, clip, lum, mark, mix, stores, storesWide, width, withFont} from '../skin';
 import {b as back, cl, e, io, lerp, D, fit, type Pal} from '../kit';
 const TILE = '#1F7A74', ROSE = '#B5434E', CLEAR = 'Plex', f1 = (n: number) => +n.toFixed(1), rad = Math.PI / 180;
 /** أقلّ فراغ بين حبرين لا علاقة بينهما: عنوان وعقد، دجّة وسطر، سطر ولوحة. */
@@ -143,17 +143,79 @@ const cabinet = (s: Shot, L: Look, y0: number, y1: number) => { const st = s.ste
     return (i < n - 1 ? R(f1(x - a), f1(y - 4), 2 * a, 16, 0, L.wood) + R(f1(x - a), f1(y - 4), 2 * a, 6, 0, L.edge) : bench(x, foot, a, L)) + stand(q, x, y - (i < n - 1 ? 4 : 0), 2 * a * .74, h * .8, 1.7, L.wood) + number(X(x0 - a - 6), mid, q.n, pz) + (side ? t(mid + 19, q.h, H1) + (s.en ? TL : TR)(X(tx - col), f1(mid + 19), q.s, sz, L.fg, 500) : t(y1, q.h, H1) + rows.map((r, j) => t(y1 + H1 * .3 + sz * (.95 + j * 1.16), r, sz, 500)).join('')); }).join(''); };
 /** سطر الخلاصة تحت الخطوات: لوح حجر من حجر الدجّات، اسمه من جهة القراءة وقيمته مقابله. */
 const slab = (s: Shot, L: Look, y: number) => { const [a, v] = s.total!, near = s.en ? TL : TR, far = s.en ? TR : TL, X = (x: number) => s.en ? W - x : x, z = Math.min(46, 900 / width(v ? `${a}  ${v}` : a, 100) * 100); return R(44, y, 992, 70, 0, L.stone) + R(44, y + 70, 992, 10, 0, L.edge) + near(X(1016), y + 50, a, f1(z), s.p.ink) + (v ? far(X(64), y + 50, v, f1(z), s.p.deep) : ''); };
+/* ── الشرح بعبوة حقيقية ── العبوة بطلة في شباكها والخطوات يمّها، أو لكل عبوة شباكها وكلامها تحتها. والتنبيه لوح حجر بزهرة الشعار قريب من الخطوات. */
+type Pack = NonNullable<Shot['packs']>[number];
+const SUN = '#F2B233';
+/** أيقونة الخطوة إن سمّتها المواصفة، وإلا فراغ. */
+const icon = (q: Step) => { try { const z = q.pic(0, 0, 1); return /<(path|rect|circle|ellipse|image)/.test(z) ? z : ''; } catch { return ''; } };
+/** ليل الشباك يُطلب من المواصفة: bg غامق مع جدار فاتح. */
+const night = (s: Shot) => s.tone === 'light' && lum(s.bg) < .2;
+/** سطر واحد بقدر عرضه ما دام لا ينزل عن least، وإلا سطران بحرف z. */
+const row1 = (t: string, max: number, z: number, w: number, least: number) => { const one = Math.min(z, max / width(t, 100, w) * 100); return one >= Math.min(z, least) ? {z: one, rows: [t]} : fit(t, max, z, 2, w); };
+/** أقلّ مسافة بين خطّي سطرين قبل أن يتلامس حبرهما، مقيسة من الحبر نفسه عموداً عموداً. نقطتا الياء آخر الكلمة تنزلان كثيراً، وقد تقعان على ألف تحتهما كأنهما من حركاته. mid للموسّط، وغيره من يمينه. للصور وحدها. */
+const touch = (a: string, za: number, b: string, zb: number, mid = false) => { const w = 1100, h = Math.ceil(za * 1.4), q = document.createElement('canvas').getContext('2d', {willReadFrequently: true}); if (!q?.getImageData) return 0; q.canvas.width = w; q.canvas.height = h;
+  const ink = (r: string, z: number, k: number, up: boolean) => { q.clearRect(0, 0, w, h); q.font = `${k} ${z}px ${CLEAR}`; q.direction = 'rtl'; q.textAlign = mid ? 'center' : 'right'; q.fillText(r, mid ? w / 2 : w - 20, up ? h : 0); const d = q.getImageData(0, 0, w, h).data;
+    return Array.from({length: w}, (_, x) => { for (let y = 0; y < h; y++) { const v = up ? y : h - 1 - y; if (d[(v * w + x) * 4 + 3] > 90) return up ? h - v : v + 1; } return -1e3; }); };
+  const low = ink(a, za, 700, false), high = ink(b, zb, 500, true); return Math.max(0, ...low.map((v, x) => v + Math.max(...high.slice(Math.max(0, x - 4), x + 5)))); };
+/** كلام الخطوات بمقاس واحد: الاسم لا ينزل عن ٥٠ ولا سطره عن ٣٨ إلا في عمود لا يتّسع. H ارتفاع كتلة كل خطوة، وput ترسمها من أعلاها. */
+const copy = (st: Step[], wide: number, z1: number, z2: number, mid = false) => { const A = st.map((q) => row1(q.h, wide, z1, 700, 50)), B = st.map((q) => row1(q.s, wide, z2, 500, 38)), hz = Math.min(...A.map((q) => q.z)), sz = Math.min(...B.map((q) => q.z)), need = Math.max(...st.map((_, i) => touch(A[i].rows[A[i].rows.length - 1], hz, B[i].rows[0], sz, mid))), air = Math.max(.17, (need - .92 * sz) / hz - .14), up = (i: number) => hz * (A[i].rows.length * 1.18 + air);
+  return {H: st.map((_, i) => up(i) + sz * (B[i].rows.length * 1.18 + .05)), put: (i: number, top: number, t: (y: number, r: string, z: number, w?: number) => string) => A[i].rows.map((r, j) => t(f1(top + hz * (.88 + j * 1.18)), r, f1(hz))).join('') + B[i].rows.map((r, j) => t(f1(top + up(i) + sz * (.92 + j * 1.18)), r, f1(sz), 500)).join('')}; };
+/** دجّة العبوة: وجهها أغمق درجة من حجر الجدار، فتبين عليها حافة العبوة البيضاء. وفي الليل أغمق لأن وراها غامق. */
+const plinth = (s: Shot, x: number, y: number, a: number, L: Look) => bench(x, y, a, {...L, stone: mix(L.stone, L.edge, night(s) ? .45 : .2)});
+/** عبوة تقف على أضيق من عرضها، كالأنبوب على غطائه: نصيب قاعدتها من عرض صورتها، مقيساً منها. وغيرها يقف على عرضه كله. */
+const STAND: Record<string, number> = {'medee-hydra': .64};
+/** ظلّ تلامس بعرض القاعدة ثم العبوة نفسها. */
+const rest = (q: Pack, x: number, foot: number, h: number, L: Look) => `<ellipse cx="${f1(x)}" cy="${f1(foot - 4)}" rx="${f1(q.ratio * h * .485 * (STAND[q.key] || 1))}" ry="12" fill="${L.wood}" opacity=".34"/>` + q.draw(x, foot, h);
+/** شباك العبوة: أقلام عقده أكبر من أقلام الرواق، وداخله فاتح سادة كالرواق، وفي الليل غامق بنجوم على جانبيها. far أبعد ما تصله الأقلام عن وسطه. والعبوة القصيرة ترتفع دجّتها على صفّ بلاط فيه زهرة الشعار. */
+const vitrine = (s: Shot, L: Look, x: number, floor: number, a: number, h: number, list: Pack[], far: number) => { const all = 2 * a + 28, many = Math.round(all / 112), tz = (all + 10) / many - 10, foot = h < 500 ? floor - tz - 10 : floor, b = bow(a, a * (a > 170 ? .62 : .5), a * .44), gap = 26, wide = list.reduce((m, q) => m + q.ratio * h, gap * (list.length - 1)), ys = foot - h + Math.min(rise(b, wide / 2) - 40, b.h - 62), Q = ring(b, x, ys, 24, 62, 36, 8, 15, 4, 12), dark = night(s), sg = s.en ? 1 : -1;
+  const stars = dark ? [[-1.02, .2, 5], [.98, .13, 6], [-.95, .46, 4], [1.03, .38, 4], [.96, .66, 5], [-1.03, .74, 4]].map(([u, v, r]) => `<circle cx="${f1(x + u * (a + wide / 2) / 2)}" cy="${f1(foot - h + v * h)}" r="${r}" fill="${s.p.light}" opacity=".9"/>`).join('') : '';
+  const tiles = foot < floor ? Array.from({length: many}, (_, i) => G(f1(x - all / 2 + tz / 2 + i * (tz + 10)), f1(floor + 25 - tz / 2), R(f1(-tz / 2), f1(-tz / 2), f1(tz), f1(tz), 8, L.edge) + bud(0, 3, f1(tz / 70)))).join('') : '';
+  let u = x - sg * wide / 2; const put = list.map((q) => { const w = q.ratio * h, at = u + sg * w / 2; u += sg * (w + gap); return rest(q, at, foot, h, L); }).join('');
+  return shades(Q, s.p, .06, .94, 4, undefined, far) + D(Q.key, TILE) + bud(x, Q.mid + 2, .8) + D(gate(b, x, ys, foot, 14), L.wood) + clip(`<path d="${gate(b, x, ys, foot)}"/>`, R(f1(x - a), f1(ys - b.h - 9), 2 * a, f1(foot - ys + b.h + 9), 0, dark ? s.bg : mix(s.p.light, s.p.soft, .6)) + stars) + plinth(s, x, foot, a + 14, L) + tiles + put; };
+/** قمر عليه رقم خطوة الليل، وشمس عليها رقم خطوة الصبح. قطر القمر ٨٠ ومركزهما صفر. */
+const moon = (p: Pal) => `<circle r="40" fill="${p.light}"/>` + [[-22, -18, 7], [24, 12, 6], [16, -26, 4]].map(([a, b, r]) => `<circle cx="${a}" cy="${b}" r="${r}" fill="${mix(p.light, p.soft, .6)}"/>`).join('');
+const dawn = Array.from({length: 12}, (_, j) => G(0, 0, R(-4.5, -46, 9, 11, 4.5, SUN), 1, j * 30)).join('') + `<circle r="30" fill="${SUN}"/>`;
+/** لوحة رقم الخطوة أو بلاطة أيقونتها: ضلعها z ووسطها cx، وعند tx يبدأ كلامها. all ارتفاع العمود. */
+const badge = (s: Shot, all: number, tight = false) => { const st = s.steps!, pics = st.some((q) => icon(q)), dark = night(s), z = pics ? Math.min(140, all / st.length - 24) : tight ? 62 : dark ? 72 : 76, cx = (dark ? 1010 : 1016) - z / 2; return {z, cx, tx: cx - z / 2 - (pics ? 40 : tight ? 24 : dark ? 46 : 30)}; };
+/** الخطوات عموداً يمّ الشباك بين top وend، ونصّها لا يتجاوز x1. وفي الليل لوح مينا واحد يمشي من ليل bg إلى الفجر: مينا يفتح، ثم حمرة أول الضوء، ثم ذهب الصبح. أرقامه أقمار وآخرها شمس. */
+const lane = (s: Shot, L: Look, x1: number, top: number, end: number) => { const st = s.steps!, n = st.length, X = (x: number) => s.en ? W - x : x, t = s.en ? TL : TR, dark = night(s), y0 = top + (dark ? 10 : 0), all = end - top - (dark ? 20 : 0), {z: pz, cx, tx} = badge(s, all, 1016 - x1 < 470), wide = tx - x1 - (dark ? 10 : 0), art = st.map(icon);
+  // أكبر حرف يترك فراغاً بين الخطوات. تتساوى الصفوف ما أمكن، وإلا أخذت الخطوة الطويلة حصّتها من غيرها
+  let c = copy(st, wide, 38, 34), rows: number[] = st.map(() => all / n); for (const [z1, z2, gap] of [[60, 44, 32], [56, 42, 28], [54, 40, 24], [50, 40, 20], [50, 38, 8], [46, 38, 8], [42, 36, 6]]) { const q = copy(st, wide, z1, z2), sum = q.H.reduce((a, b) => a + b, 0); if (q.H.every((v, i) => v + (dark ? gap : 0) <= all / n && (!i || (v + q.H[i - 1]) / 2 + gap * .75 <= all / n))) { c = q; break; } if (sum + gap * n <= all) { c = q; rows = q.H.map((v) => v + (all - sum) / n); break; } }
+  const at = rows.map((_, i) => y0 + rows.slice(0, i).reduce((a, b) => a + b, 0)), sky = (i: number) => i === n - 1 ? mix(s.p.pop, s.p.light, .5) : n > 2 && i === n - 2 ? mix(ROSE, s.p.light, .08) : mix(s.bg, TILE, n > 3 ? i / (n - 3) * .7 : 0), w = 1036 - x1 + 22, left = s.en ? 44 : x1 - 22;
+  const pane = dark ? clip(R(left, top, w, end - top, 14, '#000'), at.map((y, i) => R(left, f1(i ? y : top), w, f1(rows[i] + 11), 0, sky(i))).join('')) + R(left + 8, top + 8, w - 16, end - top - 16, 8, 'none', 'stroke="#FFFFFF" stroke-width="2.5" opacity=".55"') : '';
+  return pane + st.map((q, i) => { const m = at[i] + rows[i] / 2, x = X(cx), fg = !dark ? L.fg : lum(sky(i)) < .3 ? '#FFFFFF' : s.p.ink, tag = X(cx + pz / 2 - 6); let sign = number(x, m, q.n, pz);
+    if (art[i]) { const o = bounds(art[i]), k = Math.min((pz - 40) / (o.r - o.l), (pz - 40) / (o.b - o.t)); sign = G(f1(x), f1(m), enamel(pz, pz, 16)) + q.pic(x - (o.l + o.r) / 2 * k, m - (o.t + o.b) / 2 * k, k) + `<circle cx="${f1(tag)}" cy="${f1(m - pz / 2 + 8)}" r="30" fill="${L.stone}" stroke="${TILE}" stroke-width="4"/>` + T(f1(tag), f1(m - pz / 2 + 23), q.n, 44, s.p.ink); }
+    else if (dark) sign = G(f1(x), f1(m), i < n - 1 ? moon(s.p) : dawn, f1(pz * 1.25) / 100) + T(f1(x), f1(m + pz * .23), q.n, f1(pz * .66), s.p.ink);
+    return sign + c.put(i, m - c.H[i] / 2 - 3, (y, r, z, b = 700) => t(X(tx), y, r, z, fg, b)); }).join(''); };
+/** التنبيه: لوح حجر هادئ بعرض العمود، وزهرة الشعار على مينا بجنب كلامه. h ارتفاعه. */
+const notice = (s: Shot, L: Look, x1: number, y: number) => { const X = (x: number) => s.en ? W - x : x, w = 1036 - x1, max = w - 96 - 30, one = Math.min(46, max / width(s.note!, 100) * 100), f = one >= 38 ? {rows: [s.note!], z: one} : fit(s.note!, max, 42, 2), h = f.rows.length > 1 ? 126 : 86, l = s.en ? 44 : x1;
+  return {h, svg: `<g data-note="1">${R(l, y + 8, w, h, 12, L.edge)}${R(l, y, w, h, 12, L.stone)}${G(f1(X(1036 - 48)), y + h / 2, enamel(60, 60, 10) + bud(0, 3, .82))}${f.rows.map((r, i) => (s.en ? TL : TR)(X(1036 - 96), f1(y + h / 2 + f.z * (.34 + (i - (f.rows.length - 1) / 2) * 1.2)), r, f1(f.z), s.p.ink)).join('')}</g>`}; };
+/** شباك لكل عبوة، والأولى يمين. خطوة واحدة لكل عبوة: رقمها على مفتاح العقد وكلامها تحت الدجّة. وأكثر من خطوة: تنزل خطواتها تحتها بأرقامها. */
+const bays = (s: Shot, L: Look, y0: number, y1: number) => { const list = s.packs!, st = s.steps!, m = list.length, r = st.length / m, pw = 976 / m, a = Math.min(pw / 2 - 28, 180), b = bow(a, a * .5, a * .44), pz = r > 1 ? 60 : 74, half = pw / 2 - 14, wide = r > 1 ? pw - 28 - pz - 24 : pw - 14, head = r > 1 ? y0 + 48 : y0 + pz - 9, ys = head + b.h, roof = r > 1 ? head + 22 : y0 + pz + 20;
+  // الكلام يتنازل قليلاً حتى تكبر العبوة، ولا ينزل الاسم عن ٥٠ ولا سطره عن ٣٨. والعبوات بارتفاع واحد إلا العريضة التي يضيق بها شباكها
+  let c = copy(st, wide, 58, 42, r === 1), row = 0, foot = 0, H: number[] = [], air = 20; for (const [z1, z2, gap] of [[58, 42, 20], [54, 40, 20], [50, 38, 12]]) { c = copy(st, wide, z1, z2, r === 1); air = gap; row = Math.max(...c.H) + air; foot = y1 - 25 - 26 - row * r + air; H = list.map((q) => { let h = Math.min(620, foot - roof); while (h > 120 && (q.ratio * h > 2 * a - 36 || foot - h < ys - rise(b, q.ratio * h / 2) + 16)) h -= 2; return h; }); if (Math.max(...H) >= (r > 1 ? 380 : 410)) break; }
+  if (Math.min(...H) > Math.max(...H) * .85) H.fill(Math.min(...H));
+  return list.map((p, k) => { const mid = 540 + ((m - 1) / 2 - k) * pw, x = s.en ? W - mid : mid, X = (d: number) => f1(s.en ? x - d : x + d);
+    return niche(b, x, ys, foot, L, s, lerp(.08, 1, k / m), lerp(.08, 1, (k + .85) / m), pw / 2 - 5, r > 1) + (night(s) ? D(gate(b, x, ys, foot), s.bg) : '') + plinth(s, x, foot, a, L) + rest(p, x, foot, H[k], L) + (r > 1 ? '' : number(x, y0 + pz / 2, st[k].n, pz))
+      + Array.from({length: r}, (_, j) => { const i = k * r + j, top = foot + 25 + 26 + j * row; return (r > 1 ? number(X(half - pz / 2), top + (row - air) / 2, st[i].n, pz) : '') + c.put(i, top + (r > 1 ? (row - air - c.H[i]) / 2 : 0), (y, z, q, w = 700) => r > 1 ? (s.en ? TL : TR)(X(half - pz - 24), y, z, q, L.fg, w) : T(f1(x), y, z, q, L.fg, 'middle', w)); }).join(''); }).join(''); };
+/** يختار الهيئة: عبوة بطلة (أو عبوات معاً) والخطوات يمّها، أو شباك لكل عبوة وتحته خطواتها. plain رواق الخطوات حين يأتي تنبيه بلا عبوة. */
+const cared = (s: Shot, L: Look, y0: number, y1: number, plain: (y: number) => string) => { const list = s.packs || [], st = s.steps!, m = list.length, sum = list.reduce((k, q) => k + q.ratio, 0), dark = night(s);
+  if (!m || m > 1 && st.length % m === 0) { const h = s.note ? notice(s, L, 44, 0).h : 0, y = h ? y1 - h - 28 : y1; return (m ? bays(s, L, y0, y) : plain(y)) + (h ? notice(s, L, 44, y1 - h - 8).svg : ''); }
+  // العبوة ٦٠٠ وحدة، والعريضة بقدر ما يترك للكلام عموداً يُقرأ. والشباك يتّسع ما بقيت أسماء الخطوات سطراً كبيراً
+  const foot = y1 - 25, broad = sum * 600 > 300, side = broad ? 34 : 65, gap = dark ? 52 : broad ? 42 : 38, room = badge(s, y1 - y0).tx - (dark ? 18 : 8) - Math.max(...st.map((q) => width(q.h, 60))), a = broad ? 214 : Math.max(sum * 300 + 37, Math.min(150, Math.max(122, (room - 44 - 2 * side - gap) / 2))), h = Math.min(600, (2 * a - 48 - 26 * (m - 1)) / sum), x0 = 44 + side + a, x1 = x0 + a + side + gap, x3 = dark ? x1 - 22 : x1, n = s.note ? notice(s, L, x3, 0).h : 0;
+  return vitrine(s, L, s.en ? W - x0 : x0, foot, a, h, list, a + (broad ? 34 : 90)) + lane(s, L, x1, y0, n ? y1 - n - 28 : y1) + (n ? notice(s, L, x3, y1 - n - 8).svg : ''); };
 /** جسم شرح جاهز يرسم عنوانه بنفسه: يبقى كما هو، وتحته أسفل الجدار وعليه الشعار والكلام واللوحة. */
 const ready = (s: Shot, L: Look) => { const y = 1160, X = (x: number) => s.en ? W - x : x, t = s.say.replace(/\n/g, ' '), z = withFont(CLEAR, () => Math.min(42, 640 / width(t || '.', 100) * 100));
   return R(0, 0, W, s.H, 0, s.bg) + s.art + R(0, y, W, s.H - y, 0, L.wall) + R(0, y, W, 10, 0, L.edge) + mark(s, X(64 + LOGO / 2), y + 97, LOGO, 132, L.on) + (t ? withFont(CLEAR, () => (s.en ? TL : TR)(X(1016), y + 52, t, f1(z), L.fg)) : '') + plate(X(1016 - plateW(s.url) * .43), y + 132, s.url, .86); };
 
 function compose(s: Shot) {
   const g = page(s), dusk = io(s.off, 0, .5), L = blend(looks(s.p, s.tone), looks(s.p, s.tone === 'light' ? 'vivid' : s.tone), dusk), X = (x: number) => s.en ? W - x : x, film = s.H > 1500, ly = (g.top + g.roof - GAP) / 2, off = s.off;
-  const say = (y: number, max: number, mid: boolean, op = 1) => { if (!s.say) return ''; const {rows, z} = clear(s.say, max, g.sz), lh = z * 1.22, y1 = y - (rows.length - 1) * lh / 2 + z * .27;
+  const say = (y: number, max: number, mid: boolean, op = 1) => { if (!s.say) return ''; const {rows, z} = clear(s.say, max, g.sz), near = s.kind === 'film' || s.en ? 0 : Math.max(0, ...rows.slice(1).map((r, i) => touch(rows[i], z, r, z, mid))), lh = near > z * 1.14 ? near + z * .17 : z * 1.22, y1 = y - (rows.length - 1) * lh / 2 + z * .27;
     return withFont(CLEAR, () => `<g opacity="${op.toFixed(2)}">${rows.map((r, i) => { const w = i && s.kind !== 'film' ? 500 : 700, yy = f1(y1 + i * lh); return mid ? T(540, yy, r, f1(z), L.fg, 'middle', w) : (s.en ? TL : TR)(X(1016), yy, r, f1(z), L.fg, w); }).join('')}</g>`); };
   const pw = plateW(s.url) / 2, bh = 78, room = 952 - storesWide(bh) - 34, pk = Math.min(1, room / pw / 2), foot = shop(s) ? say(g.say, 952, false) + stores(s, X(64 + storesWide(bh) / 2), g.plate, bh) + plate(X(1016 - pw * pk), g.plate, s.url, pk) : say(g.say, 1016 - 64 - 2 * pw - GAP, false) + plate(X(64 + pw), g.plate, s.url), wall = R(0, 0, W, s.H, 0, L.wall);
   if (s.kind === 'explainer') { if (!s.steps?.length) return ready(s, L); const y0 = 384, y1 = s.total ? 1020 : 1134, st = s.steps, n = st.length, short = n <= 4 && withFont(CLEAR, () => st.every((q) => fit(q.h, 976 / n - 16, 60, 1).z >= 44 && fit(q.s, 976 / n - 14, 44, 2).z >= 40)), h: Page = {...g, roof: y0, room: () => y0};
-    return wall + withFont(CLEAR, () => (short ? arcade : cabinet)(s, L, y0, y1) + (s.total ? slab(s, L, 1060) : '')) + title(s, h, L.fg) + mark(s, X(64 + LOGO / 2), (g.top + y0 - GAP) / 2, LOGO, 150, L.on) + foot; }
+    const plain = (y: number) => (short ? arcade : cabinet)(s, L, y0, y);
+    return wall + withFont(CLEAR, () => (s.packs?.length || s.note ? cared(s, L, y0, y1, plain) : plain(y1)) + (s.total ? slab(s, L, 1060) : '')) + title(s, h, L.fg) + mark(s, X(64 + LOGO / 2), (g.top + y0 - GAP) / 2, LOGO, 150, L.on) + foot; }
   // للمشروع تطبيق: تعلو البطاقة ستين وحدة ليتّسع أسفلها لشارتي المتجرين
   const lift = s.app ? 210 : 150, up = off ? -lift * io(off, .05, .85) : 0;
   let art = off < .7 ? place({...s, art: stage(s, L.wood)}, g.x - g.b.a, g.ys - 150, 2 * g.b.a, g.foot + 2 - g.ys + 150, {max: .86, pad: 10}) : '';
