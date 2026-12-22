@@ -53,8 +53,8 @@ export const fit = (s: string, max: number, z: number, lines = 2, w = 700): {z: 
     const rows: string[] = []; let cur = '';
     for (const word of s.split(' ')) { const next = cur ? cur + ' ' + word : word; if (width(next, size, w) > max && cur) { rows.push(cur); cur = word; } else cur = next; }
     rows.push(cur);
-    // توازن السطرين: لا كلمة يتيمة في السطر الثاني
-    if (rows.length === 2 && lines === 2) { const ws = s.split(' '); let best = Infinity; for (let i = 1; i < ws.length; i++) { const a = ws.slice(0, i).join(' '), z = ws.slice(i).join(' '), m = Math.max(width(a, size, w), width(z, size, w)); if (m < best) { best = m; rows[0] = a; rows[1] = z; } } }
+    // توازن السطرين: لا كلمة يتيمة في السطر الثاني، والوقفة أولى بمكان الكسر («المحطة ٣:» لا «المحطة»)
+    if (rows.length === 2 && lines === 2) { const ws = s.split(' '); let best = Infinity; for (let i = 1; i < ws.length; i++) { const a = ws.slice(0, i).join(' '), z = ws.slice(i).join(' '), raw = Math.max(width(a, size, w), width(z, size, w)), m = raw > max ? raw * 9 : /[،:.؟,?!]$/.test(a) ? raw * .76 : raw; if (m < best) { best = m; rows[0] = a; rows[1] = z; } } }
     if (rows.length <= lines && rows.every((r) => width(r, size, w) <= max)) return {z: size, rows};
   }
   return {z: 30, rows: [s]};

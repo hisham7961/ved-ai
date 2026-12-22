@@ -25,6 +25,11 @@ import {BELLS} from './bells';
 import {PRICECUBE} from './pricecube';
 import {KEYS} from './keys';
 import {OLDPHONE} from './oldphone';
+import {CASHLINE} from './cashline';
+import {FLYERS} from './flyers';
+import {REPLAY} from './replay';
+import {FIVEDOORS} from './fivedoors';
+import {WALLET} from './wallet';
 export type Beat = {art: string; tone?: 'vivid' | 'light' | 'deep'; mark?: string};
 export type Word = {w: string; s: number};
 /** شريط الشعار: true = أبيض رسمي، أو ألوان محددة حين لا يعيش الشعار على الأبيض. rail: ألوان منتجات العائلة على حافته، يضيء منها ما نتكلم عنه. */
@@ -34,7 +39,7 @@ export type Mark = {palette: Pal; logo: string; logoOn: string; url: string; ban
 export type FamilyPlan = {fps: number; frames: number; lang?: 'ar' | 'en'; palette: Pal; logo: string; logoOn: string; brand: string; url: string; example?: string; band?: boolean | Strip; marks?: Record<string, Mark>;
   cues: {start: number; end: number}[]; words: Word[][]; phrases: {t: string; s: number; e: number}[]; captions: string[]; beats: Beat[]};
 type Scene = (c: Ctx) => string;
-const ART: Record<string, Scene> = {...QR, ...TRACK, ...OTP, ...SOCIAL, ...STORE, ...DELIVERY, ...RUBIK, ...LAVKOO, ...ANALYSIS, ...DOMAINS, ...MAIL, ...WATCH, ...SERVERS, ...WAPI, ...IRAQ, ...SYRIACOS, ...AROUS, ...HYDROGEN, ...NEXORA, ...PAPER, ...BELLS, ...PRICECUBE, ...KEYS, ...OLDPHONE};
+const ART: Record<string, Scene> = {...QR, ...TRACK, ...OTP, ...SOCIAL, ...STORE, ...DELIVERY, ...RUBIK, ...LAVKOO, ...ANALYSIS, ...DOMAINS, ...MAIL, ...WATCH, ...SERVERS, ...WAPI, ...IRAQ, ...SYRIACOS, ...AROUS, ...HYDROGEN, ...NEXORA, ...PAPER, ...BELLS, ...PRICECUBE, ...KEYS, ...OLDPHONE, ...CASHLINE, ...FLYERS, ...REPLAY, ...FIVEDOORS, ...WALLET};
 const bare = (s: string) => s.replace(/[\u064B-\u0652\u0640،؟.,?!«»]/g, '').toLowerCase();
 const AR = (n: number | string) => String(n).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d]);
 const FADE = .5;
