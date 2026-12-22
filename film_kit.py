@@ -5,7 +5,7 @@
 
     python3 film_kit.py PROJECT VIDEO                  عشرة مشاهد أو أقل: الحزمة كاملة
     python3 film_kit.py PROJECT VIDEO --pick 0,2,5,12  مشاهد الكاروسيل بترتيبها، ويلزم لما زاد عن عشرة
-    python3 film_kit.py PROJECT VIDEO --upload         بعد المشاهدة: الغلاف والترجمة إلى مجلد الفيلم، والكاروسيل إلى مجلد الصور
+    python3 film_kit.py PROJECT VIDEO --upload         بعد المشاهدة: الغلاف والترجمة إلى مجلد الفيلم، والكاروسيل إلى مجلده داخل «كاروسيل» المشروع
 
     --cover N        مشهد الغلاف، والأول إن لم يُسمَّ غيره
     --title N=نص     عنوان غير عنوان المشهد (\\n يكسر السطر)، وللغلاف: --title cover=نص
@@ -144,13 +144,12 @@ def send(kit, todo):
 
 
 def upload(project, video, kit, meta):
-    """الغلاف والترجمة بجانب الفيلم، والبطاقات في مجلد الصور وحده. كل ملف ببصمته."""
+    """الغلاف والترجمة بجانب الفيلم، والبطاقات في مجلدها داخل «كاروسيل» المشروع. كل ملف ببصمته."""
     import drive_upload as D
     from project import parent
     home, token = video[:-3] if video.endswith('-en') else video, D.access_token()
-    images = json.loads((ROOT / 'studio-state/drive.json').read_text(encoding='utf-8'))['images']
     film = D.ensure_folder(token, parent(), home)
-    deck = meta['cards'] and D.ensure_folder(token, D.ensure_folder(token, images, project), f"carousel-{home}-{meta['lang']}")
+    deck = meta['cards'] and D.ensure_folder(token, D.ensure_folder(token, parent(), 'كاروسيل'), f"{home}-{meta['lang']}")   # توجيه المالك ٢٠٢٦-١٢-٢٢
     base, reg = f"{project}-{home}", ROOT / 'studio-state/images.json'
     todo = [('cover.png', film, f"{base}-cover-{meta['lang']}-v1.png"), ('captions.srt', film, f"{base}-captions-{meta['lang']}-v1.srt")]
     todo += [(c['file'], deck, f"{base}-carousel-{meta['lang']}-{k:02d}-v1.png") for k, c in enumerate(meta['cards'], 1)]

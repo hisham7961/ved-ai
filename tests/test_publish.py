@@ -757,6 +757,31 @@ class Images(Case):
         self.warns('facebook', ['لا ملصق رابط'], **self.shot('story', {'instagram': insta, 'facebook': insta}, 'story', '9:16'))
 
 
+class Shelf(Case):
+    """ما قال عنه المالك «مؤجل غير صالح» لا يظهر جاهزاً للنشر، ولا يُحذف."""
+
+    def test_shelved_film_and_its_pack_leave_the_board_but_stay_on_disk(self):
+        self.ready(); self.deliver('rayhan-old-look-ar-v1.mp4', video='old-look', archived='2026-12-22')
+        self.pack(); self.pack(item='old-look')
+        s = P.Studio(self.root)
+        self.assertEqual(sorted(s.delivered('rayhan')), [('which-pot', 'ar')]); self.assertEqual(s.shelved('rayhan'), {('old-look', 'ar')})
+        self.assertEqual([stem for stem, *_ in s.judged('rayhan')], ['which-pot-ar'])
+        self.assertEqual([x['item'] for x in s.board()['projects'][0]['items']], ['which-pot'])
+        self.assertTrue((self.root / 'studio-state/rayhan/posts/old-look-ar.json').is_file())
+
+    def test_a_newer_live_version_brings_the_item_back(self):
+        self.ready(); self.deliver('rayhan-which-pot-ar-v2.mp4', archived='2026-12-22')
+        s = P.Studio(self.root)
+        self.assertEqual(s.delivered('rayhan')['which-pot', 'ar']['version'], 1); self.assertEqual(s.shelved('rayhan'), set())
+
+    def test_shelved_carousel_and_image(self):
+        self.project()
+        for n in (1, 2): self.image(f'rayhan-old-carousel-ar-0{n}-v1.png', 'carousel', archived='2026-12-22'); self.image(f'rayhan-new-carousel-ar-0{n}-v1.png', 'carousel')
+        self.image('rayhan-poster-ar-v1.png', 'poster', archived='2026-12-22')
+        s = P.Studio(self.root)
+        self.assertEqual(sorted(s.delivered('rayhan')), [('new-carousel', 'ar')]); self.assertEqual(s.shelved('rayhan'), {('old-carousel', 'ar'), ('poster', 'ar')})
+
+
 class Goods(Case):
     """المنتج الحقيقي: قواعد عبوته تُفحص في كل منصّة. المنتجات هنا متخيَّلة."""
     RULES = {'hold': {'ladder': 'حتى يقرّر المالك'}, 'apart': [[['tonic', 'pill'], 'المكوّن نفسه في الاثنين']],

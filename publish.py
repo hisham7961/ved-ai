@@ -603,7 +603,7 @@ class Studio:
         self.limits = {k: v for k, v in obj(obj(data).get('platforms')).items() if isinstance(v, dict)}
         lost = [p for p in CORE if p not in self.limits]
         self.limits_error = f'skills/publish-kit/platforms.json: {why or "ينقصه " + "، ".join(lost)}' if why or lost else None
-        self._ctx, self._assets, self._plans, self._packs, self._twins = {}, {}, {}, {}, None
+        self._ctx, self._assets, self._shelf, self._plans, self._packs, self._twins = {}, {}, {}, {}, {}, None
         self._images = [r for r in seq(read_json(self.state / 'images.json')[0]) if isinstance(r, dict)]
 
     # — المنصّات —
@@ -681,12 +681,21 @@ class Studio:
 
     # — المسلَّم —
     def delivered(self, pid):
-        """{(المادة، اللغة): أحدث ملف مسلَّم}. والإنجليزي القديم لمشروع عربي فقط لا حزمة له.
+        """{(المادة، اللغة): أحدث ملف مسلَّم}، بلا ما أرشفه المالك."""
+        if pid not in self._assets: self._assets[pid] = self.collect(pid)
+        return self._assets[pid]
+
+    def shelved(self, pid):
+        """ما نقله المالك إلى «مؤجل غير صالح» ولا نسخة حيّة له: إيصاله أو صفّه يحمل `archived`. لا يُعرض ولا يُصدَّر، وحزمته تبقى في ملفها."""
+        if pid not in self._shelf: self._shelf[pid] = set(self.collect(pid, True)) - set(self.delivered(pid))
+        return self._shelf[pid]
+
+    def collect(self, pid, shelf=False):
+        """والإنجليزي القديم لمشروع عربي فقط لا حزمة له.
 
         شرائح الكاروسيل مادة واحدة في `slides` بترتيبها، وصورة الغلاف تلحق فيلمها في `coverFile`: لا تُنشر وحدها.
         والبوستر يحمل في `tall` ستوري التصميم نفسه بنسخته نفسها، لمنصّة لا تأخذ 4:5."""
-        if pid in self._assets: return self._assets[pid]
-        only, best, decks, covers = self.context(pid).arabic_only, self._assets.setdefault(pid, {}), {}, {}
+        only, best, decks, covers = self.context(pid).arabic_only, {}, {}, {}
 
         def offer(key, asset):
             if only and key[1] != 'ar': return
@@ -694,13 +703,13 @@ class Studio:
         for f in sorted((self.state / pid / 'receipts').glob('*/*.json')):
             r = obj(read_json(f)[0])
             m = re.search(r'(?:-(ar|en))?(?:-v(\d+))?\.(?:mp4|mov)$', txt(r.get('name')))
-            if not m or not txt(r.get('fileId')): continue
+            if not m or not txt(r.get('fileId')) or bool(r.get('archived')) != shelf: continue
             sec = num(r.get('seconds'))
             offer((base_item(f.parent.name)[0], m[1] or (r['lang'] if txt(r.get('lang')) in LANGS else 'ar')), dict(
                 name=r['name'], fileId=r['fileId'], url=drive(r['fileId']), seconds=round(sec, 1) if sec else None, kind='video',
                 version=int(m[2] or 0) or edition(f.parent.name), at=txt(r.get('verifiedAt')), video=txt(r.get('video')) or f.parent.name, run=txt(r.get('run'))))
         for r in self._images:
-            if r.get('project') != pid or not txt(r.get('name')) or not txt(r.get('fileId')) or r.get('match') is False: continue
+            if r.get('project') != pid or not txt(r.get('name')) or not txt(r.get('fileId')) or r.get('match') is False or bool(r.get('archived')) != shelf: continue
             stem = re.sub(r'\.\w+$', '', r['name'])
             item, lang = base_item(stem)
             item, lang = item.removeprefix(pid + '-'), lang or 'ar'       # `poster`، أو `IDEA-poster` حين تكون للصورة فكرتها
@@ -780,6 +789,7 @@ class Studio:
         if pid not in self._packs:
             out, folder = [], self.state / pid / 'posts'
             for f in sorted(folder.glob('*.json')) if folder.is_dir() else ():
+                if split(f.stem) in self.shelved(pid): continue
                 data, why = read_json(f)
                 out.append((f.stem, obj(data), why or (None if isinstance(data, dict) else 'ليس كائن JSON')))
             self._packs[pid] = out
@@ -1419,6 +1429,7 @@ def cmd_status(studio, pid=None):
         for stem, (_, found) in rows.items():
             total['draft'] += 1
             print(f'  {STATUS["draft"]} · {stem} · بلا إيصال تسليم · {sum(f.level == NO for f in found)} رفض')
+        if away := len(studio.shelved(p)): print(f'  مؤجل غير صالح: {away} مادة، بقرار المالك')
         pages, found = studio.pages(p)
         if pages is not None: print(f'  الصفحات: {STATUS[standing(pages, found)]}' + ''.join(f' · {n} {lv}' for lv in (NO, WARN) if (n := sum(f.level == lv for f in found))))
     print('\n' + ' · '.join(f'{STATUS[s]} {n}' for s, n in total.items()))
