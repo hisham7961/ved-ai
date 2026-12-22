@@ -1,0 +1,54 @@
+/* هيئة العلامة: كيف يُركّب الإطار حول رسمة المشهد. المشهد يرسم حكايته وحدها، والهيئة تضع
+   العنوان والمنطوق والتوقيع والإطار والانتقال وبطاقة الختام. لكل مشروع مستقل هيئة في skins/،
+   وعائلة لنوميا تتقاسم هيئة واحدة (توجيه المالك ٢٠٢٦-١٢-٢٢، التفصيل في docs/Identity.md). */
+import {W, H, R, T, TL, TR, G, cl, e, fit, width, withFont, type Pal} from './kit';
+export type Tone = 'vivid' | 'light' | 'deep';
+/** كل ما تحتاجه هيئة لترسم إطاراً واحداً. الأزمنة بالثواني: T من أول الفيلم، وt من أول المشهد. */
+export type Shot = {
+  kind: 'film' | 'poster' | 'story' | 'explainer'; H: number; T: number; t: number; d: number; i: number; n: number; last: boolean;
+  /** مدى تقدّم الفيلم كله ٠..١ */ k: number;
+  en: boolean; tone: Tone; p: Pal; bg: string; ink: string; hi: string;
+  title: string;
+  /** المنطوق الجاري وتقدّم دخوله، أو سطر الشرح في الصورة. فارغ بين الجمل. */ say: string; sayIn: number;
+  /** سطر شرح ثانٍ في الصورة وحدها */ sub: string;
+  url: string; brand: string; cta: string;
+  /** الشعار بألوانه لأرضية فاتحة، ونسخته لأرضية قوية، ونسبة عرضه إلى ارتفاعه */ logo: string; logoOn: string; ratio: number;
+  /** أعرض ما يُرسم به الشعار وهو حادّ: mark يقف عنده مهما طلبت الهيئة */ wide?: number;
+  /** رسمة المشهد جاهزة، وأعلى حبرها وأسفله؛ عرض حبرها ٦٠–١٠٢٠ */ art: string; span: [number, number]; free: boolean; name: string; mark: string; band?: unknown;
+  /** خطوات الشرح في الصورة: عنوان الخطوة وسطرها ورسمتها حول الصفر (نصف قطرها نحو ٨٠). وart في صورة الشرح جسمُ التخطيط المشترك جاهزاً من ٠ إلى ١١٦٠ لمن لا يرسم تخطيطه. */
+  steps?: {n: string; h: string; s: string; pic: (x: number, y: number, k?: number, r?: number) => string}[]; total?: [string, string];
+  /** بطاقة الختام: ٠ قبلها، ثم ترتفع إلى ١ */ off: number};
+export type Skin = {
+  /** خطّ العلامة من motion/fonts/faces.mjs، وما يلزم معه */ font: string; more?: string[];
+  /** خطّ الكلمات المرسومة داخل المشاهد: خطّ العلامة ما لم يُذكر غيره */ artFont?: string;
+  /** ألوان الأرضية لكل نغمة حين تختلف عن لوحة المشروع */ ground?: (p: Pal, tone: Tone) => Partial<{bg: string; ink: string; hi: string}>;
+  /** الإطار كاملاً: أرضية وعنوان ونافذة رسم ومنطوق وتوقيع. حين off > 0 ترسم أيضاً بطاقة الختام. */ compose: (s: Shot) => string;
+  /** الانتقال بين مشهدين: k من ٠ إلى ١. بدونه قطع مباشر. */ wipe?: (prev: string, next: string, k: number, s: Shot) => string; wipeDur?: number};
+let n = 0; export const uid = (s: string) => `${s}${(n = (n + 1) % 1e6)}`;
+/** يقصّ ما بداخله على شكل. shape عنصر SVG واحد أو أكثر بلا ألوان. */
+export const clip = (shape: string, inner: string) => { const id = uid('k'); return `<defs><clipPath id="${id}">${shape}</clipPath></defs><g clip-path="url(#${id})">${inner}</g>`; };
+/** يضع رسمة المشهد في صندوق: تُملأ إليه وتُحاذى أسفله (أو وسطه) وتبقى أرضيتها لونها المستوي لأن المشاهد تعتمد عليه. */
+export const place = (s: Shot, x: number, y: number, w: number, h: number, o: {mid?: boolean; max?: number; pad?: number} = {}) => { const [a, z] = s.span, k = Math.min(o.max ?? 1.2, (w - 2 * (o.pad ?? 0)) / 960, (h - (o.pad ?? 0)) / (z - a)), by = o.mid ? y + h / 2 + (z - a) * k / 2 : y + h; return `<g transform="translate(${(x + w / 2).toFixed(1)} ${by.toFixed(1)}) scale(${k.toFixed(4)}) translate(-540 ${-z})">${s.art}</g>`; };
+/** أسطر نصّ بمحاذاة واحدة، و\n يكسر السطر حيث أراد الكاتب. x حافة البداية أو المركز. enter تقدّم دخول كل سطر. */
+export const rows = (t: string, o: {x: number; y: number; max: number; z: number; lines?: number; lead?: number; c: string; a?: 'start' | 'middle'; en: boolean; w?: number; enter?: (i: number) => number; rise?: number; font?: string; x2?: string}) => {
+  const go = () => { const w = o.w ?? 700, L = t.split('\n'), f = L.length > 1 ? {rows: L, z: Math.min(o.z, ...L.map((r) => o.max / width(r, 100, w) * 100))} : fit(t, o.max, o.z, o.lines ?? 2, w), lead = (o.lead ?? 1.12) * f.z; return {z: f.z, n: f.rows.length, bottom: o.y + (f.rows.length - 1) * lead,
+    svg: f.rows.map((r, i) => { const q = o.enter ? o.enter(i) : 1, y = o.y + i * lead + (1 - q) * (o.rise ?? 40), s = o.a === 'middle' ? T(o.x, y, r, f.z, o.c, 'middle', w, o.x2) : (o.en ? TL : TR)(o.x, y, r, f.z, o.c, w, o.x2); return q <= 0 ? '' : q < 1 ? `<g opacity="${q.toFixed(3)}">${s}</g>` : s; }).join('')}; };
+  return o.font ? withFont(o.font, go) : go();
+};
+/** هالة بلون الأرضية حول النصّ: لا تُرى على الأرضية، وتبقي الكلام مقروءاً إن مرّ تحته جزء من الرسمة. */
+export const halo = (bg: string, w = 18) => `stroke="${bg}" stroke-width="${w}" stroke-linejoin="round" paint-order="stroke"`;
+/** شعار بارتفاع أو عرض أقصى، مركزه x وy. */
+export const mark = (s: Shot, x: number, y: number, mw: number, mh: number, on = false, op = 1) => { const h = Math.min(mh, Math.min(mw, s.wide || mw) / s.ratio), w = h * s.ratio; return `<image href="${on ? s.logoOn : s.logo}" x="${(x - w / 2).toFixed(1)}" y="${(y - h / 2).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" preserveAspectRatio="xMidYMid meet"${op < 1 ? ` opacity="${op.toFixed(3)}"` : ''}/>`; };
+/** دخول العنوان المعتاد: أول مشهد حاضر من أول إطار، وما بعده يصعد سطراً سطراً. */
+export const enter = (s: Shot, a = .08, step = .09, dur = .45) => (i: number) => s.kind === 'film' && s.i ? e(s.t, a + i * step, dur) : 1;
+export const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+export const mix = (a: string, b: string, k: number) => { const A = hex(a), B = hex(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * cl(k)).toString(16).padStart(2, '0')).join(''); };
+const lin = (v: number) => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4;
+export const lum = (h: string) => { const [r, g, b] = hex(h); return .2126 * lin(r) + .7152 * lin(g) + .0722 * lin(b); };
+/** يصبغ الرسمة على سلّم ألوان العلامة حسب سطوع كل لون، ويترك ما في keep كما هو. مثال: ليل بنفسجي كامل. */
+export const grade = (svg: string, ramp: [number, string][], keep: string[] = []) => { const K = new Set(keep.map((x) => x.toUpperCase())), memo = new Map<string, string>(), full = (h: string) => h.length === 4 ? '#' + [...h.slice(1)].map((c) => c + c).join('') : h;
+  return svg.replace(/(fill|stroke|stop-color)="(#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3})"/g, (m, a, h) => { const f = full(h).toUpperCase(); if (K.has(f)) return m; let r = memo.get(f);
+    if (!r) { const L = Math.sqrt(lum(f)); let i = 0; while (i < ramp.length - 2 && L > ramp[i + 1][0]) i++; const [a0, c0] = ramp[i], [a1, c1] = ramp[i + 1]; r = mix(c0, c1, (L - a0) / Math.max(.001, a1 - a0)); memo.set(f, r); } return `${a}="${r}"`; }); };
+/** عدد عشوائي ثابت لخانة: نفسه في كل إطار. */
+export const noise = (a: number, b = 0) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
+export {W, H, R, T, TL, TR, G, width, withFont};

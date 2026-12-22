@@ -1,13 +1,15 @@
 /* صور العائلة الثابتة: بوستر وستوري وشرح، بالأدوات نفسها ومشاهد الفيديو نفسها مجمّدةً عند ثانية.
    كل نصّ ولون وشعار يأتي من ملف المواصفة: لا بيانات مشروع في هذا الملف. التشغيل: motion/still.mjs */
-import {W, T, TR, TL, R, C, D, P, G, fit, width, type Ctx, type Pal} from './kit';
+import {W, T, TR, TL, R, C, D, P, G, fit, width, withFont, type Ctx, type Pal} from './kit';
+import {type Shot, type Skin} from './skin';
 import {item, hand, GOLD, RED, GREEN, WOOD, BARK} from './goods';
 import {env, bell, lock, rackbox, cursor, face, cal, cart, NAVY, BLUE, SKY, MIST, WH} from './gear';
 import {pot, bust, lady, num} from './care';
-import {ART, FREE, BAND, drift, band, bare, digits, type Strip} from './index';
+import {ART, FREE, BAND, SKINS, drift, band, bare, digits, type Strip} from './index';
+export {fontsOf} from './index';
 import * as SHOPS from './still_shops'; import * as LYN from './still_lyn'; import * as LYN2 from './still_lyn2';   // إضافات لكل دفعة: MINI وLAYOUT وOWN، وكل ملف لكاتب واحد
 export type Step = {h: string; s: string; art: string};
-export type Still = {kind: 'poster' | 'story' | 'explainer'; lang?: 'ar' | 'en'; palette: Pal; logo: string; logoOn: string; ratio: number; url: string; band?: boolean | Strip;
+export type Still = {kind: 'poster' | 'story' | 'explainer'; lang?: 'ar' | 'en'; palette: Pal; logo: string; logoOn: string; ratio: number; url: string; band?: boolean | Strip; /** هيئة العلامة من skins/، وبدونها الشكل الأول */ skin?: string; brand?: string; cta?: string;
   /** الأرضية: نغمة من ألوان المشروع، أو `bg` لون من هويته الرسمية؛ ولون النص يُختار من سطوعها. */
   tone?: 'vivid' | 'light' | 'deep' | 'pop'; bg?: string; grain?: number;
   /** \n يكسر السطر حيث أراد الكاتب. سطر التذييل الأول عريض والثاني أخفّ. */
@@ -59,12 +61,17 @@ function foot(s: Still) {
 }
 
 /* ── المشهد البطل ── */
+const DISC = /^<circle cx="540" cy="([\d.]+)" r="([\d.]+)" fill="([^"]+)" \/>/;
+/** المشهد بتعديلات المواصفة (swap وhide وhalo)، بلا مكان ولا مقياس. */
+function heroArt(s: Still) {
+  if (!ART[s.art!]) throw new Error('لا مشهد بهذا الاسم: ' + s.art);
+  let art = ART[s.art!](ctx(s)); (s.swap || []).forEach(([q, r]) => { const n = art.replace(new RegExp(q, 'g'), r); if (n === art) throw new Error('نمط swap لا يطابق شيئاً: ' + q); art = n; }); (s.hide || []).forEach((q) => { const x = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); art = art.replace(new RegExp(`<text [^>]*>${x}</text>|<path d="[^"]*${x}[^"]*"[^>]*/>`, 'g'), ''); });
+  return s.halo === undefined ? art : art.replace(DISC, (_, y, r, c) => s.halo ? C(W / 2, +y, +r * s.halo, c) : '');
+}
 function hero(s: Still, top: number) {
-  const name = s.art!, free = FREE.has(name) || name.endsWith('poster'), [a, z] = s.span || (free ? [590, 1290] : [596, 1400]), end = footAt(s) - (s.band ? 6 : 16) + (s.dy || 0), k = s.scale ?? Math.min(1.15, (end - top) / (z - a));
-  if (!ART[name]) throw new Error('لا مشهد بهذا الاسم: ' + name);
-  let art = ART[name](ctx(s)), back = ''; (s.swap || []).forEach(([q, r]) => { const n = art.replace(new RegExp(q, 'g'), r); if (n === art) throw new Error('نمط swap لا يطابق شيئاً: ' + q); art = n; }); (s.hide || []).forEach((q) => { const x = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); art = art.replace(new RegExp(`<text [^>]*>${x}</text>|<path d="[^"]*${x}[^"]*"[^>]*/>`, 'g'), ''); });
+  const name = s.art!, free = FREE.has(name) || name.endsWith('poster'), [a, z] = s.span || (free ? [590, 1290] : [596, 1400]), end = footAt(s) - (s.band ? 6 : 16) + (s.dy || 0), k = s.scale ?? Math.min(1.15, (end - top) / (z - a)); let art = heroArt(s), back = '';
   // قرص الخلفية ينزل عن العنوان إن صعد عليه
-  const m = art.match(/^<circle cx="540" cy="([\d.]+)" r="([\d.]+)" fill="([^"]+)" \/>/); if (m) { const r = +m[2] * k * (s.halo ?? 1); art = art.slice(m[0].length); back = C(W / 2, Math.max(end - (z - +m[1]) * k, top + r - 8), r, m[3]); }
+  const m = art.match(DISC); if (m) { const r = +m[2] * k; art = art.slice(m[0].length); back = C(W / 2, Math.max(end - (z - +m[1]) * k, top + r - 8), r, m[3]); }
   return back + `<g transform="translate(${W / 2 + (s.dx || 0)} ${end}) scale(${k}) translate(-540 ${-z})">${art}</g>`;
 }
 
@@ -173,7 +180,16 @@ function explain(s: Still) {
   const h = title(s, en ? 64 : W - 64, 52, s.size || 106, 952, look(s).ink);
   return LAYOUT[s.layout!](c, st, s, h.end, end, (x) => en ? W - x : x, (z) => en ? `<g transform="translate(${W} 0) scale(-1 1)">${z}</g>` : z) + h.svg;
 }
+/** الصورة بهيئة العلامة: المشهد والنصوص والخطوات تُسلَّم للهيئة جاهزة، وهي تركّب الإطار والتوقيع. */
+function dressed(s: Still, skin: Skin): string {
+  const tone = s.tone === 'light' || s.tone === 'deep' ? s.tone : 'vivid', own = s.bg || s.tone === 'pop' ? {} : skin.ground?.(s.palette, tone) || {}, l = look(s), g = {bg: l.bg, ink: l.ink, hi: l.light ? s.palette.vivid : s.palette.pop, ...own}, q: Still = {...s, bg: g.bg}, art = <Q,>(fn: () => Q) => withFont(skin.artFont || skin.font, fn, true);
+  const free = !!s.art && (FREE.has(s.art) || s.art.endsWith('poster')), c = {...ctx(q), ink: g.ink, hi: g.hi}, seen = art(() => s.kind === 'explainer' ? explain(q) : heroArt(q)), n = (s.steps || []).length;
+  const shot: Shot = {kind: s.kind, H: tall(s), T: s.grain ?? 3, t: s.at ?? 8, d: (s.at ?? 8) + 1, i: 0, n: 1, last: true, k: 1, en: latin(s), tone, p: s.palette, ...g, title: s.title, say: s.line, sayIn: 1, sub: '', url: s.url, brand: s.brand || '', cta: s.cta || '', logo: s.logo, logoOn: s.logoOn, ratio: s.ratio, band: s.band,
+    name: s.art || s.layout || '', mark: '', art: seen, free, span: s.span || (free ? [590, 1290] : [596, 1400]), off: 0, total: s.total, steps: n ? s.steps!.map((x, i) => ({n: c.N(i + 1), h: x.h, s: x.s, pic: (a, b, k = 1, r = 0) => art(() => mini(c, x, a, b, k, r))})) : undefined};
+  return skin.compose(shot);
+}
 export function still(s: Still): string {
+  if (s.skin) { const k = SKINS[s.skin]; if (!k) throw new Error('هيئة غير معروفة: ' + s.skin); return withFont(k.font, () => dressed(s, k)); }
   const {bg, ink} = look(s), H = tall(s), en = latin(s), base = R(0, 0, W, H, 0, bg) + (s.grain === 0 ? '' : drift(s.grain ?? 3, ink)), tail = `<g data-p="foot" data-y="${footAt(s)}">${foot(s)}</g>`;
   if (s.kind === 'explainer') return base + `<g data-p="art">${explain(s)}</g>` + tail;
   const story = s.kind === 'story', h = title(s, en ? 64 : W - 64, story ? (s.title.includes('\n') ? 186 : 260) : 48, s.size || (story ? 146 : 130), 952, ink);

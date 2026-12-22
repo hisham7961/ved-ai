@@ -1,40 +1,61 @@
 /* تصيير العائلة بلا متصفّح: كل إطار SVG يُحوَّل بكسلات بـ resvg ويُضخّ إلى ffmpeg مباشرة.
    النتيجة هي نتيجة Chromium نفسها (قيس ٢٠٢٦-١٢-٢١: ٠٫٢٪ من البكسلات تختلف، كلها تنعيم حواف)،
    والزمن ثُمن زمن Remotion تقريباً. العمّال يتقاسمون مقاطع متساوية ثم تُوصل بلا إعادة ترميز.
+   الرسم متجهيّ فيُصيَّر بأي عرض: STUDIO_WIDTH (الافتراضي ١٤٤٠، أي ١٤٤٠×٢٥٦٠).
    node motion/fast.mjs plan.json out.mp4                     */
 import {spawn, spawnSync} from 'node:child_process'; import {fileURLToPath, pathToFileURL} from 'node:url'; import {once} from 'node:events';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
-import {Resvg} from '@resvg/resvg-js'; import {createCanvas, GlobalFonts} from '@napi-rs/canvas'; import * as spp from 'svg-path-properties';
+import {Resvg} from '@resvg/resvg-js'; import {createCanvas, loadImage, GlobalFonts} from '@napi-rs/canvas'; import * as spp from 'svg-path-properties';
 const here = fileURLToPath(new URL('.', import.meta.url)), W = 1080, H = 1920, CHUNK = 120;
-const FONTS = ['Medium', 'Bold'].map((w) => path.join(here, `fonts/IBMPlexSansArabic-${w}.ttf`));
+/** عرض التصدير بالبكسل. ١٤٤٠ تقبله كل المنصّات (سقف إنستغرام ١٩٢٠ عموداً)، ولونه أدقّ من ١٠٨٠ لأن yuv420p يخزّن اللون بنصف الدقّة، وزمنه مرّة وثلث. */
+const OUT = Number(process.env.STUDIO_WIDTH || 1440), TALL = Math.round(OUT * H / W / 2) * 2;
+import {FACES} from './fonts/faces.mjs';
+/** ملفات خطوط الخطة وحدها: كل إطار يحمّل خطوطه من جديد، فالزائد وقت ضائع. */
+const files = (keys) => [...new Set(['Plex', ...keys])].flatMap((k) => { if (!FACES[k]) throw new Error('خطّ غير مسجَّل في faces.mjs: ' + k); return Object.values(FACES[k][1]).map((f) => [k, path.join(here, 'fonts', f)]); });
 
-const font = {fontFiles: FONTS, loadSystemFonts: false, defaultFontFamily: 'IBM Plex Sans Arabic'};
-
+/** تصغير Lanczos لصورة RGBA مضروبة بشفافيتها. resvg يصغّر الصورة بلا ترشيح فتتكسّر حوافّ الشعار (رصده المالك ٢٠٢٦-١٢-٢٢)، فتُعطى له بمقاسها على الشاشة. */
+const shrink = (px, w, h, W2, H2) => { const lz = (x) => x === 0 ? 1 : Math.abs(x) >= 3 ? 0 : 3 * Math.sin(Math.PI * x) * Math.sin(Math.PI * x / 3) / (Math.PI * x) ** 2;
+  const pass = (src, n, m, rows, at, to) => { const z = n / m, r = 3 * z, dst = new Float32Array(m * rows * 4); for (let i = 0; i < m; i++) { const c = (i + .5) * z - .5, a = Math.max(0, Math.ceil(c - r)), b = Math.min(n - 1, Math.floor(c + r)), k = []; let sum = 0; for (let j = a; j <= b; j++) { const v = lz((j - c) / z); k.push(v); sum += v; }
+    for (let q = 0; q < rows; q++) for (let ch = 0; ch < 4; ch++) { let v = 0; for (let j = a; j <= b; j++) v += src[at(j, q) + ch] * k[j - a]; dst[to(i, q) + ch] = v / sum; } } return dst; };
+  const mid = pass(px, w, W2, h, (j, q) => (q * w + j) * 4, (i, q) => (q * W2 + i) * 4); return pass(mid, h, H2, W2, (j, q) => (j * W2 + q) * 4, (i, q) => (i * W2 + q) * 4); };
+/** صور الخطة (الشعارات) خارج نصّ الإطار: كل واحدة تُذكر برقمها، وتُعطى لـ resvg بالمقاس الذي ستُرى به، محفوظاً لبقية الإطارات. */
+async function pictures(plan) {
+  const all = [], seen = new Map(), take = async (o, k) => { const u = o?.[k]; if (typeof u !== 'string' || !u.startsWith('data:image')) return; if (!seen.has(u)) { const im = await loadImage(Buffer.from(u.slice(u.indexOf(',') + 1), 'base64')), c = createCanvas(im.width, im.height), x = c.getContext('2d'); x.drawImage(im, 0, 0); const d = x.getImageData(0, 0, im.width, im.height).data, px = new Float32Array(d.length); for (let i = 0; i < d.length; i += 4) { const a = d[i + 3] / 255; px[i] = d[i] * a; px[i + 1] = d[i + 1] * a; px[i + 2] = d[i + 2] * a; px[i + 3] = d[i + 3]; } seen.set(u, all.length); all.push({w: im.width, h: im.height, px, u, at: new Map(), most: 0}); } o[k] = `img:${seen.get(u)}`; };
+  for (const o of [plan, ...Object.values(plan.marks || {}), plan.pics || {}]) for (const k of o === plan.pics ? Object.keys(o) : ['logo', 'logoOn']) await take(o, k);
+  const level = (n, want) => { const p = all[n], w = Math.max(8, Math.ceil(want)); p.most = Math.max(p.most, want / p.w); if (w >= p.w) return p.u; if (!p.at.has(w)) { const h = Math.max(1, Math.round(w * p.h / p.w)), f = shrink(p.px, p.w, p.h, w, h), c = createCanvas(w, h), x = c.getContext('2d'), out = x.createImageData(w, h); for (let i = 0; i < f.length; i += 4) { const a = Math.min(255, Math.max(0, f[i + 3])); out.data[i + 3] = a; for (let q = 0; q < 3; q++) out.data[i + q] = a < .5 ? 0 : Math.min(255, Math.max(0, f[i + q] * 255 / a)); } x.putImageData(out, 0, 0); if (p.at.size > 240) p.at.clear(); p.at.set(w, 'data:image/png;base64,' + c.toBuffer('image/png').toString('base64')); } return p.at.get(w); };
+  /** يضع مكان كل رقم صورته بمقاسها: عرضها في الرسم × مقاييس المجموعات التي تحملها × مقياس التصدير */
+  const fill = (s, k) => { if (!s.includes('href="img:')) return s; const st = [1]; return s.replace(/<g\b([^>]*)>|<\/g>|<image\b([^>]*?)href="img:(\d+)"([^>]*)>/g, (m, g, a, n, b) => { if (m === '</g>') { if (st.length > 1) st.pop(); return m; }
+    if (n === undefined) { if (!m.endsWith('/>')) { let q = st[st.length - 1]; for (const z of (/transform="([^"]*)"/.exec(g || '')?.[1] || '').matchAll(/(scale|matrix)\(([^)]*)\)/g)) { const v = z[2].trim().split(/[\s,]+/).map(Number); q *= z[1] === 'scale' ? Math.max(Math.abs(v[0]), Math.abs(v[1] ?? v[0])) : Math.hypot(v[0], v[1]); } st.push(q); } return m; }
+    const at = a + b, num = (x) => +(new RegExp(`\\b${x}="([\\d.]+)"`).exec(at)?.[1] ?? 0), p = all[+n]; return `<image${a}href="${level(+n, Math.min(num('width'), num('height') * p.w / p.h) * st[st.length - 1] * k)}"${b}>`; }); };
+  return {fill, all};
+}
 /** الرسّام: دالة زمن ← SVG جاهز لـ resvg. القياس الذي يطلبه الرسم من المتصفّح يُعطى له هنا بالخطّ نفسه. */
-export async function painter(work, entry = path.join(here, 'src/family/index.ts')) {
+export async function painter(work, entry = path.join(here, 'src/family/index.ts'), plan = {}, zoom = 1) {
   const {build} = await import('esbuild'), out = path.join(work, `family-${process.pid}.mjs`), PP = spp.svgPathProperties;
-  FONTS.forEach((f) => GlobalFonts.registerFromPath(f, 'Plex'));
   globalThis.document ||= {createElement: () => createCanvas(8, 8), createElementNS: () => ({setAttribute(k, v) { if (k === 'd') this.p = new PP(v); }, getTotalLength() { return this.p.getTotalLength(); }, getPointAtLength(s) { return this.p.getPointAtLength(s); }})};
   await build({entryPoints: [entry], bundle: true, format: 'esm', platform: 'browser', outfile: out, logLevel: 'error'});
-  const mod = await import(pathToFileURL(out).href), lens = new Map(), len = (d) => { if (!lens.has(d)) lens.set(d, new PP(d).getTotalLength()); return lens.get(d); };
+  const mod = await import(pathToFileURL(out).href), used = files(mod.fontsOf?.(plan) || []), font = {fontFiles: used.map(([, f]) => f), loadSystemFonts: false, defaultFontFamily: FACES.Plex[0]};
+  used.forEach(([k, f]) => GlobalFonts.registerFromPath(f, k));
+  const {fill, all: pics} = await pictures(plan), lens = new Map(), len = (d) => { if (!lens.has(d)) lens.set(d, new PP(d).getTotalLength()); return lens.get(d); };
   const flip = {start: 'end', end: 'start', middle: 'middle'};
   // resvg لا يقرأ direction ولا pathLength: الاتجاه يُكتب محرفَ تضمين، والطول يُحسب.
   const conv = (s) => s
-    .replace(/<text ([^>]*?)direction="(rtl|ltr)" text-anchor="(start|middle|end)" font-family="Plex"([^>]*)>([^<]*)<\/text>/g, (_, a, dir, anc, rest, txt) => `<text ${a}text-anchor="${dir === 'rtl' ? flip[anc] : anc}" font-family="IBM Plex Sans Arabic"${rest}>${dir === 'rtl' ? `\u202B${txt}\u202C` : txt}</text>`)
+    .replace(/<text ([^>]*?)direction="(rtl|ltr)" text-anchor="(start|middle|end)" font-family="(\w+)"([^>]*)>([^<]*)<\/text>/g, (_, a, dir, anc, ff, rest, txt) => `<text ${a}text-anchor="${dir === 'rtl' ? flip[anc] : anc}" font-family="${FACES[ff][0]}"${rest}>${dir === 'rtl' ? `\u202B${txt}\u202C` : txt}</text>`)
     .replace(/<path d="([^"]*)"([^>]*?)pathLength="1" stroke-dasharray="([\d.e-]+) 2"/g, (_, d, mid, k) => { const L = len(d); return `<path d="${d}"${mid}stroke-dasharray="${(+k * L).toFixed(2)} ${(2 * L).toFixed(2)}"`; });
-  return {mod, font, svg: (body, w = W, h = H) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${conv(body)}</svg>`};
+  return {mod, font, pics, svg: (body, w = W, h = H) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${fill(conv(body), zoom)}</svg>`};
 }
-export const raster = (svg) => new Resvg(svg, {font}).render();
+export const raster = (svg, font, width = OUT) => new Resvg(svg, {font, fitTo: {mode: 'width', value: width}}).render();
 
 async function worker(planFile, work, k, n) {
-  const plan = JSON.parse(fs.readFileSync(planFile, 'utf8')), {mod, svg} = await painter(work);
+  const plan = JSON.parse(fs.readFileSync(planFile, 'utf8')), {mod, svg, font, pics} = await painter(work, undefined, plan, OUT / W);
   for (let c = k; c * CHUNK < plan.frames; c += n) {
-    const ff = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${W}x${H}`, '-r', String(plan.fps), '-i', '-', '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p',
+    const ff = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${OUT}x${TALL}`, '-r', String(plan.fps), '-i', '-', '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p',
       '-c:v', 'libx264', '-preset', 'fast', '-crf', '16', '-tune', 'animation', '-threads', '1', '-g', String(CHUNK), '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', path.join(work, `c${String(c).padStart(5, '0')}.mp4`)], {stdio: ['pipe', 'inherit', 'inherit']});
     const done = once(ff, 'close');
-    for (let f = c * CHUNK; f < Math.min(plan.frames, (c + 1) * CHUNK); f++) if (!ff.stdin.write(raster(svg(mod.frame(plan, f / plan.fps))).pixels)) await once(ff.stdin, 'drain');
+    for (let f = c * CHUNK; f < Math.min(plan.frames, (c + 1) * CHUNK); f++) if (!ff.stdin.write(raster(svg(mod.frame(plan, f / plan.fps)), font).pixels)) await once(ff.stdin, 'drain');
     ff.stdin.end(); const [code] = await done; if (code) throw new Error('ffmpeg ' + code);
   }
+  for (const p of pics) if (p.most > 1.05) console.log(`تنبيه · صورة مكبّرة ×${p.most.toFixed(2)} فوق مقاسها (${p.w} بكسل): ستظهر ناعمة. هات ملفاً أكبر أو صغّرها.`);
 }
 export async function render(planFile, out) {
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'fast-')), plan = JSON.parse(fs.readFileSync(planFile, 'utf8')), n = Number(process.env.STUDIO_CONCURRENCY || Math.max(1, os.cpus().length));

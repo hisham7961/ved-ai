@@ -22,6 +22,7 @@ import base64, json, os, pathlib, subprocess, sys, re
 
 from project import P
 ROOT = pathlib.Path(__file__).parent
+SIGN = 2.0   # ثواني بطاقة الختام بعد آخر كلمة: الشعار كبيراً والرابط والفعل المطلوب
 CHROME = os.environ.get('STUDIO_CHROME', '/opt/pw-browsers/chromium')
 
 
@@ -86,6 +87,14 @@ def family(take, spec, cues, lang):
         x['t'] = shown(x['t'], ident)
     uri = lambda n, p=P: 'data:image/png;base64,' + base64.b64encode(
         (ROOT / '.studio-local/projects' / p / 'library' / n).read_bytes()).decode()
+    # عرض الشعار إلى ارتفاعه من رأس ملف PNG نفسه، فلا يُمطّ في أي هيئة
+    def shape(n, p=P):
+        head = (ROOT / '.studio-local/projects' / p / 'library' / n).read_bytes()[16:24]
+        w, h = int.from_bytes(head[:4], 'big'), int.from_bytes(head[4:], 'big')
+        # أعرض ما يُرسم به الشعار وهو حادّ: بكسلاته على مقياس التصدير، فلا تكبّره بطاقة الختام فوق مقاسه
+        return {'ratio': round(w / h, 4), 'wide': int(w * 1080 / int(os.environ.get('STUDIO_WIDTH') or 1440))}
+    skin = ident.get('skin')
+    dress = {'skin': skin, 'sign': SIGN, 'cta': (ident.get('cta') or {}).get(lang, ''), **shape(ident['logo'])} if skin else {}
     # فيلم المنظومة: كل فصل يلبس لون منتجه وشعاره الرسمي ورابطه، والحافة تضيء لونه
     rail = [{'k': k, 'c': m['c']} for k, m in (ident.get('marks') or {}).items()]
     marks, band = {}, ident.get('band') or False
@@ -93,13 +102,13 @@ def family(take, spec, cues, lang):
         band = {**band, 'rail': rail}
         for k, m in ident['marks'].items():
             o = json.loads((ROOT / 'studio-state' / m['project'] / 'family.json').read_text(encoding='utf-8'))
-            marks[k] = {'palette': o['palette'], 'url': o['url'], 'logo': uri(o['logo'], m['project']),
+            marks[k] = {'palette': o['palette'], 'url': o['url'], 'logo': uri(o['logo'], m['project']), **shape(o['logo'], m['project']),
                         'logoOn': uri(o['logo'], m['project']),
                         'band': {'bg': '#FFFFFF', 'fg': '#0A2846', 'line': m['c'], 'rail': rail}}
     return {'words': [[{'w': shown(w['w'], ident), 's': w['s']} for w in r] for r in rows], 'phrases': out,
             'palette': ident['palette'], 'url': ident['url'], 'brand': ident['brand'][lang],
             'band': band, 'captions': [shown(s['caption'], ident) for s in spec['scenes']],
-            'logo': uri(ident['logo']), 'logoOn': uri(ident['logoOn']), **({'marks': marks} if marks else {})}
+            'logo': uri(ident['logo']), 'logoOn': uri(ident['logoOn']), **({'marks': marks} if marks else {}), **dress}
 
 
 def shown(text, ident):
@@ -172,6 +181,7 @@ def main(video, take, cut):
             plan[f] = meta[f]
     if key == 'familyBeats':
         plan.update(family(V / 'edit' / take, spec, cues, plan['lang']))
+        plan['frames'] += int(round(plan.get('sign', 0) * fps))
     plan_path = V / f'{key[:-5]}-plan.json'
     plan_path.write_text(json.dumps(plan, ensure_ascii=False, indent=1), encoding='utf-8')
     print(f"التوقيت: {len(cues)} مشهداً · {t['duration']:.2f} ث · {plan['frames']} إطاراً")
@@ -188,7 +198,7 @@ def main(video, take, cut):
         print('فشل التصيير:', (err or out)[-600:]); return 1
 
     code, _, err = run(f'ffmpeg -v error -i "{silent}" -i "{V}/edit/{take}/voice.mp3" '
-                       f'-c:v copy -c:a aac -b:a 192k -shortest -movflags +faststart "{final}"')
+                       f'-af apad=whole_dur={plan["frames"] / fps:.3f} -c:v copy -c:a aac -b:a 192k -shortest -movflags +faststart "{final}"')
     if code:
         print('فشل المزج:', err[-300:]); return 1
 
@@ -201,7 +211,12 @@ def main(video, take, cut):
     code, out, _ = run(f'python3 motion_trace.py "{final}"')
     m = json.loads(out)
     print(f"الحركة: سكون {m.get('stillShare')} · جمود {len(m.get('deadStretches', []))} فترة")
-    bad = lowest > d['limit'] or blank or (m.get('stillShare') or 0) > .25
+    low = lowest > d['limit']
+    if low and key == 'familyBeats':
+        code, out, _ = run(f'node motion/safe.mjs "{plan_path}"')
+        q = json.loads(out); low = not q['ok']
+        print(f"المقروء: أدنى نصّ أو شعار {q['lowest']} · الحدّ {q['limit']} · {'سليم' if q['ok'] else 'خرق'} (ما تحته زخرفة أرضية)")
+    bad = low or blank or (m.get('stillShare') or 0) > .25
     if not bad:
         run(f'python3 stamp_captions.py {P} {video}')
     print(f"\nالمخرَج: {final}")

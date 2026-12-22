@@ -54,6 +54,21 @@ def main(video, cut, name, note='', lang='ar', bleed=''):
         blank = [x['at'] for x in frames['frames'] if x['spread'] < 2]
     except Exception:
         print('تعذّر فحص الإطارات — لا رفع بلا قياس:', g.stderr[-300:] or g.stdout[-300:]); return 1
+    # الدقّة تُقاس قبل الرفع (المالك ٢٠٢٦-١٢-٢٢: «اهتم بالدقه»). اللقطة الحقيقية ١٠٨٠ عموداً على الأقل،
+    # والمرسوم كله متجهيّ فلا عذر لأقل من ١٤٤٠.
+    plan = ROOT / '.studio-local/projects' / P / 'videos' / video / 'family-plan.json'
+    wide, need = int(frames['size'].split('x')[0]), 1440 if plan.is_file() else 1080
+    if wide < need:
+        print(f'توقف: عرض الفيديو {wide} والمطلوب {need} على الأقل. أعد التصيير بدقّة أعلى قبل الرفع.'); return 1
+    print(f"الدقّة: {frames['size']} · سليم")
+    if lowest > guard and plan.is_file():
+        # زخرفة الأرضية تصل إلى الحافة، فالمقيس هنا آخر نصّ أو شعار من الخطة نفسها، لا آخر بكسل
+        q = subprocess.run(['node', 'motion/safe.mjs', str(plan)], capture_output=True, text=True, cwd=ROOT)
+        try: q = json.loads(q.stdout)
+        except Exception: print('تعذّر قياس المقروء من الخطة:', q.stderr[-200:]); return 1
+        if not q['ok']:
+            print(f"توقف: نصّ أو شعار عند {q['lowest']} تحت الحدّ {q['limit']} (الثانية {q['at']})."); return 1
+        bleed = f"زخرفة الأرضية وحدها تحت الحدّ: أدنى نصّ أو شعار عند {q['lowest']} من {q['limit']}، قيس في {q['samples']} لحظة من الخطة"
     if lowest > guard:
         # الحارس يمنع أن يقع نصٌّ يجب أن يُقرأ تحت واجهة المنصّة. ولقطةٌ
         # فوتوغرافية تملأ الإطار حتى حافته تخرقه بلا خطر، لأنها بلا نصّ.

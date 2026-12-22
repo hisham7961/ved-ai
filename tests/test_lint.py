@@ -1,5 +1,5 @@
 """فحص النصوص: ما يُرفض وما يمرّ. كل حالة هنا وقعت فعلاً في سطر أو عنوان."""
-import sys, unittest
+import re, sys, unittest
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import lint_copy
@@ -36,6 +36,22 @@ class Brand(unittest.TestCase):
         self.assertTrue(lint_copy.bare_lam('خوادم لنوميا.'))
         self.assertTrue(lint_copy.bare_lam('خوادم لَنوميا.'))
         self.assertFalse(lint_copy.bare_lam('خوادم لِنوميا.'))
+
+
+
+class Owner(unittest.TestCase):
+    """قاعدة المالك لمشروع واحد: عبارة ممنوعة ولو بتشكيل، وعبارة تجعلها سليمة."""
+    RULES = [(re.compile('فستان'), re.compile('الفستان من (مكانه|مشغله)'), 'لا نبيعه')]
+
+    def test_forbidden_even_with_marks(self):
+        self.assertEqual(lint_copy.forbidden('بلّشي بالفُسْتان', self.RULES), 'لا نبيعه')
+
+    def test_allowed_phrase_and_clean_line_pass(self):
+        for t in ('جبتِ الفستان من مكانه، والباقي عنا', 'طرحة وبخور وشموع', '', None):
+            self.assertIsNone(lint_copy.forbidden(t, self.RULES), t)
+
+    def test_project_without_rules(self):
+        self.assertEqual(lint_copy.owner_rules('no-such-project'), [])
 
 
 class Melted(unittest.TestCase):

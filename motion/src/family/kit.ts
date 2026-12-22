@@ -7,12 +7,17 @@ export type Ctx = {t: number; d: number; at: (w: string, fallback?: number) => n
 const esc = (s: string) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const AR = /[\u0600-\u06FF]/;
 type Anc = 'start' | 'middle' | 'end';
+/* الخطّ الجاري: كل هوية ترسم نصّها بخطّها (المفاتيح في motion/fonts/faces.mjs). same يساوي عرض الكلمة بعرضها في Plex،
+   فكلمات المشاهد المرسومة سلفاً تلبس خطّ العلامة ولا تفيض عن أشكالها. */
+let FF = 'Plex', FK = 1; const even = new Map<string, number>();
+export const withFont = <Q,>(f: string, fn: () => Q, same = false): Q => { const a = FF, z = FK; if (same && f !== 'Plex' && !even.has(f)) { const w = 'كل الطلبات بمكان واحد'; FK = 1; FF = 'Plex'; const p = width(w, 100); FF = f; even.set(f, cl(p / width(w, 100), .74, 1.14)); }
+  FF = f; FK = same ? even.get(f) ?? 1 : 1; try { return fn(); } finally { FF = a; FK = z; } };
 /** نصّ: الاتجاه يُستنتج من محتواه. مع العربية start = الحافة اليمنى. */
 export const T = (x: number, y: number, s: string, z: number, c = '#fff', a: Anc = 'middle', w = 700, x2 = '') =>
-  `<text x="${x}" y="${y}" direction="${AR.test(s) ? 'rtl' : 'ltr'}" text-anchor="${a}" font-family="Plex" font-weight="${w}" font-size="${z}" fill="${c}" ${x2}>${esc(s)}</text>`;
+  `<text x="${x}" y="${y}" direction="${AR.test(s) ? 'rtl' : 'ltr'}" text-anchor="${a}" font-family="${FF}" font-weight="${w}" font-size="${FK === 1 ? z : (z * FK).toFixed(1)}" fill="${c}" ${x2}>${esc(s)}</text>`;
 /** نصّ ملتصق بحافة يمنى مهما كانت لغته. */
-export const TR = (x: number, y: number, s: string, z: number, c: string, w = 700) => T(x, y, s, z, c, AR.test(s) ? 'start' : 'end', w);
-export const TL = (x: number, y: number, s: string, z: number, c: string, w = 700) => T(x, y, s, z, c, AR.test(s) ? 'end' : 'start', w);
+export const TR = (x: number, y: number, s: string, z: number, c: string, w = 700, x2 = '') => T(x, y, s, z, c, AR.test(s) ? 'start' : 'end', w, x2);
+export const TL = (x: number, y: number, s: string, z: number, c: string, w = 700, x2 = '') => T(x, y, s, z, c, AR.test(s) ? 'end' : 'start', w, x2);
 export const R = (x: number, y: number, w: number, h: number, r: number, f: string, e = '') => `<rect x="${x}" y="${y}" width="${Math.max(0, w)}" height="${Math.max(0, h)}" rx="${r}" fill="${f}" ${e}/>`;
 export const C = (x: number, y: number, r: number, f: string, e = '') => `<circle cx="${x}" cy="${y}" r="${Math.max(0, r)}" fill="${f}" ${e}/>`;
 export const D = (d: string, f: string, e = '') => `<path d="${d}" fill="${f}" ${e}/>`;
@@ -46,7 +51,7 @@ export const on = (d: string, k: number) => {
   return {x: p.x, y: p.y, a: Math.atan2(q.y - o.y, q.x - o.x) * 180 / Math.PI};
 };
 let cv: CanvasRenderingContext2D | null = null;
-export const width = (s: string, z: number, w = 700) => { cv ||= document.createElement('canvas').getContext('2d')!; cv.font = `${w} ${z}px Plex`; return cv.measureText(s).width; };
+export const width = (s: string, z: number, w = 700) => { cv ||= document.createElement('canvas').getContext('2d')!; cv.font = `${w} ${z * FK}px ${FF}`; return cv.measureText(s).width; };
 /** يكسر الجملة سطوراً ضمن عرض، ويصغّر الحجم عند اللزوم. */
 export const fit = (s: string, max: number, z: number, lines = 2, w = 700): {z: number; rows: string[]} => {
   for (let size = z; size > 30; size -= 4) {

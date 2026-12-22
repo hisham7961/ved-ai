@@ -40,12 +40,13 @@ def lowest_content(img, tolerance=55, min_pixels=6):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument('video')
-    p.add_argument('--guard', type=int, default=340, help='الهامش السفلي المحجوز بالبكسل')
+    p.add_argument('--guard', type=int, default=340, help='الهامش السفلي المحجوز، بمقاس ارتفاع ١٩٢٠')
     p.add_argument('--samples', type=int, default=12)
     a = p.parse_args()
 
     duration, w, h = probe(a.video)
-    limit = h - a.guard
+    # الهامش مكتوب بمقاس ١٩٢٠، والملف قد يكون ٢٥٦٠: يُضرب بنسبة الارتفاع
+    limit = h - round(a.guard * h / 1920)
     rows, breaches, blanks = [], [], []
     with tempfile.TemporaryDirectory() as t:
         for i in range(a.samples):

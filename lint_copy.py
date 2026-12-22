@@ -210,6 +210,20 @@ def brand_slip(text):
     return next((right for wrong, right in BRAND_SPELL.items() if wrong in bare), None)
 
 
+def owner_rules(project):
+    """قواعد المالك الخاصة بمشروع واحد: ما لا يُقال عنه أبداً ولماذا. الملف خاص (`studio-state/PROJECT/rules.json`)
+    ولا يدخل المستودع: {"never":[{"re":"…","why":"…","allow":"…"}]}. و`allow` عبارة تجعل السطر سليماً."""
+    f = pathlib.Path(__file__).resolve().parent / 'studio-state' / project / 'rules.json'
+    rows = json.loads(f.read_text(encoding='utf-8')).get('never', []) if f.is_file() else []
+    return [(re.compile(r['re']), re.compile(r['allow']) if r.get('allow') else None, r['why']) for r in rows]
+
+
+def forbidden(text, rules):
+    """سبب منع النصّ حسب قواعد المالك، أو None. التشكيل يُسقَط قبل المطابقة."""
+    bare = re.sub(r'[\u064B-\u0652\u0640]', '', text or '')
+    return next((why for rx, ok, why in rules if rx.search(bare) and not (ok and ok.search(bare))), None)
+
+
 def melted_s(line):
     """«بس» قبل كلمة تبدأ بشين أو سين تذوب فيها: «بس شريحته تشتغل» سُمعت «بس ريحته تشتغل».
     وقعت ٢٠٢٦-١٢-٢١ وكشفها تفريغ الصوت، فأُعيد التوليد بـ«لكن الشريحة»."""
@@ -459,6 +473,12 @@ def main(project, video):
     for i, h in enumerate(c.get('hooks', []), 1):
         if len(h.split()) > 8:
             out.append(('إنذار', f'افتتاحية {i}', 'افتتاحية طويلة — قدّم المشكلة أو النتيجة بأقل كلام.', h))
+    rules = owner_rules(project)
+    spots = [(f'مشهد {n} · {k}', s.get(k)) for n, s in enumerate(c.get('scenes', []), 1)
+             for k in ('line', 'caption', 'title', 'chapter')] if rules else []
+    for where, text in [('عنوان الفيديو', c.get('title'))] * bool(rules) + spots:
+        if forbidden(text, rules):
+            out.append(('رفض', where, 'قاعدة المالك: ' + forbidden(text, rules), text))
     for n, s in enumerate(c.get('scenes', []), 1):
         check_caption(s.get('caption'), f'مشهد {n} · caption', out)
         check_caption(s.get('title'),   f'مشهد {n} · title', out)
