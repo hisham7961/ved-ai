@@ -14,6 +14,7 @@
 الخروج ١ عند أي رفض. الإنذار لا يوقف.
 """
 import json, pathlib, re, sys
+import product_rules
 
 AR_DIGITS = '٠١٢٣٤٥٦٧٨٩'
 # ألفاظ دفتر الإنتاج التي لا مكان لها على الشاشة
@@ -493,11 +494,13 @@ def main(project, video):
         if len(h.split()) > 8:
             out.append(('إنذار', f'افتتاحية {i}', 'افتتاحية طويلة — قدّم المشكلة أو النتيجة بأقل كلام.', h))
     rules = owner_rules(project)
-    spots = [(f'مشهد {n} · {k}', s.get(k)) for n, s in enumerate(c.get('scenes', []), 1)
-             for k in ('line', 'caption', 'title', 'chapter')] if rules else []
-    for where, text in [('عنوان الفيديو', c.get('title'))] * bool(rules) + spots:
+    spots = [('عنوان الفيديو', c.get('title'))] + [(f'مشهد {n} · {k}', s.get(k)) for n, s in enumerate(c.get('scenes', []), 1)
+             for k in ('line', 'caption', 'title', 'chapter')]
+    for where, text in spots if rules else []:
         if forbidden(text, rules):
             out.append(('رفض', where, 'قاعدة المالك: ' + forbidden(text, rules), text))
+    # عبوة حقيقية في الفيلم: ما يلزم ذكره عنها كل مرة، وما لا يُقال، وما لا يجتمع معها (product_rules.py)
+    out += product_rules.faults(c.get('familyPics') or {}, [('المشهد 1 · المنطوق', spoken[0])] + spots)
     for n, s in enumerate(c.get('scenes', []), 1):
         check_caption(s.get('caption'), f'مشهد {n} · caption', out)
         check_caption(s.get('title'),   f'مشهد {n} · title', out)
