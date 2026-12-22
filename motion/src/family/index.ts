@@ -73,7 +73,7 @@ export type Word = {w: string; s: number};
 export type Strip = {bg: string; fg: string; line: string; rail?: {k: string; c: string}[]};
 /** علامة فرعية: فيلم المنظومة يلبس في كل فصل لون منتجه وشعاره ورابطه. */
 export type Mark = {palette: Pal; logo: string; logoOn: string; url: string; band?: boolean | Strip; ratio?: number; wide?: number};
-export type FamilyPlan = {skin?: string; cta?: string; app?: string; ratio?: number; wide?: number; /** ثواني بطاقة الختام بعد آخر كلمة */ sign?: number; /** صور المنتجات الحقيقية ونسبة عرض كل واحدة إلى ارتفاعها */ pics?: Record<string, string>; picRatio?: Record<string, number>; fps: number; frames: number; lang?: 'ar' | 'en'; palette: Pal; logo: string; logoOn: string; brand: string; url: string; example?: string; band?: boolean | Strip; marks?: Record<string, Mark>;
+export type FamilyPlan = {/** الإطار: عمودي ما لم يُذكر، و'wide' هو 16:9 ليوتيوب (docs/Wide.md) */ shape?: 'wide'; /** نافذة كل مشهد على المسرح العريض كما قاسها view.mjs */ view?: ([number, number] | null)[]; skin?: string; cta?: string; app?: string; ratio?: number; wide?: number; /** ثواني بطاقة الختام بعد آخر كلمة */ sign?: number; /** صور المنتجات الحقيقية ونسبة عرض كل واحدة إلى ارتفاعها */ pics?: Record<string, string>; picRatio?: Record<string, number>; fps: number; frames: number; lang?: 'ar' | 'en'; palette: Pal; logo: string; logoOn: string; brand: string; url: string; example?: string; band?: boolean | Strip; marks?: Record<string, Mark>;
   cues: {start: number; end: number}[]; words: Word[][]; phrases: {t: string; s: number; e: number}[]; captions: string[]; beats: Beat[]};
 type Scene = (c: Ctx) => string;
 const ART: Record<string, Scene> = {...QR, ...TRACK, ...OTP, ...SOCIAL, ...STORE, ...DELIVERY, ...RUBIK, ...LAVKOO, ...ANALYSIS, ...DOMAINS, ...MAIL, ...WATCH, ...SERVERS, ...WAPI, ...IRAQ, ...SYRIACOS, ...AROUS, ...HYDROGEN, ...NEXORA, ...PAPER, ...BELLS, ...PRICECUBE, ...KEYS, ...OLDPHONE, ...CASHLINE, ...FLYERS, ...REPLAY, ...FIVEDOORS, ...WALLET, ...KEYRING, ...UPSTAIRS, ...TOYSHELF, ...DRESSA, ...DRESSB, ...DAYSHOP, ...DAYSHOP2, ...GUESTS, ...COMPANYDAY, ...GOODSLAV, ...GOODSIQ, ...GOODSSY, ...HAKAWATI, ...BARBERWAIT, ...ROADJAM, ...UNDOFRIDAY, ...LOCKNAME, ...FIRSTHELLO, ...SECONDSALE, ...FIVEMINUTES, ...MAKEUPOFF, ...READBOX, ...THEREST, ...DIARYA, ...DIARYB, ...ICEPROMISE, ...CASHEND, ...TODAMASCUS, ...ONECLIENT, ...SERUMFIRST, ...NIGHTSHIFT, ...PARKINGSUN, ...TWOLIDS, ...LITTLEFACE, ...FOURDROPS};
@@ -94,6 +94,11 @@ const band = (t: number, {bg, line: pop, rail}: Strip, base: string, en: boolean
 const FREE = new Set(['road', 'posterqr', 'posterotp', 'posterbox', 'empty', 'drag', 'nightposter', 'cubeclean', 'tubedoor', 'donelist', 'reveal']);
 /** هيئات العلامات: skin في الخطة يختارها، وبدونها يبقى الشكل الأول الذي سُلّمت به الأفلام السابقة. */
 export const SKINS: Record<string, Skin> = {...skins};
+/** مقاس الإطار بوحدات الرسم. المشاهد نفسها تُرسم دائماً بإحداثيات ١٠٨٠×١٩٢٠، والهيئة تضعها في إطارها. */
+export const sizeOf = (p: {shape?: string}): [number, number] => p.shape === 'wide' ? [1920, 1080] : [W, H];
+/** هيئة الخطة، أو رسالة واضحة: العريض تركيب يُصمَّم لكل علامة، ولا يُرتجل من العمودي. */
+const skinOf = (p: FamilyPlan, fallback = '') => { const k = p.skin || fallback, skin = SKINS[k]; if (k && !skin) throw new Error('هيئة غير معروفة: ' + k);
+  if (p.shape === 'wide' && !skin?.wide) throw new Error(`لا هيئة عريضة ${k ? `للهيئة «${k}»` : 'لفيلم بلا هيئة'} بعد، والموجودة: ${Object.keys(SKINS).filter((x) => SKINS[x].wide).join('، ')}. صمّمها في motion/src/family/skins/ أولاً، أو أخرج الفيلم عمودياً.`); return skin; };
 const LOW: [number, number] = [600, 1400], FULL: [number, number] = [590, 1285];
 const isFree = (art: string) => FREE.has(art) || art.endsWith('poster');
 export const fontsOf = (p: {skin?: string}) => { const k = SKINS[p.skin || '']; return k ? [k.font, ...(k.artFont ? [k.artFont] : []), ...(k.more || [])] : []; };
@@ -103,9 +108,10 @@ function shot(p0: FamilyPlan, i: number, T0: number, skin: Skin): Shot {
   const at = cue(p, i, start);
   const c: Ctx = {t, d, at, p: p.palette, hi: g.hi, ink: g.ink, logo: tone === 'light' ? p.logo : p.logoOn, bg: g.bg, en, S: (a, z) => en ? z : a, N: (n) => en ? String(n) : AR(n), pic: picOf(p0)};
   const v = T0 >= next && !last ? i + 1 : i, vs = p.cues[v].start, vn = v + 1 < p.cues.length ? p.cues[v + 1].start : end, ph = off ? undefined : p.phrases.filter((x) => x.s < vn - .02 && x.s >= vs - .05 && T0 >= x.s).pop();
-  return {gone: last ? 0 : cl((T0 - next) / .16), kind: 'film', H, T: T0, t, d, i, n: p.cues.length, last, k: T0 / end, en, tone, p: p.palette, ...g, title: p.captions[i], say: ph?.t || '', sayIn: ph ? T0 < .5 ? 1 : e(T0, ph.s, .22) : 0, sub: '', url: p.url, brand: p.brand, cta: p.cta || '', app: p0.app, logo: p.logo, logoOn: p.logoOn, ratio: p.ratio || 1, wide: p.wide, name, mark: p.beats[i].mark || '', band: p.band, free: isFree(name), span: isFree(name) ? FULL : LOW, off, art: withFont(skin.artFont || skin.font, () => ART[name](c), true)};
+  return {gone: last ? 0 : cl((T0 - next) / .16), kind: 'film', H: sizeOf(p0)[1], ...(p0.shape === 'wide' ? {W: sizeOf(p0)[0], view: p0.view?.[i] || undefined} : {}), T: T0, t, d, i, n: p.cues.length, last, k: T0 / end, en, tone, p: p.palette, ...g, title: p.captions[i], say: ph?.t || '', sayIn: ph ? T0 < .5 ? 1 : e(T0, ph.s, .22) : 0, sub: '', url: p.url, brand: p.brand, cta: p.cta || '', app: p0.app, logo: p.logo, logoOn: p.logoOn, ratio: p.ratio || 1, wide: p.wide, name, mark: p.beats[i].mark || '', band: p.band, free: isFree(name), span: isFree(name) ? FULL : LOW, off, art: withFont(skin.artFont || skin.font, () => ART[name](c), true)};
 }
-const dressed = (p: FamilyPlan, i: number, T0: number, skin: Skin) => withFont(skin.font, () => skin.compose(shot(p, i, T0, skin)));
+const put = (s: Shot, skin: Skin) => withFont(skin.font, () => s.W ? skin.wide!(s) : skin.compose(s));
+const dressed = (p: FamilyPlan, i: number, T0: number, skin: Skin) => put(shot(p, i, T0, skin), skin);
 function scene(p0: FamilyPlan, i: number, T0: number) {
   const p = look(p0, i);
   const {start} = p.cues[i], next = i + 1 < p.cues.length ? p.cues[i + 1].start : p.frames / p.fps;
@@ -131,7 +137,7 @@ function scene(p0: FamilyPlan, i: number, T0: number) {
 }
 export function frame(p: FamilyPlan, t: number): string {
   let i = 0; while (i + 1 < p.cues.length && t >= p.cues[i + 1].start) i++;
-  if (p.skin) { const skin = SKINS[p.skin]; if (!skin) throw new Error('هيئة غير معروفة: ' + p.skin); const l = t - p.cues[i].start, dur = skin.wipeDur ?? .5, now = dressed(p, i, t, skin);
+  const skin = skinOf(p); if (skin) { const l = t - p.cues[i].start, dur = skin.wipeDur ?? .5, now = dressed(p, i, t, skin);
     return i && skin.wipe && l < dur ? withFont(skin.font, () => skin.wipe!(dressed(p, i - 1, skin.melt ? t : p.cues[i].start - .001, skin), now, cl(l / dur), shot(p, i, t, skin))) : now; }
   const local = t - p.cues[i].start; let o = '';
   if (i && local < FADE) {
@@ -143,5 +149,7 @@ export function frame(p: FamilyPlan, t: number): string {
   return o;
 }
 /** الإطار مرتين عند لحظة، برسمته وبدونها: لأداة تقيس هل تلامس الرسمة العنوان أو سطر الكلام */
-export const layers = (p: FamilyPlan, t: number) => { let i = 0; while (i + 1 < p.cues.length && t >= p.cues[i + 1].start) i++; const skin = SKINS[p.skin || 'lynomia'], s = shot(p, i, t, skin), go = (x: Shot) => withFont(skin.font, () => skin.compose(x)), floor = bleed(s.art) === s.art ? '' : '<rect x="-60" y="1398" width="1200" height="2" fill="none"/>'; /* مشهد بأرض ممتدّة يبدّل بعض الهيئات تخطيطها له، فيبقى الأصل المقارَن به بأرض لا تُرى */ return {i, name: s.name, full: go(s), bare: go({...s, art: floor})}; };
+export const layers = (p: FamilyPlan, t: number) => { let i = 0; while (i + 1 < p.cues.length && t >= p.cues[i + 1].start) i++; const skin = skinOf(p, 'lynomia'), s = shot(p, i, t, skin), go = (x: Shot) => put(x, skin), floor = bleed(s.art) === s.art ? '' : '<rect x="-60" y="1398" width="1200" height="2" fill="none"/>'; /* مشهد بأرض ممتدّة يبدّل بعض الهيئات تخطيطها له، فيبقى الأصل المقارَن به بأرض لا تُرى */ return {i, name: s.name, art: s.art, full: go(s), bare: go({...s, art: floor})}; };
+/** غلاف يوتيوب من مشهد i عند الثانية sec منه، بعنوان الغلاف لا بعنوان المشهد. */
+export const thumb = (p: FamilyPlan, i: number, sec: number, title: string, focus?: [number, number, number]) => { const skin = skinOf({...p, shape: 'wide'}); if (!skin?.thumb) throw new Error(`لا غلاف يوتيوب للهيئة «${p.skin}» بعد.`); const s = shot({...p, shape: 'wide'}, i, p.cues[i].start + sec, skin); return withFont(skin.font, () => skin.thumb!({...s, title}, focus)); };
 export {W, H, ART, FREE, BAND, MISS, drift, band, bare, AR as digits};

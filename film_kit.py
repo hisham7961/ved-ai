@@ -13,16 +13,21 @@
     --at N=ثانية      لحظة الرسمة من بداية المشهد، وللغلاف: --at cover=ثانية
     --dry            الجدول وحده بلا رسم
     --bare           الغلاف والترجمة وحدهما: لفيلم سُلّم قبل الحزمة، فتنتظم شبكة الصفحة ولا يُمسّ الفيلم
+    --wide           غلاف يوتيوب 16:9 للنسخة العريضة (docs/Wide.md): --title cover="ثلاث إلى خمس كلمات"، ومعه --cover و--at cover=
+    --focus x,y,k    مع --wide: مركز الرسمة بإحداثيات المشهد وتكبيرها
 
 الاختيارات نفسها تُكتب مرة في edit/kit.json بجانب السكربت: {"pick": [0, 2], "cover": 0, "title": {"2": "…"}, "line": {"2": "…"}, "at": {}}،
+وغلاف يوتيوب في حقله: "youtube": {"scene": 0, "at": 2.5, "title": "…", "focus": [540, 1000, 1.1]}،
 فتخرج الحزمة فور خروج الفيلم. وما يُكتب في الأمر يغلب الملف.
 
 الناتج في export/kit/: cover.png (٢١٦٠×٣٨٤٠)، وcard-01.png … (٢١٦٠×٢٧٠٠)، وcaptions.srt، وsheet.png للمشاهدة، وkit.json.
+ومع --wide في export/kit-wide/: youtube.png (٢٥٦٠×١٤٤٠)، وyoutube.jpg (أقل من ٢ م.ب)، وsheet.png، وkit.json.
 """
 import argparse, hashlib, json, os, pathlib, re, subprocess, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent
 CARDS, ROW, SAY, LONG = 10, 42, 84, 38      # بطاقات بلا اختيار، ومحارف سطر الترجمة، ومحارف سطر البطاقة كله، ثم أطول صفّ فيه
+HEAVY = 2_000_000                            # غلاف يوتيوب بصيغة JPEG أخفّ من هذا بالبايت
 LEAST, GAP, PACE = 1.0, .04, 17   # أقصر كتلة ترجمة، والفسحة بين كتلتين، ومحارف مقروءة بالثانية
 
 
@@ -117,11 +122,25 @@ def pairs(items, name):
 def choices(file, o):
     """اختيارات الحزمة: من edit/kit.json، ثم ما كُتب في الأمر فوقه."""
     saved = json.loads(file.read_text(encoding='utf-8')) if file.is_file() else {}
-    odd = set(saved) - {'pick', 'cover', 'title', 'line', 'at'}
+    odd = set(saved) - {'pick', 'cover', 'title', 'line', 'at', 'youtube'}
     if odd:
         sys.exit(f'توقف: حقل غير معروف في {file.name}: {"، ".join(sorted(odd))}')
     out = {k: {**pairs([f'{a}={b}' for a, b in (saved.get(k) or {}).items()], f'{k} في {file.name}'), **pairs(getattr(o, k), f'--{k}')} for k in ('title', 'line', 'at')}
     return {**out, 'pick': [int(x) for x in o.pick.split(',') if x.strip()] if o.pick else list(saved.get('pick') or []), 'cover': saved.get('cover', 0) if o.cover is None else o.cover}
+
+
+def send(kit, todo):
+    """كل ملف إلى مجلده باسمه، وببصمة تطابق ما على الجهاز."""
+    import drive_upload as D
+    done = []
+    for f, where, name in todo:
+        r = D.upload(kit / f, where, name, D.kind(kit / f))
+        if not r.get('match'):
+            sys.exit(f'توقف: بصمة {name} لم تطابق على Drive.')
+        got = r.get('drive') or r['files'][0]
+        done.append({'file': f, 'name': got.get('name', name), 'fileId': got['id'], 'sha256': r['localSha256']})
+        print(done[-1]['name'], done[-1]['fileId'])
+    return done
 
 
 def upload(project, video, kit, meta):
@@ -132,17 +151,10 @@ def upload(project, video, kit, meta):
     images = json.loads((ROOT / 'studio-state/drive.json').read_text(encoding='utf-8'))['images']
     film = D.ensure_folder(token, parent(), home)
     deck = meta['cards'] and D.ensure_folder(token, D.ensure_folder(token, images, project), f"carousel-{home}-{meta['lang']}")
-    base, done, reg = f"{project}-{home}", [], ROOT / 'studio-state/images.json'
+    base, reg = f"{project}-{home}", ROOT / 'studio-state/images.json'
     todo = [('cover.png', film, f"{base}-cover-{meta['lang']}-v1.png"), ('captions.srt', film, f"{base}-captions-{meta['lang']}-v1.srt")]
     todo += [(c['file'], deck, f"{base}-carousel-{meta['lang']}-{k:02d}-v1.png") for k, c in enumerate(meta['cards'], 1)]
-    for f, where, name in todo:
-        r = D.upload(kit / f, where, name, D.kind(kit / f))
-        if not r.get('match'):
-            sys.exit(f'توقف: بصمة {name} لم تطابق على Drive.')
-        got = r.get('drive') or r['files'][0]
-        done.append({'file': f, 'name': got.get('name', name), 'fileId': got['id'], 'sha256': r['localSha256']})
-        print(done[-1]['name'], done[-1]['fileId'])
-    meta['drive'] = done
+    done = meta['drive'] = send(kit, todo)
     (kit / 'kit.json').write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding='utf-8')
     have = json.loads(reg.read_text(encoding='utf-8')) if reg.is_file() else []
     fresh = [{'project': project, 'kind': 'cover' if x['file'] == 'cover.png' else 'carousel', 'topic': home, 'lang': meta['lang'],
@@ -153,15 +165,83 @@ def upload(project, video, kit, meta):
     return 0
 
 
+def label(im, shown, text='2:22'):
+    """مدة الفيديو كما تضعها يوتيوب فوق الغلاف، للمشاهدة وحدها. ارتفاعها ٢٠ بكسلاً تقريباً (تقدير منّا) مهما كان shown، عرض الغلاف على الشاشة: فالصغير يُغطّى منه أكثر."""
+    from PIL import ImageDraw, ImageFont
+    im = im.copy(); w, h = im.size; k = w / shown; d = ImageDraw.Draw(im)
+    d.rounded_rectangle((w - 40 * k, h - 26 * k, w - 6 * k, h - 6 * k), 4 * k, fill='#0f0f0f')
+    d.text((w - 23 * k, h - 16 * k), text, fill='#ffffff', anchor='mm', font=ImageFont.truetype(str(ROOT / 'motion/fonts/IBMPlexSansArabic-Bold.ttf'), 12 * k)); return im
+
+
+def youtube(o, V):
+    """غلاف يوتيوب من خطة النسخة العريضة: PNG كامل، وJPEG خفيف، وورقة تُريه بالمقاس الذي يراه الناس."""
+    from PIL import Image
+    file, kit = V / 'family-wide-plan.json', V / 'export/kit-wide'
+    if not file.is_file():
+        sys.exit('توقف: لا نسخة عريضة لهذا الفيلم. ابن خطتها أولاً: remotion_build.py VIDEO take plan --wide')
+    raw = file.read_bytes(); plan, stamp = json.loads(raw), hashlib.sha256(raw).hexdigest()
+    if o.upload:
+        import drive_upload as D
+        from project import parent
+        meta = json.loads((kit / 'kit.json').read_text(encoding='utf-8')) if (kit / 'kit.json').is_file() else None
+        if not meta or meta['plan'] != stamp:
+            sys.exit('توقف: لا غلاف مرسوماً من هذه الخطة. ارسمه وشاهده قبل رفعه.')
+        home = o.video[:-3] if o.video.endswith('-en') else o.video; film = D.ensure_folder(D.access_token(), parent(), home)
+        meta['drive'] = send(kit, [(f, film, f"{o.project}-{home}-youtube-{meta['lang']}-v1.{f[-3:]}") for f in ('youtube.jpg', 'youtube.png')])
+        (kit / 'kit.json').write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding='utf-8')
+        return 0
+    ident = json.loads((ROOT / 'studio-state' / o.project / 'family.json').read_text(encoding='utf-8'))
+    S = scenes(plan, json.loads((V / 'edit/creative.json').read_text(encoding='utf-8')), ident)
+    saved = V / 'edit/kit.json'; mine = (json.loads(saved.read_text(encoding='utf-8')) if saved.is_file() else {}).get('youtube') or {}
+    odd = set(mine) - {'scene', 'at', 'title', 'focus'}
+    if odd:
+        sys.exit(f'توقف: حقل غير معروف في youtube: {"، ".join(sorted(odd))}')
+    i = mine.get('scene', 0) if o.cover is None else o.cover
+    if not 0 <= i < len(S):
+        sys.exit(f'توقف: لا مشهد برقم {i}. المشاهد من 0 إلى {len(S) - 1}.')
+    title = ' '.join((pairs(o.title, '--title').get('cover') or mine.get('title') or S[i]['title']).split())
+    at = min(float(pairs(o.at, '--at').get('cover') or mine.get('at') or S[i]['at']), S[i]['d'])
+    focus = o.focus or ','.join(str(x) for x in mine.get('focus') or [])
+    if focus and not re.fullmatch(r'-?[\d.]+,-?[\d.]+,[\d.]+', focus):
+        sys.exit('توقف: --focus ثلاثة أرقام: x,y,k')
+    if not 3 <= len(title.split()) <= 5:
+        sys.exit(f'توقف: «{title}» {len(title.split())} كلمة، وغلاف يوتيوب من ثلاث إلى خمس. اكتبه: --title cover="…" أو youtube.title في edit/kit.json.')
+    if o.dry:
+        print(f'غلاف يوتيوب · المشهد {i} عند {at} ث · {title}'); return 0
+    kit.mkdir(parents=True, exist_ok=True)
+    from brand_names import glue
+    r = subprocess.run(['node', 'motion/thumb.mjs', str(file), str(kit / 'youtube.png'), str(i), str(at), glue(title), *([focus] if focus else [])], capture_output=True, text=True, cwd=ROOT)
+    print(r.stdout.rstrip())
+    if r.returncode:
+        sys.exit('توقف: ' + (r.stderr[-400:] or 'الغلاف لا يُقرأ صغيراً، فلم يُعتمد.'))
+    im = Image.open(kit / 'youtube.png').convert('RGB'); im.save(kit / 'youtube.png', optimize=True)
+    for q in (95, 92, 88, 84, 78, 70, 60):
+        im.save(kit / 'youtube.jpg', quality=q, subsampling=0, optimize=True, progressive=True)
+        if (kit / 'youtube.jpg').stat().st_size < HEAVY:
+            break
+    page = Image.new('RGB', (1280, 720 + 200), '#ffffff'); page.paste('#0f0f0f', (640, 720, 1280, 920)); page.paste(label(im.resize((1280, 720), Image.LANCZOS), 640), (0, 0))
+    for x in (0, 640):      # على صفحة فاتحة ثم داكنة، بعرض ٣٢٠ ثم ١٦٠
+        page.paste(label(im.resize((320, 180), Image.LANCZOS), 320), (x + 10, 730)); page.paste(label(im.resize((160, 90), Image.LANCZOS), 160), (x + 350, 730))
+    page.save(kit / 'sheet.png')
+    size = (kit / 'youtube.jpg').stat().st_size
+    (kit / 'kit.json').write_text(json.dumps({'project': o.project, 'video': o.video, 'lang': plan['lang'], 'plan': stamp,
+        'youtube': {'scene': i, 'at': at, 'title': title, **({'focus': focus} if focus else {}), 'jpgBytes': size, 'jpgQuality': q}}, ensure_ascii=False, indent=1), encoding='utf-8')
+    print(f'غلاف يوتيوب: {kit} · JPEG {size / 1e6:.2f} م.ب بجودة {q}\n** شاهد sheet.png قبل --upload. **')
+    return 0 if size < HEAVY else 1
+
+
 def main(argv=None):
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument('project'); a.add_argument('video'); a.add_argument('--pick', default=''); a.add_argument('--cover', type=int)
     for f in ('--title', '--line', '--at'): a.add_argument(f, action='append', default=[])
     a.add_argument('--dry', action='store_true'); a.add_argument('--upload', action='store_true')
     a.add_argument('--bare', action='store_true', help='الغلاف والترجمة وحدهما: لفيلم سُلّم قبل الحزمة')
+    a.add_argument('--wide', action='store_true', help='غلاف يوتيوب 16:9 للنسخة العريضة'); a.add_argument('--focus', default='', help='x,y,k مع --wide')
     o = a.parse_args(argv)
     os.environ['STUDIO_PROJECT'] = o.project
     V = ROOT / '.studio-local/projects' / o.project / 'videos' / o.video; kit = V / 'export/kit'
+    if o.wide:
+        return youtube(o, V)
     if not (V / 'family-plan.json').is_file():
         sys.exit('توقف: لا خطة لهذا الفيلم. ابنها أولاً: remotion_build.py VIDEO take plan')
     raw = (V / 'family-plan.json').read_bytes(); plan, stamp = json.loads(raw), hashlib.sha256(raw).hexdigest()

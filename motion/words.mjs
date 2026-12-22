@@ -4,7 +4,7 @@
    الخروج ١ حين لا تظهر الكلمة كاملة ثانية واحدة متّصلة في مشهدها. الباقي (سرعة، تباين، صغر) ملاحظة لا رفض:
    لافتة تُغطّى عمداً بعد أن قُرئت، أو عدّاد يجري، ليسا عيباً. العنوان وسطر الكلام يحرسهما reach.mjs. */
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import {pathToFileURL} from 'node:url'; import {painter, raster} from './fast.mjs';
-const W = 1080, H = 1920, PAD = 240, Z = 540, K = Z / W, STEP = .2, HOLD = 1, IN = .985, SEEN = .88, SMALL = 34;
+const PAD = 240, K = .5, STEP = .2, HOLD = 1, IN = .985, SEEN = .88, SMALL = 34, SMALLWIDE = 40;     // العريض يُرى على الجوال أصغر: وحدته خُمس نقطة
 const lin = (v) => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }, lum = (r, g, b) => .2126 * lin(r) + .7152 * lin(g) + .0722 * lin(b);
 export const contrast = (a, b) => (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
 const hex = (c) => { const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(c || ''); if (!m) return null; const h = m[1].length === 3 ? [...m[1]].map((x) => x + x).join('') : m[1]; return lum(...[0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16))); };
@@ -24,8 +24,8 @@ export function texts(full) {
       solo += `<text${a.replace(/\s(?:fill|opacity|fill-opacity|stroke|stroke-width|stroke-linejoin|paint-order)="[^"]*"/g, '')} fill="#${[id & 255, id >> 8, 128].map((v) => v.toString(16).padStart(2, '0')).join('')}">${body}</text>`; rx.lastIndex = end + 7; } }
   return {out, solo}; }
 /** حبر كل نصّ في لحظة: نسبته داخل الشاشة، ونسبة الظاهر منه، وتباينه مع ما تحته أو مع هالته. */
-function measure({svg, font}, full) {
-  const {out, solo} = texts(full), F = raster(full, font, Z), N = raster(full.replace(/<text[\s\S]*?<\/text>/g, ''), font, Z), side = (W + 2 * PAD) * K, f = F.pixels, n = N.pixels, w = F.width, h = F.height;
+function measure({font, size: {w: W, h: H}}, full) {
+  const {out, solo} = texts(full), Z = W * K, F = raster(full, font, Z), N = raster(full.replace(/<text[\s\S]*?<\/text>/g, ''), font, Z), side = (W + 2 * PAD) * K, f = F.pixels, n = N.pixels, w = F.width, h = F.height;
   const S = raster(`<svg xmlns="http://www.w3.org/2000/svg" width="${W + 2 * PAD}" height="${H + 2 * PAD}" viewBox="${-PAD} ${-PAD} ${W + 2 * PAD} ${H + 2 * PAD}">${solo}</svg>`, font, side), s = S.pixels, off = PAD * K, acc = out.map(() => ({ink: 0, inn: 0, vis: 0, back: []}));
   for (let y = 0; y < S.height; y++) for (let x = 0; x < S.width; x++) { const k = (y * S.width + x) * 4; if (s[k + 3] < 200) continue; const r = acc[s[k] + (s[k + 1] << 8) - 1]; if (!r) continue; r.ink++; const u = x - off, v = y - off; if (u < 0 || v < 0 || u >= w || v >= h) continue; r.inn++;
     const j = (v * w + u) * 4; if (Math.abs(f[j] - n[j]) + Math.abs(f[j + 1] - n[j + 1]) + Math.abs(f[j + 2] - n[j + 2]) > 18) { r.vis++; if (r.vis % 7 === 1) r.back.push(contrast(lum(f[j], f[j + 1], f[j + 2]), lum(n[j], n[j + 1], n[j + 2]))); } }
@@ -47,7 +47,7 @@ export function words(kit, plan, only) {
       if (seen.length && !seen.every(good)) { // هل تُقرأ كاملة ثانية متّصلة في أي موضع من حضورها؟
         let run = 0, most = 0, low = {inn: 1, vis: 1}; for (let t = a; t <= b + .01; t += .25) { const x = best(t, s); if (x && good(x)) { run += .25; most = Math.max(most, run); } else { run = 0; if (x && x.inn * x.vis < low.inn * low.vis) low = x; } }
         if (most < HOLD) { add(low.inn < IN ? `مقصوصة ${Math.round(100 - low.inn * 100)}٪ عند حافة الشاشة` : `مغطّاة ${Math.round(100 - low.vis * 100)}٪`, true); continue; } }
-      const c2 = Math.max(...seen.map((x) => x.c)); if (seen.length && c2 < 3) add(`تباين ${c2.toFixed(1)} من ٣`); if (w.z < SMALL) add(`صغيرة ${Math.round(w.z)}`); } });
+      const c2 = Math.max(...seen.map((x) => x.c)); if (seen.length && c2 < 3) add(`تباين ${c2.toFixed(1)} من ٣`); if (w.z < (plan.shape === 'wide' ? SMALLWIDE : SMALL)) add(`صغيرة ${Math.round(w.z)}`); } });
   return found; }
 export const say = (l) => l.map((x) => `  المشهد ${x.i} ${x.name}: «${x.s}» ${x.why}`).join('\n');
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) { const [, , file, only] = process.argv; if (!file) throw new Error('Use: node motion/words.mjs plan.json [indexes]');

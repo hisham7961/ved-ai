@@ -6,7 +6,7 @@ import {APPLE, PLAY} from './stores';
 export type Tone = 'vivid' | 'light' | 'deep';
 /** كل ما تحتاجه هيئة لترسم إطاراً واحداً. الأزمنة بالثواني: T من أول الفيلم، وt من أول المشهد. */
 export type Shot = {
-  kind: 'film' | 'poster' | 'story' | 'explainer'; H: number; T: number; t: number; d: number; i: number; n: number; last: boolean;
+  kind: 'film' | 'poster' | 'story' | 'explainer'; H: number; /** عرض الإطار حين يكون عريضاً، وفارغ في العمودي (١٠٨٠) */ W?: number; /** ما يُرى من المشهد على المسرح العريض: من x إلى x */ view?: [number, number]; T: number; t: number; d: number; i: number; n: number; last: boolean;
   /** مدى تقدّم الفيلم كله ٠..١ */ k: number;
   en: boolean; tone: Tone; p: Pal; bg: string; ink: string; hi: string;
   title: string;
@@ -24,15 +24,15 @@ export type Skin = {
   /** خطّ العلامة من motion/fonts/faces.mjs، وما يلزم معه */ font: string; more?: string[];
   /** خطّ الكلمات المرسومة داخل المشاهد: خطّ العلامة ما لم يُذكر غيره */ artFont?: string;
   /** ألوان الأرضية لكل نغمة حين تختلف عن لوحة المشروع */ ground?: (p: Pal, tone: Tone) => Partial<{bg: string; ink: string; hi: string}>;
-  /** الإطار كاملاً: أرضية وعنوان ونافذة رسم ومنطوق وتوقيع. حين off > 0 ترسم أيضاً بطاقة الختام. */ compose: (s: Shot) => string;
+  /** الإطار كاملاً: أرضية وعنوان ونافذة رسم ومنطوق وتوقيع. حين off > 0 ترسم أيضاً بطاقة الختام. */ compose: (s: Shot) => string; /** الإطار العريض 16:9 لمن صُمّم له تركيب عريض: لا يُشتقّ من العمودي */ wide?: (s: Shot) => string; /** غلاف يوتيوب 16:9: لحظة من مشهد وعنوان قصير كبير. focus = مركز الرسمة ومقاسها [x, y, k] */ thumb?: (s: Shot, focus?: [number, number, number]) => string;
   /** الانتقال بين مشهدين: k من ٠ إلى ١. بدونه قطع مباشر. */ wipe?: (prev: string, next: string, k: number, s: Shot) => string; wipeDur?: number; /** انتقال يذوب: السابق يبقى حيّاً ونصّه يخرج أولاً */ melt?: boolean};
 let n = 0; export const uid = (s: string) => `${s}${(n = (n + 1) % 1e6)}`;
 /** يقصّ ما بداخله على شكل. shape عنصر SVG واحد أو أكثر بلا ألوان. */
 export const clip = (shape: string, inner: string) => { const id = uid('k'); return `<defs><clipPath id="${id}">${shape}</clipPath></defs><g clip-path="url(#${id})">${inner}</g>`; };
 /** المشاهد رُسمت لشاشة ترى من ‎-60 إلى 1140، وما تجاوزهما طرفه مخفيّ عمداً. فإذا صغّرت الهيئةُ الرسمةَ أكثر ظهر ذلك الطرف، وbleed يمدّه بعيداً.
     وما انتهى داخل الشاشة، كخطّ أرض بطرفين أو لوح مظلّة، يبقى كما رُسم. */
-const WIDE = 260, LEFT = -58, RIGHT = 1138;
-export const bleed = (art: string) => art
+const LEFT = -58, RIGHT = 1138;
+export const bleed = (art: string, WIDE = 260) => art
   .replace(/(<rect\b[^>]*?\bx=")(-?[\d.]+)("[^>]*?\bwidth=")([\d.]+)(")/g, (m, a, x, b, w, c) => { const z = +x + +w, l = +x <= LEFT && z >= 1080 ? WIDE : 0, r = z >= RIGHT && +x < 880 ? WIDE : 0; return l || r ? a + (+x - l) + b + (+w + l + r) + c : m; })
   // تلّ أو أرض متعرّجة: يكمل مستوياً على ارتفاع طرفيه
   .replace(/\bd="M(-\d+) ([-\d.]+)( [^"MH]*? )(1[01]\d\d|12\d\d)( [-\d.]+) ?V([-\d.]+) ?H\1 ?Z"/g, (_, x, y, mid, x1, y1, z) => `d="M${+x - WIDE} ${y} H${x}${mid}${x1}${y1} H${+x1 + WIDE} V${z} H${+x - WIDE}Z"`)

@@ -2,6 +2,7 @@
 """يبني فيديو Remotion من أوله إلى آخره، بأيّ من تركيبَيه.
 
     python3 remotion_build.py VIDEO TAKE CUT
+    python3 remotion_build.py VIDEO TAKE wide-01 --wide     نسخة يوتيوب 16:9 من الفيلم نفسه بصوته نفسه (docs/Wide.md)
 
 يختار التركيب من السكربت نفسه: `proofBeats` تعني «لوحة الإثبات»، و`paperBeats`
 تعني «إبراز سطر من وثيقة». وُلد باسم `proof_build.py` لتركيب واحد، ثم عُمّم
@@ -24,6 +25,7 @@ from brand_names import GLUE, glue, names
 from project import P
 ROOT = pathlib.Path(__file__).parent
 SIGN = 2.0   # ثواني بطاقة الختام بعد آخر كلمة: الشعار كبيراً والرابط والفعل المطلوب
+WIDE_SIGN = 7.0   # ختام العريض: عناصر شاشة يوتيوب الختامية لا تقصر عن ٥ ثوانٍ، وقبلها ثانية تُبنى فيها البطاقة
 CHROME = os.environ.get('STUDIO_CHROME', '/opt/pw-browsers/chromium')
 
 
@@ -150,7 +152,20 @@ def shown(text, ident):
     return text
 
 
-def main(video, take, cut):
+def landscape(key, edit, cut):
+    """لماذا لا تُبنى نسخة عريضة الآن؟ يُسأل قبل أي عمل، وفارغ يعني امضِ."""
+    if key != 'familyBeats':
+        return 'النسخة العريضة لأفلام العائلة وحدها (familyBeats).'
+    if cut != 'plan' and not cut.startswith('wide'):
+        return f'سمِّ النسخة العريضة باسم يبدأ بـ wide مثل wide-01، فلا يختلط «{cut}» بالنسخة العمودية.'
+    skin = json.loads((ROOT / 'studio-state' / P / 'family.json').read_text(encoding='utf-8')).get('skin') or 'بلا اسم'
+    if not (ROOT / 'motion/src/family/skins' / f'{skin}_wide.ts').is_file():
+        return f'لا هيئة عريضة للهيئة «{skin}» بعد. صمّمها أولاً في motion/src/family/skins/{skin}_wide.ts، أو أخرج الفيلم عمودياً.'
+    gone = [n for n in ('voice.mp3', 'timings.json', 'raw-timing.json') if not (edit / n).is_file()]
+    return f'النسخة العريضة تأخذ صوت الفيلم الموجود ولا تولّد صوتاً، وينقص {edit.name}: {"، ".join(gone)}.' if gone else ''
+
+
+def main(video, take, cut, wide=False):
     V = ROOT / '.studio-local/projects' / P / 'videos' / video
     E = V / 'export'
     spec_path = V / 'edit/creative.json'
@@ -164,6 +179,10 @@ def main(video, take, cut):
     runner = {'proofBeats': 'proof.mjs', 'paperBeats': 'paper.mjs', 'familyBeats': 'family.mjs'}[key]
     if len(spec[key]) != len(spec['scenes']):
         print('توقف: عدد المشاهد المرسومة لا يطابق عدد الأسطر المنطوقة.'); return 1
+    if wide and (why := landscape(key, V / 'edit' / take, cut)):
+        print('توقف:', why); return 1
+    if not wide and cut.startswith('wide'):
+        print(f'توقف: «{cut}» اسم نسخة عريضة، والأمر بلا --wide يصيّر عمودياً. أضف --wide أو سمِّها cut-01.'); return 1
 
     for label, cmd, fatal in [
         ('الفحص اللغوي', f'python3 lint_copy.py {P} {video}', True),
@@ -171,16 +190,21 @@ def main(video, take, cut):
         ('غرض الفيديو', f'python3 check_purpose.py {P} {video}', True),
         ('ختم التسميات', f'python3 stamp_captions.py {P} {video} --check', True),
     ]:
+        if wide and label == 'تكرار الشكل':
+            continue   # الفيلم نفسه بإطار آخر، وشكله حُكم عليه حين بُني
         code, out, _ = run(cmd)
         if code == 1:
             print(out.rstrip()); print(f'توقف: {label} رفض.'); return 1
         print(f'{label}: نظيف')
 
-    code, out, err = run(f'python3 v3.py {P} speak {video} {take} --send-approved')
-    if code:
-        print('فشل التوليد:', (err or out)[-400:]); return 1
-    gen = json.loads(out)
-    print(f"التوليد: {gen.get('characters','—')} حرفاً · {gen.get('seconds',0):.2f} ث")
+    if wide:
+        print(f'الصوت: {take} كما هو، بلا توليد')
+    else:
+        code, out, err = run(f'python3 v3.py {P} speak {video} {take} --send-approved')
+        if code:
+            print('فشل التوليد:', (err or out)[-400:]); return 1
+        gen = json.loads(out)
+        print(f"التوليد: {gen.get('characters','—')} حرفاً · {gen.get('seconds',0):.2f} ث")
 
     t = json.loads((V / 'edit' / take / 'timings.json').read_text(encoding='utf-8'))
     cues = [{'start': c['startSec'], 'end': c['endSec']} for c in t['cues']]
@@ -209,9 +233,16 @@ def main(video, take, cut):
             plan[f] = meta[f]
     if key == 'familyBeats':
         plan.update(family(V / 'edit' / take, spec, cues, plan['lang']))
+        if wide:
+            plan.update(shape='wide', sign=WIDE_SIGN)
         plan['frames'] += int(round(plan.get('sign', 0) * fps))
-    plan_path = V / f'{key[:-5]}-plan.json'
+    plan_path = V / ('family-wide-plan.json' if wide else f'{key[:-5]}-plan.json')
     plan_path.write_text(json.dumps(plan, ensure_ascii=False, indent=1), encoding='utf-8')
+    if wide:  # ما تقصّه حافة المسرح العريض وكان كاملاً في العمودي يوسّع نافذة مشهده وحده
+        code, out, err = run(f'node motion/view.mjs "{plan_path}"')
+        print(out.rstrip() or err[-300:])
+        if code:
+            print('توقف: تعذّر قياس نوافذ المشاهد العريضة.'); return 1
     print(f"التوقيت: {len(cues)} مشهداً · {t['duration']:.2f} ث · {plan['frames']} إطاراً")
 
     if cut == 'plan':
@@ -248,24 +279,25 @@ def main(video, take, cut):
     if code:
         print('فشل المزج:', err[-300:]); return 1
 
-    code, out, _ = run(f'python3 check_frames.py "{final}"')
+    # الحدّ السفلي يحرس من أزرار الريلز. العريض بلا أزرار فوقه، فيُقاس مقروؤه من خطته وحدها
+    code, out, _ = run(f'python3 check_frames.py "{final}"' + ' --guard 0' * wide)
     d = json.loads(out)
     lowest = max(x['lowest'] for x in d['frames'])
     blank = [x['at'] for x in d['frames'] if x['spread'] < 2]
-    print(f"الحدّ السفلي: أدنى {lowest} · الحدّ {d['limit']} · "
+    print(f"إطارات فارغة: {blank or 'لا'}" if wide else f"الحدّ السفلي: أدنى {lowest} · الحدّ {d['limit']} · "
           f"{'سليم' if lowest <= d['limit'] else 'خرق'} · فارغ {blank or 'لا'}")
     code, out, _ = run(f'python3 motion_trace.py "{final}"')
     m = json.loads(out)
     print(f"الحركة: سكون {m.get('stillShare')} · جمود {len(m.get('deadStretches', []))} فترة")
     low = lowest > d['limit']
-    if low and key == 'familyBeats':
+    if (low or wide) and key == 'familyBeats':
         code, out, _ = run(f'node motion/safe.mjs "{plan_path}"')
         try:
             q = json.loads(out)
         except ValueError:
             print('تعذّر فحص المقروء: أعد `node motion/safe.mjs` على الخطة قبل التسليم.'); return 1
         low = not q['ok']
-        print(f"المقروء: أدنى نصّ أو شعار {q['lowest']} · الحدّ {q['limit']} · {'سليم' if q['ok'] else 'خرق'} (ما تحته زخرفة أرضية)")
+        print(f"المقروء: أدنى نصّ أو شعار {q['lowest']} · الحدّ {q['limit']} · {'سليم' if q['ok'] else 'خرق'} " + (f"· الهامش الجانبي {q['side']} · ركن مدة الفيديو في البداية {'فارغ' if q['corner'] else 'مشغول'}" if wide else '(ما تحته زخرفة أرضية)'))
     bad = low or blank or (m.get('stillShare') or 0) > .25
     if not bad:
         run(f'python3 stamp_captions.py {P} {video}')
@@ -275,6 +307,7 @@ def main(video, take, cut):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) != 4:
+    args = [a for a in sys.argv[1:] if a != '--wide']
+    if len(args) != 3:
         print(__doc__); sys.exit(2)
-    sys.exit(main(*sys.argv[1:]))
+    sys.exit(main(*args, wide='--wide' in sys.argv))

@@ -3,7 +3,7 @@
    node motion/qr.mjs plan.json [مشاهد 0,3] | node motion/qr.mjs image.png …
    الخروج ١ حين يبقى شكل رمز ثانية فأكثر بحجم يُمسح ولا يُقرأ مرة واحدة في مشهده. */
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import {pathToFileURL} from 'node:url';
-import {createCanvas, loadImage} from '@napi-rs/canvas'; import jsqr from 'jsqr'; import {painter, raster} from './fast.mjs';
+import {createCanvas, loadImage} from '@napi-rs/canvas'; import jsqr from 'jsqr'; import {painter, raster, sizeOf} from './fast.mjs';
 const read = jsqr.default || jsqr, W = 1080, SMALL = 540, BIG = 1080, STEP = .5, HOLD = 1, ENOUGH = 2, TURN = .8;
 /** أصغر عرض (على ١٠٨٠) يُمسح من شاشة جوال. */
 export const TINY = 90;
@@ -30,11 +30,11 @@ export function crop(px, w, h, {x, y, size}, k = 1) { const r = size * k * .85, 
 /** إطار فيه عشرات المربّعات الصغيرة المتساوية: مرشّح لرمز. الباقي لا يُحوَّل بكسلات أصلاً، فيبقى الفحص رخيصاً على كل فيلم. */
 export const likely = (svg) => { if ((svg.match(/h[\d.]+v[\d.]+h-[\d.]+z/g) || []).length >= 24) return true; const n = new Map(); for (const [, w, h] of svg.matchAll(/<rect [^>]*?width="([\d.]+)" height="([\d.]+)"/g)) if (w === h && +w < 60) n.set(w, (n.get(w) || 0) + 1); return Math.max(0, ...n.values()) >= 24; };
 /** [{i, name, seen, held, urls}] لكل مشهد فيه رمز: كم ثانية يظهر شكله، وكم ثانية متّصلة يُقرأ، وإلى أين يفتح. */
-export function codes(kit, plan, only) { const end = plan.frames / plan.fps, out = [];
+export function codes(kit, plan, only) { const end = plan.frames / plan.fps, u = sizeOf(plan).w / W, out = [];   // u: العريض أعرض وحدةً، وعلى الجوال بالعرض نفسه
   plan.cues.forEach((c, i) => { if (only && !only.includes(String(i))) return; const z = (plan.cues[i + 1]?.start ?? end) - .03; let seen = 0, run = 0, held = 0, size = 0; const urls = new Set();
     for (let t = c.start + (i ? TURN : .1); t < z; t += STEP) {   // رمز المشهد السابق يبقى على الشاشة وقت الانتقال
-      const svg = kit.svg(kit.mod.frame(plan, t)); if (!likely(svg)) { run = 0; continue; } const a = raster(svg, kit.font, SMALL), hit = trio(corners(a.pixels, a.width, a.height)); if (!hit) { run = 0; continue; }
-      seen += STEP; size = Math.max(size, hit.size * 2); const b = raster(svg, kit.font, BIG), url = decode(...crop(b.pixels, b.width, b.height, hit, BIG / SMALL)); if (!url) { run = 0; continue; } urls.add(url); run += STEP; held = Math.max(held, run); if (held >= ENOUGH) break; }
+      const svg = kit.svg(kit.mod.frame(plan, t)); if (!likely(svg)) { run = 0; continue; } const a = raster(svg, kit.font, SMALL * u), hit = trio(corners(a.pixels, a.width, a.height)); if (!hit) { run = 0; continue; }
+      seen += STEP; size = Math.max(size, hit.size * 2 / u); const b = raster(svg, kit.font, BIG * u), url = decode(...crop(b.pixels, b.width, b.height, hit, BIG / SMALL)); if (!url) { run = 0; continue; } urls.add(url); run += STEP; held = Math.max(held, run); if (held >= ENOUGH) break; }
     if (seen) out.push({i, name: plan.beats[i].art, seen, held, size: Math.round(size), urls: [...urls]}); });
   return out; }
 /** زينة يراها الناس بحجم يُمسح. الأصغر من TINY لا يفتحه جوال أصلاً، حقيقياً كان أو زينة: ملاحظة لا رفض. */

@@ -7,12 +7,30 @@
 النسختان العربية والإنجليزية معاً فيه. المجلد يُنشأ إن لم يوجد، ولا يتكرّر.
 
     python3 deliver.py VIDEO CUT اسم-الملف.mp4 "ملاحظة" [ar|en]
+
+النسخة العريضة (docs/Wide.md) تُعرف من مقاسها: اسمها فيه ‎-wide-، وتنزل في مجلد فيلمها نفسه على Drive، وإيصالها في
+receipts-wide فلا تحلّ محلّ العمودية في اللوحة ولا في حزم النشر.
 """
-import datetime, hashlib, json, pathlib, re, shutil, subprocess, sys
+import datetime, hashlib, json, math, pathlib, re, shutil, subprocess, sys
 
 from project import P, parent
 PARENT = parent()
 ROOT = pathlib.Path(__file__).parent
+
+def shape(src):
+    """مقاس الفيديو كما هو في ملفه: (العرض، الارتفاع)."""
+    q = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'json', str(src)],
+                       capture_output=True, text=True)
+    s = json.loads(q.stdout)['streams'][0]
+    return int(s['width']), int(s['height'])
+
+
+def looks(plan):
+    """كم لحظة تُفحص ألوانها في العريض: ثمانٍ، أو أقل فتقع كلها قبل بطاقة الختام.
+    البطاقة شعار رسمي وشارتا متجرين بألوانها هي لا بألوان اللوحة، وتبقى سبع ثوانٍ، فعيّنة عليها ترفض فيلماً سليماً."""
+    total, sign = plan['frames'] / plan['fps'], plan.get('sign') or 0
+    return max(1, min(8, math.ceil(total / sign / 2) - 1)) if sign else 8
+
 
 def main(video, cut, name, note='', lang='ar', bleed=''):
     src = ROOT / '.studio-local/projects' / P / 'videos' / video / 'export' / f'{cut}.mp4'
@@ -26,6 +44,11 @@ def main(video, cut, name, note='', lang='ar', bleed=''):
               f'{P}-slug-{{ar|en}}-vN.mp4 بحروف لاتينية صغيرة.')
         return 1
 
+    # العريض والعمودي نسختان من فيلم واحد، والاسم هو ما يميّزهما عند من يفتح المجلد
+    land = (lambda w, h: w > h)(*shape(src))
+    if land != ('-wide-' in name):
+        print(f"توقف: الفيديو {'عريض واسمه يحتاج' if land else 'عمودي واسمه لا يحمل'} ‎-wide-، مثل {P}-slug-{'wide-' if land else ''}{lang}-v1.mp4."); return 1
+
     # الحدّ السفلي يُقاس هنا، لا بالثقة ولا برقم النسخة. سُلّمت نسخة معطوبة
     # لأن حسابها جرى بأرقام النسخ: الفيديو كان عنده v3 فعُدّ منجزاً، وv3 نفسها
     # هي القطع الذي سبق الإصلاح. فالقياس يسبق الرفع ويُكتب في الإيصال.
@@ -38,7 +61,9 @@ def main(video, cut, name, note='', lang='ar', bleed=''):
         surface = (json.loads(spec_file.read_text(encoding='utf-8'))
                    .get('form', {}).get('surface', ''))
     if surface in DRAWN:
-        b = subprocess.run(['python3', 'check_brand.py', str(src), '--project', P],
+        card = spec_file.parents[1] / 'family-wide-plan.json'
+        few = ['--frames', str(looks(json.loads(card.read_text(encoding='utf-8'))))] if land and card.is_file() else []
+        b = subprocess.run(['python3', 'check_brand.py', str(src), '--project', P, *few],
                            capture_output=True, text=True, cwd=ROOT)
         print(b.stdout.rstrip())
         if b.returncode == 1:
@@ -46,7 +71,8 @@ def main(video, cut, name, note='', lang='ar', bleed=''):
     elif surface:
         print(f'هوية العلامة: لم تُفحص — السطح {surface} يحمل لقطة حقيقية بألوان المنتج.')
 
-    g = subprocess.run(['python3', 'check_frames.py', str(src)],
+    # أزرار الريلز لا تقع فوق العريض: يُقاس مقروؤه من خطته تحت، وهنا إطاراته الفارغة وحدها
+    g = subprocess.run(['python3', 'check_frames.py', str(src), *(['--guard', '0'] if land else [])],
                        capture_output=True, text=True, cwd=ROOT)
     try:
         frames = json.loads(g.stdout)
@@ -55,20 +81,23 @@ def main(video, cut, name, note='', lang='ar', bleed=''):
     except Exception:
         print('تعذّر فحص الإطارات — لا رفع بلا قياس:', g.stderr[-300:] or g.stdout[-300:]); return 1
     # الدقّة تُقاس قبل الرفع (المالك ٢٠٢٦-١٢-٢٢: «اهتم بالدقه»). اللقطة الحقيقية ١٠٨٠ عموداً على الأقل،
-    # والمرسوم كله متجهيّ فلا عذر لأقل من ١٤٤٠.
-    plan = ROOT / '.studio-local/projects' / P / 'videos' / video / 'family-plan.json'
-    wide, need = int(frames['size'].split('x')[0]), 1440 if plan.is_file() else 1080
+    # والمرسوم كله متجهيّ فلا عذر لأقل من ١٤٤٠، ولا لأقل من ٢٥٦٠ في العريض.
+    plan = ROOT / '.studio-local/projects' / P / 'videos' / video / ('family-wide-plan.json' if land else 'family-plan.json')
+    wide, need = int(frames['size'].split('x')[0]), (2560 if land else 1440) if plan.is_file() else 1920 if land else 1080
     if wide < need:
         print(f'توقف: عرض الفيديو {wide} والمطلوب {need} على الأقل. أعد التصيير بدقّة أعلى قبل الرفع.'); return 1
     print(f"الدقّة: {frames['size']} · سليم")
-    if lowest > guard and plan.is_file():
+    if (lowest > guard or land) and plan.is_file():
         # زخرفة الأرضية تصل إلى الحافة، فالمقيس هنا آخر نصّ أو شعار من الخطة نفسها، لا آخر بكسل
         q = subprocess.run(['node', 'motion/safe.mjs', str(plan)], capture_output=True, text=True, cwd=ROOT)
         try: q = json.loads(q.stdout)
         except Exception: print('تعذّر قياس المقروء من الخطة:', q.stderr[-200:]); return 1
+        if not q.get('corner', True):
+            print('توقف: ركن مدة الفيديو أسفل اليمين مشغول في أول مشهد، ويوتيوب ستغطّيه.'); return 1
         if not q['ok']:
             print(f"توقف: نصّ أو شعار عند {q['lowest']} تحت الحدّ {q['limit']} (الثانية {q['at']})."); return 1
-        bleed = f"زخرفة الأرضية وحدها تحت الحدّ: أدنى نصّ أو شعار عند {q['lowest']} من {q['limit']}، قيس في {q['samples']} لحظة من الخطة"
+        if land: print(f"المقروء: أدنى نصّ أو شعار {q['lowest']} من {q['limit']} · الهامش الجانبي {q['side']} · سليم")
+        else: bleed = f"زخرفة الأرضية وحدها تحت الحدّ: أدنى نصّ أو شعار عند {q['lowest']} من {q['limit']}، قيس في {q['samples']} لحظة من الخطة"
     if lowest > guard:
         # الحارس يمنع أن يقع نصٌّ يجب أن يُقرأ تحت واجهة المنصّة. ولقطةٌ
         # فوتوغرافية تملأ الإطار حتى حافته تخرقه بلا خطر، لأنها بلا نصّ.
@@ -82,7 +111,7 @@ def main(video, cut, name, note='', lang='ar', bleed=''):
         print(f'الحدّ السفلي: أدنى {lowest} فوق الحدّ {guard} · **استثناء مسجَّل**: {bleed}')
     if blank:
         print(f'توقف: إطارات شبه فارغة عند {blank[:4]}.'); return 1
-    if lowest <= guard:
+    if lowest <= guard and not land:
         print(f'الحدّ السفلي: أدنى {lowest} · الحدّ {guard} · سليم')
 
     data = src.read_bytes()
@@ -103,7 +132,7 @@ def main(video, cut, name, note='', lang='ar', bleed=''):
     except Exception: print('فشل الرفع:', r.stdout[-300:], r.stderr[-300:]); return 1
     if not res.get('match'): print('البصمة لم تطابق — لم يُسجَّل شيء'); return 1
 
-    rec = ROOT / 'studio-state' / P / 'receipts' / (video[:-3] if video.endswith('-en') else video)
+    rec = ROOT / 'studio-state' / P / ('receipts-wide' if land else 'receipts') / (video[:-3] if video.endswith('-en') else video)
     rec.mkdir(parents=True, exist_ok=True)
     # النسخة التي تحلّ محلّها هذه: بلا هذا الحقل يقرأ كلُّ إيصال نفسَه حالياً،
     # فتبدو النسخة المسحوبة سليمة كالنسخة الحالية.
@@ -121,11 +150,14 @@ def main(video, cut, name, note='', lang='ar', bleed=''):
                         'verdict': 'سليم' if lowest <= guard else 'استثناء مسجَّل',
                         'exemption': bleed or ''},
         'supersedes': prior,
+        **({'shape': 'wide'} if land else {}),
         'folder': res.get('folder', {}),
         'approvedBy': 'خبير الفيديو · وكيل ذكاء اصطناعي (ليس إنساناً)',
         'ownerReview': 'pending', 'note': note,
     }, ensure_ascii=False, indent=2), encoding='utf-8')
 
+    if land:      # بطاقة الفيلم في اللوحة تبقى على نسخته العمودية
+        print(f"{name}  ·  {round(float(secs),2)} ث  ·  {sha[:12]}  ·  {res['drive']['id']}"); return 0
     bp = ROOT / 'studio-state' / P / 'board.json'
     b = json.loads(bp.read_text(encoding='utf-8'))
     for v in b['videos']:

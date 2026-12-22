@@ -1,14 +1,16 @@
 /* تصيير العائلة بلا متصفّح: كل إطار SVG يُحوَّل بكسلات بـ resvg ويُضخّ إلى ffmpeg مباشرة.
    النتيجة هي نتيجة Chromium نفسها (قيس ٢٠٢٦-١٢-٢١: ٠٫٢٪ من البكسلات تختلف، كلها تنعيم حواف)،
    والزمن ثُمن زمن Remotion تقريباً. العمّال يتقاسمون مقاطع متساوية ثم تُوصل بلا إعادة ترميز.
-   الرسم متجهيّ فيُصيَّر بأي عرض: STUDIO_WIDTH (الافتراضي ١٤٤٠، أي ١٤٤٠×٢٥٦٠).
+   الرسم متجهيّ فيُصيَّر بأي عرض: STUDIO_WIDTH (الافتراضي ١٤٤٠، أي ١٤٤٠×٢٥٦٠، وللهيئة العريضة ٢٥٦٠×١٤٤٠).
    node motion/fast.mjs plan.json out.mp4                     */
 import {spawn, spawnSync} from 'node:child_process'; import {fileURLToPath, pathToFileURL} from 'node:url'; import {once} from 'node:events';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import {Resvg} from '@resvg/resvg-js'; import {createCanvas, loadImage, GlobalFonts} from '@napi-rs/canvas'; import * as spp from 'svg-path-properties';
-const here = fileURLToPath(new URL('.', import.meta.url)), W = 1080, H = 1920, CHUNK = 120;
+const here = fileURLToPath(new URL('.', import.meta.url)), CHUNK = 120;
 /** عرض التصدير بالبكسل. ١٤٤٠ تقبله كل المنصّات (سقف إنستغرام ١٩٢٠ عموداً)، ولونه أدقّ من ١٠٨٠ لأن yuv420p يخزّن اللون بنصف الدقّة، وزمنه مرّة وثلث. */
-const OUT = Number(process.env.STUDIO_WIDTH || 1440), TALL = Math.round(OUT * H / W / 2) * 2;
+const OUT = Number(process.env.STUDIO_WIDTH || 1440);
+/** إطار الخطة بوحدات الرسم (كما في sizeOf داخل family/index.ts)، ومقاس ملفّها بالبكسل. العريض ٢٥٦٠×١٤٤٠: البكسلات نفسها بالاتجاه الآخر. */
+export const sizeOf = (plan) => { const [w, h] = plan?.shape === 'wide' ? [1920, 1080] : [1080, 1920], out = Number(process.env.STUDIO_WIDTH || (w > h ? 2560 : 1440)); return {w, h, out, tall: Math.round(out * h / w / 2) * 2}; };
 import {FACES} from './fonts/faces.mjs';
 /** ملفات خطوط الخطة وحدها: كل إطار يحمّل خطوطه من جديد، فالزائد وقت ضائع. */
 const files = (keys) => [...new Set(['Plex', ...keys])].flatMap((k) => { if (!FACES[k]) throw new Error('خطّ غير مسجَّل في faces.mjs: ' + k); return Object.values(FACES[k][1]).map((f) => [k, path.join(here, 'fonts', f)]); });
@@ -39,12 +41,12 @@ export async function painter(work, entry = path.join(here, 'src/family/index.ts
   const mod = await import(pathToFileURL(out).href), used = files(mod.fontsOf?.(plan) || []), font = {fontFiles: used.map(([, f]) => f), loadSystemFonts: false, defaultFontFamily: FACES.Plex[0]};
   used.forEach(([k, f]) => GlobalFonts.registerFromPath(f, k));
   const {fill, all: pics} = await pictures(plan), lens = new Map(), len = (d) => { if (!lens.has(d)) lens.set(d, new PP(d).getTotalLength()); return lens.get(d); };
-  const flip = {start: 'end', end: 'start', middle: 'middle'};
+  const flip = {start: 'end', end: 'start', middle: 'middle'}, size = sizeOf(plan);
   // resvg لا يقرأ direction ولا pathLength: الاتجاه يُكتب محرفَ تضمين، والطول يُحسب.
   const conv = (s) => s
     .replace(/<text ([^>]*?)direction="(rtl|ltr)" text-anchor="(start|middle|end)" font-family="(\w+)"([^>]*)>([^<]*)<\/text>/g, (_, a, dir, anc, ff, rest, txt) => `<text ${a}text-anchor="${dir === 'rtl' ? flip[anc] : anc}" font-family="${FACES[ff][0]}"${rest}>${dir === 'rtl' ? `\u202B${txt}\u202C` : txt}</text>`)
     .replace(/<path d="([^"]*)"([^>]*?)pathLength="1" stroke-dasharray="([\d.e-]+) 2"/g, (_, d, mid, k) => { const L = len(d); return `<path d="${d}"${mid}stroke-dasharray="${(+k * L).toFixed(2)} ${(2 * L).toFixed(2)}"`; });
-  return {mod, font, pics, svg: (body, w = W, h = H) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${fill(conv(body), zoom)}</svg>`};
+  return {mod, font, pics, size, svg: (body, w = size.w, h = size.h) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${fill(conv(body), zoom)}</svg>`};
 }
 const odd = (span, side) => { const k = Math.ceil(span / (2 * side) + .01); return k < 2 ? 1 : k + 1 - k % 2; };
 /** SVG إلى بكسلات. resvg ينهار بلا خطأ يُلتقط حين يبعد عنصر شفاف ضعفي اللوحة عن أول المجموعة المقصوصة التي تحمله
@@ -61,12 +63,12 @@ export const raster = (svg, font, width = OUT) => {
 
 const piece = (work, c, mark = 'c') => path.join(work, `${mark}${String(c).padStart(5, '0')}.mp4`);
 async function worker(planFile, work, list) {
-  const plan = JSON.parse(fs.readFileSync(planFile, 'utf8')), {mod, svg, font, pics} = await painter(work, undefined, plan, OUT / W);
+  const plan = JSON.parse(fs.readFileSync(planFile, 'utf8')), {w, out, tall} = sizeOf(plan), {mod, svg, font, pics} = await painter(work, undefined, plan, out / w);
   for (const c of list) {
-    const ff = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${OUT}x${TALL}`, '-r', String(plan.fps), '-i', '-', '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p',
+    const ff = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${out}x${tall}`, '-r', String(plan.fps), '-i', '-', '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p',
       '-c:v', 'libx264', '-preset', 'fast', '-crf', '16', '-tune', 'animation', '-threads', '1', '-g', String(CHUNK), '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', piece(work, c, 'p')], {stdio: ['pipe', 'inherit', 'inherit']});
     const done = once(ff, 'close');
-    for (let f = c * CHUNK; f < Math.min(plan.frames, (c + 1) * CHUNK); f++) if (!ff.stdin.write(raster(svg(mod.frame(plan, f / plan.fps)), font).pixels)) await once(ff.stdin, 'drain');
+    for (let f = c * CHUNK; f < Math.min(plan.frames, (c + 1) * CHUNK); f++) if (!ff.stdin.write(raster(svg(mod.frame(plan, f / plan.fps)), font, out).pixels)) await once(ff.stdin, 'drain');
     ff.stdin.end(); const [code] = await done; if (code !== 0) throw new Error('ffmpeg ' + code);
     fs.renameSync(piece(work, c, 'p'), piece(work, c)); // لا يُسمّى مقطعاً قبل أن يكتمل
   }

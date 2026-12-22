@@ -4,8 +4,8 @@
 import {type Skin, type Shot, W, R, T, TL, TR, G, place, rows, mark, stores, storesWide, enter, noise, halo} from '../skin';
 import {cl, e, b, lerp, sin, width} from '../kit';
 const Z = 54, COLS = 20;
-type Strip = {bg: string; fg: string; line: string; rail?: {k: string; c: string}[]};
-const strip = (s: Shot): Strip => s.band && s.band !== true ? s.band as Strip : {bg: '#FFFFFF', fg: s.p.ink, line: s.p.pop};
+export type Strip = {bg: string; fg: string; line: string; rail?: {k: string; c: string}[]};
+export const strip = (s: Shot): Strip => s.band && s.band !== true ? s.band as Strip : {bg: '#FFFFFF', fg: s.p.ink, line: s.p.pop};
 const X = (s: Shot, x: number) => s.en ? W - x : x;
 /** اللوح شريط بعرض الشاشة ارتفاعه rows خانات: مصمت حول الشعار والرابط، وحافتاه تتكسّران إلى مربّعات تطير بعيداً عن الشعار. rise يمدّه إلى الشاشة كلها. */
 const panel = (s: Shot, f: Strip, top: number, tall: number, rise = 0, near = 7) => { const n = Math.ceil((s.H - top) / Z), up = Math.ceil(top / Z), rail = f.rail || [], by: Record<string, string> = {}, foot = top + tall * Z >= s.H;
