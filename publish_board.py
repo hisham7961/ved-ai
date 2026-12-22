@@ -11,13 +11,16 @@
 ظانّةً أن اللوحة تحدّثت.
 
     python3 publish_board.py [--dry]
+    python3 publish_board.py --installed   # بعد أن ينسخ المالك القالب الجديد إلى مشروعه
 """
-import hashlib, json, pathlib, re, subprocess, sys, urllib.request
+import datetime, hashlib, json, pathlib, re, subprocess, sys, urllib.request
 
 ROOT = pathlib.Path(__file__).parent
 REPORTS = '1uqxH-MrilD9EpfrB5lIBYbj72ekgNLcI'   # مجلد التقارير الخاص بالمالك
 NAME = re.compile(r'^studio-[0-9]{8}-[0-9a-f]{8}\.json$')
 EXPORT = ROOT / '.studio-local/projects/studio-overview/videos/dashboard/export'
+DEPLOYED = ROOT / 'google-app' / 'deployed.json'
+DICTS = ('roles', 'stat', 'mode', 'stage')
 
 
 def fail(msg):
@@ -27,6 +30,30 @@ def fail(msg):
 
 
 def viewer_dicts():
+    """ما يعرفه القالبان معاً: الذي في المستودع، والذي ركّبه المالك خلف الرابط الدائم.
+
+    القالب المركّب نسخة في حساب المالك لا تتغيّر بتعديلنا. دور `publish` أُضيف إلى القالب هنا
+    ٢٠٢٦-١٢-٢٢ وحدثٌ واحد به كان سيترك رابط المالك صفحة بيضاء، مع أن الفحص على ملفنا سليم.
+    """
+    here = template_dicts()
+    if not DEPLOYED.is_file():
+        return here
+    there = json.loads(DEPLOYED.read_text(encoding='utf-8'))
+    return {k: here[k] & set(there[k]) for k in DICTS}
+
+
+def installed():
+    """المالك نسخ القالب الحالي إلى مشروعه: من الآن يُقبل كل ما يعرفه."""
+    row = json.loads(DEPLOYED.read_text(encoding='utf-8')) if DEPLOYED.is_file() else {}
+    html = (ROOT / 'google-app' / 'Dashboard.html').read_text(encoding='utf-8')
+    row.update(since=str(datetime.date.today()), sha256=hashlib.sha256(html.encode()).hexdigest(),
+               **{k: sorted(v) for k, v in template_dicts().items()})
+    DEPLOYED.write_text(json.dumps(row, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
+    print('✓ سُجّل القالب المركّب:', row['since'])
+    return 0
+
+
+def template_dicts():
     """قواميس العارض كما هي في Dashboard.html نفسه، لا نسخة منها.
 
     العطب الذي أوقف اللوحة في ٢٠٢٦-١٢-٢٠: دور `script` أُضيف إلى team.py
@@ -35,7 +62,7 @@ def viewer_dicts():
     """
     html = (ROOT / 'google-app' / 'Dashboard.html').read_text(encoding='utf-8')
     out = {}
-    for name in ('roles', 'stat', 'mode', 'stage'):
+    for name in DICTS:
         m = re.search(r'\bconst ' + name + r'=\{([^}]*)\}', html)
         if not m:
             raise ValueError('لم يُقرأ قاموس ' + name + ' من Dashboard.html')
@@ -95,7 +122,7 @@ def main(dry=False):
 
     bad = check_vocab(d)
     if bad:
-        return fail('قيم لا يعرفها قاموس Dashboard.html — ستظهر صفحة بيضاء:\n  · '
+        return fail('قيم لا يعرفها القالب المركّب خلف الرابط الدائم — ستظهر صفحة بيضاء:\n  · '
                     + '\n  · '.join(bad[:12])
                     + (f'\n  (و{len(bad) - 12} غيرها)' if len(bad) > 12 else ''))
     if dry:
@@ -139,4 +166,4 @@ def main(dry=False):
 
 
 if __name__ == '__main__':
-    sys.exit(main('--dry' in sys.argv))
+    sys.exit(installed() if '--installed' in sys.argv else main('--dry' in sys.argv))

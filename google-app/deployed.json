@@ -1,0 +1,41 @@
+{
+ "since": "2026-12-19",
+ "note": "القالب المركّب خلف الرابط الدائم في حساب المالك. لا يتغيّر بتعديل Dashboard.html هنا، بل حين ينسخ المالك القالب الجديد إلى مشروعه؛ عندها شغّل: python3 publish_board.py --installed",
+ "roles": [
+  "director",
+  "social",
+  "research",
+  "rivals",
+  "trends",
+  "writer",
+  "script",
+  "producer",
+  "editor",
+  "reviewer",
+  "analyst",
+  "designer"
+ ],
+ "stat": [
+  "done",
+  "working",
+  "planned",
+  "review",
+  "blocked"
+ ],
+ "mode": [
+  "role",
+  "agent",
+  "human",
+  "job"
+ ],
+ "stage": [
+  "idea",
+  "script",
+  "capture",
+  "edit",
+  "review",
+  "revise",
+  "ready",
+  "hold"
+ ]
+}
