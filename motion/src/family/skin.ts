@@ -25,6 +25,7 @@ export type Skin = {
   /** خطّ الكلمات المرسومة داخل المشاهد: خطّ العلامة ما لم يُذكر غيره */ artFont?: string;
   /** ألوان الأرضية لكل نغمة حين تختلف عن لوحة المشروع */ ground?: (p: Pal, tone: Tone) => Partial<{bg: string; ink: string; hi: string}>;
   /** الإطار كاملاً: أرضية وعنوان ونافذة رسم ومنطوق وتوقيع. حين off > 0 ترسم أيضاً بطاقة الختام. */ compose: (s: Shot) => string; /** الإطار العريض 16:9 لمن صُمّم له تركيب عريض: لا يُشتقّ من العمودي */ wide?: (s: Shot) => string; /** غلاف يوتيوب 16:9: لحظة من مشهد وعنوان قصير كبير. focus = مركز الرسمة ومقاسها [x, y, k] */ thumb?: (s: Shot, focus?: [number, number, number]) => string;
+  /** مشروعه عربي فقط بقرار المالك: لا نسخة إنجليزية له، فلا يُفحص بها. */ arabic?: boolean;
   /** الانتقال بين مشهدين: k من ٠ إلى ١. بدونه قطع مباشر. */ wipe?: (prev: string, next: string, k: number, s: Shot) => string; wipeDur?: number; /** انتقال يذوب: السابق يبقى حيّاً ونصّه يخرج أولاً */ melt?: boolean};
 let n = 0; export const uid = (s: string) => `${s}${(n = (n + 1) % 1e6)}`;
 /** يقصّ ما بداخله على شكل. shape عنصر SVG واحد أو أكثر بلا ألوان. */

@@ -77,4 +77,4 @@ const wipe = (prev: string, next: string, k: number, s: Shot) => { const g = FIL
   return R(0, 0, W, s.H, 0, pageOf(s)) + body(prev) + D(swipe(FILM, at, s.en), mix(pageOf(s), s.bg, .36)) + clip(`<path d="${swipe(BODY, at, s.en)}"/>`, body(next)) + (bye > 0 ? `<g opacity="${bye.toFixed(3)}">${ink(prev)}</g>` : '') + (k > .3 ? `<g opacity="${cl((k - .3) / .4).toFixed(3)}">${ink(next)}</g>` : '') + next.slice(next.lastIndexOf(MARK)); };
 
 function compose(q: Shot) { const s = {...q, art: sill(q.art)}; return s.kind === 'film' ? film(s) : s.kind === 'explainer' ? explainer(s) : still(s); }
-export default {font: 'Kufam', artFont: CLEAR, more: [CLEAR], compose, wipe, wipeDur: .66, ground} as Skin;
+export default {arabic: true, font: 'Kufam', artFont: CLEAR, more: [CLEAR], compose, wipe, wipeDur: .66, ground} as Skin;

@@ -134,4 +134,4 @@ const petal = (H: number, k: number, deg: number, dip: number) => { const r = de
 const wipe = (prev: string, next: string, k: number, s: Shot) => { const t = io(k, 0, 1), K = lerp(4.6, 23.5, t), c = look(s).line, open = lerp(27, 36, t), parts = [-1, 1, 0].map((q) => petal(s.H, K * (q ? .92 : 1), q * open, lerp(530, 180, t))), bye = 1 - cl(k / .3);
   return prev.replace(/<!--ink-->([\s\S]*?)<!--\/ink-->/g, (_, v) => bye <= 0 ? '' : `<g opacity="${bye.toFixed(3)}">${v}</g>`) + parts.map((d) => D(d, c, `stroke="${c}" stroke-width="18" stroke-linejoin="round"`)).join('') + clip(parts.map((d) => `<path d="${d}"/>`).join(''), next); };
 const ground = (p: Pal, tone: Tone) => tone === 'light' ? {bg: p.light, ink: p.ink, hi: p.vivid} : tone === 'vivid' ? {bg: p.vivid, ink: '#FFFFFF', hi: p.pop} : {bg: p.ink, ink: '#FFFFFF', hi: p.pop};
-export default {font: 'Kufam', artFont: CLEAR, more: [CLEAR], compose, wipe, wipeDur: .62, ground} as Skin;
+export default {arabic: true, font: 'Kufam', artFont: CLEAR, more: [CLEAR], compose, wipe, wipeDur: .62, ground} as Skin;
