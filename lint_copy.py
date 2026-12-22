@@ -243,12 +243,28 @@ def bare_lam(line):
     return bool(re.search(r'ل(?!\u0650)[\u064B-\u0652]?نومي', line or ''))
 
 
-def echoes(title, line):
+# كلمات لا تحمل المعنى: تكرارها بين العنوان والسطر ليس إعادة
+_SMALL = set('the a an is are it its you your his her he she they we to of in on at and or not no'.split()) | \
+         set('عم في من على مع عن ما لا مو يا هو هي هاد هذا هذه كل لك إلك بس'.split())
+
+
+def _stem(w):
+    """الكلمة بلا واو العطف ولا «الـ» ولا سوابق المضارع الشامية (ب، بت، بي، عم)، وبرسم واحد للألف والتاء والياء."""
+    w = re.sub('[أإآ]', 'ا', w).replace('ى', 'ي').replace('ة', 'ه')
+    w = re.sub(r'^(?:و|ف)?(?:ال|لل)', '', w)
+    return re.sub(r'^(?:بت|بي|بن|ب|ي|ت|ن)(?=\w{3})', '', w)
+
+
+def echoes(title, line, spell=None):
     """عنوان يعيد كلام سطره: ثلاثة أرباع كلماته مسموعة في اللحظة نفسها، فيضيع مكان النكتة.
-    اقترحه محرّرا السكربت بعد أن وجدا ٧٨ عنواناً كذلك من ١٩٥ (٢٠٢٦-١٢-٢٢)."""
-    words = lambda t: [re.sub(r'^(?:و|ف)?ال', '', w) for w in re.findall(r"[\w']+", _HARAKAT.sub('', t or '').lower())]
-    t, l = words(title), set(words(line))
-    return len(t) >= 3 and sum(w in l for w in t) >= .75 * len(t)
+    اقترحه محرّرا السكربت بعد أن وجدا ٧٨ عنواناً كذلك من ١٩٥ (٢٠٢٦-١٢-٢٢). والسطر الشامي مكتوب كما
+    يُلفظ («بيئول»)، فيُقارَن بإملائه على الشاشة (spell في family.json) وإلا أفلت العنوان."""
+    spell = {_HARAKAT.sub('', k): v for k, v in (spell or {}).items()}
+    clean = lambda t: re.findall(r"[\w']+", _HARAKAT.sub('', t or '').lower())
+    heard = {_stem(w) for x in clean(line) for w in [x] + clean(spell.get(x))}
+    words = clean(title)
+    t = [_stem(w) for w in words if w not in _SMALL]
+    return len(words) >= 3 and len(t) >= 2 and sum(w in heard for w in t) >= .75 * len(t)
 
 
 def check_caption(text, where, out):
@@ -439,6 +455,9 @@ def main(project, video):
     ff = (ledger.get('brand') or {}).get('font', {}).get('file')
     font_path = pathlib.Path('.studio-local/projects') / project / 'library' / ff if ff else None
     if font_path and not font_path.is_file(): font_path = None
+    fam = pathlib.Path('studio-state') / project / 'family.json'
+    spell = json.loads(fam.read_text(encoding='utf-8')).get('spell', {}) if fam.is_file() else {}
+    made = any((base.parent / 'export').glob('cut-*.mp4'))
 
     # النسخة الإنجليزية تُفحص بقواعدها لا بقواعد العربية: رفض اللاتينية في المنطوق
     # صحيح للعربي وخاطئ للإنجليزي، والعكس. والفحوص غير اللغوية مشتركة بين اللغتين.
@@ -498,8 +517,10 @@ def main(project, video):
                             f'عرض العنوان {round(width)} بكسلاً عند حجم {px}، '
                             'والصندوق ٨٩٠ بسطر واحد. اختصره، أو مُدّه فوق ٣٠ محرفاً '
                             'ليهبط الخطّ إلى ٥٢ ويتّسع لسطرين.', title))
-        if title and echoes(title, s.get('line')):
-            out.append(('إنذار', f'مشهد {n} · title', 'العنوان يعيد كلام سطره. اكتبه نكتة على الرسمة أو زاوية ثانية.', title))
+        said = (c.get('hooks') or [''])[(c.get('selected') or 1) - 1] if n == 1 else s.get('line')
+        if title and echoes(title, said, spell):
+            # ما صُيِّر يُنبَّه عليه، وما لم يُصيَّر يُصلَح الآن: عنوان على الشاشة يُبدَّل بلا صوت جديد
+            out.append(('إنذار' if made else 'رفض', f'مشهد {n} · title', 'العنوان يعيد كلام سطره. اكتبه نكتة على الرسمة أو زاوية ثانية.', title))
         # عنوان المشهد يرث feature اللقطة عند غياب title — وهو مكتوب للدفتر لا للشاشة
         if not s.get('title'):
             feat = shots.get(s.get('shot', ''), {}).get('feature', '')

@@ -83,6 +83,15 @@ class TitleEcho(unittest.TestCase):
         self.assertFalse(lint_copy.echoes('الكيكة لابسة حزام الأمان', 'عندك شاب يوصّل بدرّاجته.'))
         self.assertFalse(lint_copy.echoes('وين زبونك؟', 'وين راح زبونك أمس؟'))
 
+    def test_levantine_line_is_compared_by_its_screen_spelling(self):
+        line, spell = 'المَوقِع بيئول موجود.', {'بيئول': 'بيقول'}
+        self.assertTrue(lint_copy.echoes('الموقع يقول موجود', line, spell))
+        self.assertFalse(lint_copy.echoes('الموقع يقول موجود', line.replace('موجود', 'خالص'), {}))
+        self.assertTrue(lint_copy.echoes('قلبتوا الطرود كلها', 'عم تقلبوا الطرود كلها؟ قلبتوا الطرود كلّها.'))
+
+    def test_a_reply_to_the_line_passes(self):
+        self.assertFalse(lint_copy.echoes('ابن إختك طلع بريء', 'البيّاع باع الدبدوب، ونسي يسجّله.'))
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -97,10 +97,11 @@ export const OLDPHONE: Record<string, Sc> = {
   snoredrawer: (c) => { const {t, p} = c, K = p.ink, a = c.at('جوال|phone', .8), dr = c.at('الدرج|drawer', 1.5), per = 1.24, q = ((t + .5) % per) / per, inn = q < .5 ? io(q, 0, .5) : 1 - io(q, .5, .3), out = q > .5 ? Math.sin(cl((q - .5) / .42) * Math.PI) : 0;
     const peek = io(t, a - .05, .22) * (1 - io(t, a + .5, .28)); // يفتح عيناً حين يسمع اسمه ثم يرجع ينام
     const dy = 30 * io(t, -.45, .7) - 32 + 14 * b(t, dr - .05, .4), ch = chest(c, dy), cx = 704, cy = 916 - 5 * inn, s = 1.12, r = 19, at = rel(cx, cy, s, r), [hx, hy] = at(424, 1270 + dy + 5 * inn), pose = (z: string) => G(cx, cy, z, s, r);
-    let o = ch.back + G(134, 716, web(150), 1, 0, .6) + ch.walls;
+    let o = ch.back + ch.walls;
     o += pose(M(0, 250, G(0, -250, uncle(c, {lit: 0, lid: 1, lid2: 1 - .62 * peek, px: -.7, py: .1, brow: 4 * inn + 9 * peek, ang: 6, curl: lerp(.1, .75, out) + .22 * out * Math.sin(t * 46), mouth: O(0, 82, 13 + 5 * inn, 13 + 12 * inn, K), R: [96, -150, 190, 'fist', 60], behind: 'R'})), 1 + .012 * inn, 1 + .022 * inn));
-    // العنكبوت يطير مع كل زفير
-    o += G(282, 700, P(`M0 -18 V${150 - 30 * out}`, WH, 4) + G(0, 146 - 30 * out, spider(c, t, .5 - .2 * out, 1, .5), 1.4), 1, 9 * out + 2 * sin(t, .6));
+    // لافتة «ممنوع الإزعاج» معلّقة على جدار الدرج وتتأرجح مع كل زفير. تُعاد مرآتها حيث انقلب المشهد كي تُقرأ
+    const L = c.en ? ['Do not', 'disturb'] : ['ممنوع', 'الإزعاج'];
+    o += C(262, 672, 9, K) + G(262, 672, P('M0 0 L-46 62 M0 0 L46 62', WH, 6) + R(-92, 56, 184, 150, 16, K, 'opacity=".25" transform="translate(5 7)"') + R(-92, 56, 184, 150, 16, '#FFF3D2') + R(-80, 68, 160, 126, 10, 'none', `stroke="${RED}" stroke-width="6"`) + `<g transform="scale(${c.en ? -1 : 1} 1)">` + L.map((w, k) => T(0, 126 + k * 50, w, Math.min(50, 50 * 138 / width(w, 50)), K)).join('') + '</g>', 1, 7 * out + 2 * sin(t, .6));
     o += [0, 1, 2].map((i) => { const k = ((t + .5) / per * .5 + .3 - i / 3 + 1) % 1; return U(c, 486 - 50 * k + 16 * Math.sin(k * 9), 1010 - 260 * k, P('M-20 -22 H20 L-20 22 H20', WH, 13), .5 + 1.05 * k, 12, cl(k * 8) * cl((1 - k) * 6)); }).join('');
     // اللحاف: أسلاك ملفوفة على بعضها، ويده ورجلاه مدلّاة على وجه الدرج
     const LEG = [[330, 250, 1254, 0], [290, 164, 1236, 1.3]], cords = (i: number, j: number) => CORDS.slice(i, j).map(([q1, d]) => cord(K, d, 15, p[q1 as 'soft'])).join('');
