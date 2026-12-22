@@ -18,4 +18,7 @@ import sycos_star from './sycos_star';
 import hydrogen_slide from './hydrogen_slide';
 import lavkoo_cover from './lavkoo_cover';
 import lynomia_corner from './lynomia_corner';
-export const skins: Record<string, Skin> = {lynomia: {...lynomia, wide, thumb, wipe: (a, b, k, s) => (s.W ? wipe : lynomia.wipe!)(a, b, k, s)}, storesyria, deliverysyria, rubik, hydrogen, nexora, lavkoo, daralarous, sycos, iraq, rubik_glass, storesyria_bag, nexora_gate, sycos_star, hydrogen_slide, lavkoo_cover, lynomia_corner};
+import iraq_tress from './iraq_tress';
+import iraq_swatch from './iraq_swatch';
+import iraq_stem from './iraq_stem';
+export const skins: Record<string, Skin> = {lynomia: {...lynomia, wide, thumb, wipe: (a, b, k, s) => (s.W ? wipe : lynomia.wipe!)(a, b, k, s)}, storesyria, deliverysyria, rubik, hydrogen, nexora, lavkoo, daralarous, sycos, iraq, rubik_glass, storesyria_bag, nexora_gate, sycos_star, hydrogen_slide, lavkoo_cover, lynomia_corner, iraq_tress, iraq_swatch, iraq_stem};
