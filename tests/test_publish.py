@@ -738,6 +738,14 @@ class Images(Case):
         self.assertEqual(self.run_cli('rayhan', 'export', 'which-pot')[0], 0)
         self.assertIn('صورة الغلاف جاهزة: rayhan-which-pot-cover-ar-v1.png', (self.root / '.studio-local/publish/rayhan/which-pot-ar/youtube.txt').read_text(encoding='utf-8'))
 
+    def test_cover_of_a_second_edition(self):
+        """فيلم أُعيد بنسخة ثانية فحمل غلافه `-v2` في وسط اسمه: هو غلاف الفيلم نفسه لا مادة بلا حزمة."""
+        self.deliver('rayhan-which-pot-ar-v2.mp4')
+        self.image('rayhan-which-pot-v2-cover-ar-v1.png', 'cover', topic='which-pot-v2')
+        got = P.Studio(self.root).delivered('rayhan')
+        self.assertEqual([k for k in got if 'cover' in k[0]], [])
+        self.assertEqual(got['which-pot', 'ar']['coverFile']['name'], 'rayhan-which-pot-v2-cover-ar-v1.png')
+
     def test_story_is_a_link_sticker(self):
         """الستوري ملصق رابط لا كابشن."""
         insta = {'format': 'story', 'caption': 'شوف البطاقات', 'link': f'https://{URL}'}

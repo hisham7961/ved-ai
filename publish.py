@@ -711,8 +711,9 @@ class Studio:
                 deck, n = decks.setdefault((slide[1].removeprefix(pid + '-'), slide[2] or 'ar'), {}), int(slide[3])
                 if newer(deck.get(n)): deck[n] = asset
                 continue
-            film = (item.removesuffix('-cover'), lang)
-            if r.get('kind') == 'cover' and best.get(film, {}).get('kind') == 'video':
+            topic = item.removesuffix('-cover')                            # `which-ad-v2-cover` غلاف الفيلم `which-ad` بنسخته الثانية
+            film = next((k for k in ((topic, lang), (base_item(topic)[0], lang)) if best.get(k, {}).get('kind') == 'video'), None)
+            if r.get('kind') == 'cover' and film:
                 if newer(covers.get(film)): covers[film] = asset
                 continue
             if best.get((item, lang), {}).get('kind') == 'video': item += '-' + (txt(r.get('kind')) or 'image')
