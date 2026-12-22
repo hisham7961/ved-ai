@@ -193,6 +193,12 @@ def main(video, take, cut):
     final = E / f'{cut}.mp4'
     if final.exists():
         print('المخرَج موجود — اختر اسماً جديداً:', final); return 1
+    # رسمة تلامس العنوان أو سطر الكلام تُصلَح قبل التصيير لا بعده: ثوانٍ هنا بدل دقائق ومراجعة
+    if key == 'familyBeats' and os.environ.get('STUDIO_REACH') != 'off':
+        code, out, err = run(f'node motion/reach.mjs "{plan_path}" 3')
+        print(out.rstrip() or err[-300:])
+        if code:
+            print('توقف قبل التصيير: أبعد الرسمة عن الكلام، أو STUDIO_REACH=off إن شاهدت اللحظة ورضيت بها.'); return 1
     code, out, err = run(f'node motion/{runner} "{plan_path}" "{silent}"')
     if code:
         print('فشل التصيير:', (err or out)[-600:]); return 1

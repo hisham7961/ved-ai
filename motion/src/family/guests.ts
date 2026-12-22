@@ -52,7 +52,7 @@ const kid = (t: number, l: Look = {}) => two((s) => C(s * 98, 14, 24, SKIN)) + D
 type Mood = 'grin' | 'sly' | 'flex' | 'hurt' | 'shock' | 'calm';
 /** فصوص مدوّرة: [زاوية، نصف قطر، نصف عرض الفصّ بالدرجات]. */
 const lobed = (L: [number, number, number][], deep = 84, sq = .95) => { const q: Pt[] = [], at = (a: number, r: number) => q.push([r * Math.cos(a * Math.PI / 180), r * sq * Math.sin(a * Math.PI / 180)]); L.forEach(([a, r, w], i) => { const n = L[(i + 1) % L.length], v = (a + w + (n[0] < a ? n[0] + 360 : n[0]) - n[2]) / 2; at(a - w, r * .97); at(a, r * 1.03); at(a + w, r * .97); at(v, deep); }); return blob(q, .17); };
-const SPLAT = lobed([[8, 108, 13], [52, 100, 14], [92, 112, 13], [136, 98, 14], [178, 114, 13], [222, 100, 14], [264, 108, 14], [312, 102, 14]]);
+const SPLAT = lobed([[6, 132, 5], [38, 108, 5], [70, 138, 5], [104, 112, 5], [142, 134, 5], [176, 112, 5], [208, 136, 5], [242, 106, 5], [298, 108, 5], [334, 130, 5]], 88);
 /** وجه البقعة وحده: يركب على أي شكل بنّي. */
 const cheek = (t: number, m: Mood, x = 0, y = 0) => { const shut = (t + 1.9) % 2.9 < .12, half = m === 'sly' ? 12 : 0;
   const eye = (s: number) => G(s * 32, -16, m === 'calm' ? P('M-18 0 q18 16 36 0', WH, 8) : shut ? P('M-18 0 H18', WH, 8) : C(0, 0, m === 'shock' ? 28 : 24, WH) + C(x * 10, y * 10 + half * .5, m === 'shock' ? 8 : 12, HAIR) + (half ? D('M-26 -4 A26 26 0 0 1 26 -4Z', COF) + P('M-25 -4 H25', HAIR, 6) : ''));
@@ -60,9 +60,9 @@ const cheek = (t: number, m: Mood, x = 0, y = 0) => { const shut = (t + 1.9) % 2
   const lip = {grin: D('M-46 26 Q0 42 48 20 Q42 74 2 74 Q-38 74 -46 26Z', HAIR) + D('M-38 31 Q0 44 41 27 L38 40 Q0 54 -34 44Z', WH) + D('M-14 72 Q4 50 24 70 Q12 76 2 75 Q-8 76 -14 72Z', RED), sly: P('M-24 40 q30 14 54 -12', HAIR, 9), flex: R(-34, 26, 68, 28, 12, HAIR) + R(-28, 31, 56, 18, 5, WH) + P('M-10 31 V49 M10 31 V49', HAIR, 4), hurt: P('M-28 50 q28 -26 56 0', HAIR, 9), shock: O(0, 46, 15, 20, HAIR), calm: P('M-20 36 q20 16 40 0', HAIR, 8)}[m];
   return eye(-1) + eye(1) + P(brow, HAIR, 9) + lip; };
 /** البقعة: المرساة وسطها ونصف قطرها ١٠٠. drip سيلانها لتحت، وarms رفع عضلاتها. */
-const spot = (t: number, m: Mood = 'grin', {x = 0, y = 0, drip = 0, arms = 0, drops = true}: {x?: number; y?: number; drip?: number; arms?: number; drops?: boolean} = {}) => (drip ? P(`M-38 60 V${f1(96 + 46 * drip)}`, COF, 30) + P(`M34 60 V${f1(96 + 86 * drip)}`, COF, 26) + C(34, 100 + 86 * drip, 17, COF) : '')
-  + (arms > 0 ? two((s) => G(s * 82, 14, P(`M0 0 L${s * 62} ${f1(6 - 4 * arms)} L${s * f1n(62 - 14 * arms)} ${f1(-78 * arms)}`, COF, 36) + C(s * 36, -14 * arms, 27 * arms, COF) + C(s * (62 - 14 * arms), -92 * arms, 27, COF) + P(`M${s * 20} ${f1(-32 * arms)} q${s * 16} -12 ${s * 32} 0`, HAIR, 5, 'opacity=".5"'))) : '')
-  + D(SPLAT, COF) + D(SPLAT, 'none', `stroke="${HAIR}" stroke-width="7" opacity=".35"`) + (drops ? C(136, -58, 15, COF) + C(-138, -36, 11, COF) + C(-118, 84, 14, COF) + C(126, 66, 9, COF) : '') + P('M-66 -52 q14 -22 36 -26', WH, 7, 'opacity=".35"') + cheek(t, m, x, y);
+const spot = (t: number, m: Mood = 'grin', {x = 0, y = 0, drip = 0, arms = 0, drops = true}: {x?: number; y?: number; drip?: number; arms?: number; drops?: boolean} = {}) => (false ? P(`M-38 60 V${f1(96 + 46 * drip)}`, '#A9713A', 30) + P(`M34 60 V${f1(96 + 86 * drip)}`, '#A9713A', 26) + C(34, 100 + 86 * drip, 17, '#A9713A') : '')
+  + (arms > 0 ? two((s) => G(s * 82, 14, P(`M0 0 L${s * 62} ${f1(6 - 4 * arms)} L${s * f1n(62 - 14 * arms)} ${f1(-78 * arms)}`, '#A9713A', 36) + C(s * 36, -14 * arms, 27 * arms, '#A9713A') + C(s * (62 - 14 * arms), -92 * arms, 27, '#A9713A') + P(`M${s * 20} ${f1(-32 * arms)} q${s * 16} -12 ${s * 32} 0`, HAIR, 5, 'opacity=".5"'))) : '')
+  + D(SPLAT, '#A9713A') + C(0, 0, 80, 'none', 'stroke="#C9965A" stroke-width="7"') + (drops ? C(136, -58, 15, '#A9713A') + C(-138, -36, 11, '#A9713A') + C(-118, 84, 14, '#A9713A') + C(126, 66, 9, '#A9713A') : '') + G(6, -92, D('M-40 0 H40 L30 -52 H-30Z', WH, `stroke="${HAIR}" stroke-width="5" stroke-linejoin="round"`) + R(-34, -34, 68, 12, 0, RED) + P('M38 -10 C62 -12 58 -44 33 -42', WH, 9) + R(-16, -60, 32, 9, 4, WH), 1, 12) + cheek(t, m, x, y);
 const f1n = (n: number) => +n.toFixed(1);
 
 /* ---------- الكنباية والأهل ---------- */
@@ -111,7 +111,7 @@ const flat = (arm: Pt) => limb([150, -56], [arm[0] * .55, arm[1] * .3 - 40], arm
 const towel = (c: Ctx, t: number, wet: number, puff: number, sip: boolean, id: string) => { const {p} = c, body = 'M-280 -196 C-280 -236 -252 -250 -216 -250 H216 C252 -250 280 -236 280 -196 V-44 C280 -14 256 0 224 0 H-224 C-256 0 -280 -14 -280 -44Z', y = -250 * wet;
   const wave = `M-300 20 V${f1(y)} ` + Array.from({length: 6}, (_, i) => `q25 ${f1((i % 2 ? 12 : -12) + 6 * sin(t, .9, i))} 50 0 t50 0`).join(' ') + ' V20Z';
   return `<defs><clipPath id="${id}"><path d="${body}"/></clipPath></defs>` + D(body, WH) + `<g clip-path="url(#${id})">` + [-238, -196, 214].map((x, i) => R(x, -260, i === 1 ? 14 : 26, 280, 0, p.soft)).join('') + (wet > 0 ? D(wave, COF, 'opacity=".82"') : '') + P('M-290 -84 H290 M-290 -168 H290', wet > .7 ? TAN : ASH, 7) + '</g>' + D(body, 'none', `stroke="${p.soft}" stroke-width="8"`)
-    + two((s) => O(s * 116, -92, 40 + 30 * puff, 34 + 28 * puff, puff > .5 ? COF : RED, puff > .5 ? 'opacity=".9"' : 'opacity=".3"') + (puff > .5 ? P(`M${s * 116 - 16} -118 q16 -12 34 -4`, WH, 7, 'opacity=".5"') : ''))
+    + two((s) => O(s * 116, -92, 40, 34, RED, 'opacity=".3"'))
     + two((s) => sip ? P(`M${s * 56 - 24} -154 q24 -28 48 0`, HAIR, 10) : (t + .4) % 2.7 < .12 ? P(`M${s * 54 - 24} -150 q24 14 48 0`, HAIR, 9) : C(s * 54, -152, 29, WH, `stroke="${HAIR}" stroke-width="5"`) + C(s * 54 + 4, -144, 15, HAIR) + C(s * 54 - 1, -150, 5, WH)) + (sip ? O(0, -84, 17, 15, HAIR) : P('M-26 -88 q26 26 52 0', HAIR, 9)); };
 
 /* ---------- مكعّب البيت ---------- */
@@ -229,8 +229,8 @@ const sipper = (c: Ctx, who: Sip, l: Look, up = 0, tilt = 0) => { const {t, p} =
   const head = who === 'dad' ? G(0, -470, dadHead(t, l), .6, tilt) : who === 'teta' ? G(0, -446, teta(c, l), .58, tilt) : who === 'him' ? G(0, -470, pal1(t, l), .6, tilt) : who === 'her' ? G(0, -462, mom(c, l, GREEN, p.ink), .58, tilt) : G(0, -388, kid(t, l), .6, tilt);
   return legs + body + head + two((s) => limb([s * sh[0], sh[1]], [s * el[0], el[1]], [s * 40, hy + 8], k ? 30 : 36, sleeve)) + O(0, hy + 34, 52, 11, WH, `stroke="${p.soft}" stroke-width="5"`) + G(0, hy, cup(c), .78) + two((s) => O(s * 33, hy + 6, 17, 20, SKIN) + P(`M${s * 24} ${hy} h${s * 14} M${s * 24} ${hy + 11} h${s * 14}`, TAN, 3.5)); };
 /** البقعة صارت حبّة قهوة مسافرة بشنطتها. المرساة على الأرض. */
-const bean = (c: Ctx, t: number, wave: number) => { const st = 12 * Math.sin(t * 7); return two((s) => P(`M${s * 20} -44 L${s * 20 + s * st} -8`, HAIR, 11) + D(`M${s * 20 + s * st - 12} 0 q2 -18 18 -18 q18 0 18 18Z`, RED)) + P('M44 -96 Q82 -84 80 -46', HAIR, 10) + G(80, -44, P('M-14 0 C-14 -20 14 -20 14 0', HAIR, 7) + R(-36, 0, 72, 50, 9, RED, `stroke="${WH}" stroke-width="5"`) + R(-36, 18, 72, 9, 0, c.p.pop), 1, 4 * sin(t, 1.1)) + P(`M-46 -104 Q-86 -120 -84 ${f1(-158 - 6 * wave)}`, HAIR, 10) + C(-84, -160 - 6 * wave, 12, COF)
-  + G(0, -104, O(0, 0, 58, 74, COF, `stroke="${WH}" stroke-width="6"`) + P('M6 -70 C-22 -40 26 -22 0 6 C-20 28 16 44 -4 70', HAIR, 8, 'opacity=".55"') + `<g transform="translate(-2 6) scale(.74)">${cheek(t, 'grin', -.8, .1)}</g>`, 1, 5) + G(8, -178, O(0, 6, 56, 11, c.p.pop) + D('M-34 4 C-34 -38 34 -38 34 4Z', c.p.pop) + R(-34, -6, 68, 11, 3, RED), 1, 10); };
+const bean = (c: Ctx, t: number, wave: number) => { const st = 12 * Math.sin(t * 7); return two((s) => P(`M${s * 20} -44 L${s * 20 + s * st} -8`, HAIR, 11) + D(`M${s * 20 + s * st - 12} 0 q2 -18 18 -18 q18 0 18 18Z`, RED)) + P('M44 -96 Q82 -84 80 -46', HAIR, 10) + G(80, -44, P('M-14 0 C-14 -20 14 -20 14 0', HAIR, 7) + R(-36, 0, 72, 50, 9, RED, `stroke="${WH}" stroke-width="5"`) + R(-36, 18, 72, 9, 0, c.p.pop), 1, 4 * sin(t, 1.1)) + P(`M-46 -104 Q-86 -120 -84 ${f1(-158 - 6 * wave)}`, HAIR, 10) + C(-84, -160 - 6 * wave, 12, '#A9713A')
+  + G(0, -112, spot(t, 'grin', {x: -.8, y: .1, drops: false}), .66, 5); };
 
 /** نوتة صفير، ونقطة عرق أو ماء. */
 const tune = (x: number, y: number, s: number, col: string, r = 0) => G(x, y, C(-12, 20, 13, col) + C(30, 12, 13, col) + P('M-2 18 V-30 L40 -38 V10', col, 7) + P('M-2 -24 L40 -32', col, 14), s, r);
@@ -246,7 +246,7 @@ export const GUESTS: Record<string, Sc> = {
     o += G(892, F0, sitKid(c, {...up(-.3, -.6), mouth: 'worry', brow: .6}, 1, 5, (t * .9) % 1), 1.06);
     o += tune(606, 812 + 8 * sin(t, .7), .95, WH, 8) + tune(74, 884 + 8 * sin(t, .7, 2), .95, WH, -10) + drip1(958, 934 + 5 * sin(t, 1.1), .85, p.soft);
     const pop = 1 + .1 * hop(t, .86, .4);
-    return o + G(530, 1122, spot(t, 'grin', {x: .1, y: -.3, drip: .8, drops: false}) + C(-108, 104, 13, COF) + C(92, 118, 9, COF), 1.1 * pop, 3 * sin(t, .7)); },
+    return o + G(530, 1122, spot(t, 'grin', {x: .1, y: -.3, drip: .8, drops: false}) + C(-108, 104, 13, '#A9713A') + C(92, 118, 9, '#A9713A'), 1.1 * pop, 3 * sin(t, .7)); },
   /* كل فركة تكبّر عضلاتها، والحكم يطلع من ورا الكنباية: كرت أحمر. والليفة ترجع لصاحبتها الطنجرة */
   dontrub: (c) => { const {t, p} = c, tip = c.at('نصيحتنا', 2.84), stop = c.at('تفركي', 4.24), pot = c.at('للطناجر', 6.04), z = 1.34, F0 = 1396, sy = F0 - 202 * z, q = [.35, 1.15, 1.95];
     const small = io(t, stop + .15, .5), k = .84 + .24 * (b(t, q[0], .35) + b(t, q[1], .35) + b(t, q[2], .35)) * (1 - small), fl = cl(b(t, q[0], .35)) * (1 - io(t, stop, .3)), sx = 318;
@@ -257,10 +257,10 @@ export const GUESTS: Record<string, Sc> = {
       + D(`M${rx - 118} ${ry + 330} V${ry + 190} C${rx - 118} ${ry + 130} ${rx - 60} ${ry + 116} ${rx} ${ry + 116} C${rx + 60} ${ry + 116} ${rx + 118} ${ry + 130} ${rx + 118} ${ry + 190} V${ry + 330}Z`, p.vivid) + G(rx, ry, crewHead(c, t > stop - .1 ? {x: -.6, y: .8, brow: .4, mouth: 'flat'} : {x: -.7, y: .8, mouth: 'smile'}) + (t > stop - .5 ? G(-8, 74, C(0, 0, 25, p.ink) + R(-2, -25, 62, 22, 6, p.ink) + C(0, 0, 9, p.pop) + C(0, 0, 25, 'none', `stroke="${WH}" stroke-width="5"`), 1 + .12 * toot * Math.sin(t * 40), 14) : ''), .92, toot * 2 * Math.sin(t * 44));
     o += G(540, F0, sofa(c), z);
     // البقعة: كل فركة عضلة زيادة
-    o += M(sx, sy + 12, D(SPLAT, COF), 1.35 + .3 * (k - .8), .24) + P(`M${sx + 66} ${sy + 14} V${f1(sy + 34 + 34 * k)}`, COF, 26) + G(sx, sy + 8 - 92 * k, spot(t, t < stop - .1 ? 'flex' : t < stop + .7 ? 'shock' : 'hurt', {x: t > pot - .3 ? 1 : .5, y: t > stop ? -.4 : 0, arms: fl, drops: false}), k * (1 + .02 * Math.sin(t * 9) * fl), 2 * sin(t, .7));
+    o += M(sx, sy + 12, D(SPLAT, '#A9713A'), 1.35 + .3 * (k - .8), .24) + P(`M${sx + 66} ${sy + 14} V${f1(sy + 34 + 34 * k)}`, '#A9713A', 26) + G(sx, sy + 8 - 92 * k, spot(t, t < stop - .1 ? 'flex' : t < stop + .7 ? 'shock' : 'hurt', {x: t > pot - .3 ? 1 : .5, y: t > stop ? -.4 : 0, arms: fl, drops: false}), k * (1 + .02 * Math.sin(t * 9) * fl), 2 * sin(t, .7));
     // يدها والليفة: تفرك، ثم توقفها الصفّارة، ثم تطلع من الكادر
     const go = io(t, pot - .62, .5), rub = t < stop - .1 ? 74 * Math.sin(t * 7.85) : 0, back = io(t, stop - .1, .28), hx = 640 + rub + 70 * back + 620 * go, hy = sy - 74 * back - 160 * go;
-    if (t < stop - .1) o += Array.from({length: 6}, (_, i) => { const w = (t * 1.25 + i * .17) % 1, x = hx + (i % 2 ? 1 : -1) * (96 + 74 * w), y = sy - 20 - 120 * w + 170 * w * w; return C(x, y, (13 - i) * (1 - w * .6), COF, `opacity="${f1(Math.min(1, 4 * (1 - w)))}"`); }).join('');
+    if (t < stop - .1) o += Array.from({length: 6}, (_, i) => { const w = (t * 1.25 + i * .17) % 1, x = hx + (i % 2 ? 1 : -1) * (96 + 74 * w), y = sy - 20 - 120 * w + 170 * w * w; return C(x, y, (13 - i) * (1 - w * .6), '#A9713A', `opacity="${f1(Math.min(1, 4 * (1 - w)))}"`); }).join('');
     if (go < 1) o += (back < .1 ? P(`M${hx - 170} ${sy - 70} q-24 26 -18 56 M${hx + 150} ${sy - 40} q22 18 18 40`, RUST, 8) : '') + G(hx, hy, scrub(c) + grip([470, -236]), 1.12, -8 * back + jolt(t, stop - .1, 9, 40, 4)) + (back > .5 && go < .1 ? drip1(hx - 118, hy - 196, .9, p.soft, -24) + drip1(hx - 60, hy - 236, .7, p.soft, -10) : '');
     // الطنجرة تنطّ مكان الإيد وتحكّ ضهرها
     const in1 = cl((t - pot + .3) / .42); if (in1 > 0) { const px = lerp(1240, 806, io(t, pot - .3, .42)), py = sy - 4 - 240 * Math.sin(Math.PI * in1) * (1 - .35 * in1), sq = .1 * hop(t, pot + .1, .22); o += M(px, py, potty(c, t), 1.12 * (1 + sq), 1.12 * (1 - sq), jolt(t, pot + .1, 3, 18, 3)) + suds(c, t, [[610, 850, 20], [960, 800, 24], [1010, 960, 15], [660, 960, 13]]); }
@@ -275,7 +275,7 @@ export const GUESTS: Record<string, Sc> = {
     const tx = lerp(X + 250, X, dn), ty = lerp(sy - 190, sy + 20, dn), th = 1 - sq;
     o += M(tx, ty, towel(c, t, .06 * io(t, pr[0], .8) + .4 * drink, puff, t > sip, 'gu2t'), big * (1 + sq * .5), big * th, 12 * (1 - dn));
     // الشلمونة من تمّ المنشفة لراس البقعة
-    const st = b(t, sip - .28, .35); if (st > 0) { const d = `M${X} ${f1(ty - 80 * big * th)} C${X + 30} ${f1(ty - 10)} ${X + 236} ${f1(ty - 70)} ${X + 236} ${f1(ty + 34)} C${X + 236} ${f1(ty + 110)} ${f1(X + 96 * sk + 60)} ${f1(cy + 20)} ${f1(X + 74 * sk)} ${f1(cy + 14)}`; o += PD(d, WH, 36, st) + PD(d, RED, 26, st) + (st >= 1 ? P(d, COF, 15, `stroke-dasharray="26 20" stroke-dashoffset="${f1(t * 150)}"`) : ''); }
+    // بلا شلمونة
     o += G(tx + 20, ty - 246 * big * th - 4, flat([470, -190]), 1.36, 12 * (1 - dn) - 3 * press);
     if (gone) o += [[176, 1210, 1.5], [908, 1230, 1.7], [806, 1318, .9], [276, 1312, 1]].map(([x, y, q], i) => G(x, y, place.star(WH), q * b(t, end + i * .1, .4) * (1 + .12 * sin(t, .8, i)))).join('');
     return o; },
@@ -317,24 +317,22 @@ export const GUESTS: Record<string, Sc> = {
     if (ph > .02) o += G(px, py, (pk > 0 && pk < 1 ? C(0, 0, 260 * pk, WH, `opacity="${f1(.5 * (1 - pk))}"`) : '') + cell(c, pk, R(-84, -164, 168, 52, 20, p.vivid) + R(-84, -130, 168, 20, 0, p.vivid) + G(0, -56, place.star(p.pop), 1.5) + R(-58, 4, 116, 16, 8, ASH) + R(-42, 32, 84, 16, 8, ASH) + R(-56, 78, 112, 48, 24, GREEN)), pz * (1 + .03 * tap), -7) + G(px + 100 * pz, py + 62 * pz, D('M0 -40 C-30 -46 -52 -36 -54 -22 C-54 -8 -30 -8 -12 -12 C-34 -8 -56 0 -54 14 C-52 26 -28 22 -10 18 C-28 24 -44 32 -40 44 C-34 56 0 50 28 40 V-40Z', SKIN) + P('M-14 -12 L4 -14 M-12 18 L4 14', TAN, 5), 1.05 * pz, -4);
     return o; },
  /* كرة بلّور: بيتها جوّاتها، وبطاقة سعر وساعة عليهم «تقريباً»، وهي تتلصّص بعين. والمعطف ما تحرّك من مكانه */
-  pricehours: (c) => { const {t, p} = c, I = 'gu5', pr = c.at('سعر', .52), hr = c.at('ووقت', 1.52), free = c.at('لسّا|لسا', 3.08), F: Room[] = ['window', 'kitchen', 'sofa', 'rug'], X = 556, Y = 1106, r = 252, peek = io(t, pr + .1, .3), rel = io(t, free - .3, .4), sh = hop(t, free, .5) + .8 * hop(t, free + .5, .45);
-    let o = cubeDefs(c, I, F) + C(X, 960, 420, p.soft, 'opacity=".34"');
+  pricehours: (c) => { const {t, p} = c, I = 'gu5', pr = c.at('سعر', .52), hr = c.at('ووقت', 1.52), free = c.at('لسّا|لسا', 3.08), F: Room[] = ['window', 'kitchen', 'sofa', 'rug'], z = 1.26, X = 402, px = 664, py = 1046 + 5 * sin(t, .5), rel = io(t, free - .3, .4), sh = hop(t, free, .5) + .8 * hop(t, free + .5, .45), k1 = b(t, pr - .06, .45), k2 = b(t, hr - .06, .45), L = (x: number, y: number): Pt => [(x - X) / z, (y - 1394) / z];
+    let o = cubeDefs(c, I, F) + C(600, 960, 380, p.soft, 'opacity=".34"');
     // المعطف على العلّاقة يهزّ كتافه: ما في مشوار ولا حجز
     o += P('M112 1392 V690', WOOD, 20) + P('M52 1396 L112 1340 L172 1396', WOOD, 18) + C(112, 682, 18, BARK) + P('M52 742 C62 780 100 780 112 758 C124 780 162 780 172 742', BARK, 14) + G(112, 770 - 20 * sh, limb([-52, 34], [-104 - 26 * sh, 130 - 90 * sh], [-84 - 40 * sh, 268 - 190 * sh], 58, p.vivid) + limb([52, 34], [104 + 26 * sh, 130 - 90 * sh], [84 + 40 * sh, 268 - 190 * sh], 58, p.vivid) + D('M-64 6 C-30 -16 30 -16 64 6 L84 380 C40 396 -40 396 -84 380Z', p.vivid) + D('M-26 -6 L0 70 L26 -6Z', p.deep) + P('M0 72 V384', p.deep, 6) + [130, 200, 270].map((y) => C(18, y, 9, p.pop)).join(''), 1, 1.5 * sin(t, .4));
-    // القطّ متفرّج
-    o += G(948, 1396, tux(c, {x: -1, y: -.3, eyes: t > free ? 'calm' : 'wide'}, -5), 1.36);
-    // هي ورا الكرة
-    const hy = 772 + 4 * sin(t, .45);
-    o += D(`M${X - 190} 1200 V1010 C${X - 190} 930 ${X - 120} 896 ${X} 896 C${X + 120} 896 ${X + 190} 930 ${X + 190} 1010 V1200Z`, RED) + G(X, hy, mom(c, rel > .5 ? {x: 0, y: .9, mouth: 'smile'} : {x: 0, y: .9, mouth: peek > .5 ? 'smirk' : 'worry', brow: .8}), 1, 2 * sin(t, .35));
-    const hand = (s: number) => { const open = s > 0 ? peek : 0, y = lerp(hy - 4 + 42 * open, 936, rel), x = X + s * lerp(44 - 4 * open, 150, rel); return limb([X + s * 178, 1010], [X + s * 300, 1080], [x + s * 74, y + 92], 66) + C(x + s * 62, y + 74, 34, WH) + G(x, y, D('M-46 62 C-60 20 -48 -8 -30 -14 H34 C52 -4 54 30 46 66 C24 88 -24 88 -46 62Z', SKIN) + [-33, -11, 11, 33].map((a, i) => { const d = (i < 2 ? -1 : 1) * 19 * open; return G(a + d, 4, R(-11.5, -78 + Math.abs(i - 1.6) * 7, 23, 92, 11, SKIN) + (i ? P('M-11 -50 V6', TAN, 3.5) : ''), 1, (i < 2 ? -1 : 1) * 10 * open); }).join(''), 1, s * lerp(-24 + 18 * open, -8, rel)); };
-    o += hand(-1) + hand(1);
-    // الكرة
-    o += D(`M${X - 150} 1396 L${X - 108} 1322 H${X + 108} L${X + 150} 1396Z`, GOLD) + R(X - 176, 1372, 352, 28, 14, RUST) + `<defs><radialGradient id="${I}g" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="${WH}"/><stop offset=".55" stop-color="${p.light}"/><stop offset="1" stop-color="${p.soft}"/></radialGradient></defs>` + C(X, Y, r, `url(#${I}g)`, `stroke="${p.ink}" stroke-width="10"`);
-    o += [0, 1, 2].map((i) => O(X + 60 * sin(t, .3, i * 2), Y + 150 + i * 16, 150 - i * 22, 30, p.soft, 'opacity=".45"')).join('') + G(X, Y + 206, cube(c, I, 128, [45 + 40 * t, 45 + 40 * t, 45 + 40 * t], (i) => [F[i], 1], ['rug', 1]));
-    const k1 = b(t, pr - .06, .4), k2 = b(t, hr - .06, .4);
-    o += G(X - 98, Y - 34 + 6 * sin(t, .6), tag(c, -9), 1.12 * k1) + G(X + 104, Y - 36 + 6 * sin(t, .6, 2), clock(c, t, 1 - io(t, hr, .7)), 1.08 * k2);
-    if (k1 < 1 || k2 <= 0) o += [0, 1, 2].map((i) => C(X + (k1 > 0 ? 110 : 0) + 74 * sin(t, .5, i * 2.1), Y - 50 + 60 * sin(t, .42, i * 1.7), 15 + 5 * i, WH, 'opacity=".9"')).join('');
-    return o + P(`M${X - 196} ${Y - 74} C${X - 176} ${Y - 150} ${X - 130} ${Y - 192} ${X - 84} ${Y - 212}`, WH, 20) + C(X - 44, Y - 224, 10, WH); },
+    // القطّ يتفرّج عالطالع من الشاشة
+    o += G(948, 1396, tux(c, {x: -.7, y: t > pr ? -1 : -.3, eyes: t > free ? 'calm' : 'wide'}, -5), 1.3);
+    // هي ماسكة موبايلها، والسعر والوقت طالعين من الشاشة نفسها
+    const tx = lerp(px, 742, cl(k1)), ty = lerp(py, 742 + 8 * sin(t, .5), cl(k1)), cx = lerp(px, 916, cl(k2)), cy = lerp(py, 896 + 8 * sin(t, .5, 2), cl(k2)), ray = (x: number, y: number, k: number) => k <= 0 ? '' : D(`M${px - 70} ${f1(py - 130)} L${px + 74} ${f1(py - 110)} L${f1(x + 60)} ${f1(y + 40)} L${f1(x - 60)} ${f1(y + 40)}Z`, WH, `opacity="${(.55 * cl(k)).toFixed(2)}"`);
+    const ease = t > free - .1, wave = 5 * sin(t, .9), her: Look = ease ? {x: .1, y: .1, eyes: 'dot', mouth: 'grin'} : {x: 1, y: t < pr ? .7 : -.1, mouth: t < pr ? 'worry' : t < hr ? 'oh' : 'smile', brow: t < pr ? .7 : .5};
+    const off: Arm = rel < .02 ? {to: [-54, -430], mid: [-176, -300], ang: 26, up: true} : {to: [lerp(-54, -168, rel), lerp(-430, -318 + wave, rel)], mid: [lerp(-176, -150, rel), lerp(-300, -262, rel)], ang: lerp(26, -52, rel), up: rel < .5};
+    o += ray(tx, ty, k1) + ray(cx, cy, k2);
+    o += G(X, 1394, lady(c, her, off, {to: L(px - 66, py + 70), mid: [150, -236], bare: true}, {tilt: 2 * sin(t, .35)}), z);
+    o += G(px, py, cell(c, 1, G(0, 34, cube(c, I, 74, [45 + 60 * t, 45 + 60 * t, 45 + 60 * t], (i) => [F[i], 1], ['rug', 1])) + R(-52, 122, 104, 16, 8, p.soft)), 1.06, 7);
+    // أصابعها فوق حافة الموبايل
+    o += C(px - 96, py + 82, 32, WH) + [0, 1, 2].map((i) => R(px - 108, py + 40 + i * 25, 50, 23, 11, SKIN)).join('') + P(`M${px - 72} ${f1(py + 64)} h12 M${px - 72} ${f1(py + 89)} h12`, TAN, 3.5);
+    return o + (k1 > 0 ? G(tx, ty, tag(c, -9 + 3 * sin(t, .6)), 1.24 * k1) + burst(742, 742, cl((t - pr) / .6), 128, 190, p.pop, 9, 180, 330, 10) : '') + (k2 > 0 ? G(cx, cy, clock(c, t, 1 - io(t, hr, .7)), 1.14 * k2) + burst(916, 896, cl((t - hr) / .6), 120, 172, p.pop, 9, -70, 70, 10) : ''); },
   /* طريق الشرح معقود عقدة: دبّوس واحد على سطحها، فيسقط الطريق سباغيتي بصحن السمّان */
   hourpin: (c) => { const {t, p} = c, day = c.at('اليوم', .56), hr = c.at('والساعة', .92), put = c.at('وبتحطّي|وبتحطي', 1.64), mark = c.at('علامة', 2.2), way = c.at('بالخريطة', 3.2), bye = c.at('تشرحيلنا', 4.28), HX = 800, HY = 1300, hitT = mark + .08, k0 = cl((t - hitT + .2) / .2), drop = k0 * k0, fell = t > hitT ? 1 : 0, sq = .13 * hop(t, hitT, .3);
     // الخريطة

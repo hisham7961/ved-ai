@@ -2,7 +2,7 @@ import {type Shot, type Skin} from './skin';
 import {skins} from './skins';
 /* تركيب العائلة: خلفية اللون، افتتاحية العنوان، شعار ثابت، ثم مشهد مرسوم لكل سطر.
    الانتقال يذوب بمربّعات من شعار لنوميا نفسه. */
-import {W, H, T, TR, TL, R, cl, e, sin, fit, type Ctx, type Pal, withFont} from './kit';
+import {W, H, T, TR, TL, R, cl, e, sin, fit, lead, type Ctx, type Pal, withFont} from './kit';
 import {QR} from './qr';
 import {TRACK} from './track';
 import {OTP} from './otp';
@@ -86,7 +86,8 @@ function scene(p0: FamilyPlan, i: number, T0: number) {
   const art = p.beats[i].art; let o = R(0, 0, W, H, 0, bg) + drift(T0, ink);
   const free = FREE.has(art) || art.endsWith('poster'); o += free ? ART[art](c) : `<g transform="translate(540 960) scale(.9) translate(-540 -1040)">${ART[art](c)}</g>`;
   const cap = fit(p.captions[i], 952, 146, 2), y0 = cap.rows.length === 1 ? 410 : 326;
-  cap.rows.forEach((r, k) => { const q = i ? e(t, .08 + k * .09, .45) : 1, y = y0 + k * cap.z * 1.12 + (1 - q) * 46;
+  const tail = y0 + (cap.rows.length - 1) * cap.z * 1.12, rise = cap.rows.length > 1 ? lead(cap.rows[0], cap.rows[1], cap.z, en ? 'left' : 'right') : 0;
+  cap.rows.forEach((r, k) => { const q = i ? e(t, .08 + k * .09, .45) : 1, y = (k === cap.rows.length - 1 ? tail : tail - rise) + (1 - q) * 46;
     o += `<g opacity="${q}">${en ? TL(64, y, r, cap.z, ink) : TR(1016, y, r, cap.z, ink)}</g>`; });
   // الشعار مفرّغ بلا خلفية: لون واحد على الأرضية القوية وألوانه الأصلية على الفاتحة.
   // band: هوية لنوميا الرسمية لا تسمح بالشعار إلا بألوانه على أبيض، فأسفل الفيديو كله شريط أبيض بحافة من لون المنتج.
@@ -94,8 +95,8 @@ function scene(p0: FamilyPlan, i: number, T0: number) {
   if (strip) o += band(T0, strip, p.palette.ink, en, p.beats[i].mark);
   o += `<image href="${p.band || tone === 'light' ? p.logo : p.logoOn}" x="${en ? 64 : W - 64 - lw}" y="${FOOT + (p.band ? 2 : 10)}" width="${lw}" height="${lh}" preserveAspectRatio="xMidYMid meet"/>`;
   const last = i === p.cues.length - 1, ph = p.phrases.filter((x) => x.s < next - .02 && x.s >= start - .05 && T0 >= x.s).pop();
-  if (ph) { const q = T0 < .5 ? 1 : e(T0, ph.s, .22), f = fit(ph.t, p.band ? 670 : 700, last ? 50 : 54, 2), y = FOOT + (f.rows.length === 1 ? 104 : 72), x = en ? 100 + lw : W - 100 - lw;
-    o += `<g opacity="${.25 + .75 * q}">` + f.rows.map((r, k) => en ? TL(x, y + k * 62, r, f.z, fi) : TR(x, y + k * 62, r, f.z, fi)).join('') + '</g>'; }
+  if (ph) { const q = T0 < .5 ? 1 : e(T0, ph.s, .22), f = fit(ph.t, p.band ? 670 : 700, last ? 50 : 54, 2), gap = f.rows.length > 1 ? lead(f.rows[0], f.rows[1], f.z, en ? 'left' : 'right', {base: 62 / f.z}) : 62, y = FOOT + (f.rows.length === 1 ? 104 : 134 - gap), x = en ? 100 + lw : W - 100 - lw;
+    o += `<g opacity="${.25 + .75 * q}">` + f.rows.map((r, k) => en ? TL(x, y + k * gap, r, f.z, fi) : TR(x, y + k * gap, r, f.z, fi)).join('') + '</g>'; }
   o += en ? T(1016, FOOT + 208, p.url, last ? 50 : 36, fi, 'end', last ? 700 : 500) : T(64, FOOT + 208, p.url, last ? 50 : 36, fi, 'start', last ? 700 : 500);
   return o;
 }
@@ -112,4 +113,6 @@ export function frame(p: FamilyPlan, t: number): string {
   } else o = scene(p, i, t);
   return o;
 }
+/** الإطار مرتين عند لحظة، برسمته وبدونها: لأداة تقيس هل تلامس الرسمة العنوان أو سطر الكلام */
+export const layers = (p: FamilyPlan, t: number) => { let i = 0; while (i + 1 < p.cues.length && t >= p.cues[i + 1].start) i++; const skin = SKINS[p.skin || 'lynomia'], s = shot(p, i, t, skin), go = (x: Shot) => withFont(skin.font, () => skin.compose(x)); return {i, name: s.name, full: go(s), bare: go({...s, art: ''})}; };
 export {W, H, ART, FREE, BAND, drift, band, bare, AR as digits};

@@ -52,6 +52,15 @@ export const on = (d: string, k: number) => {
 };
 let cv: CanvasRenderingContext2D | null = null;
 export const width = (s: string, z: number, w = 700) => { cv ||= document.createElement('canvas').getContext('2d')!; cv.font = `${w} ${z * FK}px ${FF}`; return cv.measureText(s).width; };
+/** حبر سطر عموداً عموداً بنصف الدقة وبالخطّ الجاري: أدنى نقطة تحت خطّ الكتابة (low) أو أعلى نقطة فوقه. */
+const inked = new Map<string, number[]>();
+export type Side = 'left' | 'right' | 'center';
+export const edge = (s: string, z: number, side: Side, low: boolean, w = 700): number[] => { const key = [FF, FK, w, z.toFixed(1), side, low, s].join('|'), old = inked.get(key); if (old) return old;
+  const m = W / 2, h = Math.ceil(z * 1.3), y0 = Math.round(z * .74), g = Object.assign(document.createElement('canvas'), {width: m, height: h}).getContext('2d', {willReadFrequently: true})! as CanvasRenderingContext2D;
+  g.font = `${w} ${z * FK / 2}px ${FF}`; g.direction = AR.test(s) ? 'rtl' : 'ltr'; g.textAlign = side; g.fillText(s, side === 'left' ? 4 : side === 'right' ? m - 4 : m / 2, y0); const d = g.getImageData(0, 0, m, h).data, on = (x: number, y: number) => d[(y * m + x) * 4 + 3] > 90;
+  const out = Array.from({length: m}, (_, x) => { for (let i = 0; i < h; i++) { const y = low ? h - 1 - i : i; if (on(x, y)) return (y - y0) * 2; } return NaN; }); inked.set(key, out); return out; };
+/** المسافة بين سطرين تُقاس بالحبر: لا تقلّ عن base، وتزيد حتى يبقى gap بين نقاط الأول وهمزات الثاني. */
+export const lead = (a: string, b: string, z: number, side: Side, o: {base?: number; gap?: number; most?: number; w?: number} = {}) => { const A = edge(a, z, side, true, o.w), B = edge(b, z, side, false, o.w); let need = 0; A.forEach((v, x) => { for (let k = -6; k <= 6; k++) { const q = v - B[x + k]; if (q > need) need = q; } }); return Math.min(z * (o.most ?? 1.46), Math.max(z * (o.base ?? 1.12), need + (o.gap ?? z * .075))); };
 /** يكسر الجملة سطوراً ضمن عرض، ويصغّر الحجم عند اللزوم. */
 export const fit = (s: string, max: number, z: number, lines = 2, w = 700): {z: number; rows: string[]} => {
   for (let size = z; size > 30; size -= 4) {

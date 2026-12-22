@@ -1,7 +1,7 @@
 /* هيئة العلامة: كيف يُركّب الإطار حول رسمة المشهد. المشهد يرسم حكايته وحدها، والهيئة تضع
    العنوان والمنطوق والتوقيع والإطار والانتقال وبطاقة الختام. لكل مشروع مستقل هيئة في skins/،
    وعائلة لنوميا تتقاسم هيئة واحدة (توجيه المالك ٢٠٢٦-١٢-٢٢، التفصيل في docs/Identity.md). */
-import {W, H, R, T, TL, TR, G, cl, e, fit, width, withFont, type Pal} from './kit';
+import {W, H, R, T, TL, TR, G, cl, e, fit, lead, width, withFont, type Pal} from './kit';
 export type Tone = 'vivid' | 'light' | 'deep';
 /** كل ما تحتاجه هيئة لترسم إطاراً واحداً. الأزمنة بالثواني: T من أول الفيلم، وt من أول المشهد. */
 export type Shot = {
@@ -27,12 +27,23 @@ export type Skin = {
 let n = 0; export const uid = (s: string) => `${s}${(n = (n + 1) % 1e6)}`;
 /** يقصّ ما بداخله على شكل. shape عنصر SVG واحد أو أكثر بلا ألوان. */
 export const clip = (shape: string, inner: string) => { const id = uid('k'); return `<defs><clipPath id="${id}">${shape}</clipPath></defs><g clip-path="url(#${id})">${inner}</g>`; };
-/** يضع رسمة المشهد في صندوق: تُملأ إليه وتُحاذى أسفله (أو وسطه) وتبقى أرضيتها لونها المستوي لأن المشاهد تعتمد عليه. */
-export const place = (s: Shot, x: number, y: number, w: number, h: number, o: {mid?: boolean; max?: number; pad?: number} = {}) => { const [a, z] = s.span, k = Math.min(o.max ?? 1.2, (w - 2 * (o.pad ?? 0)) / 960, (h - (o.pad ?? 0)) / (z - a)), by = o.mid ? y + h / 2 + (z - a) * k / 2 : y + h; return `<g transform="translate(${(x + w / 2).toFixed(1)} ${by.toFixed(1)}) scale(${k.toFixed(4)}) translate(-540 ${-z})">${s.art}</g>`; };
-/** أسطر نصّ بمحاذاة واحدة، و\n يكسر السطر حيث أراد الكاتب. x حافة البداية أو المركز. enter تقدّم دخول كل سطر. */
-export const rows = (t: string, o: {x: number; y: number; max: number; z: number; lines?: number; lead?: number; c: string; a?: 'start' | 'middle'; en: boolean; w?: number; enter?: (i: number) => number; rise?: number; font?: string; x2?: string}) => {
-  const go = () => { const w = o.w ?? 700, L = t.split('\n'), f = L.length > 1 ? {rows: L, z: Math.min(o.z, ...L.map((r) => o.max / width(r, 100, w) * 100))} : fit(t, o.max, o.z, o.lines ?? 2, w), lead = (o.lead ?? 1.12) * f.z; return {z: f.z, n: f.rows.length, bottom: o.y + (f.rows.length - 1) * lead,
-    svg: f.rows.map((r, i) => { const q = o.enter ? o.enter(i) : 1, y = o.y + i * lead + (1 - q) * (o.rise ?? 40), s = o.a === 'middle' ? T(o.x, y, r, f.z, o.c, 'middle', w, o.x2) : (o.en ? TL : TR)(o.x, y, r, f.z, o.c, w, o.x2); return q <= 0 ? '' : q < 1 ? `<g opacity="${q.toFixed(3)}">${s}</g>` : s; }).join('')}; };
+/** المشاهد رُسمت لشاشة ترى من ‎-60 إلى 1140، وما تجاوزهما طرفه مخفيّ عمداً. فإذا صغّرت الهيئةُ الرسمةَ أكثر ظهر ذلك الطرف، وbleed يمدّه بعيداً.
+    وما انتهى داخل الشاشة، كخطّ أرض بطرفين أو لوح مظلّة، يبقى كما رُسم. */
+const WIDE = 260, LEFT = -58, RIGHT = 1138;
+export const bleed = (art: string) => art
+  .replace(/(<rect\b[^>]*?\bx=")(-?[\d.]+)("[^>]*?\bwidth=")([\d.]+)(")/g, (m, a, x, b, w, c) => { const z = +x + +w, l = +x <= LEFT && z >= 1080 ? WIDE : 0, r = z >= RIGHT && +x < 880 ? WIDE : 0; return l || r ? a + (+x - l) + b + (+w + l + r) + c : m; })
+  // تلّ أو أرض متعرّجة: يكمل مستوياً على ارتفاع طرفيه
+  .replace(/\bd="M(-\d+) ([-\d.]+)( [^"MH]*? )(1[01]\d\d|12\d\d)( [-\d.]+) ?V([-\d.]+) ?H\1 ?Z"/g, (_, x, y, mid, x1, y1, z) => `d="M${+x - WIDE} ${y} H${x}${mid}${x1}${y1} H${+x1 + WIDE} V${z} H${+x - WIDE}Z"`)
+  .replace(/\bd="([^"]*)"/g, (m, d: string) => { const L = d.match(/M(-[\d.]+) [-\d.]+ ?H(1[01]\d\d)\b/); if (!L || +L[1] > LEFT || +L[2] < RIGHT) return m; return `d="${d.replace(new RegExp(`([MH])${L[1]}(?![\\d.])`, 'g'), (_, k) => k + (+L[1] - WIDE)).replace(new RegExp(`H${L[2]}(?![\\d.])`, 'g'), 'H' + (+L[2] + WIDE))}"`; });
+/** يضع رسمة المشهد في صندوق: تُملأ إليه وتُحاذى أسفله (أو وسطه) وتبقى أرضيتها لونها المستوي لأن المشاهد تعتمد عليه. bleed حين يكون الصندوق بعرض الشاشة بلا إطار حوله. */
+export const place = (s: Shot, x: number, y: number, w: number, h: number, o: {mid?: boolean; max?: number; pad?: number; bleed?: boolean} = {}) => { const [a, z] = s.span, k = Math.min(o.max ?? 1.2, (w - 2 * (o.pad ?? 0)) / 960, (h - (o.pad ?? 0)) / (z - a)), by = o.mid ? y + h / 2 + (z - a) * k / 2 : y + h; return `<g transform="translate(${(x + w / 2).toFixed(1)} ${by.toFixed(1)}) scale(${k.toFixed(4)}) translate(-540 ${-z})">${o.bleed ? bleed(s.art) : s.art}</g>`; };
+/** أسطر نصّ بمحاذاة واحدة، و\n يكسر السطر حيث أراد الكاتب. x حافة البداية أو المركز. enter تقدّم دخول كل سطر.
+    lead أقلّ مسافة بين سطرين، وتزيد وحدها إن كان حبرهما يتلامس (gap بالوحدات): يرتفع الأول ويبقى الأخير مكانه، فلا يقترب النصّ مما تحته. */
+export const rows = (t: string, o: {x: number; y: number; max: number; z: number; lines?: number; lead?: number; gap?: number; c: string; a?: 'start' | 'middle'; en: boolean; w?: number; enter?: (i: number) => number; rise?: number; font?: string; x2?: string}) => {
+  const go = () => { const w = o.w ?? 700, L = t.split('\n'), f = L.length > 1 ? {rows: L, z: Math.min(o.z, ...L.map((r) => o.max / width(r, 100, w) * 100))} : fit(t, o.max, o.z, o.lines ?? 2, w), base = o.lead ?? 1.12, bottom = o.y + (f.rows.length - 1) * base * f.z, side = o.a === 'middle' ? 'center' : o.en ? 'left' : 'right';
+    const ys = f.rows.map(() => bottom); for (let i = f.rows.length - 2; i >= 0; i--) ys[i] = ys[i + 1] - lead(f.rows[i], f.rows[i + 1], f.z, side, {base, gap: o.gap, w});
+    return {z: f.z, n: f.rows.length, bottom, top: ys[0],
+    svg: f.rows.map((r, i) => { const q = o.enter ? o.enter(i) : 1, y = ys[i] + (1 - q) * (o.rise ?? 40), s = o.a === 'middle' ? T(o.x, y, r, f.z, o.c, 'middle', w, o.x2) : (o.en ? TL : TR)(o.x, y, r, f.z, o.c, w, o.x2); return q <= 0 ? '' : q < 1 ? `<g opacity="${q.toFixed(3)}">${s}</g>` : s; }).join('')}; };
   return o.font ? withFont(o.font, go) : go();
 };
 /** هالة بلون الأرضية حول النصّ: لا تُرى على الأرضية، وتبقي الكلام مقروءاً إن مرّ تحته جزء من الرسمة. */

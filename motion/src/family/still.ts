@@ -1,6 +1,6 @@
 /* صور العائلة الثابتة: بوستر وستوري وشرح، بالأدوات نفسها ومشاهد الفيديو نفسها مجمّدةً عند ثانية.
    كل نصّ ولون وشعار يأتي من ملف المواصفة: لا بيانات مشروع في هذا الملف. التشغيل: motion/still.mjs */
-import {W, T, TR, TL, R, C, D, P, G, fit, width, withFont, type Ctx, type Pal} from './kit';
+import {W, T, TR, TL, R, C, D, P, G, edge, fit, lead, width, withFont, type Ctx, type Pal} from './kit';
 import {type Shot, type Skin} from './skin';
 import {item, hand, GOLD, RED, GREEN, WOOD, BARK} from './goods';
 import {env, bell, lock, rackbox, cursor, face, cal, cart, NAVY, BLUE, SKY, MIST, WH} from './gear';
@@ -28,18 +28,13 @@ const ctx = (s: Still): Ctx => { const {bg, light, ink} = look(s), en = latin(s)
   return {t, d: s.d ?? t + 1, at, p: s.palette, hi: light ? s.palette.vivid : s.palette.pop, ink, bg, logo: light ? s.logo : s.logoOn, en: s.flip ? !en : en, S: (a, z) => en ? z : a, N: (n) => en ? String(n) : digits(n)}; };
 
 /* ── النص ── */
-/** حبر السطر عموداً عموداً بنصف الدقة: أدنى نقطة تحت خطّ الكتابة (low) أو أعلى نقطة فوقه. */
-const edge = (s: string, z: number, en: boolean, low: boolean) => { const w = W / 2, h = Math.ceil(z * 1.1), y0 = Math.round(z * .62), g = Object.assign(document.createElement('canvas'), {width: w, height: h}).getContext('2d', {willReadFrequently: true})!;
-  g.font = `700 ${z / 2}px Plex`; g.direction = en ? 'ltr' : 'rtl'; g.textAlign = en ? 'left' : 'right'; g.fillText(s, en ? 4 : w - 4, y0); const d = g.getImageData(0, 0, w, h).data, on = (x: number, y: number) => d[(y * w + x) * 4 + 3] > 90;
-  return Array.from({length: w}, (_, x) => { for (let i = 0; i < h; i++) { const y = low ? h - 1 - i : i; if (on(x, y)) return (y - y0) * 2; } return NaN; }); };
-/** المسافة بين سطرين تُقاس بالحبر: أقرب ما يمكن دون أن تلمس همزةُ الثاني ذيلَ الأول. */
-const lead = (a: string, b: string, z: number, en: boolean) => { const A = edge(a, z, en, true), B = edge(b, z, en, false); let need = 0; A.forEach((v, x) => { for (let k = -6; k <= 6; k++) { const q = v - B[x + k]; if (q > need) need = q; } }); return Math.min(z * 1.46, Math.max(z * 1.08, need + z * .115)); };
+const side = (en: boolean) => en ? 'left' as const : 'right' as const;
 const start = (en: boolean, ...a: Parameters<typeof TR>) => (en ? TL : TR)(...a);
 /** عنوان حافته عند بداية القراءة، وend أسفل حبره، ولا يقلّ عن ذيل حرف نازل لتبقى الفسحة تحته واحدة. */
 function title(s: Still, x: number, y: number, z: number, max: number, col: string) {
   const L = s.title.split('\n'), en = latin(s), f = {rows: L, z: Math.min(z, ...L.map((r) => one(r, z, max)))}; let yy = y + f.z * .92, o = '';
-  f.rows.forEach((r, i) => { if (i) yy += lead(f.rows[i - 1], r, f.z, en); o += start(en, x, yy, r, f.z, col); });
-  return {svg: `<g data-p="head">${o}</g>`, end: yy + Math.max(f.z * .2, ...edge(f.rows[f.rows.length - 1], f.z, en, true).filter((v) => !isNaN(v)))};
+  f.rows.forEach((r, i) => { if (i) yy += lead(f.rows[i - 1], r, f.z, side(en), {base: 1.08, gap: f.z * .115}); o += start(en, x, yy, r, f.z, col); });
+  return {svg: `<g data-p="head">${o}</g>`, end: yy + Math.max(f.z * .2, ...edge(f.rows[f.rows.length - 1], f.z, side(en), true).filter((v) => !isNaN(v)))};
 }
 const one = (s: string, z: number, max: number, w = 700) => Math.min(z, Math.floor(z * max / Math.max(1, width(s, z, w))));
 /** عنوان خطوة وسطرها. */
@@ -56,8 +51,8 @@ function foot(s: Still) {
   const o = (!strip ? '' : slim ? R(0, y, W, 1350 - y, 0, strip.bg) + R(0, y, W, 12, 0, strip.line) : G(0, y - BAND, band(s.grain ?? 3, strip, p.ink, en)) + (s.kind === 'story' ? under(s, strip, en) : '')) + `<image href="${strip || light ? s.logo : s.logoOn}" x="${(en ? 64 : W - 64 - bx) + (bx - lw) / 2}" y="${cy - lh / 2}" width="${lw}" height="${lh}"/>`;
   const url = (yy: number, z: number) => T(en ? W - 64 : 64, yy, s.url, z, fg, en ? 'end' : 'start');
   if (slim) { const z = one(s.line, 44, max - width(s.url, 40) - 44); return z >= 36 ? o + start(en, x, cy + 15, s.line, z, fg) + url(cy + 14, 40) : o + start(en, x, cy - 14, s.line, one(s.line, 42, max), fg) + start(en, x, cy + 46, s.url, 40, fg, 500); }
-  const L = s.line.split('\n'), f = L.length === 1 ? fit(s.line, max, 50, 2) : {rows: L, z: Math.min(...L.map((r, k) => one(r, 50, max, k ? 500 : 700)))}, base = y + (strip ? 40 : 36);
-  return o + f.rows.map((r, k) => start(en, x, base + (f.rows.length === 1 ? 92 : 68) + k * f.z * 1.24, r, f.z, fg, k && L.length > 1 ? 500 : 700)).join('') + url(strip ? y + 246 : s.kind === 'story' ? base + 208 : 1294, 46);
+  const L = s.line.split('\n'), f = L.length === 1 ? fit(s.line, max, 50, 2) : {rows: L, z: Math.min(...L.map((r, k) => one(r, 50, max, k ? 500 : 700)))}, base = y + (strip ? 40 : 36), step = f.rows.length > 1 ? lead(f.rows[0], f.rows[1], f.z, side(en), {base: 1.32, gap: f.z * .16}) : 0;
+  return o + f.rows.map((r, k) => start(en, x, base + (f.rows.length === 1 ? 92 : 68 + f.z * 1.24 - step + (step - f.z * 1.24) * .3) + k * step, r, f.z, fg, k && L.length > 1 ? 500 : 700)).join('') + url(strip ? y + 246 : s.kind === 'story' ? base + 208 : 1294, 46);
 }
 
 /* ── المشهد البطل ── */

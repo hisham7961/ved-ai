@@ -176,7 +176,7 @@ export const DRESSB: Record<string, Sc> = {
     o += G(540, 910 + by, torso(c, 330) + head(t, {x: wake ? .8 : 0, y: wake ? .5 : 0, eyes: up2 ? 'wide' : wake ? 'dot' : 'calm', mouth: up2 ? 'oh' : 'smile', brow: up2 ? 1 : wake ? -1 : 0}), .98, relax ? 1.4 * sin(t, .35) : 0);
     if (!relax) o += Q.map((s) => P(`M${540 + s * 150} 1084 Q${540 + s * 214} 1120 ${540 + s * 176} 1176`, p.pop, 60) + C(540 + s * 174, 1178, 34, SKIN)).join('');
     const fy = 1204 + 330 * (1 - rise) + 300 * down;
-    o += `<clipPath id="dbfeet"><rect x="96" y="640" width="888" height="548"/></clipPath><g clip-path="url(#dbfeet)">` + Q.map((s) => G(540 + s * 238, fy + (up2 ? 0 : 4 * sin(t, .7, s)), R(-62, -76, 124, 110, 34, p.ink) + tread(s > 0), 1.02, s * (13 + 2.5 * sin(t, .7, s) - 6 * down))).join('') + '</g>';
+    { const k9 = rise * (1 - down), sock = (dx: number, dy: number, hole: boolean) => G(dx, dy, D('M210 34 H20 C-6 34 -30 26 -44 6 C-60 -22 -76 -66 -70 -92 C-62 -112 -30 -108 -20 -86 C-10 -62 0 -40 26 -34 H210Z', p.ink) + D('M70 34 H20 C-6 34 -30 26 -44 6 C-60 -22 -76 -66 -70 -92 C-62 -112 -30 -108 -20 -86 C-10 -62 0 -40 26 -34 H70Z', RED) + R(62, -36, 20, 72, 6, WH) + (hole ? C(-52, -94, 15, SKIN) : '')); if (k9 > .02) o += G(270 + 40 * (1 - k9), 1142 + 260 * (1 - k9), sock(26, -8, false) + sock(0, 0, true), 1.05, wake ? 4 * sin(t, 2) : 0); }
     o += G(540, 1372, desk(c, 872, 196));
     // الزجاج ولمعته، ثم الدقّة
     o += D('M150 700 H286 L96 1010 V788Z M344 700 H392 L96 1182 V1104Z', WH, 'opacity=".34"') + R(96, 1366, 888, 36, 0, p.ink) + Array.from({length: 9}, (_, i) => D(`M${46 + i * 109.8} 640 h110.4 v58 a55 34 0 0 1 -110.4 0Z`, i % 2 ? WH : p.pop)).join('') + R(38, 622, 1004, 30, 9, p.ink);

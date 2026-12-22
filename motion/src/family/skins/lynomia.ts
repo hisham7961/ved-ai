@@ -25,9 +25,9 @@ function compose(s: Shot) {
     return o0 + s.art + panel(s, f, top, 3, 0, COLS) + mark(s, lx, cy, bw, bh) + (z >= 35 ? S(x, cy + 15, s.say, z, f.fg) + T(X(s, 64), cy + 14, s.url, 40, f.fg, s.en ? 'end' : 'start') : S(x, cy - 12, s.say, Math.min(42, max / width(s.say, 100) * 100), f.fg) + S(x, cy + 48, s.url, 40, f.fg, 500)); }
   let o = o0; if (s.off < 1) {
     const z = film ? 134 : 128, one = rows(s.title, {x: 0, y: 0, max: 952, z, c: s.ink, en: s.en}).n === 1, y0 = film ? (one ? 402 : 330) : one ? 196 : 152;
-    o += place(s, 60, film ? 548 : 344, 960, film ? 668 : 596, {max: film ? .92 : 1}) + rows(s.title, {x: X(s, 1016), y: y0, max: 952, z, lead: 1.15, c: s.ink, en: s.en, enter: enter(s), rise: 46}).svg;
-    const c = {x: 540, max: 820, z: film ? 52 : 46, lead: 1.2, c: s.ink, a: 'middle' as const, en: s.en, x2: halo(s.bg)}, y = film ? 1318 : 1040;
-    if (s.say) o += `<g opacity="${(.2 + .8 * s.sayIn).toFixed(2)}">${rows(s.say, {...c, y: rows(s.say, {...c, y: 0}).n === 1 ? y : y - 28}).svg}</g>`;
+    o += place(s, 60, film ? 552 : 344, 960, film ? 654 : 596, {max: film ? .92 : 1, bleed: true}) + rows(s.title, {x: X(s, 1016), y: y0, max: 952, z, lead: 1.15, c: s.ink, en: s.en, enter: enter(s), rise: 46}).svg;
+    const c = {x: 540, max: 820, z: film ? 51 : 46, lead: 1.16, gap: 12, c: s.ink, a: 'middle' as const, en: s.en, x2: halo(s.bg)}, y = film ? 1318 : 1040;
+    if (s.say) o += `<g opacity="${(.2 + .8 * s.sayIn).toFixed(2)}">${rows(s.say, {...c, y: rows(s.say, {...c, y: 0}).n === 1 ? y : y - (film ? 12 : 26)}).svg}</g>`;
   }
   // امتداد الشريط ثم الشعار: ما كان في السطر يكبر إلى المركز
   const k = b(s.off, .3, .7); o += panel(s, f, top, 4, cl(s.off / .7)); if (s.off >= 1) o += drift(s.T, s.p.vivid === f.bg ? f.line : s.p.vivid, .09, 9);
