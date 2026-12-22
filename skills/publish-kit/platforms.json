@@ -1,0 +1,847 @@
+{
+ "checked": "2026-12-22",
+ "legend": {
+  "max": "ما فوقه يُرفض. null تعني لا حدّ معلناً أو لم نعثر عليه، والسبب في note.",
+  "visible": "ما يظهر قبل «المزيد». للإنذار لا للرفض.",
+  "recommended": "العدد الموصى به. للإنذار لا للرفض.",
+  "unit": "chars حرف · utf16 وحدة UTF-16 والإيموجي وحدتان · count عنصر · x عدّ منصة إكس.",
+  "joined": "حقول تُلصق في النص نفسه وتُحسب من حدّه.",
+  "total": "الحدّ لمجموع القائمة لا لكل عنصر.",
+  "byKind": "قرارنا نحن: أشكال كل نوع مادة هنا بالترتيب، ويُؤخذ أول شكل تسعه المدة والنسبة. قائمة فارغة تعني لا حزمة لهذا النوع.",
+  "formats": "حقول الشكل نفسه في formats.*.fields تغلب fields.",
+  "source": "مصدر الرقم: sources[اسمه]، وإلا source في كائنه، وإلا في الكائن الذي يضمّه.",
+  "official": "المصدر من المنصة نفسها.",
+  "opened": "true فُتحت الصفحة وقُرئت · false قُرئ مقتطفها في نتيجة بحث.",
+  "seen": "تاريخ القراءة.",
+  "core": "true منصّة لها حزمة لكل مادة · false حدودها محفوظة لوقت الحاجة.",
+  "api": "حدود النشر عبر أداة جدولة. لا يُفحص بها قبل ربط أداة.",
+  "ownerSteps": "ما يفعله الناشر بيده داخل التطبيق."
+ },
+ "platforms": {
+  "instagram": {
+   "name": "إنستغرام",
+   "core": true,
+   "byKind": {"video": ["reel"], "image": ["image"], "carousel": ["carousel"], "story": ["story"]},
+   "formats": {
+    "reel": {
+     "name": "ريل",
+     "ratio": ["9:16"],
+     "maxSeconds": 1200,
+     "recommendedMaxSeconds": 180,
+     "cover": "1080x1920",
+     "fields": {
+      "caption": {"visible": 44, "source": "https://www.facebook.com/business/ads-guide/update/video/instagram-reels/outcome-traffic", "official": true, "opened": true, "seen": "2026-12-22", "note": "رقم دليل الإعلانات. لا رقم معلن للريل العضوي."}
+     },
+     "note": "المسموح من 1.91:1 إلى 9:16، ونسلّم 9:16. ما فوق 3 دقائق لا يُوصى به لغير المتابعين.",
+     "sources": {
+      "ratio": {"source": "https://www.facebook.com/help/instagram/1038071743007909", "official": true, "opened": true, "seen": "2026-12-22"},
+      "maxSeconds": {"source": "https://www.facebook.com/help/instagram/225190788256708", "official": true, "opened": true, "seen": "2026-12-22"},
+      "recommendedMaxSeconds": {"source": "https://www.facebook.com/help/instagram/225190788256708", "official": true, "opened": true, "seen": "2026-12-22"},
+      "cover": {"source": "https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media", "official": true, "opened": true, "seen": "2026-12-22", "note": "توثيق المطوّرين: 9:16. مركز المساعدة يذكر 420x654. لا يُعدَّل الغلاف بعد رفعه."}
+     }
+    },
+    "carousel": {
+     "name": "كاروسيل",
+     "ratio": ["4:5", "3:4", "1:1"],
+     "maxItems": 20,
+     "note": "اتجاه واحد لكل الشرائح. لا تُضاف شريحة بعد النشر، وفيديو الكاروسيل لا يظهر في تبويب الريلز.",
+     "sources": {
+      "ratio": {"source": "https://www.facebook.com/help/instagram/1631821640426723", "official": true, "opened": true, "seen": "2026-12-22"},
+      "maxItems": {"source": "https://www.facebook.com/help/instagram/269314186824048", "official": true, "opened": true, "seen": "2026-12-22"}
+     }
+    },
+    "image": {
+     "name": "صورة",
+     "ratio": ["4:5", "3:4", "1:1", "1.91:1"],
+     "note": "المسموح من 1.91:1 إلى 3:4 بعرض 1080، وما خرج عنه يُقصّ. 3:4 للرفع اليدوي وحده: الجدولة تقف عند 4:5.",
+     "sources": {
+      "ratio": {"source": "https://www.facebook.com/help/instagram/1631821640426723", "official": true, "opened": true, "seen": "2026-12-22"}
+     }
+    },
+    "story": {
+     "name": "ستوري",
+     "ratio": null,
+     "maxSeconds": 60,
+     "note": "المقطع الأطول يُقسَّم. الرابط ملصق يضيفه الناشر بيده.",
+     "sources": {
+      "ratio": {"source": null, "official": null, "opened": null, "seen": "2026-12-22", "note": "لم نرصد نسبة رسمية للستوري. ملفاتنا 9:16 بقرارنا."},
+      "maxSeconds": {"source": "https://www.facebook.com/help/instagram/1257341144298972?cms_platform=iphone-app&helpref=platform_switcher", "official": true, "opened": true, "seen": "2026-12-22"}
+     }
+    }
+   },
+   "fields": {
+    "caption": {
+     "max": 2200,
+     "visible": 125,
+     "unit": "chars",
+     "joined": ["hashtags"],
+     "source": "https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media.md",
+     "official": true,
+     "opened": true,
+     "seen": "2026-12-22",
+     "note": "مركز المساعدة لا يذكر رقماً. الظاهر 44 للريل و125 للصورة والكاروسيل.",
+     "sources": {
+      "visible": {"source": "https://www.facebook.com/business/ads-guide/update/image/instagram-feed/outcome-awareness", "official": true, "opened": true, "seen": "2026-12-22", "note": "رقم دليل الإعلانات. لا رقم معلن للمنشور العضوي."}
+     }
+    },
+    "hashtags": {"max": 5, "unit": "count", "source": "https://www.facebook.com/help/instagram/351460621611097", "official": true, "opened": true, "seen": "2026-12-22", "note": "الكابشن والتعليقات معاً. تعارض: توثيق المطوّرين ما زال يقول 30. أُخذ مركز المساعدة لأنه الأحدث (التطبيق بدأ 2025-12-19)."},
+    "mentions": {"max": 20, "unit": "count", "source": "https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media.md", "official": true, "opened": true, "seen": "2026-12-22"},
+    "alt": {"max": 1000, "unit": "chars", "source": "https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media.md", "official": true, "opened": true, "seen": "2026-12-22", "note": "للصور وشرائح الكاروسيل. الريل من شاشة الرفع على الكمبيوتر."},
+    "firstComment": {"max": null, "source": null, "official": null, "opened": null, "seen": "2026-12-22", "note": "لم نجد حدّاً. الوسوم فيه تُحسب من الخمسة، والبحث يقرأ الكابشن لا التعليقات."},
+    "link": {"clickable": false, "source": "https://www.meta.com/help/subscriptions/1121274400471172/", "official": true, "opened": false, "seen": "2026-12-22", "note": "الرابط المكتوب في الكابشن لا يُضغط. الرابط المضغوط ميزة باشتراك مدفوع."}
+   },
+   "media": {
+    "ratio": ["9:16", "4:5", "3:4", "1:1"],
+    "maxSeconds": 1200,
+    "recommendedMaxSeconds": 180,
+    "cover": "1080x1920",
+    "grid": "3:4 · من غلاف 1080x1920 يظهر الوسط 1080x1440",
+    "coverSafe": "1080x1080 في الوسط",
+    "safeZone": {"top": 269, "bottom": 672, "left": 65, "right": 65, "on": "1080x1920", "source": "https://www.facebook.com/business/ads-guide/update/video/instagram-reels/outcome-awareness", "official": true, "opened": true, "seen": "2026-12-22", "note": "دليل الإعلانات: أعلى 14% وأسفل 35% وكل جانب 6%، والبكسل حسابنا. لا رقم معلن للمنشور العضوي."},
+    "sources": {
+     "ratio": {"source": "https://www.facebook.com/help/instagram/1631821640426723", "official": true, "opened": true, "seen": "2026-12-22"},
+     "maxSeconds": {"source": "https://www.facebook.com/help/instagram/225190788256708", "official": true, "opened": true, "seen": "2026-12-22"},
+     "recommendedMaxSeconds": {"source": "https://www.facebook.com/help/instagram/225190788256708", "official": true, "opened": true, "seen": "2026-12-22"},
+     "cover": {"source": "https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media", "official": true, "opened": true, "seen": "2026-12-22"},
+     "grid": {"source": "https://buffer.com/resources/instagram-grid/", "official": false, "opened": false, "seen": "2026-12-22", "note": "تعارض: مصادر غير رسمية أخرى تقول 4:5. لا صفحة رسمية."},
+     "coverSafe": {"source": "https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media", "official": true, "opened": true, "seen": "2026-12-22", "note": "يُقصّ الغلاف 1:1 من الوسط في الفيد، فالمربّع الأوسط يسلم في كل القصّات."}
+    }
+   },
+   "profile": {
+    "name": {"max": 30, "unit": "chars", "source": "https://blog.hootsuite.com/instagram-username-ideas/", "official": false, "opened": false, "seen": "2026-12-22", "note": "لا رقم رسمياً. تعارض: أدلة أخرى تقول 64. الـ30 تمرّ في الحالتين."},
+    "handle": {"max": 30, "unit": "chars", "source": "https://blog.hootsuite.com/instagram-username-ideas/", "official": false, "opened": false, "seen": "2026-12-22", "note": "حروف لاتينية وأرقام ونقطة وشرطة سفلية."},
+    "bio": {"max": 150, "unit": "chars", "source": "https://www.facebook.com/help/instagram/728994388226960", "official": true, "opened": true, "seen": "2026-12-22"},
+    "links": {"max": 5, "unit": "count", "source": "https://www.facebook.com/help/instagram/362497417173378?cms_platform=iphone-app", "official": true, "opened": true, "seen": "2026-12-22", "note": "قابلة لإعادة الترتيب، والأهم أولاً."},
+    "pinned": {"max": 3, "unit": "count", "source": "https://www.facebook.com/help/instagram/318456537074409?cms_platform=iphone-app", "official": true, "opened": true, "seen": "2026-12-22"},
+    "highlightTitle": {"max": 15, "visible": 9, "unit": "chars", "source": "https://contentstudio.io/blog/instagram-highlights", "official": false, "opened": false, "seen": "2026-12-22", "note": "لا رقم رسمياً."},
+    "highlightCover": {"size": "1080x1920", "source": "https://www.adobe.com/express/create/story/instagram/highlight-cover", "official": false, "opened": false, "seen": "2026-12-22", "note": "المحتوى في الدائرة الوسطى. تعارض: مصدر آخر يقول 640x640."},
+    "avatar": {"size": "320x320", "source": "https://blog.hootsuite.com/social-media-image-sizes-guide/", "official": false, "opened": false, "seen": "2026-12-22", "note": "تُعرض دائرة."},
+    "rename": {"times": 2, "days": 14, "source": "https://www.facebook.com/help/instagram/2994759677322122", "official": true, "opened": true, "seen": "2026-12-22", "note": "وردت ضمن صفحة Meta Verified."}
+   },
+   "disclosure": {
+    "ai": {"setting": "Add AI label", "when": "كل فيديو بصوت مولَّد يبدو بشرياً، وكل صورة أو لقطة واقعية مولَّدة", "skip": "الرسم والكرتون والتعديل البسيط حين لا صوت واقعياً معها", "effect": "بلا وسم يخرج المنشور من التوصيات، والتكرار يُسقط أهلية الحساب", "source": "https://www.facebook.com/help/instagram/761121959519495?cms_platform=iphone-app&helpref=platform_switcher", "official": true, "opened": true, "seen": "2026-12-22", "note": "تشديد 2026-12-02. الصفحة تقول «صوت يبدو واقعياً» ولا تسمّي التعليق الصوتي، فالوسم على أفلامنا المرسومة احتياط."}
+   },
+   "ownerSteps": [
+    "اختر الغلاف وعاين قصّه في الشبكة قبل النشر، فهو لا يُعدَّل بعده.",
+    "الصق الكابشن ووسومه معاً. لا شيء في التعليق الأول إلا إن كُتب في الحزمة.",
+    "شغّل Add AI label لكل فيديو ناطق.",
+    "الصق النص البديل: للصور من التطبيق، وللريل من شاشة الرفع على الكمبيوتر."
+   ],
+   "do": [
+    "اجعل الموقف كاملاً في الجزء الظاهر: 44 حرفاً للريل و125 للصورة والكاروسيل.",
+    "ضع عبارة البحث والوسوم في الكابشن نفسه.",
+    "وجّه إلى رابط البايو، وفي الستوري إلى ملصق الرابط.",
+    "اجعل عنوان الغلاف من 3 إلى 5 كلمات داخل المربّع الأوسط.",
+    "اكتب نصاً بديلاً لكل صورة وكل شريحة."
+   ],
+   "dont": [
+    "رابط مكتوب في الكابشن.",
+    "وسم سادس، أو وسم عام، أو نقل الوسوم إلى التعليق الأول.",
+    "ريل أغلبه نصّ، أو صامت، أو بإطار حوله، أو عليه علامة تطبيق آخر، أو ملف سبق نشره.",
+    "فيديو داخل كاروسيل على أمل أن يظهر في الريلز."
+   ],
+   "api": {
+    "captionMax": 2200,
+    "hashtagsMax": 30,
+    "altMax": 1000,
+    "image": {"files": ["JPEG"], "ratioFrom": "1.91:1", "ratioTo": "4:5", "maxMB": 8, "minWidth": 320, "maxWidth": 1440},
+    "reel": {"files": ["MP4", "MOV"], "minSeconds": 3, "maxSeconds": 900, "maxMB": 300, "minFps": 23, "maxFps": 60, "maxMbps": 25, "maxWidth": 1920},
+    "story": {"minSeconds": 3, "maxSeconds": 60, "maxMB": 100},
+    "cover": {"files": ["JPEG"], "ratio": "9:16", "maxMB": 8},
+    "carousel": {"maxItems": 20},
+    "postsPerDay": 50,
+    "source": "https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media",
+    "official": true,
+    "opened": true,
+    "seen": "2026-12-22",
+    "note": "حدود الجدولة، ولا يُفحص بها قبل ربط أداة. النص البديل للصور وحدها، والستوري بلا ملصق رابط، والكاروسيل يُقصّ على نسبة أول عنصر. عدد المنشورات اليومي 100 في موضع و50 في آخر من الصفحة نفسها، وأُخذ الأقل.",
+    "sources": {
+     "carousel": {"source": "https://developers.facebook.com/docs/instagram-platform/content-publishing/", "official": true, "opened": true, "seen": "2026-12-22"},
+     "postsPerDay": {"source": "https://developers.facebook.com/docs/instagram-platform/content-publishing/", "official": true, "opened": true, "seen": "2026-12-22"}
+    }
+   }
+  },
+  "tiktok": {
+   "name": "تيك توك",
+   "core": true,
+   "byKind": {"video": ["video"], "image": ["photo"], "carousel": ["photo"], "story": []},
+   "formats": {
+    "video": {
+     "name": "فيديو",
+     "ratio": ["9:16"],
+     "maxSeconds": 3600,
+     "cover": "1080x1920",
+     "note": "الرفع من التطبيق حتى 60 دقيقة. تعارض: صفحة الرفع من الويب تقول 30 دقيقة وأخرى 60.",
+     "sources": {
+      "ratio": {"source": "https://support.tiktok.com/en/using-tiktok/creating-videos/creator-tools-on-tiktok", "official": true, "opened": false, "seen": "2026-12-22", "note": "720x1280 فأعلى."},
+      "maxSeconds": {"source": "https://support.tiktok.com/en/using-tiktok/creating-videos/camera-tools", "official": true, "opened": false, "seen": "2026-12-22"},
+      "cover": {"source": "https://www.tiktok.com/creator-academy/article/video-covers-thumbnails", "official": true, "opened": false, "seen": "2026-12-22", "note": "النشر عبر الأدوات يأخذ إطاراً من الفيديو نفسه، فاجعل الغلاف لقطة فيه."}
+     }
+    },
+    "photo": {
+     "name": "منشور صور",
+     "ratio": ["9:16"],
+     "maxItems": 35,
+     "recommendedItems": "3، أو من 7 إلى 9",
+     "files": ["JPEG"],
+     "fields": {
+      "title": {"max": 90, "unit": "utf16", "source": "https://developers.tiktok.com/docs/en/content-posting-api-reference-photo-post", "official": true, "opened": false, "seen": "2026-12-22"},
+      "caption": {
+       "max": 4000,
+       "visible": 100,
+       "unit": "utf16",
+       "source": "https://developers.tiktok.com/docs/en/content-posting-api-reference-photo-post",
+       "official": true,
+       "opened": false,
+       "seen": "2026-12-22",
+       "sources": {
+        "visible": {"source": "https://ads.tiktok.com/help/article/tiktok-reservation-in-feed-ads-reach-frequency?lang=en", "official": true, "opened": false, "seen": "2026-12-22"}
+       }
+      },
+      "alt": {"max": 300, "unit": "chars", "source": "https://support.tiktok.com/en/using-tiktok/creating-videos/accessibility", "official": true, "opened": false, "seen": "2026-12-22", "note": "لكل صورة."}
+     },
+     "note": "JPEG بعرض 1080. واجهة النشر لا تذكر PNG. النسبة وعدد الصور من دليل الإعلانات. فيديو من صورة ثابتة يُعدّ منخفض الجودة في نسخة رسمية غير مؤرّخة.",
+     "sources": {
+      "ratio": {"source": "https://ads.tiktok.com/business/library/Image_Ads_Carousel_Ads_Playbook.pdf", "official": true, "opened": false, "seen": "2026-12-22"},
+      "maxItems": {"source": "https://support.tiktok.com/en/using-tiktok/creating-videos/making-a-post", "official": true, "opened": false, "seen": "2026-12-22"},
+      "recommendedItems": {"source": "https://ads.tiktok.com/business/library/Image_Ads_Carousel_Ads_Playbook.pdf", "official": true, "opened": false, "seen": "2026-12-22", "note": "توصية إعلانات."},
+      "files": {"source": "https://developers.tiktok.com/docs/en/content-posting-api-media-transfer-guide", "official": true, "opened": false, "seen": "2026-12-22"}
+     }
+    }
+   },
+   "fields": {
+    "caption": {
+     "max": 2200,
+     "visible": 100,
+     "unit": "utf16",
+     "joined": ["hashtags"],
+     "source": "https://developers.tiktok.com/docs/en/content-posting-api-reference-direct-post",
+     "official": true,
+     "opened": false,
+     "seen": "2026-12-22",
+     "note": "حدّ النشر عبر الأدوات، وهو الرقم الرسمي الوحيد. تعارض: مصادر غير رسمية تقول 4000 داخل التطبيق. الإيموجي يُحسب وحدتين. السطر الجديد لا يظهر في الوصف القصير ولا على الويب.",
+     "sources": {
+      "visible": {"source": "https://ads.tiktok.com/help/article/tiktok-reservation-in-feed-ads-reach-frequency?lang=en", "official": true, "opened": false, "seen": "2026-12-22", "note": "4 أسطر ثم See more. رقم إعلانات."}
+     }
+    },
+    "hashtags": {
+     "max": 5,
+     "recommended": 3,
+     "unit": "count",
+     "source": "https://searchengineland.com/tiktok-limits-hashtags-460894",
+     "official": false,
+     "opened": false,
+     "seen": "2026-12-22",
+     "note": "رسالة داخل التطبيق منذ 2025-08 بلا صفحة رسمية. الموصى به رسمياً 2 إلى 3.",
+     "sources": {
+      "recommended": {"source": "https://www.tiktok.com/creator-academy/en/article/elements-of-tiktok-video?lang=en", "official": true, "opened": false, "seen": "2026-12-22", "note": "دليل رسمي آخر للأعمال يقترح 5."}
+     }
+    },
+    "link": {"clickable": false, "source": "https://ads.tiktok.com/help/article/tiktok-auction-in-feed-ads?lang=en", "official": true, "opened": false, "seen": "2026-12-22", "note": "النص عن وصف الإعلان. لا نص رسمي عن الوصف العضوي، فلا يُعتمد عليه."}
+   },
+   "media": {
+    "ratio": ["9:16"],
+    "maxSeconds": 3600,
+    "cover": "1080x1920",
+    "grid": null,
+    "safeZone": {"top": 240, "bottom": 660, "left": 120, "right": 120, "buttons": 300, "buttonsFromY": 840, "on": "1080x1920", "source": "https://adkit.so/tools/safe-zones/tiktok", "official": false, "opened": false, "seen": "2026-12-22", "note": "قياس طرف ثالث لقالب الإعلانات. تحت y=840 يأخذ عمود الأزرار 300 بكسل: يمين الشاشة في الواجهة اللاتينية ويسارها في العربية. تقديرات العضوي للأسفل 334 و484."},
+    "sources": {
+     "ratio": {"source": "https://support.tiktok.com/en/using-tiktok/creating-videos/creator-tools-on-tiktok", "official": true, "opened": false, "seen": "2026-12-22", "note": "720x1280 فأعلى."},
+     "maxSeconds": {"source": "https://support.tiktok.com/en/using-tiktok/creating-videos/camera-tools", "official": true, "opened": false, "seen": "2026-12-22"},
+     "cover": {"source": "https://www.tiktok.com/creator-academy/article/video-covers-thumbnails", "official": true, "opened": false, "seen": "2026-12-22"},
+     "grid": {"source": null, "official": null, "opened": null, "seen": "2026-12-22", "note": "لم نجد مصدراً رسمياً لقصّ الغلاف في صفحة الحساب."}
+    }
+   },
+   "profile": {
+    "name": {"max": 30, "unit": "chars", "renameDays": 7, "source": "https://support.tiktok.com/en/getting-started/setting-up-your-profile/changing-your-nickname", "official": true, "opened": false, "seen": "2026-12-22"},
+    "handle": {"min": 2, "max": 24, "unit": "chars", "renameDays": 30, "source": "https://support.tiktok.com/en/getting-started/setting-up-your-profile/changing-your-username", "official": true, "opened": false, "seen": "2026-12-22", "note": "حروف وأرقام وشرطة سفلية، ونقطة ليست في الآخر. تغييره يغيّر رابط الصفحة."},
+    "bio": {"max": 80, "unit": "chars", "source": "https://www.tiktok.com/support/faq_detail?id=7096681482017692162", "official": true, "opened": false, "seen": "2026-12-22", "note": "تعارض بين صفحتين رسميتين بلا تاريخ ظاهر: الدعم 80 وأكاديمية المنشئين 160. أُخذ الأضيق لأنه يمرّ في الحالتين."},
+    "links": {
+     "max": 1,
+     "unit": "count",
+     "followersNeeded": 1000,
+     "source": "https://metricool.com/tiktok-profile/",
+     "official": false,
+     "opened": false,
+     "seen": "2026-12-22",
+     "note": "الرابط يحتاج 1000 متابع أو حساب أعمال موثّقاً.",
+     "sources": {
+      "followersNeeded": {"source": "https://www.tiktok.com/support/faq_detail?id=7581821550328896012", "official": true, "opened": false, "seen": "2026-12-22"}
+     }
+    },
+    "pinned": {"max": 3, "unit": "count", "source": "https://blog.hootsuite.com/tiktok-marketing/", "official": false, "opened": false, "seen": "2026-12-22", "note": "لا رقم في مساعدة تكتوك."},
+    "playlistTitle": {"max": 25, "unit": "chars", "followersNeeded": 10000, "source": "https://www.tiktok.com/creator-academy/article/tool-playlists-intro", "official": true, "opened": false, "seen": "2026-12-22", "note": "الفيديو في قائمة واحدة. الشرط من صفحة قديمة، فيُفحص في التطبيق."}
+   },
+   "disclosure": {
+    "ai": {"setting": "AI-generated content label", "when": "لقطة أو صورة واقعية مولَّدة، أو صوت يقلّد شخصاً حقيقياً", "skip": "تعليق صوتي عام مولَّد، والأسلوب الفني كالرسم، والتعديل البسيط", "effect": "غير الموسوم قد يُحذف أو يُقيَّد. الوسم لا يؤثر في التوزيع، ولا يُزال بعد النشر", "source": "https://www.tiktok.com/creator-academy/en/article/ai-generated-content-label", "official": true, "opened": false, "seen": "2026-12-22", "note": "تعارض: صفحة الدعم تُلزم وسم الصوت الواقعي المولَّد. عند الشك يُشغَّل."},
+    "brand": {"setting": "Content disclosure ثم Your brand", "when": "كل مادة تروّج لمشروعنا", "effect": "لا يؤثر في التوزيع، ولا يتغيّر بعد النشر إلا بحذف المنشور", "source": "https://support.tiktok.com/en/business-and-creator/creator-and-business-accounts/promoting-a-brand-product-or-service", "official": true, "opened": false, "seen": "2026-12-22"}
+   },
+   "ownerSteps": [
+    "اختر إطار الغلاف المذكور في الحزمة، أو ارفع ملف الغلاف.",
+    "شغّل Content disclosure ثم Your brand قبل النشر.",
+    "وسم الذكاء الاصطناعي: لازم للقطة واقعية مولَّدة، وعند الشك شغّله. لا يُزال بعد النشر.",
+    "الموسيقى: صوت الفيديو كما هو، أو صوت من Commercial Sounds.",
+    "افحص الفيديو بأداة Content Check Lite من TikTok Studio على الويب، وخصوصاً إن ظهر فيه رمز QR."
+   ],
+   "do": [
+    "ضع الموقف وعبارة البحث في أول 100 حرف.",
+    "سمِّ الموضوع بالكلمات نفسها في الوصف والمنطوق وعنوان الشاشة.",
+    "اكتب الوصف جملاً تُقرأ متصلة، بلا اعتماد على سطر جديد.",
+    "ضع وسمين أو ثلاثة مرتبطة بالفيديو.",
+    "اكتب اسم الموقع نصّاً إلى أن يظهر رابط في البايو فعلاً."
+   ],
+   "dont": [
+    "«الرابط في البايو» قبل أن يكون هناك رابط.",
+    "كلمات مخفية أو وسوم بعيدة عن الموضوع.",
+    "علامة مائية لتطبيق أو أداة أخرى.",
+    "فيديو من صورة ثابتة. استعمل منشور الصور."
+   ],
+   "api": {
+    "captionMax": 2200,
+    "video": {"files": ["MP4", "WebM", "MOV"], "maxSeconds": 180, "maxGB": 4, "minFps": 23, "maxFps": 60, "minSide": 360, "maxSide": 4096},
+    "cover": {"from": "إطار من الفيديو بالميلي ثانية"},
+    "photo": {"files": ["JPEG", "WebP"], "maxItems": 35, "maxMB": 20, "maxWidth": 1080, "titleMax": 90, "captionMax": 4000},
+    "postsPerDay": 15,
+    "fields": ["title", "privacy_level", "video_cover_timestamp_ms", "brand_organic_toggle", "brand_content_toggle", "is_aigc"],
+    "source": "https://developers.tiktok.com/docs/en/content-posting-api-media-transfer-guide",
+    "official": true,
+    "opened": false,
+    "seen": "2026-12-22",
+    "note": "حدود الجدولة، ولا يُفحص بها قبل ربط أداة. 180 ثانية لكل الحسابات، وبعضها 300 أو 600. الأداة غير المدقَّقة تنشر خاصاً فقط.",
+    "sources": {
+     "captionMax": {"source": "https://developers.tiktok.com/docs/en/content-posting-api-reference-direct-post", "official": true, "opened": false, "seen": "2026-12-22"},
+     "postsPerDay": {"source": "https://developers.tiktok.com/docs/en/content-sharing-guidelines", "official": true, "opened": false, "seen": "2026-12-22"},
+     "photo": {"source": "https://developers.tiktok.com/docs/en/content-posting-api-reference-photo-post", "official": true, "opened": false, "seen": "2026-12-22"}
+    }
+   }
+  },
+  "youtube": {
+   "name": "يوتيوب",
+   "core": true,
+   "byKind": {"video": ["short", "video"], "image": [], "carousel": [], "story": []},
+   "formats": {
+    "short": {
+     "name": "شورت",
+     "ratio": ["9:16", "1:1"],
+     "maxSeconds": 180,
+     "cover": "2160x3840",
+     "note": "كل عمودي أو مربّع حتى 3 دقائق يصير Short تلقائياً. فوق الدقيقة تحجبه عالمياً مطالبةُ حقوق واحدة نشطة.",
+     "sources": {
+      "ratio": {"source": "https://support.google.com/youtube/answer/15424877?hl=en", "official": true, "opened": true, "seen": "2026-12-22"},
+      "maxSeconds": {"source": "https://support.google.com/youtube/answer/15424877?hl=en", "official": true, "opened": true, "seen": "2026-12-22"},
+      "cover": {"source": "https://support.google.com/youtube/answer/72431?hl=en", "official": true, "opened": true, "seen": "2026-12-22"}
+     }
+    },
+    "video": {
+     "name": "فيديو",
+     "ratio": ["16:9", "9:16"],
+     "maxSeconds": 900,
+     "cover": "3840x2160",
+     "note": "الطويل 16:9. الـ15 دقيقة قبل توثيق هاتف القناة، وما بعده لم نرصد له رقماً. غلاف 16:9 على فيديو عمودي تستبدله يوتيوب بصورة تلقائية.",
+     "sources": {
+      "ratio": {"source": "https://support.google.com/youtube/answer/15424877?hl=en", "official": true, "opened": true, "seen": "2026-12-22"},
+      "maxSeconds": {"source": "https://support.google.com/youtube/answer/9890437?hl=en", "official": true, "opened": true, "seen": "2026-12-22"},
+      "cover": {"source": "https://support.google.com/youtube/answer/72431?hl=en", "official": true, "opened": true, "seen": "2026-12-22"}
+     }
+    }
+   },
+   "fields": {
+    "title": {
+     "max": 100,
+     "visible": 40,
+     "unit": "chars",
+     "source": "https://support.google.com/youtube/answer/57404?hl=en",
+     "official": true,
+     "opened": true,
+     "seen": "2026-12-22",
+     "note": "بلا < و >. للطويل والـ Shorts.",
+     "sources": {
+      "visible": {"source": "https://vidiq.com/blog/post/youtube-shorts-titles/", "official": false, "opened": false, "seen": "2026-12-22", "note": "تقدير. الرسمي: قد يظهر جزء فقط، فأهم الكلمات أولاً. تقديرات أخرى من 35 إلى 65."}
+     }
+    },
+    "description": {
+     "max": 5000,
+     "visible": 100,
+     "unit": "chars",
+     "joined": ["chapters", "hashtags"],
+     "source": "https://support.google.com/youtube/answer/57404?hl=en",
+     "official": true,
+     "opened": true,
+     "seen": "2026-12-22",
+     "note": "تعارض: توثيق المطوّرين يقول 5000 بايت، أي نحو 2500 حرف عربي. للجدولة يُؤخذ البايت (انظر api).",
+     "sources": {
+      "visible": {"source": "https://vidiq.com/ru/blog/post/youtube-video-descriptions/", "official": false, "opened": false, "seen": "2026-12-22", "note": "تقدير من 100 إلى 160. الرسمي: أول بضعة أسطر."}
+     }
+    },
+    "tags": {"max": 500, "maxEach": 100, "unit": "chars", "total": true, "source": "https://developers.google.com/youtube/v3/docs/videos", "official": true, "opened": false, "seen": "2026-12-22", "note": "مجموع العلامات مع الفواصل، والعلامة التي فيها مسافة تزيد حرفين. الأطول من 100 والمكرّر يسقطان بصمت. دورها ضئيل."},
+    "hashtags": {"max": 60, "visible": 3, "recommended": 3, "unit": "count", "source": "https://support.google.com/youtube/answer/6390658?hl=en", "official": true, "opened": true, "seen": "2026-12-22", "note": "فوق 60 تُتجاهل كلها. سقف 3 قرارنا لأن الظاهر عند العنوان ثلاثة."},
+    "playlist": {"max": 150, "unit": "chars", "source": "https://support.google.com/youtube/answer/10232933?hl=en", "official": true, "opened": true, "seen": "2026-12-22", "note": "عنوان القائمة، بلا < و >."},
+    "chapters": {"min": 3, "minSeconds": 10, "first": "00:00", "source": "https://support.google.com/youtube/answer/9884579?hl=en", "official": true, "opened": true, "seen": "2026-12-22", "note": "تصاعدية وبأرقام لاتينية، وتُكتب في الوصف. شرط ناقص يلغيها كلها. تحتاج الميزات المتقدّمة."},
+    "pinnedComment": {"max": null, "source": "https://support.google.com/youtube/answer/6000964?hl=en", "official": true, "opened": true, "seen": "2026-12-22", "note": "تعليق مثبّت واحد. لم نجد حدّ طول. على الجوال لا يُرى قبل فتح التعليقات."},
+    "link": {
+     "clickable": {"short": false, "video": true},
+     "source": "https://support.google.com/youtube/answer/13748639?hl=en",
+     "official": true,
+     "opened": true,
+     "seen": "2026-12-22",
+     "note": "روابط وصف الـ Short وتعليقاته لا تُضغط. الطويل يحتاج الميزات المتقدّمة."
+    }
+   },
+   "media": {
+    "ratio": ["9:16", "16:9", "1:1"],
+    "maxSeconds": 900,
+    "cover": "2160x3840",
+    "grid": null,
+    "safeZone": {"top": 288, "bottom": 672, "left": 48, "right": 192, "on": "1080x1920", "source": "https://support.google.com/google-ads/answer/13547298?hl=en", "official": true, "opened": true, "seen": "2026-12-22", "note": "رقم الإعلانات العمودية. لا قياس معلن للـ Shorts العضوية."},
+    "sources": {
+     "ratio": {"source": "https://support.google.com/youtube/answer/15424877?hl=en", "official": true, "opened": true, "seen": "2026-12-22"},
+     "maxSeconds": {"source": "https://support.google.com/youtube/answer/9890437?hl=en", "official": true, "opened": true, "seen": "2026-12-22"},
+     "cover": {"source": "https://support.google.com/youtube/answer/72431?hl=en", "official": true, "opened": true, "seen": "2026-12-22", "note": "JPG أو PNG حتى 50MB. الطويل 3840x2160."},
+     "grid": {"source": null, "official": null, "opened": null, "seen": "2026-12-22", "note": "لا ينطبق."}
+    }
+   },
+   "profile": {
+    "name": {"max": 100, "recommended": 30, "unit": "chars", "source": "https://howmanywords.app/blog/youtube-character-limits", "official": false, "opened": false, "seen": "2026-12-22", "note": "مركز المساعدة لا يذكر رقماً. تعارض: نسخة قديمة من توثيق المطوّرين تقول 30، فاكتب ضمن 30."},
+    "handle": {"min": 3, "max": 30, "unit": "chars", "source": "https://support.google.com/youtube/answer/11585688?hl=en", "official": true, "opened": true, "seen": "2026-12-22", "note": "العربية مقبولة لكن رابطها قد ينكسر خارج يوتيوب، فاختر لاتينياً."},
+    "about": {"max": 1000, "unit": "chars", "source": "https://developers.google.com/youtube/v3/docs/channels", "official": true, "opened": false, "seen": "2026-12-22"},
+    "keywords": {"max": 500, "unit": "chars", "total": true, "source": "https://developers.google.com/youtube/v3/docs/channels", "official": true, "opened": false, "seen": "2026-12-22", "note": "مجموع الكلمات كلها."},
+    "links": {"max": 14, "unit": "count", "source": "https://support.google.com/youtube/answer/2657964?hl=en", "official": true, "opened": true, "seen": "2026-12-22", "note": "الأول وحده يظهر قرب زر الاشتراك."},
+    "playlistTitle": {"max": 150, "unit": "chars", "source": "https://support.google.com/youtube/answer/10232933?hl=en", "official": true, "opened": true, "seen": "2026-12-22"},
+    "playlistDescription": {"max": 5000, "unit": "chars", "source": "https://support.google.com/youtube/answer/10232933?hl=en", "official": true, "opened": true, "seen": "2026-12-22"},
+    "sections": {"max": 12, "unit": "count", "source": "https://support.google.com/youtube/answer/3219384?hl=en", "official": true, "opened": true, "seen": "2026-12-22"},
+    "bannerImage": {"size": "2560x1440", "safe": "1544x422", "maxMB": 6, "source": "https://support.google.com/youtube/answer/10456525?hl=en", "official": true, "opened": true, "seen": "2026-12-22", "note": "الآمن الرسمي 1235x338 عند 2048x1152، و1544x422 حسابنا بالنسبة نفسها. النص والشعار كله داخله."},
+    "avatar": {"shown": "98x98", "maxMB": 15, "source": "https://support.google.com/youtube/answer/10456525?hl=en", "official": true, "opened": true, "seen": "2026-12-22"},
+    "rename": {"times": 2, "days": 14, "source": "https://support.google.com/youtube/answer/2657964?hl=en", "official": true, "opened": true, "seen": "2026-12-22", "note": "تغيير الاسم يزيل شارة التوثيق."}
+   },
+   "disclosure": {
+    "ai": {"setting": "استخدام الذكاء الاصطناعي: نعم أو لا", "when": "لقطة مولَّدة تبدو واقعية، أو موسيقى مولَّدة", "skip": "الرسوم المتحركة غير الواقعية، والتعديل الطفيف، ومساعدة النص والصورة المصغّرة", "effect": "الإفصاح وحده لا يخفض الوصول. الامتناع المتكرر قد يُعاقَب", "source": "https://support.google.com/youtube/answer/14328491?hl=en", "official": true, "opened": true, "seen": "2026-12-22", "note": "الراوي المولَّد فوق رسوم غير مذكور صراحةً. عند الشك «نعم»."}
+   },
+   "ownerSteps": [
+    "حدّد لغة الفيديو، وأوقف الدبلجة التلقائية أو اجعلها بمراجعة يدوية.",
+    "ارفع ملف SRT بلغة الفيديو.",
+    "أجب عن «استخدام الذكاء الاصطناعي». عند الشك: نعم.",
+    "Short: أضف «فيديو ذو صلة» إلى الشرح الطويل من استوديو YouTube بعد الرفع.",
+    "الطويل: ثبّت التعليق، وركّب شاشة النهاية على آخر 5 إلى 20 ثانية."
+   ],
+   "do": [
+    "ابدأ العنوان بعبارة البحث ضمن أول 40 حرفاً، واسم العلامة ورقم الحلقة في آخره.",
+    "قل في أول سطرين من الوصف ما يحلّه الفيديو ولمن.",
+    "اكتب الفصول: 00:00 أولاً، ثلاثة فأكثر، وكل فصل 10 ثوانٍ فأكثر.",
+    "اجعل كل Short يقود إلى الشرح الطويل عبر «فيديو ذو صلة».",
+    "سمِّ قائمة التشغيل بمشكلة الجمهور لا باسم الميزة."
+   ],
+   "dont": [
+    "رابط مكتوب هو الفعل المطلوب في Short.",
+    "قائمة علامات ملصوقة في الوصف.",
+    "وصف واحد مكرّر لكل الفيديوهات.",
+    "عنوان يعد بما ليس في الفيديو.",
+    "الفيديو نفسه على قنوات مشاريع شقيقة."
+   ],
+   "api": {
+    "titleMax": 100,
+    "descriptionMaxBytes": 5000,
+    "tagsMax": 500,
+    "source": "https://developers.google.com/youtube/terms/required-minimum-functionality",
+    "official": true,
+    "opened": false,
+    "seen": "2026-12-22",
+    "note": "حدود الجدولة، ولا يُفحص بها قبل ربط أداة. الحرف العربي بايتان.",
+    "sources": {
+     "titleMax": {"source": "https://support.google.com/youtube/answer/57404?hl=en", "official": true, "opened": true, "seen": "2026-12-22"},
+     "tagsMax": {"source": "https://developers.google.com/youtube/v3/docs/videos", "official": true, "opened": false, "seen": "2026-12-22"}
+    }
+   }
+  },
+  "facebook": {
+   "name": "فيسبوك",
+   "core": true,
+   "byKind": {"video": ["reel"], "image": ["image"], "carousel": ["image"], "story": ["story"]},
+   "formats": {
+    "reel": {
+     "name": "ريل",
+     "ratio": ["9:16"],
+     "maxSeconds": null,
+     "note": "كل فيديو يُرفع صار ريلاً مهما طال. لا حدّ أقصى للمدة.",
+     "sources": {
+      "ratio": {"source": "https://www.facebook.com/business/ads-guide/update/video/facebook-facebook-reels/outcome-awareness", "official": true, "opened": true, "seen": "2026-12-22"},
+      "maxSeconds": {"source": "https://www.facebook.com/business/ads-guide/update/video/facebook-facebook-reels/outcome-traffic", "official": true, "opened": true, "seen": "2026-12-22", "note": "«No maximum limit»."}
+     }
+    },
+    "image": {
+     "name": "صورة",
+     "ratio": ["4:5"],
+     "size": "1440x1800",
+     "fields": {
+      "caption": {
+       "max": 63206,
+       "visible": 50,
+       "unit": "chars",
+       "source": "https://www.hootsuite.com/whats-new/increased-character-limit-for-tiktok-and-facebook",
+       "official": false,
+       "opened": false,
+       "seen": "2026-12-22",
+       "note": "لا رقم رسمياً حالياً.",
+       "sources": {
+        "visible": {"source": "https://www.facebook.com/business/ads-guide/update/image/facebook-feed/outcome-awareness", "official": true, "opened": true, "seen": "2026-12-22", "note": "دليل الإعلانات: من 50 إلى 150، وأُخذ الأقل."}
+       }
+      },
+      "title": {"visible": 27, "source": "https://www.facebook.com/business/ads-guide/update/image/facebook-feed/outcome-awareness", "official": true, "opened": true, "seen": "2026-12-22"}
+     },
+     "note": "توصية دليل الإعلانات.",
+     "sources": {
+      "ratio": {"source": "https://www.facebook.com/business/ads-guide/update/image/facebook-feed/outcome-awareness", "official": true, "opened": true, "seen": "2026-12-22"},
+      "size": {"source": "https://www.facebook.com/business/ads-guide/update/image/facebook-feed/outcome-awareness", "official": true, "opened": true, "seen": "2026-12-22"}
+     }
+    },
+    "story": {
+     "name": "ستوري",
+     "ratio": ["9:16"],
+     "maxSeconds": 60,
+     "sources": {
+      "ratio": {"source": "https://developers.facebook.com/documentation/video-api/guides/reels-publishing.md", "official": true, "opened": true, "seen": "2026-12-22"},
+      "maxSeconds": {"source": "https://developers.facebook.com/documentation/video-api/guides/reels-publishing.md", "official": true, "opened": true, "seen": "2026-12-22"}
+     }
+    }
+   },
+   "fields": {
+    "title": {
+     "max": 255,
+     "visible": 55,
+     "unit": "chars",
+     "source": "https://www.ayrshare.com/docs/help-center/technical-support/character_limits.md",
+     "official": false,
+     "opened": false,
+     "seen": "2026-12-22",
+     "note": "حدّ مزوّدي الجدولة لعنوان الريل. الرسمي يعرض الخانة بلا رقم.",
+     "sources": {
+      "visible": {"source": "https://www.facebook.com/business/ads-guide/update/video/facebook-facebook-reels/outcome-awareness", "official": true, "opened": true, "seen": "2026-12-22", "note": "رقم دليل الإعلانات."}
+     }
+    },
+    "caption": {
+     "max": 2200,
+     "visible": 40,
+     "unit": "chars",
+     "joined": ["hashtags"],
+     "source": "https://www.ayrshare.com/docs/help-center/technical-support/character_limits.md",
+     "official": false,
+     "opened": false,
+     "seen": "2026-12-22",
+     "note": "حدّ مزوّدي الجدولة لوصف الريل. منشور الصورة أطول بكثير.",
+     "sources": {
+      "visible": {"source": "https://www.facebook.com/business/ads-guide/update/video/facebook-facebook-reels/outcome-awareness", "official": true, "opened": true, "seen": "2026-12-22", "note": "رقم دليل الإعلانات. لا رقم معلن للعضوي."}
+     }
+    },
+    "hashtags": {"max": null, "recommended": 5, "unit": "count", "source": "https://creators.facebook.com/blog/combating-unoriginal-content", "official": true, "opened": false, "seen": "2026-12-22", "note": "لا حدّ معلن. فيسبوك تقول إن 5 فأقل هو الأفضل أداءً."},
+    "link": {"perMonth": 8, "clickable": true, "source": "https://www.facebook.com/help/1929252614431792", "official": true, "opened": true, "seen": "2026-12-22", "note": "حصة الصفحة بلا اشتراك: المنشورات والريلز والتعليقات معاً، وتتجدد أول الشهر. تعارض: أخبار سبتمبر وأكتوبر 2026 تقول 2. قد لا تسري على كل الصفحات. روابط فيسبوك وإنستغرام وواتساب وثريدز لا تُحسب."},
+    "firstComment": {"max": null, "source": "https://www.facebook.com/help/1929252614431792", "official": true, "opened": true, "seen": "2026-12-22", "note": "لم نجد حدّ طول. الرابط فيه يُحسب من الحصة، إلا إن كان في المنشور نفسه رابط."}
+   },
+   "media": {
+    "ratio": ["9:16", "4:5"],
+    "maxSeconds": null,
+    "cover": null,
+    "grid": null,
+    "safeZone": {"top": 269, "bottom": 672, "left": 65, "right": 65, "on": "1080x1920", "source": "https://www.facebook.com/business/ads-guide/update/video/facebook-facebook-reels/outcome-awareness", "official": true, "opened": true, "seen": "2026-12-22", "note": "دليل الإعلانات: أعلى 14% وأسفل 35% وكل جانب 6%، والبكسل حسابنا. لا رقم معلن للمنشور العضوي."},
+    "sources": {
+     "ratio": {"source": "https://www.facebook.com/business/ads-guide/update/video/facebook-facebook-reels/outcome-awareness", "official": true, "opened": true, "seen": "2026-12-22", "note": "الريل 9:16، والصورة 4:5."},
+     "maxSeconds": {"source": "https://www.facebook.com/business/ads-guide/update/video/facebook-facebook-reels/outcome-traffic", "official": true, "opened": true, "seen": "2026-12-22", "note": "«No maximum limit»."},
+     "cover": {"source": null, "official": null, "opened": null, "seen": "2026-12-22", "note": "لم نجد مقاساً رسمياً. يُستعمل غلاف إنستغرام 1080x1920 بقرارنا."},
+     "grid": {"source": null, "official": null, "opened": null, "seen": "2026-12-22", "note": "لا ينطبق."}
+    }
+   },
+   "profile": {
+    "name": {"max": 75, "unit": "chars", "source": "https://lettercounter.org/blog/facebook-character-limit-guide/", "official": false, "opened": false, "seen": "2026-12-22", "note": "الطول غير رسمي. القواعد رسمية (help/519912414718764): اسم العلامة وحده، بلا شعار تسويقي ولا وصف ولا رموز."},
+    "handle": {"min": 5, "max": null, "unit": "chars", "source": "https://www.facebook.com/help/105399436216001", "official": true, "opened": true, "seen": "2026-12-22", "note": "حروف لاتينية وأرقام ونقطة فقط. لا شرطة ولا شرطة سفلية ولا امتداد نطاق. السقف 50 غير رسمي."},
+    "intro": {"max": 100, "unit": "chars", "source": "https://developers.facebook.com/docs/graph-api/reference/page/", "official": true, "opened": true, "seen": "2026-12-22", "note": "خانة Description. تعارض: مصادر غير رسمية تقول 101 أو 155 أو 255."},
+    "about": {"max": null, "source": null, "official": null, "opened": null, "seen": "2026-12-22", "note": "النص الأطول في قسم المعلومات. لم نجد له حدّاً، والـ100 تخصّ intro وحدها."},
+    "categories": {"max": 3, "unit": "count", "source": "https://www.facebook.com/business/help/1968057156746246", "official": true, "opened": false, "seen": "2026-12-22", "note": "تظهر تحت الاسم في البحث وتحدد المزايا."},
+    "buttons": {
+     "max": 1,
+     "unit": "count",
+     "options": ["MESSAGE", "SHOP_NOW", "LEARN_MORE", "CONTACT_US", "SIGN_UP", "CALL_NOW", "BOOK_NOW", "OPEN_APP", "GET_DIRECTIONS"],
+     "source": "https://en-gb.facebook.com/business/help/2150969905216708",
+     "official": true,
+     "opened": false,
+     "seen": "2026-12-22",
+     "note": "زر واحد في الوقت نفسه.",
+     "sources": {
+      "options": {"source": "https://developers.facebook.com/docs/graph-api/reference/page-call-to-action/", "official": true, "opened": true, "seen": "2026-12-22"}
+     }
+    },
+    "pinned": {"max": null, "unit": "count", "source": "https://www.facebook.com/help/235598533193464", "official": true, "opened": true, "seen": "2026-12-22", "note": "قسم Featured. لا سقف مذكوراً، والترتيب يُغيَّر."},
+    "avatar": {"size": "320x320", "source": "https://www.facebook.com/help/125379114252045", "official": true, "opened": true, "seen": "2026-12-22", "note": "PNG، وتُقصّ دائرة."},
+    "coverImage": {"size": "851x315", "maxKB": 100, "source": "https://www.facebook.com/help/125379114252045", "official": true, "opened": true, "seen": "2026-12-22", "note": "16:9 على الكمبيوتر و2.4:1 على الجوال، وصورة الصفحة تغطي يسارها. النص في الوسط."}
+   },
+   "disclosure": {
+    "ai": {"setting": "AI label", "when": "كما في إنستغرام: كل فيديو بصوت مولَّد يبدو بشرياً، وكل صورة أو لقطة واقعية مولَّدة", "effect": "غير الموسوم قد يفقد التوصية، وتعود بإضافة الوسم أو طلب مراجعة", "source": "https://about.fb.com/news/2024/04/metas-approach-to-labeling-ai-generated-content-and-manipulated-media/", "official": true, "opened": false, "seen": "2026-12-22", "note": "تحديث 2026-12-02. وسم إنستغرام لا يكفي عن وسم فيسبوك."}
+   },
+   "ownerSteps": [
+    "شغّل وسم الذكاء الاصطناعي هنا أيضاً، ولو شُغّل على إنستغرام.",
+    "إن كان في الحزمة رابط فسجّله من حصة الشهر.",
+    "ثبّت منشور الترحيب أول قسم Featured."
+   ],
+   "do": [
+    "اكتب كابشن قصيراً متصلاً بالفيديو، وموقفه في أول 40 حرفاً.",
+    "ضع الرابط فقط في منشور هدفه الزيارة، والباقي يقود إلى زر الصفحة.",
+    "انشر الشرح الطويل كاملاً، فلا حدّ للمدة هنا.",
+    "اسأل سؤالاً يهمّ الزبون فعلاً، أو اطلب فعلاً حقيقياً واحداً."
+   ],
+   "dont": [
+    "طلب تفاعل مصطنع: «اكتب تم»، «منشن صاحبك»، «شارك البوست»، «لايك إذا». ميتا تفحصه في الصوت أيضاً.",
+    "أكثر من 5 وسوم، أو كابشن طويل لا علاقة له بالفيديو.",
+    "نقل الرابط إلى التعليق الأول لتوفير الحصة، فهو يُحسب منها.",
+    "ملف سبق نشره، أو عليه علامة تطبيق آخر."
+   ],
+   "api": {
+    "reel": {"ratio": "9:16", "minSeconds": 3, "maxSeconds": 90, "size": "1080x1920", "minSize": "540x960", "minFps": 24, "maxFps": 60},
+    "story": {"maxSeconds": 60},
+    "postsPerDay": 30,
+    "source": "https://developers.facebook.com/documentation/video-api/guides/reels-publishing.md",
+    "official": true,
+    "opened": true,
+    "seen": "2026-12-22",
+    "note": "حدود الجدولة، ولا يُفحص بها قبل ربط أداة. الشرح الأطول من 90 ثانية قد لا يمرّ ريلاً من أداة، فيُختبر أولاً."
+   }
+  },
+  "x": {
+   "name": "إكس",
+   "core": false,
+   "formats": {
+    "post": {
+     "name": "منشور",
+     "maxItems": 4,
+     "maxSeconds": 140,
+     "note": "حتى 4 صور وفيديوهات معاً. مدة الفيديو لحساب بلا اشتراك.",
+     "sources": {
+      "maxItems": {"source": "https://help.x.com/en/using-x/how-to-post", "official": true, "opened": false, "seen": "2026-12-22"},
+      "maxSeconds": {"source": "https://help.x.com/en/using-x/x-videos", "official": true, "opened": false, "seen": "2026-12-22"}
+     }
+    }
+   },
+   "fields": {
+    "caption": {
+     "max": 280,
+     "unit": "x",
+     "perLink": 23,
+     "perEmoji": 2,
+     "subscriberMax": 25000,
+     "joined": ["hashtags"],
+     "source": "https://docs.x.com/fundamentals/counting-characters",
+     "official": true,
+     "opened": false,
+     "seen": "2026-12-22",
+     "note": "الرابط يُحسب 23 مهما طال، والحرف العربي 1، والإيموجي 2. القاعدة مؤكدة من مكتبة العدّ الرسمية twitter-text.",
+     "sources": {
+      "subscriberMax": {"source": "https://help.x.com/en/using-x/types-of-posts", "official": true, "opened": false, "seen": "2026-12-22"}
+     }
+    },
+    "hashtags": {"max": null, "recommended": 2, "unit": "count", "source": "https://help.x.com/en/using-x/how-to-use-hashtags", "official": true, "opened": false, "seen": "2026-12-22", "note": "لا سقف إلزامياً."},
+    "alt": {"max": 1000, "unit": "chars", "source": "https://help.x.com/en/using-x/write-image-descriptions", "official": true, "opened": false, "seen": "2026-12-22"}
+   },
+   "media": {
+    "ratio": null,
+    "maxSeconds": 140,
+    "cover": null,
+    "grid": null,
+    "imageMaxMB": 5,
+    "videoMaxMB": 512,
+    "sources": {
+     "maxSeconds": {"source": "https://help.x.com/en/using-x/x-videos", "official": true, "opened": false, "seen": "2026-12-22"},
+     "videoMaxMB": {"source": "https://help.x.com/en/using-x/x-videos", "official": true, "opened": false, "seen": "2026-12-22"},
+     "imageMaxMB": {"source": "https://help.x.com/en/using-x/posting-gifs-and-pictures", "official": true, "opened": false, "seen": "2026-12-22"},
+     "ratio": {"source": null, "official": null, "opened": null, "seen": "2026-12-22", "note": "لم يرد في مصدر رسمي قرأناه."},
+     "cover": {"source": null, "official": null, "opened": null, "seen": "2026-12-22", "note": "لم يرد في مصدر رسمي قرأناه."},
+     "grid": {"source": null, "official": null, "opened": null, "seen": "2026-12-22", "note": "لم يرد في مصدر رسمي قرأناه."}
+    }
+   },
+   "profile": {
+    "name": {"max": 50, "unit": "chars", "source": "https://help.x.com/en/managing-your-account/change-x-handle", "official": true, "opened": false, "seen": "2026-12-22"},
+    "bio": {"max": 160, "unit": "chars", "source": "https://help.x.com/en/managing-your-account/how-to-customize-your-profile", "official": true, "opened": false, "seen": "2026-12-22"},
+    "avatar": {"size": "400x400", "source": "https://help.x.com/en/managing-your-account/how-to-customize-your-profile", "official": true, "opened": false, "seen": "2026-12-22"},
+    "coverImage": {"size": "1500x500", "source": "https://help.x.com/en/managing-your-account/how-to-customize-your-profile", "official": true, "opened": false, "seen": "2026-12-22"}
+   },
+   "do": [],
+   "dont": []
+  },
+  "linkedin": {
+   "name": "لينكدإن",
+   "core": false,
+   "formats": {
+    "post": {
+     "name": "منشور صفحة",
+     "maxItems": 20,
+     "minSeconds": 3,
+     "maxSeconds": 600,
+     "note": "MP4 لا MOV. 1440x2560 يتجاوز أقصى ارتفاع (2304)، فسلّم 1080x1920.",
+     "sources": {
+      "maxItems": {"source": "https://www.linkedin.com/help/lms/answer/a527229", "official": true, "opened": false, "seen": "2026-12-22"},
+      "minSeconds": {"source": "https://www.linkedin.com/help/linkedin/answer/a1311816", "official": true, "opened": false, "seen": "2026-12-22"},
+      "maxSeconds": {"source": "https://www.linkedin.com/help/linkedin/answer/a1311816", "official": true, "opened": false, "seen": "2026-12-22", "note": "صفحة نحو 2021. صفحة أخرى تقول 15 دقيقة من الكمبيوتر."}
+     }
+    }
+   },
+   "fields": {
+    "caption": {"max": 3000, "unit": "chars", "joined": ["hashtags"], "source": "https://www.linkedin.com/help/linkedin/answer/a528176", "official": true, "opened": false, "seen": "2026-12-22"},
+    "hashtags": {"max": null, "recommended": 5, "unit": "count", "source": "https://business.linkedin.com/advertise/linkedin-pages/best-practices", "official": true, "opened": false, "seen": "2026-12-22", "note": "الموصى به 3 إلى 5."},
+    "alt": {"max": 4086, "recommended": 120, "unit": "chars", "source": "https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/multiimage-post-api?view=li-lms-2026-09", "official": true, "opened": false, "seen": "2026-12-22"}
+   },
+   "media": {
+    "ratio": null,
+    "maxSeconds": 600,
+    "cover": null,
+    "grid": null,
+    "videoMaxSize": "4096x2304",
+    "imageMaxMB": 5,
+    "imageRatioFrom": "3:1",
+    "imageRatioTo": "4:5",
+    "sources": {
+     "maxSeconds": {"source": "https://www.linkedin.com/help/linkedin/answer/a1311816", "official": true, "opened": false, "seen": "2026-12-22"},
+     "videoMaxSize": {"source": "https://www.linkedin.com/help/linkedin/answer/a1311816", "official": true, "opened": false, "seen": "2026-12-22"},
+     "imageMaxMB": {"source": "https://www.linkedin.com/help/lms/answer/a527229", "official": true, "opened": false, "seen": "2026-12-22"},
+     "imageRatioFrom": {"source": "https://www.linkedin.com/help/lms/answer/a527229", "official": true, "opened": false, "seen": "2026-12-22"},
+     "imageRatioTo": {"source": "https://www.linkedin.com/help/lms/answer/a527229", "official": true, "opened": false, "seen": "2026-12-22"},
+     "ratio": {"source": null, "official": null, "opened": null, "seen": "2026-12-22", "note": "لم يرد في مصدر رسمي قرأناه."},
+     "cover": {"source": null, "official": null, "opened": null, "seen": "2026-12-22", "note": "لم يرد في مصدر رسمي قرأناه."},
+     "grid": {"source": null, "official": null, "opened": null, "seen": "2026-12-22", "note": "لم يرد في مصدر رسمي قرأناه."}
+    }
+   },
+   "profile": {
+    "name": {"max": 100, "unit": "chars", "source": "https://www.linkedin.com/help/lms/answer/a566295/", "official": true, "opened": false, "seen": "2026-12-22"},
+    "avatar": {"size": "400x400", "maxMB": 3, "source": "https://www.linkedin.com/help/linkedin/answer/a563309/image-specifications-for-your-linkedin-pages-and-career-pages", "official": true, "opened": false, "seen": "2026-12-22"},
+    "coverImage": {"size": "4200x700", "maxMB": 3, "source": "https://www.linkedin.com/help/linkedin/answer/a563309/image-specifications-for-your-linkedin-pages-and-career-pages", "official": true, "opened": false, "seen": "2026-12-22", "note": "نسخة أقدم من الصفحة تذكر 1128x191."}
+   },
+   "do": [],
+   "dont": []
+  },
+  "snapchat": {
+   "name": "سناب شات",
+   "core": false,
+   "formats": {
+    "spotlight": {
+     "name": "سبوتلايت",
+     "ratio": ["9:16"],
+     "minSeconds": 5,
+     "maxSeconds": 300,
+     "note": "فيديو عمودي بصوت. لا صورة ثابتة ولا نصّ وحده. تعارض: دليل آخر يذكر دقيقتين.",
+     "sources": {
+      "ratio": {"source": "https://developers.snap.com/marketing-api/Public-Profile-API/ProfileAssetManagement", "official": true, "opened": false, "seen": "2026-12-22"},
+      "minSeconds": {"source": "https://developers.snap.com/marketing-api/Public-Profile-API/ProfileAssetManagement", "official": true, "opened": false, "seen": "2026-12-22"},
+      "maxSeconds": {"source": "https://developers.snap.com/marketing-api/Public-Profile-API/ProfileAssetManagement", "official": true, "opened": false, "seen": "2026-12-22"}
+     }
+    }
+   },
+   "fields": {
+    "caption": {"max": 160, "unit": "chars", "joined": ["hashtags"], "source": "https://developers.snap.com/marketing-api/Public-Profile-API/ProfileAssetManagement", "official": true, "opened": false, "seen": "2026-12-22", "note": "شاملاً الوسوم."}
+   },
+   "media": {
+    "ratio": ["9:16"],
+    "maxSeconds": 300,
+    "cover": null,
+    "grid": null,
+    "sources": {
+     "ratio": {"source": "https://developers.snap.com/marketing-api/Public-Profile-API/ProfileAssetManagement", "official": true, "opened": false, "seen": "2026-12-22"},
+     "maxSeconds": {"source": "https://developers.snap.com/marketing-api/Public-Profile-API/ProfileAssetManagement", "official": true, "opened": false, "seen": "2026-12-22"},
+     "cover": {"source": null, "official": null, "opened": null, "seen": "2026-12-22", "note": "لم يرد في مصدر رسمي قرأناه."},
+     "grid": {"source": null, "official": null, "opened": null, "seen": "2026-12-22", "note": "لم يرد في مصدر رسمي قرأناه."}
+    }
+   },
+   "profile": {
+    "name": {"max": 30, "unit": "chars", "source": "https://businesshelp.snapchat.com/s/article/public-profiles-business?language=en_US", "official": true, "opened": false, "seen": "2026-12-22"}
+   },
+   "do": [],
+   "dont": []
+  },
+  "threads": {
+   "name": "ثريدز",
+   "core": false,
+   "formats": {
+    "post": {
+     "name": "منشور",
+     "ratio": ["9:16"],
+     "maxSeconds": 300,
+     "maxItems": 20,
+     "note": "الكاروسيل من 2 إلى 20.",
+     "sources": {
+      "ratio": {"source": "https://developers.facebook.com/docs/threads/overview", "official": true, "opened": true, "seen": "2026-12-22"},
+      "maxSeconds": {"source": "https://developers.facebook.com/docs/threads/overview", "official": true, "opened": true, "seen": "2026-12-22"},
+      "maxItems": {"source": "https://developers.facebook.com/docs/threads/overview", "official": true, "opened": true, "seen": "2026-12-22"}
+     }
+    }
+   },
+   "fields": {
+    "caption": {"max": 500, "unit": "chars", "joined": ["hashtags"], "source": "https://developers.facebook.com/documentation/threads/posts", "official": true, "opened": true, "seen": "2026-12-22", "note": "الإيموجي يُحسب ببايتات UTF-8. مرفق نصّي حتى 10000 حرف."},
+    "hashtags": {"max": 1, "maxEach": 50, "unit": "count", "source": "https://developers.facebook.com/documentation/threads/posts", "official": true, "opened": true, "seen": "2026-12-22", "note": "وسم موضوع واحد بلا نقطة ولا &."},
+    "links": {"max": 5, "unit": "count", "source": "https://developers.facebook.com/documentation/threads/posts", "official": true, "opened": true, "seen": "2026-12-22", "note": "أكثر منها يُرفض المنشور عبر الواجهة."}
+   },
+   "media": {
+    "ratio": ["9:16"],
+    "maxSeconds": 300,
+    "cover": null,
+    "grid": null,
+    "imageMaxMB": 8,
+    "videoMaxMB": 1024,
+    "sources": {
+     "ratio": {"source": "https://developers.facebook.com/docs/threads/overview", "official": true, "opened": true, "seen": "2026-12-22"},
+     "maxSeconds": {"source": "https://developers.facebook.com/docs/threads/overview", "official": true, "opened": true, "seen": "2026-12-22"},
+     "imageMaxMB": {"source": "https://developers.facebook.com/docs/threads/overview", "official": true, "opened": true, "seen": "2026-12-22"},
+     "videoMaxMB": {"source": "https://developers.facebook.com/docs/threads/overview", "official": true, "opened": true, "seen": "2026-12-22"},
+     "cover": {"source": null, "official": null, "opened": null, "seen": "2026-12-22", "note": "لم يرد في مصدر رسمي قرأناه."},
+     "grid": {"source": null, "official": null, "opened": null, "seen": "2026-12-22", "note": "لم يرد في مصدر رسمي قرأناه."}
+    }
+   },
+   "profile": {},
+   "do": [],
+   "dont": []
+  },
+  "pinterest": {
+   "name": "بنترست",
+   "core": false,
+   "formats": {
+    "image": {
+     "name": "دبوس صورة",
+     "ratio": ["2:3"],
+     "size": "1000x1500",
+     "sources": {
+      "ratio": {"source": "https://help.pinterest.com/en/business/article/pinterest-product-specs", "official": true, "opened": false, "seen": "2026-12-22"},
+      "size": {"source": "https://help.pinterest.com/en/business/article/pinterest-product-specs", "official": true, "opened": false, "seen": "2026-12-22"}
+     }
+    },
+    "video": {
+     "name": "دبوس فيديو",
+     "ratio": ["9:16"],
+     "minSeconds": 4,
+     "maxSeconds": 300,
+     "size": "1080x1920",
+     "sources": {
+      "ratio": {"source": "https://help.pinterest.com/en/article/review-pin-specs", "official": true, "opened": false, "seen": "2026-12-22"},
+      "minSeconds": {"source": "https://help.pinterest.com/en/article/review-pin-specs", "official": true, "opened": false, "seen": "2026-12-22"},
+      "maxSeconds": {"source": "https://help.pinterest.com/en/article/review-pin-specs", "official": true, "opened": false, "seen": "2026-12-22"},
+      "size": {"source": "https://help.pinterest.com/en/article/review-pin-specs", "official": true, "opened": false, "seen": "2026-12-22"}
+     }
+    }
+   },
+   "fields": {
+    "title": {"max": 100, "unit": "chars", "source": "https://developers.pinterest.com/docs/api/v5/pins-create/", "official": true, "opened": false, "seen": "2026-12-22"},
+    "description": {"max": 800, "unit": "chars", "source": "https://developers.pinterest.com/docs/api/v5/pins-create/", "official": true, "opened": false, "seen": "2026-12-22", "note": "لا يظهر في الخلاصة، ويُستعمل للبحث."},
+    "alt": {"max": 500, "unit": "chars", "source": "https://developers.pinterest.com/docs/api/v5/pins-create/", "official": true, "opened": false, "seen": "2026-12-22"},
+    "link": {"max": 2048, "unit": "chars", "source": "https://developers.pinterest.com/docs/api/v5/pins-create/", "official": true, "opened": false, "seen": "2026-12-22"}
+   },
+   "media": {
+    "ratio": ["2:3", "9:16"],
+    "maxSeconds": 300,
+    "cover": null,
+    "grid": null,
+    "imageMaxMB": 20,
+    "sources": {
+     "ratio": {"source": "https://help.pinterest.com/en/business/article/pinterest-product-specs", "official": true, "opened": false, "seen": "2026-12-22"},
+     "imageMaxMB": {"source": "https://help.pinterest.com/en/business/article/pinterest-product-specs", "official": true, "opened": false, "seen": "2026-12-22"},
+     "maxSeconds": {"source": "https://help.pinterest.com/en/article/review-pin-specs", "official": true, "opened": false, "seen": "2026-12-22"},
+     "cover": {"source": null, "official": null, "opened": null, "seen": "2026-12-22", "note": "لم يرد في مصدر رسمي قرأناه."},
+     "grid": {"source": null, "official": null, "opened": null, "seen": "2026-12-22", "note": "لم يرد في مصدر رسمي قرأناه."}
+    }
+   },
+   "profile": {},
+   "do": [],
+   "dont": []
+  }
+ }
+}
