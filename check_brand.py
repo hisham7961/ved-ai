@@ -38,6 +38,13 @@ PALETTE = {
 ACCENT = 'لون المشروع'
 
 
+# ألوان الرسم المشتركة في محرّك العائلة (`goods.ts` و`folk.ts`): بشرة وشعر وخشب وورق ومعدن.
+# ليست من هوية أحد، وتظهر في كل المشاريع، فلا تُسجَّل في كل مشروع على حدة.
+DRAWING = {'بشرة': '#F2C79A', 'ظل البشرة': '#D9A56F', 'رقبة': '#E3B388', 'شعر': '#2B2320',
+           'خشب غامق': '#A87434', 'كرافت': '#C28842', 'شريط لاصق': '#F2D3A0', 'ورق كريمي': '#FFF3D2',
+           'رماد': '#D5DDEB', 'فولاذ': '#AFBCD2', 'رصاص': '#8E9DB8', 'صدأ': '#C98A12'}
+
+
 def _seg(p, a, b):
     """مسافة البكسل عن القطعة الواصلة بين لونين."""
     import numpy as np
@@ -145,6 +152,6 @@ if __name__ == '__main__':
         if own.is_file():
             d = json.loads(own.read_text(encoding='utf-8'))
             rgb = lambda h: tuple(int(h[k:k + 2], 16) for k in (1, 3, 5))
-            PALETTE = {n: rgb(h) for n, h in d['brandColors'].items()}
+            PALETTE = {n: rgb(h) for n, h in {**d['brandColors'], **DRAWING}.items()}
             ACCENT, share = next(iter(PALETTE)), 1.0
     sys.exit(main(args[0], n, lim, share))

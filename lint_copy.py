@@ -229,6 +229,14 @@ def bare_lam(line):
     return bool(re.search(r'ل(?!\u0650)[\u064B-\u0652]?نومي', line or ''))
 
 
+def echoes(title, line):
+    """عنوان يعيد كلام سطره: ثلاثة أرباع كلماته مسموعة في اللحظة نفسها، فيضيع مكان النكتة.
+    اقترحه محرّرا السكربت بعد أن وجدا ٧٨ عنواناً كذلك من ١٩٥ (٢٠٢٦-١٢-٢٢)."""
+    words = lambda t: [re.sub(r'^(?:و|ف)?ال', '', w) for w in re.findall(r"[\w']+", _HARAKAT.sub('', t or '').lower())]
+    t, l = words(title), set(words(line))
+    return len(t) >= 3 and sum(w in l for w in t) >= .75 * len(t)
+
+
 def check_caption(text, where, out):
     if not text:
         return
@@ -470,6 +478,8 @@ def main(project, video):
                             f'عرض العنوان {round(width)} بكسلاً عند حجم {px}، '
                             'والصندوق ٨٩٠ بسطر واحد. اختصره، أو مُدّه فوق ٣٠ محرفاً '
                             'ليهبط الخطّ إلى ٥٢ ويتّسع لسطرين.', title))
+        if title and echoes(title, s.get('line')):
+            out.append(('إنذار', f'مشهد {n} · title', 'العنوان يعيد كلام سطره. اكتبه نكتة على الرسمة أو زاوية ثانية.', title))
         # عنوان المشهد يرث feature اللقطة عند غياب title — وهو مكتوب للدفتر لا للشاشة
         if not s.get('title'):
             feat = shots.get(s.get('shot', ''), {}).get('feature', '')

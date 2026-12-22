@@ -58,5 +58,15 @@ class LoneHour(unittest.TestCase):
             self.assertFalse(lint_copy.lone_hour(t), t)
 
 
+class TitleEcho(unittest.TestCase):
+    def test_a_title_that_repeats_its_line_warns(self):
+        self.assertTrue(lint_copy.echoes('سعر التوصيل مخبّى', 'سعر التوصيل كان مخبّى، ونطّ في وجهها.'))
+        self.assertTrue(lint_copy.echoes('The answer is written', 'The answer is on your page, written and clear.'))
+
+    def test_a_joke_about_the_drawing_passes(self):
+        self.assertFalse(lint_copy.echoes('الكيكة لابسة حزام الأمان', 'عندك شاب يوصّل بدرّاجته.'))
+        self.assertFalse(lint_copy.echoes('وين زبونك؟', 'وين راح زبونك أمس؟'))
+
+
 if __name__ == '__main__':
     unittest.main()
