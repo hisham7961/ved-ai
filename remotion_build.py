@@ -33,6 +33,21 @@ def run(cmd, cwd=None):
     return r.returncode, r.stdout, r.stderr
 
 
+LINK = set('and or but with to for in on at from that so before after because if when where who'.split()
+           + 'في من على مع إلى عند قبل بعد حتى إذا لما لمّا اللي يلّي بس عشان مشان لين بدل بلا'.split())
+
+
+def split(words):
+    """أين تُقسم جملة طويلة على سطرين متتابعين: قرب المنتصف، ويُفضَّل ما قبل حرف ربط فلا تنفصل صفة عن موصوفها."""
+    size = lambda q: len(' '.join(x['w'] for x in q))
+
+    def cost(k):
+        w = re.sub('[\u064B-\u0650\u0652]', '', words[k]['w']).lower()
+        link = w in LINK or (w[0] == 'و' and len(w) > 3)
+        return abs(size(words[:k]) - size(words[k:])) - 18 * link
+    return min(range(1, len(words)), key=cost)
+
+
 def family(take, spec, cues, lang):
     """كلمات السطر بتوقيتها الحرفيّ، وجمل الشاشة، وهوية المشروع من حالته الخاصة."""
     raw = json.loads((take / 'raw-timing.json').read_text(encoding='utf-8'))
@@ -73,8 +88,7 @@ def family(take, spec, cues, lang):
                 merged.append(p)
         for p in merged:
             while len(' '.join(x['w'] for x in p)) > 60:
-                half = min(range(1, len(p)), key=lambda k: abs(
-                    len(' '.join(x['w'] for x in p[:k])) - len(' '.join(x['w'] for x in p[k:]))))
+                half = split(p)
                 phrases.append(p[:half]); p = p[half:]
             phrases.append(p)
     out = [{'t': ' '.join(x['w'] for x in p).strip('.،,'), 's': p[0]['s'], 'e': p[-1]['e']} for p in phrases]
