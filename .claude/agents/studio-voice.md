@@ -1,7 +1,7 @@
 ---
 name: studio-voice
 description: "مدرّب الأداء الصوتي — يبحث ويقيس ويوجّه كيف يُقال كل سطر قبل التوليد، ثم يقيس الناتج ويحسّن دليله. استخدمه في كل فيلم بعد محرّر السكربت وقبل التوليد."
-tools: Read, Bash, WebSearch
+tools: Read, WebSearch
 model: inherit
 ---
 

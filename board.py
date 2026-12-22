@@ -125,14 +125,18 @@ def project_data(pid):
     out={k:clean(b.get(k)) for k in ("name","goal","market","dialect","next")}
     out.update(id=pid,monthlyBudget=num(b.get("monthlyBudget")),videos=[],notes=[])
     out["name"]=out["name"] or pid
+    import atelier,board_media
     seen=set()
     videos=list(b.get("videos",[]))
-    extras=set(usage)
+    listed={r["id"] for r in videos}
+    extras=set(usage)|set(board_media.receipts(pid))
     if (p/"receipts").is_dir(): extras.update(x.name for x in (p/"receipts").iterdir() if x.is_dir() and x.name!="studio-backup")
     local=studio.project_dir(pid)/"videos"
     if local.is_dir(): extras.update(x.name for x in local.iterdir() if x.is_dir() and x.name!="studio-backup")
-    for vid in sorted(extras-{r["id"] for r in videos}):
-        videos.append(dict(id=vid,title=vid,stage="hold",next="حدّث بطاقة الفيديو"))
+    # فيلم بلا سطر في لوحة مشروعه كان يظهر للمالك «متوقف» بمعرّفه اللاتيني ولو كان
+    # مسلَّماً: `board_media.dress` يقرأ عنوانه وحاله من ملفاته.
+    for vid in sorted(extras-listed):
+        videos.append(dict(id=vid,title=vid,stage="idea"))
     for row in videos:
         vid=studio.slug(row["id"])
         if vid in seen or row.get("stage") not in STAGES: raise ValueError("Check video id and stage in "+pid)
@@ -160,32 +164,56 @@ def project_data(pid):
         out["notes"].append(dict(kind=row["kind"],title=clean(row["title"]),text=clean(row.get("text"),640),
             date=day(row.get("date")),url=url))
     out.update(team.pack(pid,read,clean,day,iso,state))
-    import atelier
     out["studio"]=atelier.dashboard(pid)
+    board_media.dress(out,listed)
     return out
-def cycle_state():
-    """حالة دورات الاستوديو: القفل وآخر دورة وموعد الاستئناف والمشروع التالي."""
+def cycle_state(at=None):
+    """حالة دورات الاستوديو: القفل وآخر دورة وموعد الاستئناف والمشروع التالي.
+
+    أوقف المالك الجدولة ويعمل مع الاستوديو داخل المحادثة، وبقي في الملف قفل دورة لم
+    تُغلَق، فعرضته اللوحة أياماً «شغّالة». الدورة شغّالة إن بدأت قبل أقل من ست ساعات
+    من وقت التقرير، وما فوقها يُنقل إلى `stale` بنصّه ولا يُعرض عملاً جارياً."""
     f=meter.STATE/"studio"/"cycle.json"
     if not f.is_file(): return None
     c=read(f,{})
     if c.get("version")!=1: raise ValueError("Unknown cycle state")
     keep=lambda r,ks:{k:r[k] for k in ks.split() if k in r} if r else None
-    return dict(stopped=bool(c.get("stopped")),cycles=num(c.get("cycles")) or 0,
+    out=dict(stopped=bool(c.get("stopped")),cycles=num(c.get("cycles")) or 0,
         running=keep(c.get("lock"),"task project since plannedAt driftSec trigger"),
         last=keep(c.get("lastCycle"),"id project startedAt plannedAt driftSec trigger endedAt status result"),
         resumeAt=clean(c.get("resumeAt"),40),
         nextChoice=keep(c.get("nextChoice"),"project reason chosenBy at"),
         queue=[{k:x[k] for k in ("id","project","task","priority","status")}
-               for x in c.get("queue",[]) if x.get("status")!="done"][:12])
-def collect():
+               for x in c.get("queue",[]) if x.get("status")!="done"][:12],stale=None)
+    at=at or now()
+    def ago(s):
+        try: return at-dt.datetime.fromisoformat(iso(s))
+        except (ValueError,AttributeError): return None
+    since=ago((out["running"] or {}).get("since"))
+    live=since is not None and dt.timedelta(0)<=since<dt.timedelta(hours=6)
+    if out["running"] and not live:
+        out["stale"]={**out["running"],"nextChoice":out["nextChoice"]}
+        out.update(running=None,nextChoice=None)
+    for x in out["queue"]:
+        if x["status"]=="running" and not live: x["status"]="blocked"
+    due=ago(out["resumeAt"])
+    out["mode"]="cycles" if not out["stopped"] and (live or due is not None and due<dt.timedelta(0)) else "conversation"
+    return out
+def collect(seconds=9):
+    """كل ما في التقرير. الصور المصغّرة تُصنع مرة وتُحفظ، و`seconds` حدّ ما يُصنع منها في هذا البناء."""
+    import board_media
     d=state()
     d.mkdir(exist_ok=True)
     ids=[p.name for p in sorted(d.iterdir()) if p.is_dir() and p.name not in ["studio-test","studio-overview","studio-demo"] and
          any((p/f).exists() for f in ("MEMORY.md","board.json","receipts","usage.json"))]
     for pid in ids:
         if (meter.STATE/"usage.sqlite3").exists(): sync(pid)
-    return {"schema":2,"demo":False,"at":now().isoformat(),"account":account(read(d/"account.json",{})),
-            "cycle":cycle_state(),"projects":[project_data(p) for p in ids]}
+    at=now()
+    data={"schema":2,"demo":False,"at":at.isoformat(),"account":account(read(d/"account.json",{})),
+          "cycle":cycle_state(at),"projects":[project_data(p) for p in ids]}
+    left=board_media.finish(data,seconds)
+    if left: print(f"بقي {left} بلا لقطة لضيق الوقت. أكملها: python3 board_media.py")
+    return data
 def summary(data):
     def esc(v):
         return re.sub(r'([|<>*_\[\]()#`])',r'\\\1',str(v)).replace("\n"," ")
@@ -253,10 +281,12 @@ def build():
     base=studio.new("studio-overview","dashboard")/"export"
     digest=hashlib.sha256(json.dumps(data,ensure_ascii=False).encode()).hexdigest()[:8]
     name="studio-"+data["at"][:10].replace("-","")+"-"+digest
-    write(base/(name+".html"),html(data))
-    write(base/(name+".json"),data)
-    write(meter.STATE/"dashboard.html",html(data))
-    write(meter.STATE/"dashboard.json",data)
+    # بلا مسافات تنسيق: كانت ثلث حجم التقرير، والعارض يرفض ما فوق خمسة ملايين بايت
+    raw=json.dumps(data,ensure_ascii=False,allow_nan=False,separators=(",",":"))+"\n"
+    page=html(data)
+    for target in (base/name,meter.STATE/"dashboard"):
+        write(target.with_suffix(".html"),page)
+        write(target.with_suffix(".json"),raw)
     print(report)
     print("PRIVATE HTML / JSON:",base/name)
     return data

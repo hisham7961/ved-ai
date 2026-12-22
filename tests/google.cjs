@@ -1,4 +1,7 @@
-const vm=require('node:vm'),fs=require('node:fs'),assert=require('node:assert/strict');
+/* محاكاة عارض المالك على Google دون أي اتصال به: من يقرأ، وأي ملف يُختار، ثم الصفحة نفسها داخل إطاره.  node tests/google.cjs */
+const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+process.chdir(path.join(__dirname,'..'));
+const {boot,plain,has,lacks,count,sound,rich}=require('./board.cjs');
 const template=fs.readFileSync('google-app/Dashboard.html','utf8');
 const manifest=JSON.parse(fs.readFileSync('google-app/appsscript.json','utf8'));
 assert.equal(manifest.webapp.access,'MYSELF');
@@ -31,4 +34,30 @@ files=[file(4,one,{getViewers:()=>[1]})];
 assert.match(render(),/راجع صلاحيات/);
 files=[file(5,one,{getSize:()=>6000000})];
 assert.match(render(),/فارغ أو كبير/);
-console.log('OK: simulated owner-only Apps Script, permissions, newest file, no caller override, escaping and invalid file handling.');
+
+/* ── الصفحة كما يستلمها إطار Google ── الملف يقرأه العارض، والقالب يعمل من داخله بلا إذن نسخ */
+const code=fs.readFileSync('google-app/Code.gs','utf8');lacks(code,/doPost|createFile|setContent|setTrashed|UrlFetchApp|MailApp|GmailApp/);
+const inside=html=>html.split('<script id="payload" type="application/json">')[1].split('</script>')[0];
+const shown=(data,o={})=>{files=[file(9,data)];const html=render();assert.equal(count(html,'__STUDIO_V2__'),0);assert.equal(count(html,'<script'),2);assert.deepEqual(JSON.parse(inside(html)),JSON.parse(JSON.stringify(data)));return boot(inside(html),{html,framed:true,clipboard:'denied',...o})};
+(async()=>{
+ const full=rich();full.projects[0].name="اسم $& $' $` </script><b>جريء</b>";
+ const b=shown(full);sound(b);assert.deepEqual(b.log.history,[]);
+ /* المسار داخل الاسم معزول الاتجاه، فيقرؤه الفحص بمسافة حوله */
+ has(plain(b.page('projects')),/اسم \$& \$' \$` < ?\/script ?><b>جريء< ?\/b ?>/);lacks(b.html(),/<b>جريء/);
+ /* كل رابط إلى الخارج يفتح في نافذة مستقلة: الإطار لا يعرض درايف داخله */
+ let links=0;for(const r of b.routes()){for(const m of b.page(r).matchAll(/<a [^>]*href="https:[^>]*>/g)){links++;has(m[0],/target="_blank"/,r);has(m[0],/rel="noopener noreferrer"/,r)}}
+ for(const id of b.run('[...FX.keys(),...PX.keys()]')){b.op(id.includes('scent-list')?'picture':'film',id);for(const m of b.card().matchAll(/<a [^>]*href="https:[^>]*>/g)){links++;has(m[0],/href="https:\/\/drive\.google\.com\/file\/d\/[-\w]+\/view"/);has(m[0],/target="_blank"/)}}
+ assert.ok(links>20,'روابط: '+links);
+ /* سجلّ العارض (google.script.history): كل صفحة ونافذة خطوة، وزر الرجوع في الهاتف يرجعها واحدة واحدة. وبلاه لا يُضاف إلى السجل شيء، كما فوق */
+ const g=shown(full,{viewer:true}),where=()=>[g.run('here'),g.el('dlg').open];g.page('gallery');g.page('project/sham-scent');g.op('film','sham-scent/ready/umbrella');g.op('note','sham-scent/ready/umbrella');
+ for(const x of [['project/sham-scent',true],['project/sham-scent',false],['gallery',false],['home',false]]){g.back();assert.deepEqual(where(),x)}
+ assert.ok(!g.log.left);assert.deepEqual(g.log.history,[]);assert.equal(g.log.viewer.filter(x=>x==='push').length,4);
+ /* ما يُحفظ على الجهاز مفتاح واحد، والصفحة تعمل حين يمنع الإطار الحفظ أصلاً */
+ assert.deepEqual(Object.keys(b.store),['studio-desk']);const walled=shown(full,{storage:false});assert.throws(()=>walled.run('localStorage'));has(plain(walled.html()),/وصل/);walled.op('note','sham-scent/ready/umbrella');walled.type('nx','ملاحظة');has(walled.el('prompt').value,/ملاحظة/);
+ /* تقرير قديم من عارض اليوم، وتقرير بلا مشاريع */
+ const old=JSON.parse(fs.readFileSync('examples/studio-demo.json','utf8'));old.demo=false;const o=shown(old);sound(o);has(o.page('home'),/منيو رقمي/);
+ has(shown(one).html(),/أضف أول مشروع/);
+ /* القالب بنسختين من موضع البيانات لا يُعرض */
+ const twice=vm.createContext({...ctx,HtmlService:{...ctx.HtmlService,createHtmlOutputFromFile:()=>({getContent:()=>template+'__STUDIO_V2__'})}});vm.runInContext(code,twice);assert.match(twice.doGet().html,/راجع قالب Dashboard/);
+ console.log('OK: simulated owner-only Apps Script, permissions, newest file, no caller override, escaping and invalid file handling; the returned page inside a frame: new, old and empty reports, outside links, viewer history, blocked clipboard and storage.')
+})().catch(e=>{console.error(e);process.exitCode=1});
