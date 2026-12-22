@@ -52,6 +52,8 @@ python3 team.py PROJECT
 | `rivals` | `studio-rivals` | المنافس وموقعه وصفحاته الرسمية والتغير والدليل |
 | `trends` | `studio-trends` | بلد وفترة واتجاه أو فرضية وموعد إعادة الفحص |
 | `writer` | `studio-writer` | فكرتان ثم نص ولقطة لكل وعد ودعوة واحدة |
+| `script` | `studio-script` | لغة السطر المنطوق وصحّته قبل أي توليد |
+| `voice` | `studio-voice` | كيف يُقال كل سطر، ثم قياس الناتج وتحسين الدليل. [الدليل](Voice.md) |
 | `reviewer` | `studio-reviewer` | مراجعة الأدلة والإصدار والعوائق قبل اعتماد المالك |
 | `publish` | `studio-publish` | حزمة نشر لكل مادة مسلَّمة على أربع منصّات وترتيب الصفحات، بلا نشر ولا جدولة. [الدليل](Publishing.md) |
 

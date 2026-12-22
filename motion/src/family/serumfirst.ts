@@ -104,32 +104,64 @@ export const btn = (c: Ctx, t: number, mood: Mood, arms = 1, ph = 0) => { const 
     + G(z, 0, mood === 'grit' ? P('M-20 -14L-8 -8L-20 -2M20 -14L8 -8L20 -2', K, 6) + D(rr(-15, 8, 30, 14, 5), WH, `stroke="${K}" stroke-width="5"`) + P('M-5 8V22M5 8V22', K, 3.5) : mood === 'scream' ? two((s) => C(s * 13, -9, 9, WH, `stroke="${K}" stroke-width="4"`) + C(s * 13, -9, 4, K)) + O(0, 16, 9, 11, K)
       : mood === 'peek' ? two((s) => C(s * 13, -6, 6.5, K)) + P('M-9 14Q0 10 9 14', K, 5) : P('M-22 -5Q-14 -16 -6 -5M6 -5Q14 -16 22 -5', K, 6) + P('M-13 8Q0 23 13 8', K, 6)); };
 
-/* ── القميص فوق القبّوط ── المرساة مركز وجه الأفندي، والجذع حتى h. pops مقدار انفكاك كل زرّ من ٠ إلى ١، وpuff نفَسه. */
-export const BY = [264, 392, 520];
-/** كُمّ القبّوط من تحت كُمّ القميص: كاروهات ثم صوف ثم الكفّ. */
-const coatEnd = (c: Ctx, a: Arm) => { const K = c.p.ink; return M(a.x, a.y, M(0, -34, palm(K, a.hand || 'fist', NECK), a.flip || 1, 1) + ink(K, [[rr(-58, 2, 116, 50, 14), TEAL]], 13) + P('M-28 4v44M22 4v44', c.p.pop, 4, 'opacity=".75"') + ink(K, [[rr(-65, -30, 130, 42, 20), CREAM]], 13) + P('M-46 -10q9 9 18 0M-8 -10q9 9 18 0M28 -10q9 9 18 0', K, 4, 'opacity=".28"'), 1, 1, a.r || 0); };
-export const effChoke = (c: Ctx, t: number, {pops = [0, 0, 0], puff = 0, h = 700, L = {x: -290, y: 452, q: 26, r: 194} as Arm, R: Q = {x: 290, y: 452, q: -26, r: 166, flip: -1} as Arm} = {}) => { const K = c.p.ink, w = 226 + 8 * puff, H = [0, ...pops.map((o) => 92 * o), 50 + 46 * pops[2]], Y = [190, ...BY, 624], base = [20, 92 + 16 * puff, 100 + 16 * puff, 64], near = [pops[0], Math.max(pops[0], pops[1]), Math.max(pops[1], pops[2]), pops[2]];
-  const side = (s: number, down: boolean) => { const I = [0, 1, 2, 3]; return (down ? I : I.reverse()).map((i) => { const z = down ? i + 1 : i; return `Q${f1(s * lerp(base[i], Math.max(H[i], H[i + 1]), near[i]))} ${f1((Y[i] + Y[i + 1]) / 2)} ${f1(s * H[z])} ${Y[z]}`; }).join(''); };
-  const gap = `M0 ${Y[0]}${side(1, true)}L${f1(-H[4])} ${Y[4]}${side(-1, false)}Z`;
-  const skirt = `M${-w + 4} 550L${-w - 40} ${h}H${w + 40}L${w - 4} 550Z`, shirt = `M-70 168C-150 172 ${-w + 14} 200 ${-w} 292C${-w - 14} 400 ${-w - 12} 510 ${-w + 6} 590C${-w * .6} 634 -76 642 -44 622H44C76 642 ${w * .6} 634 ${w - 6} 590C${w + 12} 510 ${w + 14} 400 ${w} 292C${w - 14} 200 150 172 70 168Z`, fold = (x: number, d: number) => `M${x} ${300 + d}C${f1(x * 1.06)} 390 ${f1(x * 1.05)} 490 ${f1(x * .95)} ${578 + d}`;
-  return ink(K, [[skirt, TEAL]], 15) + cut(skirt, plaid(c, -300, 520, 300, h + 20) + D('M-260 556C-120 660 120 660 260 556V620C120 710 -120 710 -260 620Z', K, 'opacity=".3"'))
-    + two((s) => { const a = s < 0 ? L : Q; return cord(K, bent(s * 186, 262, a.x, a.y, a.q || 0), 104, WH) + coatEnd(c, a) + P(`M${s * 238} 316q${s * 18} 10 ${s * 38} 2M${s * 250} 362q${s * 16} 8 ${s * 36} -2`, K, 5, 'opacity=".35"'); })
-    + ink(K, [[shirt, WH]], 15) + P(two((s) => fold(s * (w - 34), 0) + fold(s * (w - 80), 6)), c.p.soft, 7)
-    + BY.map((y, i) => pops[i] > .5 ? '' : two((s) => P(`M${s * 92} ${y - 4}l${s * 32} -17M${s * 96} ${y + 4}l${s * 38} 1M${s * 90} ${y + 13}l${s * 30} 18`, K, 5, 'opacity=".45"'))).join('')
-    + D(gap, K, `stroke="${K}" stroke-width="15" stroke-linejoin="round"`) + cut(gap, plaid(c, -180, 170, 180, 660) + D('M-180 170h360v84q-180 -44 -360 0Z', K, 'opacity=".22"')); };
-/** ياقة صوف القبّوط محشورة تحت الذقن: خلف الرأس. */
-export const effRuff = (c: Ctx) => wool(c.p.ink, [[-104, 70, 30], [-128, 116, 36], [-114, 164, 36], [-66, 180, 34], [104, 70, 30], [128, 116, 36], [114, 164, 36], [66, 180, 34], [-76, 126, 32], [76, 126, 32], [-30, 158, 36], [30, 158, 36]]);
-export const effCollar = (c: Ctx) => { const K = c.p.ink; return ink(K, [['M-92 158Q-60 184 0 190Q60 184 92 158L118 206L30 226L0 200L-30 226L-118 206Z', WH]], 13) + G(0, 204, tie(K, .98)); };
+/* ── الأفندي من الكتف إلى النعل ── المرساة مركز وجهه، وذيل القبّوط عند ٧١٢، ونعله على ٨٠٠. القبّوط واحد في المشهدين: كاروهات فيروزي وصوف عند الياقة والرسغ والذيل. */
+const HEM = 712, way = (L: Pt[]) => 'M' + L.map(([x, y]) => `${f1(x)} ${f1(y)}`).join('L');
+/** زاوية الكفّ التي تكمّل الساعد من الكوع إلى الرسغ. */
+const aim = ([x0, y0]: Pt, [x, y]: Pt) => Math.atan2(x - x0, y0 - y) * 57.2958;
+const mid = (a: Pt, z: Pt, k: number): Pt => [lerp(a[0], z[0], k), lerp(a[1], z[1], k)];
+/** كُمّ قطعة واحدة: كتف وكوع ورسغ بحدّ واحد، ثم الكفّ، ثم حافّة الكُمّ. */
+const sleeve = (k: string, L: Pt[], w: number, f: string) => cord(k, way(L), w, f);
+const wrist = (k: string, [x, y]: Pt, r: number, hand: Hand, flip: number, skin: string, cuff: string, z = 1, out = 28) => M(x, y, M(0, -out * z, palm(k, hand, skin), flip * z, z) + cuff, 1, 1, r);
+const plain = (k: string, w: number, f: string) => ink(k, [[rr(-w * .58, -w * .3, w * 1.16, w * .46, w * .2), f]], 13);
+const fleece = (k: string) => ink(k, [[rr(-64, -32, 128, 48, 22), CREAM]], 13) + P('M-46 -11q9 9 18 0M-8 -11q9 9 18 0M28 -11q9 9 18 0', k, 4, 'opacity=".28"');
+/** كُمّ القبّوط: كاروهاته خطّ بطوله وخطوط حوله تتبع انثناءه. وإن انطوى الساعد على العضد يُرسم فوقه قطعة ثانية، فلا تتشابك الخطوط. */
+const coatSleeve = (c: Ctx, L: Pt[], w = 98): string => { const [[ax, ay], [bx, by], [dx, dy]] = L.length > 2 ? L : [L[0], L[1], L[1]]; if (L.length > 2 && ((bx - ax) * (dx - bx) + (by - ay) * (dy - by)) / (Math.hypot(bx - ax, by - ay) * Math.hypot(dx - bx, dy - by) || 1) < -.2) return coatSleeve(c, L.slice(0, 2), w) + coatSleeve(c, L.slice(1), w);
+  const d = way(L) + L.slice(1).map(([x, y], i) => { const [a, z] = L[i], n = Math.hypot(x - a, y - z) || 1, q = (w / 2 - 1) / n; return (n > 120 ? [.3, .78] : [.56]).map((u) => { const X = lerp(a, x, u), Y = lerp(z, y, u); return `M${f1(X - (y - z) * q)} ${f1(Y + (x - a) * q)}L${f1(X + (y - z) * q)} ${f1(Y - (x - a) * q)}`; }).join(''); }).join('');
+  return sleeve(c.p.ink, L, w, TEAL) + '<g stroke-linecap="butt" stroke-linejoin="round">' + D(d, 'none', `stroke="${c.p.ink}" stroke-width="13" opacity=".3"`) + D(d, 'none', `stroke="${c.p.pop}" stroke-width="4" opacity=".75"`) + '</g>'; };
+/** ذراع القبّوط كاملة: كُمّ وصوف وكفّ. turn ميل زائد للكفّ. */
+const coatLimb = (c: Ctx, L: Pt[], hand: Hand = 'fist', flip = 1, turn = 0, w = 98) => coatSleeve(c, L, w) + wrist(c.p.ink, L[2], aim(L[1], L[2]) + turn, hand, flip, NECK, fleece(c.p.ink), .98, 44);
+/** بنطلونه ونعله اللامع. */
+const effLegs = (c: Ctx) => { const K = c.p.ink; return ink(K, [['M-132 500H132L114 782H18L7 596H-7L-18 782H-114Z', HAIR]], 14) + two((s) => P(`M${s * 74} 548L${s * 66} 744`, CREAM, 4, 'opacity=".28"')) + two((s) => ink(K, [[`M${s * 10} 793V778Q${s * 14} 750 ${s * 56} 750Q${s * 96} 752 ${s * 118} 772Q${s * 142} 778 ${s * 142} 793Z`, BARK]], 13) + P(`M${s * 60} 764q${s * 26} 0 ${s * 42} 14`, WH, 6, 'opacity=".5"')); };
+/** صوف ذيل القبّوط: شريط متموّج قطعة واحدة، ووسطه عند y. */
+const trim = (k: string, x0: number, x1: number, y: number, n: number, h = 12) => { const r = (x1 - x0) / n / 2, q = f1(r * 1.05), d = `M${f1(x0)} ${y - h}` + many(n, () => `a${q} ${q} 0 0 1 ${f1(2 * r)} 0`) + `V${y + h}` + many(n, () => `a${q} ${q} 0 0 1 ${f1(-2 * r)} 0`) + 'Z'; return ink(k, [[d, CREAM]], 13) + P(many(n, (i) => i % 2 ? '' : `M${f1(x0 + (2 * i + 1) * r - 8)} ${y - 2}q8 8 16 0`), k, 4, 'opacity=".28"'); };
+const flapOf = (k: string, s: number, y: number) => M(s * 138, y, ink(k, [[rr(-44, -15, 88, 34, 9), '#17625D']], 11) + C(0, 4, 5, GOLD), 1, 1, s * 5);
 
-/* ── القبّوط فوق القميص ── k من ٠ مفتوح إلى ١ مسكّر. الأزرار نفسها ترتاح تحته. */
-export const effShirt = (c: Ctx, h = 700) => { const K = c.p.ink; return ink(K, [[rr(-36, 100, 72, 80, 20), NECK], [`M-64 168C-130 176 -170 204 -176 280V${h}H176V280C170 204 130 176 64 168Z`, WH]], 15) + P(`M0 214V${h}`, K, 6, 'opacity=".5"') + P(`M-92 230V${h}M92 230V${h}`, c.p.soft, 7); };
-export const effCoat = (c: Ctx, k: number, h = 700, puff = 0) => { const K = c.p.ink, w = 222 + 8 * puff; return two((s) => { const lo = s * lerp(126, -12, k), mid = s * lerp(96, 4, k), d = `M${s * 58} 150C${s * 140} 160 ${s * (w - 12)} 196 ${s * w} 290C${s * (w + 14)} 400 ${s * (w + 12)} 540 ${s * (w + 34)} ${h}H${f1(lo)}L${f1(mid)} 400Q${s * lerp(116, 60, k)} 290 ${s * 58} 150Z`;
-    return ink(K, [[d, TEAL]], 15) + cut(d, plaid(c, -300, 130, 300, h + 20)) + D(`M${f1(lo)} ${h}L${f1(mid)} 400l${s * 26} 0L${f1(lo + s * 26)} ${h}Z`, K, 'opacity=".22"') + wool(K, many2(9, (i) => { const u = i / 8; return [s * lerp(74 + 36 * Math.sin(u * 2.6), Math.abs(mid) + 30, u ** 1.6), 142 + u * 262, 40 - u * 6]; })); }); };
+/* ── القميص فوق القبّوط ── قميص مخطّط قصير وضيّق على قبّوط سميك: كاروهات القبّوط تطلع من كُمّه ومن تحت ذيله ومن بين أزراره. */
+/** مكان الأزرار الأربعة: الأول والأخير صامدان، والثاني والثالث يطيران. */
+export const BY = [250, 347, 444, 541];
+const lens = (y: number, a: number, z: number, amp: number) => y <= a || y >= z ? 0 : amp * Math.sin((y - a) / (z - a) * Math.PI) ** (z - a > 120 ? 1.15 : .8);
+/** نصف فتحة القميص عند ارتفاع y: عدسات بين الأزرار تلتحم كلما انفكّ زرّ. */
+const gape = (y: number, o1: number, o2: number, puff: number) => 5 + lens(y, 192, BY[0], 12) + (y > BY[3] ? 34 * ((y - BY[3]) / 66) ** .8 : 0) + lerp(lerp(lens(y, BY[0], BY[1], 32 + 9 * puff) + lens(y, BY[1], BY[2], 34 + 9 * puff) + lens(y, BY[2], BY[3], 32 + 9 * puff), lens(y, BY[0], BY[2], 62) + lens(y, BY[2], BY[3], 38), o1), lens(y, BY[0], BY[3], 84), o2);
+/** كُمّ القميص القصير يعصر كُمّ القبّوط: من الكتف باتجاه الكوع. */
+const tee = (c: Ctx, [x0, y0]: Pt, [x1, y1]: Pt) => { const K = c.p.ink, d = 'M-58 -34C-66 6 -68 40 -72 66Q0 92 72 66C68 40 66 6 58 -34Q0 -70 -58 -34Z'; return M(x0, y0, ink(K, [[d, WH]], 14) + cut(d, P('M-36 -70V100M0 -80V110M36 -70V100', ROSE, 5, 'opacity=".38"')) + P('M-70 48Q0 74 70 48', K, 5, 'opacity=".5"') + P('M-58 70q6 -14 2 -28M58 70q-6 -14 -2 -28M-20 82q3 -10 1 -18M22 82q-3 -10 -1 -18', K, 4, 'opacity=".4"'), 1, 1, Math.atan2(x0 - x1, y1 - y0) * 57.2958); };
+export const effChoke = (c: Ctx, o1 = 0, o2 = 0, puff = 0) => { const K = c.p.ink, w = 206 + 9 * puff, ys = Array.from({length: 42}, (_, i) => 200 + i * 10), side = (s: number, off: number, k = 1) => ys.map((y): Pt => [s * (gape(y, o1, o2, puff) * k + off), y]), gap = way([...side(1, 0), ...side(-1, 0).reverse()]) + 'Z';
+  const shirt = `M-58 170C-140 172 ${-w + 18} 204 ${-w} 286C${-w - 12} 372 ${-w - 8} 470 ${-w + 6} 530Q${-w + 14} 562 ${-w + 48} 558C-134 552 -98 606 -26 608H26C98 606 134 552 ${w - 48} 558Q${w - 14} 562 ${w - 6} 530C${w + 8} 470 ${w + 12} 372 ${w} 286C${w - 18} 204 140 172 58 170Z`, skirt = `M-194 500L-236 ${HEM - 16}H236L194 500Z`;
+  return ink(K, [[skirt, TEAL]], 15) + cut(skirt, plaid(c, -300, 490, 300, HEM + 8) + D('M-280 548Q-150 570 -90 622Q0 640 90 622Q150 570 280 548V500H-280Z', K, 'opacity=".34"')) + P(`M0 610V${HEM - 36}`, K, 8) + two((s) => flapOf(K, s, 636)) + trim(K, -240, 240, HEM - 14, 12)
+    + ink(K, [[shirt, WH]], 15) + cut(shirt, two((s) => P(many(5, (j) => way(side(s, 54 + 32 * j, 1 - (j + 1) / 6.4))), ROSE, 5, 'opacity=".38"')) + D(`M-300 520Q0 660 300 520V640H-300Z`, K, 'opacity=".07"'))
+    // جيب ومنديله على صدر القميص
+    + M(148, 334, ink(K, [['M-28 4L-20 -24L-6 -8L6 -28L16 -8L28 -20V4Z', ROSE]], 9) + ink(K, [['M-34 0H34V52Q34 60 26 62L0 72L-26 62Q-34 60 -34 52Z', WH]], 10) + P('M-34 15H34', K, 4, 'opacity=".45"'), 1.02, 1.02, -3)
+    // حافّة الأزرار ثم الفتحة وما تحتها: القبّوط
+    + two((s) => P(way(side(s, 24)), K, 4, 'opacity=".45"')) + D(gap, K, `stroke="${K}" stroke-width="14" stroke-linejoin="round"`) + cut(gap, plaid(c, -190, 190, 190, 620, 62) + D(gap, 'none', `stroke="${K}" stroke-width="26" opacity=".22"`)); };
+/** شدّ القماش حول زرّ صامد. */
+const strain = (k: string, y: number) => two((s) => P(`M${s * 88} ${y - 6}l${s * 34} -15M${s * 92} ${y + 4}l${s * 42} 2M${s * 88} ${y + 14}l${s * 32} 17`, k, 5, 'opacity=".5"'));
+/** ياقة صوف القبّوط طالعة من فتحة القميص على الأكتاف. الرقبة مكشوفة تحت الذقن، فلا تُقرأ لحية. */
+export const effRuff = (c: Ctx) => wool(c.p.ink, [[-68, 132, 25], [-98, 146, 31], [-134, 170, 33], [-166, 202, 28], [68, 132, 25], [98, 146, 31], [134, 170, 33], [166, 202, 28]]) + ink(c.p.ink, [[rr(-36, 96, 72, 92, 20), NECK]], 14) + D('M-29 128Q0 152 29 128V142Q0 166 -29 142Z', TINT, 'opacity=".6"');
+export const effCollar = (c: Ctx) => { const K = c.p.ink; return ink(K, [['M-88 160Q-56 184 0 190Q56 184 88 160L112 208L30 228L0 202L-30 228L-112 208Z', WH]], 13) + G(0, 202, tie(K, .98)); };
+
+/* ── القبّوط فوق القميص ── القميص المخطّط نفسه بمكانه الصحيح: داخل البنطلون وتحت القبّوط. k من ٠ مفتوح إلى ١ مسكّر. */
+export const effShirt = (c: Ctx) => { const K = c.p.ink, d = 'M-58 168C-122 176 -150 204 -152 280V524H152V280C150 204 122 176 58 168Z'; return ink(K, [[rr(-36, 96, 72, 92, 20), NECK]], 14) + D('M-29 128Q0 152 29 128V142Q0 166 -29 142Z', TINT, 'opacity=".6"')
+    + ink(K, [[d, WH]], 15) + cut(d, P([-126, -92, -58, 58, 92, 126].map((x) => `M${x} 160V540`).join(''), ROSE, 5, 'opacity=".38"')) + P('M-23 214V520M23 214V520', K, 4, 'opacity=".45"') + [276, 356, 436].map((y) => C(0, y, 9, c.p.pop, `stroke="${K}" stroke-width="5"`)).join('')
+    + ink(K, [[rr(-144, 506, 288, 32, 6), BARK]], 11) + ink(K, [[rr(-27, 499, 54, 46, 8), GOLD]], 10) + R(-12, 512, 24, 20, 3, BARK); };
+/** طيّة ياقة صوف عريضة على الصدر: حافّتها البرّانية متموّجة قطعة واحدة، فلا تشبه خصل شعر. */
+const lapel = (K: string, s: number, k: number) => { const B = (u: number): Pt => { const v = 1 - u, cx = lerp(116, 60, k), ex = lerp(96, 4, k); return [v * v * 58 + 2 * u * v * cx + u * u * ex, 150 * v * v + 580 * u * v + 400 * u * u]; }, IN = [0, .2, .4, .58, .7].map(B), OUT = [[.7, 0], [.56, 44], [.4, 70], [.22, 86], [.04, 84]].map(([u, w]): Pt => { const [x, y] = B(u); return [x + w, y - (u < .1 ? 6 : 0)]; });
+  let d = `M${s * 60} 106L${IN.map(([x, y]) => `${f1(s * x)} ${f1(y)}`).join('L')}`; for (let i = 1; i < OUT.length; i++) { const [x0, y0] = OUT[i - 1], [x, y] = OUT[i], r = Math.hypot(x - x0, y - y0) * .56; d += `A${f1(r)} ${f1(r)} 0 0 ${s > 0 ? 0 : 1} ${f1(s * x)} ${f1(y)}`; }
+  d += `A34 34 0 0 ${s > 0 ? 0 : 1} ${s * 96} 96Z`; return ink(K, [[d, CREAM]], 14) + P([[104, 168], [122, 206], [92, 232], [108, 262]].map(([x, y]) => `M${f1(s * lerp(x + 26, x, k) - 9)} ${y}q9 9 18 0`).join(''), K, 4, 'opacity=".28"'); };
+export const effCoat = (c: Ctx, k: number, puff = 0) => { const K = c.p.ink, w = 204 + 7 * puff; return two((s) => { const lo = s * lerp(120, -8, k), md = s * lerp(98, 2, k), d = `M${s * 58} 150C${s * 132} 160 ${s * (w - 12)} 196 ${s * w} 288C${s * (w + 10)} 400 ${s * (w + 14)} 560 ${s * (w + 30)} ${HEM - 16}H${f1(lo)}L${f1(md)} 400Q${s * lerp(116, 60, k)} 290 ${s * 58} 150Z`;
+    return ink(K, [[d, TEAL]], 15) + cut(d, plaid(c, -300, 130, 300, HEM + 8)) + D(`M${f1(lo)} ${HEM - 16}L${f1(md)} 400l${s * 22} 0L${f1(lo + s * 22)} ${HEM - 16}Z`, K, 'opacity=".24"') + flapOf(K, s, 606) + trim(K, Math.min(f1(lo), s * 240), Math.max(f1(lo), s * 240), HEM - 14, 6) + lapel(K, s, k); }); };
 const many2 = <Q,>(n: number, f: (i: number) => Q): Q[] => Array.from({length: n}, (_, i) => f(i));
-/** خطّا الكاروهات حول الكُمّ. */
-const bands = (c: Ctx, x0: number, y0: number, a: Arm) => { const L = Math.hypot(a.x - x0, a.y - y0) || 1, cx = (x0 + a.x) / 2 - (a.y - y0) / L * (a.q || 0), cy = (y0 + a.y) / 2 + (a.x - x0) / L * (a.q || 0), d = [.3, .58, .84].map((u) => { const v = 1 - u, x = v * v * x0 + 2 * u * v * cx + u * u * a.x, y = v * v * y0 + 2 * u * v * cy + u * u * a.y, dx = 2 * v * (cx - x0) + 2 * u * (a.x - cx), dy = 2 * v * (cy - y0) + 2 * u * (a.y - cy), q = 48 / (Math.hypot(dx, dy) || 1); return `M${f1(x - dy * q)} ${f1(y + dx * q)}L${f1(x + dy * q)} ${f1(y - dx * q)}`; }).join(''); return `<g stroke-linecap="butt">` + D(d, 'none', `stroke="${c.p.ink}" stroke-width="13" opacity=".3"`) + D(d, 'none', `stroke="${c.p.pop}" stroke-width="4" opacity=".75"`) + '</g>'; };
-/** كُمّ القبّوط كاملاً: خطّان فاتحان وصوف عند الرسغ. */
-export const coatArm = (c: Ctx, s: number, a: Arm) => { const K = c.p.ink, d = bent(s * 192, 262, a.x, a.y, a.q || 0); return cord(K, d, 100, TEAL) + bands(c, s * 192, 262, a) + (a.held ? G(a.x, a.y, a.held) : '') + M(a.x, a.y, M(0, -30, palm(K, a.hand || 'fist', NECK), a.flip || 1, 1) + ink(K, [[rr(-64, -28, 128, 46, 21), CREAM]], 13) + P('M-46 -8q9 9 18 0M-8 -8q9 9 18 0M28 -8q9 9 18 0', K, 4, 'opacity=".28"'), 1, 1, a.r || 0); };
+/** ياقة القبّوط مرفوعة حول الرقبة: ظهرها كاروهات خلف الرأس، وبطانتها طوق صوف سمين قدّام الفكّ. k من ٠ نازلة إلى ١. */
+export const effBack = (c: Ctx, k: number) => { const K = c.p.ink, y = (v: number) => f1(v + 96 * (1 - k)), d = `M-188 ${y(250)}C-196 ${y(170)} -190 ${y(80)} -158 ${y(36)}Q-140 ${y(16)} -118 ${y(38)}Q0 ${y(74)} 118 ${y(38)}Q140 ${y(16)} 158 ${y(36)}C190 ${y(80)} 196 ${y(170)} 188 ${y(250)}Z`; return ink(K, [[d, TEAL]], 14) + cut(d, plaid(c, -220, -10, 220, 380, 56) + D(`M-116 ${y(60)}Q0 ${y(96)} 116 ${y(60)}V${y(250)}H-116Z`, K, 'opacity=".5"')) + ink(K, [[rr(-36, 96, 72, 130, 20), NECK]], 14) + D('M-29 128Q0 152 29 128V142Q0 166 -29 142Z', TINT, 'opacity=".6"'); };
+export const effUp = (c: Ctx, k: number) => wool(c.p.ink, ([[118, 56, 27], [134, 98, 34], [126, 146, 37], [96, 190, 37], [54, 218, 37], [14, 232, 35]] as [number, number, number][]).flatMap(([x, y, r]): [number, number, number][] => [[-x, y + 96 * (1 - k), r], [x, y + 96 * (1 - k), r]]));
 
 /* ── بيّاع الچاي ── نظارة وشارب أبيض وقبّعة صوف. المرساة مركز الوجه ونصف عرضه ٩٦. */
 export const teaHead = (c: Ctx, t: number, {eyes = 'wide', look = [0, 0], mouth = 'oh', brow = 0, cheek = .3}: Face = {}) => { const K = c.p.ink, [lx, ly] = look;
@@ -146,29 +178,29 @@ export const teaBody = (c: Ctx, h = 420, w = 178) => { const K = c.p.ink; return
 export const teaTowel = (c: Ctx) => { const K = c.p.ink, d = 'M-150 168Q-112 146 -80 160L-70 330H-160Z'; return ink(K, [[d, WH]], 13) + cut(d, P('M-170 286H-60M-170 304H-60', ROSE, 9)); };
 
 /* ── شرطي المرور ── لعبة تنك لها قاعدة ومفتاح. المرساة على الأرض تحت القاعدة، وطوله ٥٠٠. L وR ذراعاه: الشمال ثم اليمين كما نراه. */
-type Cop = {L?: Arm; R?: Arm; blow?: number; tin?: boolean; eyes?: Eyes; look?: Pt; brow?: number; key?: number; lean?: number; cap?: Pt; base?: boolean; legs?: boolean; mouth?: 'smile' | 'none'};
+type Cop = {L?: Arm; R?: Arm; blow?: number; tin?: boolean; eyes?: Eyes; look?: Pt; brow?: number; key?: number; lean?: number; cap?: Pt; capR?: number; base?: boolean; legs?: boolean; mouth?: 'smile' | 'none'; lap?: boolean};
 /** صفّارة نحاس: فمها عند الصفر وبطنها لليمين. */
 const whistle = (k: string) => ink(k, [[rr(-4, -12, 42, 21, 5), GOLD], [oval(46, 4, 21, 21), GOLD]], 11) + C(47, 3, 8, k) + P('M2 -6H30', WH, 5, 'opacity=".7"');
 const DOWN = {x: -96, y: -150, q: -14, r: 186} as Arm;
-export const cop = (c: Ctx, t: number, {L = DOWN, R: Q = {...DOWN, x: 96, q: 14, r: 174}, blow = 0, tin = false, eyes = 'open', look = [0, 0], brow = 0, key = 0, lean = 0, cap = [0, 0], base = true, legs = true, mouth = 'smile'}: Cop = {}) => { const K = c.p.ink, [lx, ly] = look, kk = Math.cos(key * 6.283), puff = 1 + .13 * blow;
-  const arm = (s: number, a: Arm) => cord(K, bent(s * 72, -262, a.x, a.y, a.q || 0), 38, TEAL, 13) + (a.held ? G(a.x, a.y, a.held) : '') + M(a.x, a.y, M(0, -14, palm(K, a.hand || 'fist', WH, ASH), a.flip || (s > 0 ? -1 : 1), 1) + ink(K, [[rr(-30, -10, 60, 26, 10), WH]], 14), a.s || .68, a.s || .68, a.r || 0), front = (a: Arm) => a.y < -230;
+export const cop = (c: Ctx, t: number, {L = DOWN, R: Q = {...DOWN, x: 96, q: 14, r: 174}, blow = 0, tin = false, eyes = 'open', look = [0, 0], brow = 0, key = 0, lean = 0, cap = [0, 0], capR = 0, base = true, legs = true, mouth = 'smile', lap = false}: Cop = {}) => { const K = c.p.ink, [lx, ly] = look, kk = Math.cos(key * 6.283), puff = 1 + .13 * blow;
+  const arm = (s: number, a: Arm) => cord(K, bent(s * 72, -262, a.x, a.y, a.q || 0), 38, TEAL, 13) + (a.held ? G(a.x, a.y, a.held) : '') + M(a.x, a.y, M(0, -14, palm(K, a.hand || 'fist', WH, ASH), a.flip || (s > 0 ? -1 : 1), 1) + ink(K, [[rr(-30, -10, 60, 26, 10), WH]], 14), a.s || .68, a.s || .68, a.r || 0), front = (a: Arm) => lap || a.y < -230;
   return (base ? ink(K, [[rr(-98, -36, 196, 36, 15), ROSE], [oval(0, -38, 98, 18), ROSE]], 13) + O(0, -39, 98, 18, WH, 'opacity=".22"') + P('M-84 -14H84', GOLD, 6) : '')
     + M(0, -34, (legs ? two((s) => ink(K, [[rr(s * 25 - 22, -132, 44, 118, 8), HAIR]], 12) + P(`M${s * 39} -124V-26`, ROSE, 6) + ink(K, [[`M${s * 25 - 28} -6V-22Q${s * 25 - 26} -36 ${s * 25} -36Q${s * 25 + 26} -36 ${s * 25 + 28} -22V-6Z`, K]], 6) + P(`M${s * 25 - 14} -26q8 -5 14 -4`, WH, 4, 'opacity=".5"')) : '')
-      + M(-84, -206, P('M0 0H40', K, 20) + P('M0 0H40', GOLD, 9) + M(-6, 0, ink(K, [['M0 0C-10 -20 -38 -58 -60 -40C-76 -24 -50 -2 0 0Z', GOLD], ['M0 0C-10 20 -38 58 -60 40C-76 24 -50 2 0 0Z', GOLD]], 12) + two((s) => C(-42, s * 27, 8, K)), 1, Math.abs(kk) < .2 ? .2 : kk))
+      + M(-80, -200, P('M0 0H36', K, 18) + P('M0 0H36', GOLD, 8) + M(-2, 0, ink(K, [['M0 0C-10 -20 -38 -58 -60 -40C-76 -24 -50 -2 0 0Z', GOLD], ['M0 0C-10 20 -38 58 -60 40C-76 24 -50 2 0 0Z', GOLD]], 12) + two((s) => C(-42, s * 27, 9, K)), .66, .66 * (Math.abs(kk) < .2 ? .2 : kk)))
       + (front(L) ? '' : arm(-1, L)) + (front(Q) ? '' : arm(1, Q))
       + ink(K, [['M-34 -304C-74 -300 -90 -274 -88 -240L-76 -112H76L88 -240C90 -274 74 -300 34 -304Z', TEAL]], 13) + P('M-58 -290L54 -128', K, 27) + P('M-58 -290L54 -128', WH, 15) + ink(K, [[rr(-80, -154, 160, 26, 5), WH]], 11) + ink(K, [[rr(-17, -159, 34, 36, 6), GOLD]], 9) + C(0, -141, 5, K) + C(26, -250, 8, GOLD, `stroke="${K}" stroke-width="4"`) + C(30, -214, 8, GOLD, `stroke="${K}" stroke-width="4"`)
       + two((s) => ink(K, [[rr(s * 70 - 25, -306, 50, 20, 8), GOLD]], 10)) + ink(K, [[rr(-32, -318, 64, 26, 10), WH]], 11)
       + M(0, -312, G(0, 312, two((s) => O(s * 74, -362, 17, 19, K) + O(s * 74, -362, 11, 13, SKIN)) + ink(K, [[oval(0, -372, 72 * puff, 70), SKIN]], 13) + two((s) => C(s * 47 * puff, -348, 13 + 6 * blow, RED, 'opacity=".42"')
           + (eyes === 'calm' ? P(`M${s * 27 - 14} -376Q${s * 27} -362 ${s * 27 + 14} -376`, HAIR, 7) : eyes === 'joy' ? P(`M${s * 27 - 14} -368Q${s * 27} -388 ${s * 27 + 14} -368`, HAIR, 7) : eyes === 'wide' ? C(s * 25, -377, 19, WH, `stroke="${K}" stroke-width="5"`) + C(s * 25 + lx * 7, -377 + ly * 7, 9, HAIR) + C(s * 25 + lx * 7 + 3, -380 + ly * 7, 3.5, WH) : G(s * 27, -374, `<g transform="scale(1 ${blink(t, .4)})">` + O(lx * 4, ly * 3, 9, 12, HAIR) + C(lx * 4 + 3, ly * 3 - 4, 3.5, WH) + '</g>')))
         + C(0, -354, 12, TINT) + (tin ? '' : mouth === 'none' ? '' : P('M-12 -316Q0 -308 12 -316', K, 5)) + D('M0 -340C-10 -352 -40 -354 -54 -332C-44 -318 -14 -320 0 -331C14 -320 44 -318 54 -332C40 -354 10 -352 0 -340Z', HAIR) + (tin ? G(-4, -314, whistle(K), 1.08, 8) : '')
-        + M(cap[0], -424 + cap[1], ink(K, [['M-88 0C-106 -60 -54 -84 0 -84C54 -84 106 -60 88 0Z', WH], [rr(-80, -16, 160, 28, 8), ROSE]], 13) + ink(K, [['M-72 10Q0 -4 72 10C62 28 32 31 0 31C-32 31 -62 28 -72 10Z', HAIR]], 10) + P('M-46 17Q-20 13 4 13', WH, 5, 'opacity=".4"') + C(0, -36, 20, K) + C(0, -36, 14, GOLD) + C(0, -36, 5, K))), 1, 1, lean)
+        + M(cap[0], -424 + cap[1], ink(K, [['M-88 0C-106 -60 -54 -84 0 -84C54 -84 106 -60 88 0Z', WH], [rr(-80, -16, 160, 28, 8), ROSE]], 13) + ink(K, [['M-72 10Q0 -4 72 10C62 28 32 31 0 31C-32 31 -62 28 -72 10Z', HAIR]], 10) + P('M-46 17Q-20 13 4 13', WH, 5, 'opacity=".4"') + C(0, -36, 20, K) + C(0, -36, 14, GOLD) + C(0, -36, 5, K), 1, 1, capR)), 1, 1, lean)
       + (front(L) ? arm(-1, L) : '') + (front(Q) ? arm(1, Q) : '')); };
 
 /* ── والدا السيروم ── برتقالة بعباءة، وحبّة دوّار شمس بزهرتها. المرساة على الأرض. */
-type Kin = {eyes?: 'open' | 'joy' | 'calm'; look?: Pt; tear?: number; mouth?: 'smile' | 'grin' | 'wobble'; L?: Arm; R?: Arm; badge?: number; wave?: number; step?: number};
-const kinFace = (k: string, t: number, x: number, y: number, {eyes = 'open', look = [0, 0], tear = 0, mouth = 'smile'}: Kin, ph = 0, g = 36) => { const [lx, ly] = look; return two((s) => C(x + s * (g + 27), y + 32, 14, RED, 'opacity=".32"')
+type Kin = {eyes?: 'open' | 'joy' | 'calm'; look?: Pt; glad?: number; mouth?: 'smile' | 'grin' | 'wobble'; L?: Arm; R?: Arm; badge?: number; wave?: number; step?: number};
+const kinFace = (k: string, t: number, x: number, y: number, {eyes = 'open', look = [0, 0], glad = 0, mouth = 'smile'}: Kin, ph = 0, g = 36) => { const [lx, ly] = look; return two((s) => C(x + s * (g + 27), y + 32, 14, RED, 'opacity=".32"')
     + (eyes === 'joy' ? P(`M${x + s * g - 18} ${y + 8}Q${x + s * g} ${y - 18} ${x + s * g + 18} ${y + 8}`, HAIR, 9) : eyes === 'calm' ? P(`M${x + s * g - 18} ${y}Q${x + s * g} ${y + 18} ${x + s * g + 18} ${y}`, HAIR, 8) : G(x + s * g, y, `<g transform="scale(1 ${blink(t, ph)})">` + O(lx * 5, ly * 4, 14, 18, HAIR) + C(lx * 5 + 5, ly * 4 - 6, 5.5, WH) + C(lx * 5 - 4, ly * 4 + 7, 3, WH, 'opacity=".75"') + '</g>'))
-    + (tear > 0 ? G(x + s * (g + 8), y + 22 + 16 * tear, D('M0 -15C9 -3 11 4 11 8A11 11 0 0 1 -11 8C-11 4 -9 -3 0 -15Z', '#BFE3EE', `stroke="${k}" stroke-width="4"`), .5 + .5 * tear) : ''))
+    + (glad > 0 ? G(x + s * (g + 36), y - 32, ink(k, [[spark(4, 19, 7), CREAM]], 8), glad, 14 * sin(t, .6, s)) : ''))
     + (mouth === 'grin' ? D(`M${x - 28} ${y + 34}Q${x} ${y + 42} ${x + 28} ${y + 34}C${x + 26} ${y + 72} ${x - 26} ${y + 72} ${x - 28} ${y + 34}Z`, k) + O(x, y + 60, 13, 7, ROSE) : mouth === 'wobble' ? P(`M${x - 24} ${y + 44}q8 -12 16 0t16 0t16 0`, k, 7) : P(`M${x - 24} ${y + 36}Q${x} ${y + 60} ${x + 24} ${y + 36}`, k, 8)); };
 const badge = (k: string, x: number, y: number, s: string, z: number) => G(x, y, C(0, 0, 41, k) + C(0, 0, 34, CREAM) + C(0, 0, 27, 'none', `stroke="${GOLD}" stroke-width="5"`) + T(0, 18, s, 50, k, 'middle', 800), z);
 const kinArm = (k: string, x0: number, y0: number, a: Arm, f: string) => cord(k, bent(x0, y0, a.x, a.y, a.q || 0), 22, f, 13) + (a.held ? G(a.x, a.y, a.held) : '') + M(a.x, a.y, palm(k, a.hand || 'fist', WH, ASH) + ink(k, [[rr(-27, -6, 54, 22, 9), WH]], 13), (a.s || .74) * (a.flip || 1), a.s || .74, a.r || 0);
@@ -194,10 +226,6 @@ const wall = (f: string) => R(-80, 480, 1240, 960, 0, f);
 const HA = 'medee-ha', SE = 'medee-serum-10', HY = 'medee-hydra', RAT: Record<string, number> = {[HA]: .3103, [SE]: .3142, [HY]: .5087};
 /** نفخة صفّارة: خطوط غليظة بحدّ حبر حول مركز، تطلع وتنكمش. */
 const blast = (k: string, f: string, x: number, y: number, r: number, A: number[], q0: number, L = 44) => r <= 0 || r >= 1 ? '' : (() => { const q = q0 + 26 * r, z = L * Math.sin(Math.min(1, r * 1.6) * Math.PI * .5) * (1 - cl((r - .6) / .4)), d = A.map((g) => { const a = g * Math.PI / 180; return `M${f1(x + q * Math.cos(a))} ${f1(y + q * Math.sin(a))}L${f1(x + (q + z) * Math.cos(a))} ${f1(y + (q + z) * Math.sin(a))}`; }).join(''); return P(d, k, 23) + P(d, f, 11); })();
-/** ضربات صوت: أقواس تكبر وتخفت. dir بالدرجات. */
-const toot = (k: string, x: number, y: number, r: number, dir: number, w = 9) => r <= 0 || r >= 1 ? '' : G(x, y, [0, 1, 2].map((i) => { const q = 26 + 26 * i + 40 * r; return P(`M${f1(q * .8)} ${f1(-q * .6)}Q${f1(q * 1.25)} 0 ${f1(q * .8)} ${f1(q * .6)}`, k, w * (1 - r * .5)); }).join(''), 1, dir, 1 - r);
-/** خطوط جهد قصيرة تطلع من نقطة. */
-const burst = (k: string, x: number, y: number, r: number, n = 7, a0 = 0, a1 = 360, q0 = 26, L = 34, w = 9) => r <= 0 || r >= 1 ? '' : G(x, y, many(n, (i) => { const a = (a0 + (a1 - a0) * i / Math.max(1, n - (a1 - a0 >= 360 ? 0 : 1))) * Math.PI / 180, q = q0 + 40 * r, z = L * (1 - r * .6); return P(`M${f1(q * Math.cos(a))} ${f1(q * Math.sin(a))}L${f1((q + z) * Math.cos(a))} ${f1((q + z) * Math.sin(a))}`, k, w * (1 - r) + 2); }));
 /** لون دور كل عبوة: قرص رقمها هنا، ثم ستارتها، ثم طاقها بالخزانة. */
 const TINTS = (c: Ctx) => [TEAL, c.p.vivid, ROSE];
 const disc = (c: Ctx, x: number, y: number, n: number, r: number, k = 1) => G(x, y, C(0, 0, r + 7, c.p.ink) + C(0, 0, r, TINTS(c)[n - 1]) + T(0, r * .42, c.N(n), r * 1.32, WH, 'middle', 800), k);
@@ -208,8 +236,8 @@ const istikan = (c: Ctx, full: number, over = 0) => { const K = c.p.ink, B = 'M-
 const teapot = (c: Ctx) => { const K = c.p.ink; return P('M-58 -78C-112 -92 -112 -22 -54 -26', K, 30) + P('M-58 -78C-112 -92 -112 -22 -54 -26', WH, 15) + ink(K, [['M50 -34C86 -40 80 -84 106 -98L122 -84C104 -66 108 -20 54 -10Z', WH], ['M-62 -52C-62 -96 -34 -110 0 -110C34 -110 62 -96 62 -52C62 -12 38 0 0 0C-38 0 -62 -12 -62 -52Z', WH], [rr(-32, -124, 64, 18, 9), ROSE], [oval(0, -132, 11, 10), GOLD]], 13) + P('M-56 -34Q0 -14 56 -34', ROSE, 8) + two((s) => C(s * 22, -62, 8, ROSE)) + C(0, -62, 8, TEAL); };
 /** بيوت بغداد وشناشيلها ظلالاً خلف المشهد. */
 const street = (c: Ctx) => { const q = c.p.soft, h = c.bg, win = (x: number, y: number) => R(x, y, 26, 44, 6, h), sh = (x: number, y: number) => R(x, y, 118, 96, 6, q) + D(`M${x - 10} ${y}h138l-16 -22h-106Z M${x + 8} ${y + 96}h102l-18 22h-66Z`, q) + many(4, (i) => R(x + 10 + i * 26, y + 14, 18, 62, 5, h)) + P(`M${x + 6} ${y + 84}h106`, h, 5);
-  return R(-80, 800, 330, 640, 0, q) + R(-80, 780, 350, 26, 4, q) + R(330, 860, 180, 560, 0, q) + R(318, 842, 204, 24, 4, q) + R(600, 810, 190, 620, 0, q) + R(588, 792, 214, 24, 4, q) + R(850, 770, 330, 640, 0, q) + R(834, 750, 360, 26, 4, q) + sh(300, 920) + sh(646, 900) + win(360, 1080) + win(420, 1080) + win(690, 1080) + win(740, 1080)
-    + [[570, 640, 1], [304, 690, .72]].map(([x, y, z]) => G(x, y, P('M0 0C10 180 -10 420 4 760', q, 30) + [[-1, -20, 110, -10, 150, 60], [-1, -70, 90, -80, 150, -20], [1, -20, 110, -10, 150, 60], [1, -70, 90, -80, 150, -20], [1, 30, 60, 60, 80, 130], [-1, 30, 60, 60, 80, 130]].map(([s, y1, x2, y2, x3, y3]) => P(`M0 0Q${s * x2 * .6} ${y1 - 20} ${s * x3} ${y3}`, q, 22)).join(''), z)).join(''); };
+  return R(-80, 800, 330, 640, 0, q) + R(-80, 780, 350, 26, 4, q) + R(330, 860, 180, 560, 0, q) + R(318, 842, 204, 24, 4, q) + R(600, 810, 190, 620, 0, q) + R(588, 792, 214, 24, 4, q) + R(850, 770, 330, 640, 0, q) + R(834, 750, 360, 26, 4, q) + D('M-80 1346H1160V1440H-80Z', q) + sh(300, 920) + sh(646, 900) + win(360, 1080) + win(420, 1080) + win(690, 1080) + win(740, 1080)
+    + [[342, 664, .84], [770, 700, .66]].map(([x, y, z]) => G(x, y, P('M0 0C10 180 -10 420 4 760', q, 30) + [[-1, -20, 110, -10, 150, 60], [-1, -70, 90, -80, 150, -20], [1, -20, 110, -10, 150, 60], [1, -70, 90, -80, 150, -20], [1, 30, 60, 60, 80, 130], [-1, 30, 60, 60, 80, 130]].map(([s, y1, x2, y2, x3, y3]) => P(`M0 0Q${s * x2 * .6} ${y1 - 20} ${s * x3} ${y3}`, q, 22)).join(''), z)).join(''); };
 /* ── شبّاك الدور ── صندوق رقم أسود تنسحب منه ستارة بلون العبوة، فتقف أمام سطح سادة. x المركز، وw العرض، وtop أعلاه. */
 /** رقم يُقلب: a القديم وb الجديد وk من ٠ إلى ١. المرساة المركز. */
 const flap = (c: Ctx, a: string, b2: string, k: number, w = 112, h = 118) => { const K = '#15110F', face = (s: string) => R(-w / 2, -h / 2, w, h, 12, '#3A302B') + (s ? T(0, 45, s, 134, c.p.pop, 'middle', 800, `stroke="${c.p.pop}" stroke-width="3"`) : R(-22, -5, 44, 10, 5, c.p.pop, 'opacity=".4"')), up = box4(-w / 2 - 4, -h / 2 - 4, w + 8, h / 2 + 4), dn = box4(-w / 2 - 4, 0, w + 8, h / 2 + 4), q = cl(k);
@@ -227,23 +255,57 @@ const feather = (c: Ctx) => { const K = c.p.ink; return ink(K, [['M70 34C40 40 -
 /** مغسلة صغيرة وحنفيتها ورغوة. المرساة قاعدة الحوض. */
 const basin = (c: Ctx, t: number) => { const K = c.p.ink, q = (t * .55) % 1; return P('M58 -96V-176Q58 -206 28 -206Q2 -206 2 -180V-166', K, 33) + P('M58 -96V-176Q58 -206 28 -206Q2 -206 2 -180V-166', GOLD, 19) + ink(K, [[rr(38, -232, 40, 18, 9), GOLD]], 12) + (q < .5 ? G(2, f1(-150 + 60 * (q * 2) ** 2), D('M0 -13C7 -3 9 2 9 6A9 9 0 0 1 -9 6C-9 2 -7 -3 0 -13Z', '#BFE3EE', `stroke="${K}" stroke-width="4"`)) : '')
   + two((s) => C(s * 34 - 6, -84, 24, K) + C(s * 34 - 6, -84, 17, WH)) + C(0, -92, 28, K) + C(0, -92, 21, WH) + ink(K, [['M-84 -78H84C84 -26 54 -10 30 -8V0H-30V-8C-54 -10 -84 -26 -84 -78Z', WH], [rr(-92, -88, 184, 22, 11), WH]], 13) + P('M-58 -50Q-50 -30 -34 -24', ASH, 8); };
+/** حبل أعلام صغيرة بين نقطتين. */
+const bunting = (c: Ctx, x0: number, y0: number, x1: number, y1: number, sag: number, n: number, t: number, ph = 0) => { const K = c.p.ink, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2 + sag, F = [TEAL, GOLD, ROSE, c.p.vivid], q = (u: number): Pt => { const v = 1 - u; return [v * v * x0 + 2 * u * v * cx + u * u * x1, v * v * y0 + 2 * u * v * cy + u * u * y1]; };
+  return P(`M${x0} ${y0}Q${f1(cx)} ${f1(cy)} ${x1} ${y1}`, K, 7) + many(n, (i) => { const [x, y] = q((i + .5) / n), [a, b3] = q((i + .4) / n), [d, g] = q((i + .6) / n), r = Math.atan2(g - b3, d - a) * 180 / Math.PI; return G(f1(x), f1(y), ink(K, [['M-29 0H29L0 60Z', F[(i + ph) % 4]]], 11), 1, f1(r + 4 * Math.sin(t * 2.2 + i * 1.3 + ph))); }); };
+/** كاميرا قديمة. المرساة مركزها. */
+const camera = (c: Ctx) => { const K = c.p.ink; return ink(K, [[rr(-66, -36, 132, 84, 14), HAIR], [rr(-26, -56, 52, 26, 8), HAIR], [rr(36, -54, 24, 18, 5), GOLD]], 13) + R(-62, -14, 124, 40, 4, BARK) + C(0, 8, 33, K) + C(0, 8, 26, ASH) + C(0, 8, 17, HAIR) + C(-7, 1, 5, WH) + R(-20, -50, 40, 14, 4, WH); };
+/** نجمة ومضة: n رؤوس بين نصفي قطر. */
+const spark = (n: number, a: number, z: number) => 'M' + many2(2 * n, (i) => { const r = i % 2 ? z : a, g = i * Math.PI / n; return `${f1(r * Math.sin(g))} ${f1(-r * Math.cos(g))}`; }).join('L') + 'Z';
+/** ينتقل الذراع بين وقفتين: k من ٠ إلى ١، والكفّ وما فيها يتبدّلان عند النصف. */
+const pose = (a: Arm, z: Arm, k: number): Arm => { const q = cl(k), m = q < .5 ? a : z, n = (u: number | undefined, v: number | undefined, d: number) => lerp(u ?? d, v ?? d, q); return {...m, x: lerp(a.x, z.x, q), y: lerp(a.y, z.y, q), q: n(a.q, z.q, 0), r: n(a.r, z.r, 0), s: n(a.s, z.s, .74)}; };
+const hanky = (c: Ctx, s = 1) => G(0, 0, ink(c.p.ink, [['M-34 -30L30 -38L38 26Q14 20 4 40Q-14 24 -38 30Z', WH]], 12) + P('M-20 -14L18 -18M-22 6L20 2', ROSE, 5, 'opacity=".5"'), s);
+/** كوب فرشاتين يسكن سطح الخزانة. */
+const cup = (c: Ctx) => { const K = c.p.ink; return P('M-14 -60L-30 -128M10 -60L28 -132', K, 20) + P('M-14 -60L-30 -128', TEAL, 9) + P('M10 -60L28 -132', ROSE, 9) + P('M-30 -128l-8 -20M28 -132l8 -20', K, 24) + P('M-30 -128l-8 -20M28 -132l8 -20', WH, 12) + ink(K, [['M-40 -74H40L32 0H-32Z', c.p.pop]], 13) + P('M-36 -48H36', WH, 7, 'opacity=".7"'); };
+/** علّاقة خشب فاضية على مسمار: المرساة المسمار. */
+const hanger = (c: Ctx, r = 0) => { const K = c.p.ink, H = 'M0 6C22 0 22 -26 4 -26M0 6V30M0 30L-74 78Q-86 88 -70 90H70Q86 88 74 78L0 30'; return G(0, 22, P(H, K, 24) + P('M0 6C22 0 22 -26 4 -26M0 6V30', GOLD, 9) + P('M0 30L-74 78Q-86 88 -70 90H70Q86 88 74 78L0 30', WOOD, 12), 1, r) + C(0, -2, 13, K) + C(0, -2, 7, GOLD); };
+/** نفخة نفَس بيضاء: تكبر وتطلع وتخفت. q من ٠ إلى ١. */
+const puffy = (x: number, y: number, q: number, z = 1) => q <= 0 || q >= 1 ? '' : G(f1(x), f1(y), O(0, 0, 30, 20, WH) + O(-24, 6, 20, 14, WH) + O(22, 8, 18, 12, WH), z * (.5 + .7 * q), 0, .92 * Math.sin(q * Math.PI));
+/** بخار: خيطان يتلوّيان ويخفتان. */
+const steam = (c: Ctx, t: number, f: string = CREAM) => two((s) => { const y = 3 * Math.sin(t * 2.6 + s); return P(`M${s * 13} -8C${f1(s * 13 - 14 + y)} -26 ${f1(s * 13 + 14 + y)} -44 ${f1(s * 13 - y)} -64`, f, 9, 'opacity=".9"'); });
+/** لوح الدور الطويل: ثلاث خانات فوق ثلاث ستائر. lit إضاءة كل خانة. */
+type Bay = {x: number; w: number; n: number; lit: number; col: string};
+const triple = (c: Ctx, L: Bay[], top: number, h: number) => { const K = c.p.ink, x0 = Math.min(...L.map((q) => q.x - q.w / 2)), x1 = Math.max(...L.map((q) => q.x + q.w / 2));
+  return L.map((q) => { const y = top + h - 14, z = 1384, W = q.w - 14; return R(q.x - W / 2 - 7, y, W + 14, z - y + 7, 6, K) + R(q.x - W / 2, y, W, z - y, 3, q.col) + shade(q.x, 1090, W, WH, .3, 1.7) + R(q.x - W / 2, y, W, 26, 0, K, 'opacity=".28"') + R(q.x - W / 2 - 8, z - 20, W + 16, 25, 11, K) + R(q.x - W / 2 - 2, z - 14, W + 4, 13, 6, WOOD); }).join('')
+    + R(x0 - 7, top - 7, x1 - x0 + 14, h + 14, 30, K) + R(x0, top, x1 - x0, h, 24, HAIR) + R(x0 + 8, top + 8, x1 - x0 - 16, h - 16, 18, 'none', `stroke="${GOLD}" stroke-width="4"`)
+    + L.map((q) => G(q.x, top + h / 2, R(-51, -h / 2 + 16, 102, h - 32, 14, '#15110F') + R(-45, -h / 2 + 22, 90, h - 44, 10, '#3A302B') + T(0, 37, c.N(q.n), 108, c.p.pop, 'middle', 800, `opacity="${(.5 + .5 * q.lit).toFixed(2)}" stroke="${c.p.pop}" stroke-width="3"`) + R(-45, -1.5, 90, 3, 0, '#15110F', 'opacity=".7"')) + two((s) => C(q.x + s * (q.w / 2 - 28), top + h / 2, 9, q.lit > .5 ? c.p.pop : BARK) + (q.lit > 0 ? C(q.x + s * (q.w / 2 - 28), top + h / 2, 9 + 8 * q.lit, c.p.pop, `opacity="${(.3 * q.lit).toFixed(2)}"`) : ''))).join(''); };
+/** كرسي قشّ للشرطي: المرساة على الأرض وسط قوائمه، والمقعد على ارتفاع ١١٦. */
+const chair = (c: Ctx) => { const K = c.p.ink; return P('M-66 -116V0M66 -116V0M-66 -52H66', K, 27) + P('M-66 -116V-300M66 -116V-300', K, 27) + P('M-66 -276H66M-66 -222H66', K, 30) + P('M-66 -276H66M-66 -222H66', GOLD, 16) + P('M-66 -300V0M66 -300V0M-66 -52H66', WOOD, 14) + ink(K, [[rr(-82, -130, 164, 28, 11), WOOD]], 13); };
+/* ── الخزانة بعد الترتيب ── ثلاثة طيقان بعقد مفصّص، كل واحد بلون دور صاحبته. x0 وx1 حدّاها، وfoot الأرض. */
+type Room = {a: number; b: number; col: string};
+/** عقد مفصّص: خمس فصوص على نصف بيضة، رأسه عند apex وارتفاعه ry. */
+const lobes = (a: number, b2: number, apex: number, ry: number, foot: number, n = 5) => { const m = (a + b2) / 2, w = (b2 - a) / 2 - 9, q = (i: number): Pt => { const g = Math.PI * (1 - i / n); return [m + w * Math.cos(g), apex + ry - ry * Math.sin(g)]; }; let d = `M${a} ${foot}V${apex + ry}H${a + 9}`; for (let i = 1; i <= n; i++) { const [x0, y0] = q(i - 1), [x, y] = q(i), r = Math.hypot(x - x0, y - y0) * .54; d += `A${f1(r)} ${f1(r)} 0 0 1 ${f1(x)} ${f1(y)}`; } return d + `H${b2}V${foot}Z`; };
+const dresser = (c: Ctx, x0: number, x1: number, top: number, foot: number, floor: number, L: Room[]) => { const K = c.p.ink, apex = top + 52, ry = 84;
+  return two((s) => ink(K, [[s < 0 ? `M${x0 + 6} ${foot - 22}h74l-16 22h-42Z` : `M${x1 - 6} ${foot - 22}h-74l16 22h42Z`, c.p.soft]], 12)).toString()
+    + ink(K, [[rr(x0, top + 14, x1 - x0, floor + 12 - top - 14, 7), c.p.light]], 15)
+    + L.map((q) => { const d = lobes(q.a, q.b, apex, ry, floor), m = (q.a + q.b) / 2; return D(d, K, `stroke="${K}" stroke-width="15" stroke-linejoin="round"`) + D(d, q.col) + cut(d, shade(m, floor - 190, (q.b - q.a) * .96, WH, .3, 1.9) + G(0, 15, D(d, 'none', `stroke="${K}" stroke-width="30" opacity=".22"`)) + R(q.a, floor - 26, q.b - q.a, 40, 0, K, 'opacity=".28"')); }).join('')
+    + L.slice(1).map((q, i) => { const m = (q.b + L[i].a) / 2; return D(`M${m} ${top + 48}l9 15l-9 15l-9 -15Z`, ROSE, `stroke="${K}" stroke-width="6" stroke-linejoin="round"`); }).join('')
+    + ink(K, [[`M${x0 - 14} ${top}H${x1 + 14}L${x1 + 2} ${top + 26}H${x0 - 2}Z`, c.p.soft], [rr(x0 - 20, top - 18, x1 - x0 + 40, 22, 10), c.p.light]], 14); };
 
 /* ═══ ٠ · عركة على الرفّ ═══ ثلاث عبوات تطلع سوا من باب ضيّق، والصفّارة تجمّد كل شي. */
 const shelffight: Sc = (c) => { const {t, p} = c, K = p.ink, tC = c.at('الكريم', .72), tW = c.at('منو', 1.59), tA = c.at('أول', 2.22), go = 1 - cl((t - tW) / .07), H = 522, Y = 1400;
   const push = go * hop(t, .28, .5), shove = go * hop(t, tC - .04, .55), wob = go * sin(t, 2.4), wo2 = go * sin(t, 3.1, 1.3), hit = Math.max(push, shove);
-  const sx = 640 + 3 * wo2 + 10 * shove, rs = go * (1.1 * sin(t, 2.7, .6)) + 1.6 * shove, sy = Y - 16 * push;
-  const wS = H * RAT[SE], wA = H * RAT[HA], wY = H * RAT[HY], ra = 6 + .9 * wob + 2.4 * push + 1.8 * shove, ry = -6 + .9 * wo2 - 2.4 * push + 2.6 * shove, ax = sx + wS / 2 + wA / 2 + 2 + 5 * hit, yx = sx - wS / 2 - 2 - .313 * wY - 4 * push;
+  const sx = 616 + 3 * wo2 + 3 * shove, rs = go * (1.1 * sin(t, 2.7, .6)) + 1.6 * shove, sy = Y - 16 * push;
+  const wS = H * RAT[SE], wA = H * RAT[HA], wY = H * RAT[HY], ra = Math.min(6.4, 5.2 + .6 * wob + 1.4 * push + 1 * shove), ry = Math.max(-8, -6 + .7 * wo2 - 1.8 * push + 1.6 * shove), ax = sx + wS / 2 + wA / 2 + 2 + 2 * hit, yx = sx - wS / 2 - 2 - .313 * wY - 4 * push;
   const at = (x: number, r: number, u: number, v: number): Pt => { const a = r * Math.PI / 180; return [x + u * Math.cos(a) + v * Math.sin(a), Y + u * Math.sin(a) - v * Math.cos(a)]; };
   // قائمتا الباب تتبعان حافّتي العبوتين فتنفتحان من فوق
-  const l0 = at(yx, ry, -.313 * wY - 9, -4), l1 = at(yx, ry, -.5 * wY - 9, H + 22), r0 = at(ax, ra, wA / 2 + 9, -4), r1 = at(ax, ra, wA / 2 + 9, H + 22), W = 60, bow = 16 + 10 * hit, tl = Math.min(l1[1], r1[1]) - 4;
+  const l0 = at(yx, ry, -.313 * wY - 9, -4), l1 = at(yx, ry, -.5 * wY - 9, H + 22), r0 = at(ax, ra, wA / 2 + 9, -4), r1 = at(ax, ra, wA / 2 + 9, H + 22), W = 52, bow = 16 + 10 * hit, tl = Math.min(l1[1], r1[1]) - 4;
   const LP = `M${f1(l0[0])} 1400Q${f1((l0[0] + l1[0]) / 2 - bow)} ${f1((l0[1] + l1[1]) / 2)} ${f1(l1[0])} ${f1(l1[1])}L${f1(l1[0] - W - 14)} ${f1(l1[1] - 14)}Q${f1((l0[0] + l1[0]) / 2 - bow - W - 14)} ${f1((l0[1] + l1[1]) / 2 + 10)} ${f1(l0[0] - W)} 1400Z`, RP = `M${f1(r0[0])} 1400Q${f1((r0[0] + r1[0]) / 2 + bow)} ${f1((r0[1] + r1[1]) / 2)} ${f1(r1[0])} ${f1(r1[1])}L${f1(r1[0] + W + 10)} ${f1(r1[1] - 14)}Q${f1((r0[0] + r1[0]) / 2 + bow + W + 14)} ${f1((r0[1] + r1[1]) / 2 + 10)} ${f1(r0[0] + W)} 1400Z`;
-  const xl = l1[0] - W - 22, xr = r1[0] + W + 18, cx = (xl + xr) / 2, up = tl - 22 - 12 * hit, LI = `M${f1(xl)} ${f1(l1[1] + 8)}V${f1(l1[1] - 62)}Q${f1(cx)} ${f1(up - 74)} ${f1(xr)} ${f1(r1[1] - 62)}V${f1(r1[1] + 8)}Q${f1(cx)} ${f1(up + 4)} ${f1(xl)} ${f1(l1[1] + 8)}Z`, CO = `M${f1(xl - 20)} ${f1(l1[1] - 62)}Q${f1(cx)} ${f1(up - 76)} ${f1(xr + 20)} ${f1(r1[1] - 62)}V${f1(r1[1] - 92)}Q${f1(cx)} ${f1(up - 110)} ${f1(xl - 20)} ${f1(l1[1] - 92)}Z`, top = (u: number) => { const y0 = l1[1] - 92, y2 = r1[1] - 92, v = 1 - u; return v * v * y0 + 2 * u * v * (up - 110) + u * u * y2; }, tx = (u: number) => { const v = 1 - u; return v * v * (xl - 20) + 2 * u * v * cx + u * u * (xr + 20); };
+  const xl = l1[0] - W - 22, xr = r1[0] + W + 18, cx = (xl + xr) / 2, up = tl - 22 - 12 * hit, LI = `M${f1(xl)} ${f1(l1[1] + 8)}V${f1(l1[1] - 62)}Q${f1(cx)} ${f1(up - 74)} ${f1(xr)} ${f1(r1[1] - 62)}V${f1(r1[1] + 8)}Q${f1(cx)} ${f1(up + 4)} ${f1(xl)} ${f1(l1[1] + 8)}Z`, CO = `M${f1(xl - 14)} ${f1(l1[1] - 62)}Q${f1(cx)} ${f1(up - 76)} ${f1(xr + 14)} ${f1(r1[1] - 62)}V${f1(r1[1] - 92)}Q${f1(cx)} ${f1(up - 110)} ${f1(xl - 14)} ${f1(l1[1] - 92)}Z`, top = (u: number) => { const y0 = l1[1] - 92, y2 = r1[1] - 92, v = 1 - u; return v * v * y0 + 2 * u * v * (up - 110) + u * u * y2; }, tx = (u: number) => { const v = 1 - u; return v * v * (xl - 14) + 2 * u * v * cx + u * u * (xr + 14); };
   // البطّة: تطير مع الدفشة وتتجمّد بالصفّارة، ثم تحطّ
   const fly = t < tW ? 16 * Math.abs(sin(t, 1.5)) + 34 * hit : lerp(46, 0, e(t, tA + .1, .22)), dr = t < tW ? 9 * sin(t, 1.5, .5) : lerp(-15, 0, e(t, tA + .1, .22)), frozen = t > tW && t < tA + .1;
-  const blow = cl((t - tW + .16) / .14) * (1 - cl((t - tW - .75) / .2)), lean = t < tW - .1 ? 2 * sin(t, 1.2) : -5 * blow, look = t < tW - .1 ? 0 : lerp(.9, -.1, 0), swing = go * 5 * sin(t, 1.9) + 6 * hit;
+  const blow = cl((t - tW + .16) / .14) * (1 - cl((t - tW - .75) / .2)), lean = t < tW - .1 ? 2 * sin(t, 1.2) : -5 * blow;
   return wall(c.bg) + D(`M${f1(l0[0] - 6)} 1400L${f1(l1[0] - 20)} ${f1(l1[1])}L${f1(cx)} ${f1(up - 30)}L${f1(r1[0] + 20)} ${f1(r1[1])}L${f1(r0[0] + 6)} 1400Z`, TEAL) + D(`M${f1(l1[0] - 24)} ${f1(l1[1])}L${f1(cx)} ${f1(up - 30)}L${f1(r1[0] + 24)} ${f1(r1[1])}V${f1(r1[1] + 60)}Q${f1(cx)} ${f1(up + 40)} ${f1(l1[0] - 20)} ${f1(l1[1] + 60)}Z`, K, 'opacity=".34"')
-    // درفة الباب معلّقة بمفصل واحد
-    + G(f1(r1[0] + 26), f1(r1[1] + 40), ink(K, [['M0 0L74 34V452L0 420Z', p.light]], 14) + D('M14 50L60 72V200L14 182Z', p.soft, `stroke="${K}" stroke-width="7" stroke-linejoin="round"`) + D('M14 226L60 244V404L14 382Z', p.soft, `stroke="${K}" stroke-width="7" stroke-linejoin="round"`) + C(62, 222, 9, GOLD, `stroke="${K}" stroke-width="6"`), 1, -4 - swing)
     + shade(yx, Y - 2, wY * .8, K, .5) + shade(ax, Y - 2, wA * 1.3, K, .5)
     + c.pic(HY, yx, Y, H, {rot: ry}) + c.pic(HA, ax, Y, H, {rot: ra}) + c.pic(SE, sx, sy, H, {rot: rs})
     + ink(K, [[LP, p.light], [RP, p.light]], 15) + ink(K, [[LI, p.light]], 15) + ink(K, [[CO, p.soft]], 15)
@@ -251,64 +313,129 @@ const shelffight: Sc = (c) => { const {t, p} = c, K = p.ink, tC = c.at('الكر
     // شقوق عند التقاء القائمة بالعتبة
     + P(`M${f1(l1[0] + 4)} ${f1(l1[1] - 6)}l-16 -22 18 -14 -10 -26M${f1(r1[0] - 6)} ${f1(r1[1] - 4)}l18 -20 -16 -16 12 -26M${f1(cx + 40)} ${f1(up - 4)}l-14 -24 16 -14 -8 -20`, K, 6)
     // قلب خشب على العتبة
-    + G(f1(cx - 60), f1(up - 36), D('M0 16C-30 -4 -20 -26 0 -11C20 -26 30 -4 0 16Z', ROSE, `stroke="${K}" stroke-width="7" stroke-linejoin="round"`))
+    + G(f1(cx - 60), f1(up - 23), D('M0 16C-30 -4 -20 -26 0 -11C20 -26 30 -4 0 16Z', ROSE, `stroke="${K}" stroke-width="7" stroke-linejoin="round"`))
     // على السطح: كوب فرشاتين يرتجف وبطّة
-    + G(f1(tx(.2)), f1(top(.2) + 2), P('M-14 -60L-30 -128M10 -60L28 -132', K, 20) + P('M-14 -60L-30 -128', TEAL, 9) + P('M10 -60L28 -132', ROSE, 9) + P('M-30 -128l-8 -20M28 -132l8 -20', K, 24) + P('M-30 -128l-8 -20M28 -132l8 -20', WH, 12) + ink(K, [['M-40 -74H40L32 0H-32Z', p.pop]], 13) + P('M-36 -48H36', WH, 7, 'opacity=".7"'), 1, 5 * wob + 8 * hit)
+    + G(f1(tx(.2)), f1(top(.2) + 2), cup(c), 1, 5 * wob + 8 * hit)
     + G(f1(tx(.72)), f1(top(.72) + 2 - fly), duck(c, t, {eyes: t > tW ? 'wide' : 'open', flap: frozen ? 1 : hit}), .88, dr)
-    // دفشات عند نقاط التماسّ
-    + (go > 0 ? burst(p.pop, sx - wS / 2, 852, cl((t - tC) / .34), 5, 200, 340, 18, 40)  : '')
+    + (fly > 24 ? G(f1(tx(.72)), f1(top(.72) - fly + 14), P('M-40 0v12M-4 4v14M32 0v12', K, 7), 1, 0, cl((fly - 24) / 12)) : '')
     // الشرطي
-    + G(150, 1400, cop(c, t, {tin: true, blow, eyes: 'wide', brow: t < tW - .1 ? .2 : 1, look: [.9, t < tW ? -.2 + .4 * sin(t, .9) : .1], lean, key: go * t * .8, L: {x: 58, y: -276, q: 46, r: 40, s: .6}, R: t < tW - .1 ? {x: 104, y: -150, q: 12, r: 168} : {x: lerp(104, 112, e(t, tW - .1, .22)), y: lerp(-150, -322, e(t, tW - .1, .22)), q: 46, r: lerp(120, 6, e(t, tW - .1, .22)), hand: 'open', s: .9}}), .84)
-    + blast(K, p.pop, 150, 1010, cl((t - tW + .02) / .55), [-150, -122, -94, -66], 112) + blast(K, p.pop, 150, 1010, cl((t - tW - .42) / .5), [-150, -122, -94, -66], 112); };
+    + G(146, 1400, cop(c, t, {tin: true, blow, eyes: 'wide', brow: t < tW - .1 ? .2 : 1, look: [.9, t < tW ? -.2 + .4 * sin(t, .9) : .1], lean, key: go * t * .8, L: {x: 58, y: -276, q: 46, r: 40, s: .6}, R: t < tW - .1 ? {x: 104, y: -150, q: 12, r: 168} : {x: lerp(104, 112, e(t, tW - .1, .22)), y: lerp(-150, -322, e(t, tW - .1, .22)), q: 46, r: lerp(120, 6, e(t, tW - .1, .22)), hand: 'open', s: .9}}), .84)
+    + blast(K, p.pop, 146, 1010, cl((t - tW + .02) / .55), [-124, -104, -84], 114) + blast(K, p.pop, 146, 1010, cl((t - tW - .42) / .5), [-124, -104, -84], 114); };
 
-/* ═══ ١ · القميص فوق القبّوط ═══ أفندي مزهوّ، والأزرار وحدها تعرف الحقيقة. زرّ يسبح بالچاي وزرّ يطير، والثالث صامد. */
+/* ═══ ١ · القميص فوق القبّوط ═══ أفندي مزهوّ بعصاه، والأزرار وحدها تعرف الحقيقة. زرّ يسبح بالچاي وزرّ يطير، والأول والأخير صامدان. */
 const shirtovercoat: Sc = (c) => { const {t, p} = c, K = p.ink, tS = c.at('القميص', 1.1), tF = c.at('فوق', 1.54), tQ = c.at('القبوط', 1.84), tH = c.at('حتى', 2.76), tB = c.at('بشرتك', 3.38), tI = c.at('إلها', 3.94), tT = c.at('ترتيب', 4.29);
-  const go = io(t, 0, 1.15), step = 1 - cl((t - 1) / .25), X = lerp(700, 540, go), bob = -11 * step * Math.abs(sin(t, 1.55)) - 3 * (1 - step) * sin(t, .42), tilt = 1.6 * step * sin(t, 1.55), Z = .88, FY = 790;
-  const puff = e(t, tS - .1, .4) * (1 + .12 * sin(t, .42)), o1 = b(t, tF, .3), o2 = b(t, tQ, .3), pops = [0, cl(o1, 0, 1.1), cl(o2, 0, 1.1)];
-  const by = (i: number): Pt => [X, FY + bob + BY[i] * Z];
-  // الزرّ الأوسط يسبح بالچاي
-  const u = cl((t - tF) / .66), [mx, my] = by(1), GX = 226, GY = 1300, fx = lerp(mx, GX, u), fy = lerp(my, GY - 14, u) - 330 * Math.sin(u * Math.PI) * (1 - .25 * u), sunk = t - tF - .66, swim = sunk > 0;
-  // الزرّ الأسفل يطير نحونا ثم يخرج من اليمين
-  const v = cl((t - tQ) / .85), [lx, ly] = by(2), qx = lerp(lx, 1190, v ** 1.15), qy = lerp(ly, 640, Math.sin(v * Math.PI * .56) / Math.sin(Math.PI * .56) * .96);
-  const pour = 1 - cl((t - tF - .62) / .12), spill = e(t, .5, 1.6), teaLook: Pt = swim ? [.35, 1] : [1, .25];
-  const us = e(t, tH, .3), hand = b(t, tB, .34), sheEyes: Eyes = t < tH ? 'wide' : t > tB + .1 && t < tT ? 'joy' : 'open';
-  const tea = G(150, 912, G(0, 0, teaBody(c, 700) + teaTowel(c)) + G(0, 0, teaHead(c, t, {look: teaLook, brow: swim ? .3 : 1, mouth: swim && sunk > .25 ? 'smile' : 'oh', eyes: swim && sunk > .9 ? 'joy' : 'wide'}), 1, swim ? 3 : 5), .74);
-  const potR = lerp(26, 0, 1 - pour), potArm = G(150, 912, limb(K, -146, 268, {x: -78, y: 330, q: 70, r: 60, s: .95, held: ''}, 74, CREAM, TAN), .74);
-  const she = G(926, 908, sheBody(c, 700, 164) + D('M-60 134Q0 190 60 134L72 190Q0 238 -72 190Z', CREAM, `stroke="${K}" stroke-width="14" stroke-linejoin="round"`) + ink(K, [['M-58 176L-20 196L-36 330L-84 322Z', CREAM]], 14) + P('M-74 300l42 8', ROSE, 9) + G(0, 0, sheHead(c, t, {eyes: sheEyes, look: t < tH ? [-1, .55] : [0, 0], mouth: t < tH ? 'oh' : t > tB ? 'grin' : 'smile', brow: t < tH ? 1 : .2}), 1, lerp(-5, 4 * hand, us)) + (hand > 0 ? limb(K, 142, 470, {x: lerp(150, 116, hand), y: lerp(470, 140, hand), q: -14, r: lerp(10, -14, hand), hand: 'flat', s: .92, flip: -1, cuff: CREAM}, 78, ROSE, SKIN) : ''), .74);
-  const stream = pour > 0 ? P(`M${GX - 4} ${1132}C${GX + 6} 1180 ${GX} 1230 ${GX} ${GY - 6}`, K, 21 * pour) + P(`M${GX - 4} ${1132}C${GX + 6} 1180 ${GX} 1230 ${GX} ${GY - 6}`, TEA, 10 * pour) : '';
-  return street(c) + tea + she
-    + G(f1(X), f1(FY + bob), effRuff(c) + effChoke(c, t, {pops, puff, h: 730}) + G(0, 0, effHead(c, t, t > tT + .12 ? {eyes: 'wide', look: [0, 1], brow: 1, mouth: 'oh'} : {eyes: 'calm', brow: .5 + .3 * puff, mouth: 'smile'}), 1, -3 * go) + effCollar(c) + BY.map((y, i) => i && pops[i] > 0 ? '' : G(0, y, btn(c, t, i === 0 && t > tT + .12 ? 'peek' : 'grit', 1, i * 2.1))).join(''), Z, f1(tilt))
+  const X = 546, Z = .78, FY = 1400 - 800 * Z, puff = e(t, tS - .16, .36) * (1 + .1 * sin(t, .42)) * (t > tT + .1 ? .6 : 1), sway = 1.1 * sin(t, .36), o1 = cl(b(t, tF, .3), 0, 1.12), o2 = cl(b(t, tQ, .3), 0, 1.12), by = (i: number): Pt => [X, FY + BY[i] * Z];
+  // الزرّ الثاني يسبح بالچاي
+  const u = cl((t - tF) / .66), [mx, my] = by(1), GX = 262, GY = 1300, fx = lerp(mx, GX, u), fy = lerp(my, GY - 14, u) - 330 * Math.sin(u * Math.PI) * (1 - .25 * u), sunk = t - tF - .66, swim = sunk > 0;
+  // الزرّ الثالث يطير نحونا من فوق كتفه ثم يخرج من فوق
+  const v = cl((t - tQ) / .85), [lx, ly] = by(2), qx = lerp(lx, 354, Math.min(1, v * 1.5) ** .8), qy = lerp(ly, 420, v ** 1.25), big = .82 + 1.25 * Math.sin(Math.min(1, v * 1.25) * Math.PI * .5);
+  const pour = 1 - cl((t - tF - .62) / .12), spill = e(t, .5, 1.6), us = e(t, tH, .3), hand = b(t, tB, .34), sheEyes: Eyes = t < tH ? 'wide' : t > tB + .1 && t < tT ? 'joy' : 'open';
+  // بيّاع الچاي: بنطلون ونعل، وعينه على الأفندي لا على الستكان
+  const tea = G(168, 910, two((s) => ink(K, [[`M${s * 3} 460H${s * 136}L${s * 118} 680H${s * 20}Z`, '#5A4632']], 14) + ink(K, [[`M${s * 12} 693V678Q${s * 16} 654 ${s * 54} 654Q${s * 92} 656 ${s * 112} 676Q${s * 130} 682 ${s * 130} 693Z`, HAIR]], 12)) + teaBody(c, 492) + teaTowel(c) + G(0, 0, teaHead(c, t, {look: swim ? [.35, 1] : [1, .05], brow: swim ? .3 : 1, mouth: swim && sunk > .25 ? 'smile' : 'oh', eyes: swim && sunk > .9 ? 'joy' : 'wide'}), 1, swim ? 3 : 5), .7);
+  const potR = lerp(26, 0, 1 - pour), potArm = G(168, 910, sleeve(K, [[-138, 262], [-134, 392], [-116, lerp(352, 366, 1 - pour)]], 70, CREAM) + wrist(K, [-116, lerp(352, 366, 1 - pour)], 24, 'fist', 1, TAN, '', .95), .7);
+  const she = G(930, 910, two((s) => ink(K, [[`M${s * 14} 693V676Q${s * 20} 654 ${s * 58} 654Q${s * 98} 658 ${s * 104} 693Z`, HAIR]], 12)) + sheBody(c, 664, 158) + D('M-60 134Q0 190 60 134L72 190Q0 238 -72 190Z', CREAM, `stroke="${K}" stroke-width="14" stroke-linejoin="round"`) + ink(K, [['M34 178L-2 198L14 330L62 320Z', CREAM]], 14) + P('M14 300l44 -9', ROSE, 9)
+    + G(26, 474, P('M-44 0C-44 -66 44 -66 44 0', K, 27) + P('M-44 0C-44 -66 44 -66 44 0', GOLD, 13) + ink(K, [['M-78 -6Q0 -18 78 -6L92 104Q0 122 -92 104Z', TEAL]], 15) + P('M-72 34Q0 24 76 34', p.pop, 5) + C(0, 28, 17, K) + C(0, 28, 10, GOLD))
+    + sleeve(K, [[122, 262], [126, 372], [52, 432]], 74, ROSE) + wrist(K, [52, 432], 236, 'fist', -1, SKIN, plain(K, 74, CREAM), .84)
+    + G(0, 0, sheHead(c, t, {eyes: sheEyes, look: t < tH ? [-1, .45] : [0, 0], mouth: t < tH ? 'oh' : t > tB ? 'grin' : 'smile', brow: t < tH ? 1 : .2}), 1, lerp(-5, -4 * hand, us))
+    + (() => { const E = mid([-128, 376], [-172, 358], hand), W = mid([-24, 432], [-116, 176], hand); return sleeve(K, [[-122, 262], E, W], 74, ROSE) + wrist(K, W, lerp(118, 22, hand), hand > .5 ? 'flat' : 'fist', 1, SKIN, plain(K, 74, CREAM), .88); })(), .7);
+  // يبرم شاربه بفخر، ثم تتجمّد يده لمّا ينتبه للفتحة
+  const down = e(t, tT + .08, .26), spin = t * 5.2, E1: Pt = [288 + 4 * puff, 214 - 10 * puff], W1: Pt = [lerp(162 + 5 * Math.cos(spin), 190, down), lerp(112 + 5 * Math.sin(spin), 168, down)], E2: Pt = [-250, 376], W2: Pt = [-256, 460], cane = P('M-258 500L-270 788', K, 27) + P('M-258 500L-270 782', BARK, 13) + ink(K, [[box4(-284, 772, 26, 20), GOLD]], 9);
+  const man = effLegs(c) + cane + coatLimb(c, [[-164, 262], E2, W2]) + effChoke(c, o1, o2, puff) + effRuff(c) + BY.map((y, i) => (i === 1 && o1 > 0) || (i === 2 && o2 > 0) ? '' : strain(K, y)).join('')
+    + G(0, 0, effHead(c, t, t > tT + .12 ? {eyes: 'wide', look: [0, 1], brow: 1, mouth: 'oh'} : {eyes: 'calm', brow: .5 + .3 * puff, mouth: 'smile'}), 1, -3) + effCollar(c)
+    + BY.map((y, i) => (i === 1 && o1 > 0) || (i === 2 && o2 > 0) ? '' : G(0, y, btn(c, t, i === 0 && t > tT + .12 ? 'peek' : 'grit', 1, i * 2.1), .9)).join('')
+    + coatLimb(c, [[164, 262], E1, W1], 'fist', -1, 4 * Math.sin(spin) * (1 - down)) + tee(c, [-170, 252], E2) + tee(c, [170, 254], E1);
+  const flow = `M269 1178C280 1192 ${GX + 4} 1220 ${GX} ${GY - 8}`, stream = pour > 0 ? P(flow, K, 19 * pour) + P(flow, TEA, 9 * pour) : '';
+  return street(c) + tea + she + G(X, 1400, G(0, -800, man), Z, f1(sway))
     // بخار النفس بالبرد
-    + [0, 1].map((i) => { const q = ((t * .62 + i * .5) % 1); return G(f1(X - 104 - 70 * q), f1(FY + 74 - 26 * q), O(0, 0, 30, 20, WH) + O(-24, 6, 20, 14, WH) + O(22, 8, 18, 12, WH), .5 + .7 * q, 0, .85 * Math.sin(q * Math.PI)); }).join('')
+    + [0, .5].map((h) => { const q = (t * .62 + h) % 1; return puffy(X - 96 - 70 * q, FY + 62 - 26 * q, q); }).join('')
     // الچاي نسي نفسه
     + O(GX, 1396, 60 + 84 * spill, 9, TEA) + G(GX, 1396, istikan(c, 1, spill)) + stream + G(GX - 116, 1206, teapot(c), .86, potR) + potArm
-    + (u > 0 && u < 1 ? M(fx, fy, btn(c, t, 'scream', .5), .88, .88, -520 * u) : '')
+    + (u > 0 && u < 1 ? M(fx, fy, btn(c, t, 'scream', .5), .84, .84, -520 * u) : '')
     + (swim ? cut(box4(GX - 60, GY - 120, 120, 108), G(GX, GY - 20 + 26 * hop(t, tF + .66, .5) + 3 * sin(t, .9), btn(c, t, sunk > .5 ? 'glad' : 'scream', 0), .72, 6 * sin(t, .6))) + (sunk < .42 ? [-2, -1, 1, 2].map((s) => { const q = cl(sunk / .42); return C(f1(GX + s * 30 * q), f1(GY - 20 - 84 * Math.sin(q * Math.PI) * (1 - Math.abs(s) * .16)), f1(12 * (1 - q * .4)), TEA, `stroke="${K}" stroke-width="6"`); }).join('') : '') : '')
-    + (v > 0 && v < 1 ? M(qx, qy, btn(c, t, 'scream', .6), .88 + 1.25 * Math.sin(v * Math.PI * .72), .88 + 1.25 * Math.sin(v * Math.PI * .72), 300 * v) : '')
+    + (v > 0 && v < 1 ? M(qx, qy, btn(c, t, 'scream', .6), big, big, -300 * v) : '')
     // ثلاثة أدوار ببالها
-    + (t > tI - .1 ? (() => { const k = b(t, tI - .1, .34); return G(838, 668, ink(K, [[`M-124 34C-164 24 -160 -34 -112 -34C-100 -72 -40 -74 -20 -52C4 -82 64 -76 76 -46C126 -58 160 -6 124 26C118 56 60 58 40 44C10 62 -40 62 -58 44C-80 60 -116 56 -124 34Z`, WH]], 14), .98 * k) + C(900, 742, 11 * k, WH, `stroke="${K}" stroke-width="7"`); })() + [1, 2, 3].map((n) => disc(c, 838 + (2 - n) * 78, 666, n, 29, b(t, tI + .06 + (n - 1) * (tT - tI) * .5, .26))).join('') : ''); };
+    + (t > tI - .1 ? (() => { const k = b(t, tI - .1, .34); return G(812, 670, ink(K, [[`M-124 34C-164 24 -160 -34 -112 -34C-100 -72 -40 -74 -20 -52C4 -82 64 -76 76 -46C126 -58 160 -6 124 26C118 56 60 58 40 44C10 62 -40 62 -58 44C-80 60 -116 56 -124 34Z`, WH]], 13), 1.14 * k) + C(878, 748, 12 * k, WH, `stroke="${K}" stroke-width="7"`); })() + [1, 2, 3].map((n) => disc(c, 812 + (2 - n) * 90, 667, n, 35, b(t, tI + .06 + (n - 1) * (tT - tI) * .5, .26))).join('') : ''); };
 
-/* ═══ ٢ · رقم واحد، تفضّلي ═══ وجه مغسول بالمرآة، والعبوة الأولى تتقدّم إلى شبّاكها. ثم ريشة وقطرة ومنديل، كل واحدة على كلمتها. */
+/* ═══ ٢ · رقم واحد، تفضّلي ═══ وجه مغسول بالمرآة، والعبوة الأولى تتقدّم إلى شبّاكها. ثم ريشة تحطّ على شعرها، وقطرات حول العبوة، ومنديل يطلع أبيض: كل واحدة على كلمتها. */
 const ticketone: Sc = (c) => { const {t, p} = c, K = p.ink, tY = c.at('شي', .62), tW = c.at('وجه', 1.1), tN = c.at('نظيف', 1.42), tA = c.at('وعليه', 2.06), tM = c.at('ميدي', 2.54), tK = c.at('خفيف', 3.78), tR = c.at('ويرطب', 4.58), tL = c.at('وما', 5.64), tT = c.at('ملمس', 6.3), tD = c.at('دهني', 6.78);
-  const X = 640, go = e(t, tA - .06, .98), px = lerp(1190, X, go), bare = e(t, tW - .04, .4), dry = 1 - cl((t - tW + .1) / .1), D1: Desk = {x: X, n: c.N(1), k: cl((t - .5) / .3), roll: b(t, .3, .5), col: TEAL, lit: hop(t, tY - .1, .5) + hop(t, tM, .6)};
+  const X = 692, go = e(t, tA - .02, .92), px = lerp(1200, X, go), bare = e(t, tW - .04, .4), dry = 1 - cl((t - tW + .1) / .1), D1: Desk = {x: X, w: 346, n: c.N(1), k: cl((t - .5) / .3), roll: b(t, tA - .12, .46), col: TEAL, lit: hop(t, tY - .1, .5) + hop(t, tM, .6)};
   // المرآة
-  const mx = 226, my = 960, rx = 164, ry = 214, hx = 0, hy = 30, kf = t - tK, fall = io(t, tK - .12, .72), gone = io(t, tL - .3, .5), dab = b(t, tL + .02, .34), show = io(t, tT - .04, .4), rub = dab * (1 - show) * Math.sin((t - tL) * 15);
-  const eyes: Eyes = t < tW ? 'calm' : t < tN ? 'open' : t < tA ? 'joy' : t > tR + .12 && t < tL - .35 ? 'joy' : t > tL && t < tT ? 'calm' : t > tD ? 'joy' : 'open', look: Pt = t < tK - .1 ? [cl((t - tA) / .3), 0] : t < tR ? [-.5, -.8 + .9 * fall] : t < tT ? [-.5, .3] : [0, 0];
-  const FX = lerp(-150, -52, fall) + 26 * Math.sin(fall * 9) * (1 - fall) - 40 * gone, FYY = lerp(-330, 44, fall) - 330 * gone, drops = [[-158, -62, .8, 0], [150, -104, .66, .12], [158, 36, .9, .24]];
-  const face = G(hx, hy, G(0, 0, sheBody(c, 420) + sheHead(c, t, {eyes, look, mouth: t < tW ? 'smile' : t > tN && t < tA + .5 ? 'grin' : t > tD ? 'grin' : 'smile', brow: t > tK && t < tR ? .8 : .2}), 1, 2.4 * dry * Math.sin(t * 13) + (t > tT ? 4 * show : 0))
-      // قطرات ترطيب: تنزل ثم تستقرّ لمعة على الخدّ
-      + drops.map(([x, y, s, d]) => { const k = b(t, tR - .06 + d, .3) * (1 - cl((t - tL + .25) / .2)); return drip(c, x, y + 7 * sin(t, .7, d * 20), s * k); }).join('')
-      + (kf > -.12 && gone < 1 ? G(f1(FX), f1(FYY), feather(c), .82, f1(lerp(-40, -16, fall) + 22 * Math.sin(fall * 9) * (1 - fall) + 60 * gone)) : '')
+  const mx = 226, my = 960, rx = 164, ry = 214, fall = io(t, tK - .2, .74), gone = io(t, tL - .34, .5), dab = b(t, tL + .02, .34), show = io(t, tT - .04, .4), rub = dab * (1 - show) * Math.sin((t - tL) * 15);
+  const eyes: Eyes = t < tW ? 'calm' : t < tN ? 'open' : t < tA ? 'joy' : t > tR + .1 && t < tL - .3 ? 'joy' : t > tL && t < tT ? 'calm' : t > tD ? 'joy' : 'open', look: Pt = t < tK - .14 ? [cl((t - tA) / .3), 0] : t < tR ? [-.2, -1] : t < tL ? [-.6, -.8] : [0, 0];
+  const flake = G(f1(lerp(120, -26, fall) + 62 * Math.sin(fall * 8.4) * (1 - fall) - 150 * gone), f1(lerp(-352, -190, fall) - 170 * gone), feather(c), 1.12, f1(lerp(-50, -14, fall) + 30 * Math.sin(fall * 8.4) * (1 - fall) - 50 * gone));
+  const face = G(0, 30, G(0, 0, sheBody(c, 420) + sheHead(c, t, {eyes, look, mouth: t < tW ? 'smile' : t > tN && t < tA + .5 ? 'grin' : t > tK && t < tR ? 'oh' : t > tD || (t > tR && t < tL) ? 'grin' : 'smile', brow: t > tK && t < tR ? 1 : .2}), 1, 2.4 * dry * Math.sin(t * 13) + (t > tT ? 4 * show : 0))
+      + (t > tK - .2 && gone < 1 ? flake : '')
       // منشفة التنشيف تنزل عن الوجه
       + (t < tN + 1.2 ? (() => { const y = lerp(28, 330, bare) + 60 * cl((t - tN - .5) / .5), sx = 15 * dry * Math.sin(t * 13), d = `M${-122 + sx} ${y - 24}Q0 ${y + 4} ${122 + sx} ${y - 24}L${134 + sx} ${y + 168}Q0 ${y + 196} ${-134 + sx} ${y + 168}Z`; return ink(K, [[d, CREAM]], 14) + cut(d, P(`M-200 ${y + 116}Q0 ${y + 146} 200 ${y + 116}M-200 ${y + 142}Q0 ${y + 172} 200 ${y + 142}`, ROSE, 11)) + two((s) => M(s * 118 + sx, y + 16, palm(K, 'fist', SKIN), -s * .92, .92, s * 14)); })() : '')
-      // منديل يبقى أبيض
-      + (dab > 0 ? limb(K, -150, 400, {x: lerp(lerp(-190, -92, dab), -136, show) + 7 * rub, y: lerp(lerp(420, 132, dab), 176, show), q: 26, r: lerp(18, -10, show), hand: 'fist', s: .95, cuff: CREAM, held: G(lerp(16, -6, show), lerp(-60, -92, show), ink(K, [[`M${-46 - 12 * show} -52L${50 + 12 * show} -58L${56 + 10 * show} ${40 + 10 * show}L${-42 - 12 * show} ${46 + 8 * show}Z`, WH]], 13) + P(`M${-44 - 10 * show} -4L${52 + 10 * show} -8M4 -54L8 ${42 + 8 * show}`, K, 4, 'opacity=".25"'), .92, lerp(16, -6, show))}, 74, ROSE, SKIN) : ''), .8);
-  const mirror = O(mx, my, rx + 42, ry + 42, K) + O(mx, my, rx + 34, ry + 34, p.deep) + O(mx, my, rx + 21, ry + 21, 'none', `stroke="${GOLD}" stroke-width="6"`) + O(mx, my, rx + 8, ry + 8, K) + cut(oval(mx, my, rx, ry), R(mx - rx, my - ry, 2 * rx, 2 * ry, 0, p.light) + G(mx, my, face) + P(`M${mx - 176} ${my - 60}L${mx - 40} ${my - 230}M${mx - 184} ${my - 10}L${mx + 6} ${my - 240}`, WH, 13, 'opacity=".5"')) + G(mx, my - ry - 38, ink(K, [['M-52 12C-70 -22 -24 -30 0 -8C24 -30 70 -22 52 12Z', GOLD]], 13));
-  return wall(c.bg) + G(950, 762, hung(c, 116, 296, CREAM, ROSE, 3 * sin(t, .3)), 1) + G(952, 1398, basin(c, t), .92) + mirror + G(226, 1400, folded(c, 300, [[WH, TEAL], [ROSE, CREAM]]))
-    + blind(c, D1) + counter(c, D1) + c.pic(HA, px, 1400, 610); };
-const tickettwo: Sc = (c) => wall(c.bg);
-const ticketthree: Sc = (c) => wall(c.bg);
-const threeinline: Sc = (c) => wall(c.bg);
-const shelfposter: Sc = (c) => wall(c.bg);
+      // المنديل: يلمس الخدّ ثم ينعرض علينا أبيض كما كان
+      + (dab > 0 ? limb(K, -160, 420, {x: lerp(lerp(-200, -106, dab), -112, show) + 7 * rub, y: lerp(lerp(440, 158, dab), 214, show), q: 22, r: lerp(14, -4, show), hand: 'fist', s: 1, cuff: CREAM, held: G(lerp(18, 6, show), lerp(-84, -96, show), ink(K, [['M-54 -56L56 -62L62 50L-48 56Z', WH]], 13) + P('M-52 -2L60 -7M3 -58L8 52', K, 4, 'opacity=".25"'), lerp(.92, 1.14, show), lerp(10, -3, show))}, 78, ROSE, SKIN) : '')
+      + [[-166, 62, 0], [-44, 60, .14]].map(([x, y, d]) => { const k = b(t, tD - .04 + d, .3); return k <= 0 ? '' : M(x, y, ink(K, [[spark(4, 30, 11), p.pop]], 10), k, k, 12 * sin(t, .5, d * 9)); }).join(''), .8);
+  // المرآة أول المشهد كبيرة بالنصّ، ثم تفسح مكانها للعبوة
+  const aside = io(t, tA - .2, .62), mirror = O(mx, my, rx + 42, ry + 42, K) + O(mx, my, rx + 34, ry + 34, p.deep) + O(mx, my, rx + 21, ry + 21, 'none', `stroke="${GOLD}" stroke-width="6"`) + O(mx, my, rx + 8, ry + 8, K) + cut(oval(mx, my, rx, ry), R(mx - rx, my - ry, 2 * rx, 2 * ry, 0, p.light) + P(`M${mx - 176} ${my - 60}L${mx - 40} ${my - 230}M${mx - 184} ${my - 10}L${mx + 6} ${my - 240}`, WH, 13, 'opacity=".6"') + G(mx, my, face)) + G(mx, my - ry - 38, ink(K, [['M-52 12C-70 -22 -24 -30 0 -8C24 -30 70 -22 52 12Z', GOLD]], 13));
+  // قطرات ترطيب تتزحلق على الستارة حول العبوة
+  const dew = [[554, 850, .98, 0], [832, 936, .84, .13], [552, 1096, .82, .26], [832, 1196, .98, .39]].map(([x, y, q, d]) => { const k = b(t, tR - .06 + d, .3) * (1 - cl((t - tL - .02 - d * .5) / .22)); return drip(c, x, y + 26 * cl((t - tR - d) / 1.2), q * k, '#BFE3EE'); }).join('');
+  return wall(c.bg) + G(952, 762, hung(c, 108, 296, CREAM, ROSE, 3 * sin(t, .3)), .94) + G(954, 1398, basin(c, t), .84) + blind(c, D1) + counter(c, D1) + G(f1(lerp(486, 268, aside)), f1(lerp(1084, 934, aside)), G(-mx, -my, mirror), lerp(1.2, 1.11, aside)) + G(236, 1400, folded(c, 300, [[WH, TEAL], [ROSE, CREAM]]))
+    + dew + c.pic(HA, px, 1400, 610); };
+
+/* ═══ ٣ · رقم اثنين، دورك ═══ برتقالة وحبّة دوّار شمس يوصّلان ولدهما إلى الشبّاك، وصورة للذكرى، ثم كفّان على الخدّين وبعدها تحت العينين. */
+const tickettwo: Sc = (c) => { const {t, p} = c, K = p.ink, tS = c.at('سيروم', 1.35), tC = c.at('فيتامين', 2.53), tE = c.at('وفيتامين', 3.46), tI = c.at('إي', 4.18), tF = c.at('للوجه', 4.66), tU = c.at('ولتحت', 5.43), tN = c.at('العين', 5.89);
+  // البرتقالة تدفع العبوة من حافّتها، ثم تقف بمسافة عنها
+  const X = 540, px = lerp(1190, X, e(t, .42, tS - .36)), ox = Math.max(846, px + 300), there = ox <= 847, D2: Desk = {x: X, w: 372, a: c.N(1), n: c.N(2), k: cl((t - .42) / .34), roll: b(t, .28, .5), col: p.vivid, lit: hop(t, .62, .4) + hop(t, tS, .5)};
+  const cs = tC + .56, hoC = 34 * hop(t, tC, .42) + 20 * hop(t, tC + .4, .3), hoE = 34 * hop(t, tE, .42) + 20 * hop(t, tE + .4, .3), hoA = 16 * Math.abs(Math.sin(t * 9)) * (1 - cl((t - tS) / .2)), bc = 1 + .42 * hop(t, cs, .5), be = 1 + .42 * hop(t, tI, .5);
+  const face = e(t, tF - .04, .3), under = io(t, tU - .04, .34), glad = b(t, tN + .1, .3), shot = tS + .62, cam = b(t, tS + .22, .3) * (1 - e(t, tC - .14, .24)), flash = cl((t - shot) / .4), push = 1 - e(t, tS - .1, .26);
+  // «للوجه»: كفّان على الخدّين. «ولتحت العين»: أطراف الأصابع تطبطب تحت العينين
+  const REST = (s: number, w: number): Arm => ({x: s * w, y: -110, q: s * -15, r: s < 0 ? 200 : 160, flip: s < 0 ? 1 : -1}), pat = 5 * Math.sin(t * 13);
+  const care = (s: number, from: Arm, g: number): Arm => pose(pose(from, {x: s * (g + 62 + pat * (1 - under)), y: -134, q: s * -40, r: s * -15, hand: 'flat', flip: s, s: .64}, face), {x: s * (g + 50), y: -131 - pat, q: s * -46, r: s * -56, hand: 'flat', flip: s, s: .58}, under);
+  const joyF = (t > tF && t < tU - .04) || t > tN - .02;
+  const or: Kin = {step: there ? 0 : 1, wave: t < tS + .2 ? 1 : .35 + hop(t, tC, .8), badge: bc, look: [-1, -.35], eyes: joyF || (t > cs - .5 && t < cs + .6) ? 'joy' : t > tU ? 'calm' : 'open', mouth: t > tS && t < tU ? 'grin' : 'smile', glad, L: face > 0 ? care(-1, REST(-1, 128), 38) : pose(REST(-1, 128), {x: -158, y: -170, q: 6, r: -84, hand: 'open', flip: -1}, push), R: care(1, REST(1, 126), 38)};
+  const wave1: Arm = {x: 146, y: -236 + 12 * Math.sin(t * 15), q: 26, r: 18 + 16 * Math.sin(t * 15), hand: 'open', flip: -1};
+  const sd: Kin = {look: [1, -.35], badge: be, eyes: joyF || (t > tE && t < tI + .4) ? 'joy' : t > tU ? 'calm' : 'open', mouth: (t > tS && t < tC) || (t > tE && t < tU) ? 'grin' : 'smile', glad, L: face > 0 ? care(-1, REST(-1, 116), 32) : pose(REST(-1, 116), {x: -84, y: -150, q: 22, r: -20}, cam),
+    R: t < tS + .2 ? pose(wave1, REST(1, 116), (t - tS + .04) / .22) : cam > 0 ? pose(REST(1, 116), {x: 84, y: -150, q: -22, r: 20, flip: -1}, cam) : care(1, REST(1, 116), 32)};
+  return wall(c.bg) + bunting(c, X - 186, 640, 20, 716, 46, 4, t) + bunting(c, X + 186, 640, 1060, 716, 46, 4, t, 2) + blind(c, D2) + counter(c, D2)
+    + (ox < 1300 ? G(f1(ox), f1(1400 - (there ? hoC : hoA)), orange(c, t, or), 1.02, there ? 0 : -5) : '') + c.pic(SE, px, 1400, 610)
+    + G(204, f1(1400 - hoE - (t < tS ? hoA : 0)), seed(c, t, sd) + (cam > 0 ? G(0, f1(lerp(-96, -196, cam)), camera(c), .9 * cam) : ''), 1.12)
+    + (flash > 0 && flash < 1 ? G(252, 1132, ink(K, [[spark(12, 74, 34), WH]], 13), Math.sin(Math.min(1, flash * 1.5) * Math.PI) * .9 + .02, 20 * flash) : ''); };
+
+/* ═══ ٤ · هسه البسي القبّوط ═══ هيدرا يوصل آخر الدور، وأفندي المشهد الأول يعكس لبسه: القميص تحت والقبّوط فوق، والأزرار أخيراً بمكانها. */
+const ticketthree: Sc = (c) => { const {t, p} = c, tY = c.at('شي', .37), tH = c.at('هيدرا', 1.28), tK = c.at('كريم', 2.16), tR = c.at('ترطيب', 2.48), tF = c.at('للوجه', 2.96), tN = c.at('والرقبة', 3.48);
+  const X = 706, px = lerp(1240, X, e(t, tY, tH - tY - .08)), D3: Desk = {x: X, w: 432, top: 602, a: c.N(2), n: c.N(3), k: cl((t - .4) / .34), roll: b(t, .28, .5), col: ROSE, lit: hop(t, .62, .4) + hop(t, tH, .5)};
+  const shut = io(t, tK - .42, .44), face = e(t, tF - .04, .3) * (1 - e(t, tN - .06, .22)), up = b(t, tN - .02, .34), free = e(t, tR + .1, .32), sigh = cl((t - tR + .02) / .52), breath = hop(t, tK - .5, .55) - .6 * hop(t, tR, .7) + .1 * sin(t, .4), Z = .76, FY = 1400 - 800 * Z, mx = 254;
+  // الذراعان: تمسكان حافّتي القبّوط، ثم تزرّرانه نزولاً، ثم ترتاحان. وبعدها كفّ على الخدّ، ثم كفّان ترفعان الياقة
+  const run = io(t, tK, .46), leg = (s: number): Pt[] => { const on = s > 0 ? face : 0, step = (o: Pt, z: Pt, r: Pt, h: Pt, u: Pt) => mid(mid(mid(mid(o, z, shut), r, free), h, on), u, Math.min(1, up)); const E = step([224, 392], [224, 400], [228, 378], [240, 388], [234, 396]), W = step([152, 446], [82, lerp(452, 580, run)], [214, 470], [142, 172], [140, 296]); return [[s * 172, 264], [s * E[0], E[1]], [s * W[0], W[1]]]; };
+  const man = effLegs(c) + effShirt(c) + effCoat(c, shut, breath) + [396, 488, 580].map((y, i) => { const k = b(t, tK + .06 + i * .15, .28); return k > 0 ? G(0, y, btn(c, t, 'glad', 0), .9 * k) : ''; }).join('');
+  const head = effHead(c, t, {eyes: t < tH - .2 ? 'open' : t < tK - .42 ? 'wide' : t > tR && t < tN + .1 ? 'joy' : t > tN + .1 ? 'calm' : 'open', look: t < tK - .42 ? [.75, .1] : [.2, .7], brow: t < tK - .42 ? .8 : .3, mouth: t > tR && t < tR + .5 ? 'oh' : t > tF ? 'grin' : 'smile', cheek: .3 + .25 * face});
+  return wall(c.bg) + G(976, 806, hanger(c, 13 * jolt(t, .1, .8, 1.1)), .7) + blind(c, D3) + counter(c, D3)
+    + G(mx, FY - 3 * breath, man + (up > 0 ? effBack(c, up) : '') + G(0, 0, head, 1, t < tK - .42 ? 4 : 0) + (up < .7 ? effCollar(c) : '') + (up > 0 ? effUp(c, up) : '') + two((s) => coatLimb(c, leg(s), s > 0 && face > .5 ? 'flat' : 'fist', -s, 0, 92)), Z)
+    // زفير راحة
+    + puffy(mx + 88 + 80 * sigh, FY + 70 - 10 * sigh, sigh, 1.05)
+    + G(986, 1398, istikan(c, 1), .86) + G(986, 1290, steam(c, t), .9) + c.pic(HY, px, 1400, 640); };
+
+/* ═══ ٥ · خلصت العركة ═══ ثلاث ستائر وثلاث عبوات كل واحدة تحت رقمها تردّ «حاضر» عند اسمها، والشرطي ما بقى عنده شغل فنام. */
+const threeinline: Sc = (c) => { const {t, p} = c, K = p.ink, tE = c.at('سهل', 1.04), tA = c.at('إتش', 1.73), tM = c.at('سيروم', 2.72), tY = c.at('هيدرا', 3.77), H = 545, Y = 1400;
+  const k = 1 - io(t, .45, tE - .4), on = (a: number) => cl((t - a) / .12), up = (a: number) => 13 * hop(t, a, .34), L: Bay[] = [{x: 915, w: 216, n: 1, lit: on(tA), col: TEAL}, {x: 697, w: 220, n: 2, lit: on(tM), col: p.vivid}, {x: 422, w: 330, n: 3, lit: on(tY), col: ROSE}];
+  const nod = e(t, tE - .14, .5), br = Math.sin(t * 2.5), q = nod * cl((t - tE - .2) / .5);
+  const zed = G(134, 1400, chair(c) + G(0, 26, cop(c, t, {base: false, legs: false, lap: nod > .5, eyes: t < .95 ? 'open' : 'calm', look: [1, -.1], cap: [lerp(0, 10, nod), lerp(0, 9, nod)], capR: 9 * nod, lean: lerp(0, 11, nod) + 1.4 * br * nod, key: .05 * Math.sin(t * 1.2), L: {x: lerp(-84, -22, nod), y: lerp(-172, -150, nod), q: lerp(-14, 44, nod), r: lerp(186, 96, nod)}, R: {x: lerp(84, 26, nod), y: lerp(-172, -146, nod), q: lerp(14, -44, nod), r: lerp(174, 264, nod)}}))
+      + two((s) => cord(K, `M${s * 30} -118Q${s * 46} -112 ${s * 46} -84V-24`, 40, HAIR, 12) + P(`M${s * 58} -84V-30`, ROSE, 5) + ink(K, [[`M${s * 48 - 28} 0V-16Q${s * 48 - 26} -34 ${s * 48} -34Q${s * 48 + 26} -34 ${s * 48 + 30} -16V0Z`, K]], 6))
+      + (q > 0 ? [0, .5].map((h) => { const u = (t * .4 + h) % 1; return puffy(96 + 44 * u, -300 - 58 * u, u * q, .8); }).join('') : ''), .82);
+  return wall(c.bg) + triple(c, L, 700, 134) + zed
+    // الصفّارة معلّقة: خلص الدوام
+    + P(`M134 746C96 800 104 832 122 846M134 746C172 800 160 830 134 846`, K, 13) + P(`M134 746C96 800 104 832 122 846M134 746C172 800 160 830 134 846`, ROSE, 5) + C(134, 744, 13, K) + C(134, 744, 7, GOLD) + G(100, 862, whistle(K), 1.45, 5 * sin(t, .5)) + G(697, 697, duck(c, t, {eyes: t < tE ? 'open' : 'calm'}), .7, 1.2 * br * nod)
+    + c.pic(HY, lerp(422, 436, k), Y - up(tY), H, {rot: 2 * k}) + c.pic(HA, lerp(915, 846, k), Y - up(tA), H, {rot: 3.2 * k}) + c.pic(SE, lerp(697, 688, k), Y - up(tM), H, {rot: -1.6 * k}); };
+
+/* ═══ ٦ · كل واحد عرف مكانه ═══ الخزانة نفسها ولكل عبوة طاقها، وهي تردّ درفتها مبتسمة، والشرطي لعبة على سطحها بين البطّة والكوب يأخذ التحية. */
+const shelfposter: Sc = (c) => { const {t, p} = c, K = p.ink, tI = c.at('آي', 1.14), S = 1285, TOP = 734;
+  const X0 = 312, X1 = 984, L: Room[] = [{a: 794, b: 960, col: TEAL}, {a: 610, b: 776, col: p.vivid}, {a: 336, b: 592, col: ROSE}], F = S - 28, H = 440, Q = [877, 693, 464];
+  const shut = io(t, .58, .8), xe = X0 - lerp(160, 96, shut), joy = t > tI, kn = cl((t - 1.3) / .34), sal = e(t, .9, .3);
+  // الدرفة: مفصلها على حافّة الخزانة وطرفها أقرب إلينا
+  const u = (k: number) => f1(lerp(X0 - 6, xe, k)), leaf = `M${X0 - 6} ${TOP + 34}L${f1(xe)} ${TOP + 14}V1266L${X0 - 6} 1250Z`, pan = (y0: number, y1: number, q: number) => `M${u(.2)} ${y0}L${u(.8)} ${f1(y0 - 11)}V${f1(y1 + q)}L${u(.2)} ${y1}Z`;
+  const hx = lerp(152, 164, shut), hy = 812, Z = .72, body = G(f1(hx), hy, two((s) => ink(K, [[`M${s * 10} 650V634Q${s * 16} 614 ${s * 50} 614Q${s * 86} 618 ${s * 92} 650Z`, HAIR]], 12)) + sheBody(c, 624, 112), Z), head = G(f1(hx), hy, sheHead(c, t, {eyes: joy ? 'joy' : 'open', look: [joy ? 0 : .9, .2], mouth: joy ? 'grin' : 'smile', brow: .3}), Z, lerp(2, 7, shut));
+  // كفّ من ورا الدرفة، وكفّ تعبر قدّامها إلى الحافّة نفسها
+  const ex = (xe - hx) / Z, hands = M(f1(xe + 5), 958, palm(K, 'fist', SKIN), -.62, .62, 84) + G(f1(hx), hy, limb(K, -84, 306, {x: f1(ex - 22), y: 306, q: -40, r: 82, hand: 'fist', flip: -1, s: .9, cuff: CREAM}, 70, ROSE, SKIN), Z);
+  return wall(c.bg) + dresser(c, X0, X1, TOP, S, F, L) + body
+    + ink(K, [[leaf, p.light]], 15) + [[812, 962, 5], [1006, 1206, 9]].map(([a, z, q]) => D(pan(a, z, q), p.soft, `stroke="${K}" stroke-width="8" stroke-linejoin="round"`)).join('')
+    + Q.map((x, i) => shade(x, F, [150, 150, 190][i], K, .5)).join('') + c.pic(HY, Q[2], F, H) + c.pic(SE, Q[1], F, H) + c.pic(HA, Q[0], F, H)
+    + G(478, TOP - 17, duck(c, t, {}), .62) + G(886, TOP - 17, cup(c), .5) + hands + head
+    + blast(K, p.pop, X0 - 40, TOP, kn, [-130, -95, -60], 16, 26)
+    + G(684, TOP - 16, cop(c, t, {eyes: joy ? 'joy' : 'open', look: [-.6, .3], key: t * .3, R: {x: lerp(96, 84, sal), y: lerp(-150, -404, sal), q: lerp(14, 70, sal), r: lerp(174, -58, sal), hand: sal > .5 ? 'flat' : 'fist', s: .68, flip: sal > .5 ? 1 : -1}}), .255); };
 
 export const SERUMFIRST: Record<string, Sc> = {shelffight, shirtovercoat, ticketone, tickettwo, ticketthree, threeinline, shelfposter};
