@@ -10,6 +10,7 @@ import os from 'node:os';
 import {spawnSync} from 'node:child_process';
 import {FACES} from './fonts/faces.mjs';
 import {broken} from './rules.mjs';
+import {picture, TINY} from './qr.mjs';
 const project = fileURLToPath(new URL('.', import.meta.url));
 if (process.argv[2]?.endsWith('.json')) { await family(process.argv.slice(2)); process.exit(0); }
 const [root, compId, planFile, outDir, secs] = process.argv.slice(2);
@@ -64,7 +65,8 @@ async function family(args) {
     const need = await p.evaluate((x) => ['Plex', ...Fam.fontsOf(x)], spec); await p.evaluate((l) => Promise.all(l.map((f) => document.fonts.load(f, 'ا a'))), [...new Set(need)].flatMap((k) => Object.keys(FACES[k][1]).map((w) => `${w} 20px ${k}`)));
     const {H, bad} = await p.evaluate(inspect, spec);
     for (const x of bad) console.log(`تنبيه · ${path.basename(out)} · ${x}`);
-    await p.screenshot({path: out, clip: {x: 0, y: 0, width: 1080, height: H}}); console.log('رُسم', out);
+    await p.screenshot({path: out, clip: {x: 0, y: 0, width: 1080, height: H}});
+    const code = await picture(out); if (code && !code.url && code.size >= TINY) console.log(`تنبيه · ${path.basename(out)} · رمز QR بعرض ${code.size} لا يفتحه الجوال: ارسمه بـ qr() من kit.ts`); console.log('رُسم', out);
   }
   await b.close();
 }

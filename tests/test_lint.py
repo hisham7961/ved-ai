@@ -64,6 +64,18 @@ class Melted(unittest.TestCase):
             self.assertFalse(lint_copy.melted_s(t), t)
 
 
+class Misheard(unittest.TestCase):
+    def test_lines_the_ear_took_wrong(self):
+        for t in ('الزبونة ضيّعتها قبل الكاشير', 'لا تنسين الواقي', 'خطّ عالورقة بألم، ودوّر عالأَلَم', 'دور ودور، الاثنين حالتهم وحدة',
+                  'Walk her route again', 'خلّي الواقي يَمّ الباب'):
+            self.assertTrue(lint_copy.misheard(t), t)
+
+    def test_clear_wording_passes(self):
+        for t in ('ضاعت منك قبل الكاشير', 'لا تنسين واقي الشمس', 'والواقي الشمسي بالشنطة', 'موعدها الاثنين.', 'يوم الاثنين الصبح',
+                  'Open the route', 'مع كل بيعة', '', None):
+            self.assertEqual(lint_copy.misheard(t), [], t)
+
+
 class LoneHour(unittest.TestCase):
     def test_time_without_an_hour_warns(self):
         for t in ('المغرب. غيّرت العرض، والكود مطبوع.', 'الظهر. جاك طلب كبير.', 'الليل. لحقت العشا مع أهلك.'):

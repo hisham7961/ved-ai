@@ -229,6 +229,12 @@ def main(video, take, cut):
         print(out.rstrip()[-900:] or err[-300:])
         if code:
             print('توقف قبل التصيير: أظهر الكلمة كاملة في رسمتها، أو STUDIO_WORDS=off إن شاهدت اللحظة ورضيت بها.'); return 1
+    # رمز QR مرسوم لا يفتحه الجوال: سيجرّبه المشاهد، ومنتجنا يصنع هذه الرموز
+    if key == 'familyBeats' and os.environ.get('STUDIO_QR') != 'off':
+        code, out, err = run(f'node motion/qr.mjs "{plan_path}"')
+        print(out.rstrip()[-900:] or err[-300:])
+        if code:
+            print('توقف قبل التصيير: ارسم الرمز بـ qr() من kit.ts، أو STUDIO_QR=off إن كان زينة مقصودة وشاهدتها.'); return 1
     code, out, err = run(f'node motion/{runner} "{plan_path}" "{silent}"')
     if code:
         print('فشل التصيير:', (err or out)[-600:]); return 1
