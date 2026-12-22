@@ -40,7 +40,7 @@ def parts(also=()):
     state = [p for p in files(STATE, lambda p: p.suffix in TEXT) if p.relative_to(STATE).parts[0] not in TOYS and p.name != REGISTER]
     edits = lambda want: [p for v in sorted((LOCAL / 'projects').glob('*/videos/*/edit')) for p in files(v, want)]
     out = {'state': [(here(p), p) for p in state + edits(lambda p: p.suffix in ('.json', '.srt'))],
-           'voice': [(here(p), p) for p in edits(lambda p: p.suffix == '.mp3' and p.parent.name.startswith('take-'))],
+           'voice': [(here(p), p) for p in edits(lambda p: p.suffix == '.mp3' and p.parent.name.startswith('take-')) + files(STATE / 'voice', lambda p: p.suffix == '.mp3')],
            'brand': [(here(p), p) for d in sorted((LOCAL / 'projects').glob('*/library')) for p in files(d, lambda p: p.suffix in PICS and 'shots' not in p.parts)],
            'goods': [(here(p), p) for p in files(LOCAL / 'products', lambda p: p.suffix in PICS and 'cut' in p.parts)]}
     for name, root in also:

@@ -30,6 +30,15 @@ class Backup(unittest.TestCase):
         self.assertTrue(backup.leaks('Authorization: Bearer abcdefghijklmnop')); self.assertTrue(backup.leaks('https://x.test/f?signature=abcdefgh12'))
         self.assertEqual(backup.hidden({'MY_TOKEN': '12345678', 'KEY_FILE': '/tmp/aaaaaaa', 'SHORT_KEY': '1', 'NAME': 'xxxxxxxxxx'}), ['12345678'])
 
+    def test_paid_voice_trials_are_kept(self):
+        d = self.d / 'state/voice/trials-1'; d.mkdir(parents=True); (d / 'A1.mp3').write_bytes(b'x'); (d / 'A1.txt').write_text('نصّ', encoding='utf-8')
+        old = backup.STATE, backup.LOCAL, backup.R; backup.STATE, backup.LOCAL, backup.R = self.d / 'state', self.d / 'local', self.d
+        try:
+            got = backup.parts()
+        finally:
+            backup.STATE, backup.LOCAL, backup.R = old
+        self.assertEqual(([n for n, _ in got['voice']], [n for n, _ in got['state']]), (['state/voice/trials-1/A1.mp3'], ['state/voice/trials-1/A1.txt']))
+
     def test_open_only_into_new_folder(self):
         out, _, _ = backup.build('t', self.rows('a.json'), self.d / 'o')
         self.assertEqual(backup.unpack(out, self.d / 'new'), 1); self.assertEqual(json.loads((self.d / 'new/a.json').read_text(encoding='utf-8'))['line'], 'سؤال')
