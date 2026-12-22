@@ -111,6 +111,10 @@ def main(pid, video):
         if last2 == {(engine, surface)}:
             bad.append('[رفض] ثلاثة متتالية بالشكل نفسه.')
 
+    if fam:      # ثيم متقاعد أو مكرّر يُرفض قبل رصيد الصوت
+        from theme import trouble
+        bad += [f'[رفض] {x}' for x in trouble(pid, video, spec)]
+
     for line in bad:
         print(line)
     if prior:

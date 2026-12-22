@@ -122,7 +122,8 @@ def family(take, spec, cues, lang):
         b = f.read_bytes(); w, h = int.from_bytes(b[16:20], 'big'), int.from_bytes(b[20:24], 'big')
         pics[k], ratios[k] = 'data:image/png;base64,' + base64.b64encode(b).decode(), round(w / h, 4)
     # familyCta: دعوة هذا الفيلم على بطاقة الختام، هي فعل السطر الأخير نفسه فلا يسمع المشاهد أمراً ويقرأ غيره
-    skin = ident.get('skin')
+    from theme import pick
+    skin = pick(ident, spec, P, take.parent.parent.name, 'film')      # ثيم هذا الفيلم من تشكيلة المشروع
     dress = {'skin': skin, 'sign': SIGN, 'cta': spec.get('familyCta') or (ident.get('cta') or {}).get(lang, ''), 'app': (ident.get('app') or {}).get(lang, ''), **shape(ident['logo'])} if skin else {}
     # فيلم المنظومة: كل فصل يلبس لون منتجه وشعاره الرسمي ورابطه، والحافة تضيء لونه
     rail = [{'k': k, 'c': m['c']} for k, m in (ident.get('marks') or {}).items()]
@@ -158,7 +159,8 @@ def landscape(key, edit, cut):
         return 'النسخة العريضة لأفلام العائلة وحدها (familyBeats).'
     if cut != 'plan' and not cut.startswith('wide'):
         return f'سمِّ النسخة العريضة باسم يبدأ بـ wide مثل wide-01، فلا يختلط «{cut}» بالنسخة العمودية.'
-    skin = json.loads((ROOT / 'studio-state' / P / 'family.json').read_text(encoding='utf-8')).get('skin') or 'بلا اسم'
+    from theme import load, pick      # النسخة العريضة بثيم فيلمها نفسه
+    skin = pick(load(ROOT / 'studio-state' / P / 'family.json', {}), load(edit.parent / 'creative.json', {}), P, edit.parent.parent.name, 'film', lambda x: None) or 'بلا اسم'
     if not (ROOT / 'motion/src/family/skins' / f'{skin}_wide.ts').is_file():
         return f'لا هيئة عريضة للهيئة «{skin}» بعد. صمّمها أولاً في motion/src/family/skins/{skin}_wide.ts، أو أخرج الفيلم عمودياً.'
     gone = [n for n in ('voice.mp3', 'timings.json', 'raw-timing.json') if not (edit / n).is_file()]
@@ -270,6 +272,9 @@ def main(video, take, cut, wide=False):
         print(out.rstrip()[-900:] or err[-300:])
         if code:
             print('توقف قبل التصيير: ارسم الرمز بـ qr() من kit.ts، أو STUDIO_QR=off إن كان زينة مقصودة وشاهدتها.'); return 1
+    if plan.get('skin'):      # يُقيَّد عند بدء التصيير: فيلمان يُصيَّران معاً لا يأخذان ثيماً واحداً
+        from theme import claim
+        claim(P, video, plan['skin'], spec)
     code, out, err = run(f'node motion/{runner} "{plan_path}" "{silent}"')
     if code:
         print('فشل التصيير:', (err or out)[-600:]); return 1

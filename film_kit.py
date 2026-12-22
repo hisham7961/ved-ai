@@ -273,7 +273,7 @@ def main(argv=None):
     def still(s, title, line, app, at):
         own = (marks.get(s['beat'].get('mark')) or {}).get('project', o.project)      # فصل منتج في فيلم المنظومة يلبس هويته
         x = {'project': own, 'kind': 'poster', 'lang': plan['lang'], 'title': rows(title), 'line': rows(line, 34), 'art': s['beat']['art'],
-             'tone': s['beat'].get('tone', 'light'), 'at': at, 'd': s['d'], 'cues': s['cues'], 'pics': spec.get('familyPics') or {}}
+             'tone': s['beat'].get('tone', 'light'), **({'skin': plan['skin']} if plan.get('skin') else {}), 'at': at, 'd': s['d'], 'cues': s['cues'], 'pics': spec.get('familyPics') or {}}
         return x if app else {**x, 'app': ''}      # الشارتان على البطاقة الأخيرة وحدها
     c = S[front]
     jobs = [('cover', still(c, T.get('cover', c['head']), L.get('cover', c['foot']), False, min(float(A.get('cover', c['at'])), c['d'])))]

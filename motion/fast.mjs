@@ -13,6 +13,8 @@ const OUT = Number(process.env.STUDIO_WIDTH || 1440);
 export const sizeOf = (plan) => { const [w, h] = plan?.shape === 'wide' ? [1920, 1080] : [1080, 1920], out = Number(process.env.STUDIO_WIDTH || (w > h ? 2560 : 1440)); return {w, h, out, tall: Math.round(out * h / w / 2) * 2}; };
 import {FACES} from './fonts/faces.mjs';
 /** ملفات خطوط الخطة وحدها: كل إطار يحمّل خطوطه من جديد، فالزائد وقت ضائع. */
+/** كل وزن باسمه أيضاً (Rubik500): Canvas يخلط أوزان الاسم الواحد، ومن يقيس بوزنه الحقيقي يطلبه بهذا الاسم أولاً. */
+export const enroll = (keys) => { for (const k of keys) for (const [w, f] of Object.entries(FACES[k][1])) GlobalFonts.registerFromPath(path.join(here, 'fonts', f), k + w); };
 const files = (keys) => [...new Set(['Plex', ...keys])].flatMap((k) => { if (!FACES[k]) throw new Error('خطّ غير مسجَّل في faces.mjs: ' + k); return Object.values(FACES[k][1]).map((f) => [k, path.join(here, 'fonts', f)]); });
 
 /** تصغير Lanczos لصورة RGBA مضروبة بشفافيتها. resvg يصغّر الصورة بلا ترشيح فتتكسّر حوافّ الشعار (رصده المالك ٢٠٢٦-١٢-٢٢)، فتُعطى له بمقاسها على الشاشة. */
@@ -39,7 +41,7 @@ export async function painter(work, entry = path.join(here, 'src/family/index.ts
   globalThis.document ||= {createElement: () => createCanvas(8, 8), createElementNS: () => ({setAttribute(k, v) { if (k === 'd') this.p = new PP(v); }, getTotalLength() { return this.p.getTotalLength(); }, getPointAtLength(s) { return this.p.getPointAtLength(s); }})};
   await build({entryPoints: [entry], bundle: true, format: 'esm', platform: 'browser', outfile: out, logLevel: 'error'});
   const mod = await import(pathToFileURL(out).href), used = files(mod.fontsOf?.(plan) || []), font = {fontFiles: used.map(([, f]) => f), loadSystemFonts: false, defaultFontFamily: FACES.Plex[0]};
-  used.forEach(([k, f]) => GlobalFonts.registerFromPath(f, k));
+  used.forEach(([k, f]) => GlobalFonts.registerFromPath(f, k)); enroll(new Set(used.map(([k]) => k)));
   const {fill, all: pics} = await pictures(plan), lens = new Map(), len = (d) => { if (!lens.has(d)) lens.set(d, new PP(d).getTotalLength()); return lens.get(d); };
   const flip = {start: 'end', end: 'start', middle: 'middle'}, size = sizeOf(plan);
   // resvg لا يقرأ direction ولا pathLength: الاتجاه يُكتب محرفَ تضمين، والطول يُحسب.

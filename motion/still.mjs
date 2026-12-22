@@ -37,6 +37,12 @@ for (const s of secs.split(',').map(Number)) {
   await renderStill({...common, composition, frame: f, output: out, overwrite: true});
   console.log('رُسم', out);
 }
+/** ثيم الصورة من تشكيلة المشروع: المطلوب في حقل theme، أو الأقدم استعمالاً. ومن كتب skin بيده يعاين. */
+function dress(repo, file, s, id) {
+  if (!s.project || !id.skin || s.skin) return id.skin;
+  const r = spawnSync('python3', [path.join(repo, 'theme.py'), '--pick', path.resolve(file)], {encoding: 'utf8'}); if (r.status !== 0) throw new Error(`${path.basename(file)} · ${`${r.stderr || ''}${r.stdout || ''}`.trim() || 'theme.py: ' + r.error}`);
+  if (r.stderr.trim()) console.log(`${path.basename(file)} · ${r.stderr.trim()}`); return r.stdout.trim();
+}
 /** المواصفة تسمّي المشروع فتُقرأ هويته من حالته الخاصة، أو تحمل palette وlogo بنفسها. */
 async function load(file) {
   const s = JSON.parse(await fs.readFile(file, 'utf8')), repo = path.join(project, '..');
@@ -49,7 +55,7 @@ async function load(file) {
   for (const k of ['title', 'line', 'note', 'total']) if (s[k]) s[k] = tie(s[k]); s.steps = s.steps?.map((x) => ({...x, h: tie(x.h), s: tie(x.s)}));
   // عبوة حقيقية في الصورة: الجمل اللازمة عنها وما لا يُقال، من القواعد نفسها التي توقف السطر المنطوق
   if (Object.keys(s.pics || {}).length) { const r = spawnSync('python3', [path.join(repo, 'product_rules.py'), path.resolve(file)], {encoding: 'utf8'}); if (r.status) throw new Error((r.stdout + r.stderr).trim() || 'product_rules.py: ' + r.error); if (r.stdout.trim()) console.log(r.stdout.trim()); }
-  const lang = s.lang || 'ar', out = {palette: id.palette, url: id.url, band: id.band || false, skin: id.skin, brand: id.brand?.[lang], cta: id.cta?.[lang], app: id.app?.[lang], logo: id.logo, logoOn: id.logoOn, ...s}; out.logoOn ||= out.logo;
+  const lang = s.lang || 'ar', out = {palette: id.palette, url: id.url, band: id.band || false, skin: dress(repo, file, s, id), brand: id.brand?.[lang], cta: id.cta?.[lang], app: id.app?.[lang], logo: id.logo, logoOn: id.logoOn, ...s}; out.logoOn ||= out.logo;
   const png = await fs.readFile(path.resolve(lib, out.logo)), pngOn = await fs.readFile(path.resolve(lib, out.logoOn));
   // صور المنتجات: ملفات PNG شفافة من المخزن المحلي وحده، ونسبتها من رأس الملف نفسه
   const pics = {}, picRatio = {}, store = path.join(repo, '.studio-local'); for (const [k, f] of Object.entries(s.pics || {})) { const at = await fs.realpath(path.join(store, f)); if (!at.startsWith(await fs.realpath(store) + path.sep)) throw new Error('صورة خارج المخزن المحلي: ' + f); const b = await fs.readFile(at); if (b.readUInt32BE(0) !== 0x89504e47) throw new Error('صورة المنتج ليست PNG: ' + f); pics[k] = 'data:image/png;base64,' + b.toString('base64'); picRatio[k] = b.readUInt32BE(16) / b.readUInt32BE(20); }
@@ -70,6 +76,7 @@ async function family(args) {
     for (const h of new Set(said.flatMap((x) => foreign(x, [spec.url])))) bad.push(`عنوان موقع ليس لنا: ${h}. اكتب example.com أو موقع المشروع`);
     for (const x of bad) console.log(`تنبيه · ${path.basename(out)} · ${x}`);
     await p.screenshot({path: out, clip: {x: 0, y: 0, width: 1080, height: H}});
+    if (!process.env.STUDIO_STILL) spawnSync('python3', [path.join(project, '../theme.py'), '--log', path.resolve(args[i]), spec.skin || ''], {stdio: ['ignore', 'ignore', 'inherit']});
     const code = await picture(out); if (code && !code.url && code.size >= TINY) console.log(`تنبيه · ${path.basename(out)} · رمز QR بعرض ${code.size} لا يفتحه الجوال: ارسمه بـ qr() من kit.ts`); console.log('رُسم', out);
   }
   await b.close();
