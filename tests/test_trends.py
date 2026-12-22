@@ -1,0 +1,48 @@
+import json, tempfile, unittest
+from pathlib import Path
+import trends
+
+
+def sig(**k): return dict(dict(title='عنوان', what='وصف', strength='مؤكد', url='https://example.org/a', date='2026-12-20', idea='فكرة', recheck='2027-01-05', verdict='ثابت'), **k)
+def day(*s, projects=('demo',), at='2026-12-22'): return dict(date=at, trends=[dict(projects=list(projects), market='سوق', searched=['عبارة'], signals=list(s), dates=[])])
+
+
+class Trends(unittest.TestCase):
+    def setUp(self):
+        self.t = tempfile.TemporaryDirectory(); self.s = Path(self.t.name); (self.s / 'demo').mkdir(); self.f = self.s / 'demo' / 'board.json'
+        self.f.write_text(json.dumps(dict(name='x', notes=[dict(kind='plan', title='خطة', text='', date='2026-12-01', url='')])), encoding='utf-8')
+    def tearDown(self): self.t.cleanup()
+    def notes(self): return json.loads(self.f.read_text(encoding='utf-8'))['notes']
+
+    def test_saves_to_board_and_role_file_and_keeps_other_notes(self):
+        self.assertEqual(trends.save(day(sig()), self.s), {'demo': 1}); n = self.notes(); self.assertEqual([x['kind'] for x in n], ['plan', 'trend'])
+        self.assertIn('مؤكد', n[1]['text']); self.assertIn('https://example.org/a', (self.s / 'demo/roles/trends.md').read_text(encoding='utf-8'))
+
+    def test_second_save_same_day_does_not_repeat(self):
+        for _ in (1, 2): trends.save(day(sig()), self.s)
+        self.assertEqual(len(self.notes()), 2); self.assertEqual((self.s / 'demo/roles/trends.md').read_text(encoding='utf-8').count('## 2026-12-22'), 1)
+
+    def test_refuted_dropped_weak_downgraded_unopened_off_board(self):
+        trends.save(day(sig(title='أ', verdict='لا يثبت'), sig(title='ب', verdict='أضعف مما قيل'), sig(title='ج', verdict='تعذّر الفتح')), self.s); t = [x for x in self.notes() if x['kind'] == 'trend']
+        self.assertEqual([x['title'] for x in t], ['ب']); self.assertTrue(t[0]['text'].startswith('إشارة'))
+        kept = json.loads((self.s / 'studio-overview/trends/2026-12-22.json').read_text(encoding='utf-8'))['trends'][0]['signals']; self.assertEqual([x['title'] for x in kept], ['ب', 'ج']); self.assertEqual(kept[1]['strength'], 'فرضية')
+
+    def test_search_backed_signal_reaches_board_as_signal_not_confirmed(self):
+        trends.save(day(sig(verdict='مؤيّد بالبحث')), self.s); self.assertTrue([x for x in self.notes() if x['kind'] == 'trend'][0]['text'].startswith('إشارة'))
+
+    def test_rejects_bad_rows(self):
+        for bad in (dict(url='http://example.org'), dict(url=''), dict(strength='رائج'), dict(recheck='2026-12-22'), dict(recheck='قريباً'), dict(title=' '), dict(verdict=None), dict(verdict='أكيد')):
+            with self.subTest(bad), self.assertRaises(ValueError): trends.save(day(sig(**bad)), self.s)
+        with self.assertRaises(ValueError): trends.save(day(sig(), projects=('nobody',)), self.s)
+        self.assertEqual(len(self.notes()), 1)
+
+    def test_board_keeps_newest_only(self):
+        trends.save(day(*[sig(title=f'ق{i}') for i in range(10)]), self.s); trends.save(day(*[sig(title=f'ج{i}') for i in range(6)], at='2026-12-23'), self.s); t = [x['title'] for x in self.notes() if x['kind'] == 'trend']
+        self.assertEqual(len(t), trends.KEEP); self.assertEqual(t[:6], [f'ج{i}' for i in range(6)])
+
+    def test_due_splits_by_recheck_date(self):
+        trends.save(day(sig(title='قريب', recheck='2026-12-25'), sig(title='بعيد', recheck='2027-02-01')), self.s); a, b = trends.due('2026-12-26', self.s)
+        self.assertEqual([x[2] for x in a], ['قريب']); self.assertEqual([x[2] for x in b], ['بعيد'])
+
+
+if __name__ == '__main__': unittest.main()
