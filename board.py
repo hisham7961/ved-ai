@@ -163,8 +163,12 @@ def project_data(pid):
         url=clean(row.get("url"),600)
         if url: team.validate_url(url)
         if url and not re.fullmatch(r'https://[A-Za-z0-9.-]+(?::443)?(?:/[^\s]*)?',url): raise ValueError("Only verified public HTTPS sources")
-        out["notes"].append(dict(kind=row["kind"],title=clean(row["title"]),text=clean(row.get("text"),640),
-            date=day(row.get("date")),url=url))
+        trend=row["kind"]=="trend"
+        note=dict(kind=row["kind"],title=clean(row["title"]),text=clean(row.get("text"),1300 if trend else 640),
+            date=day(row.get("date")),url=url)
+        if trend: note.update(what=clean(row.get("what"),1300),idea=clean(row.get("idea"),1300),
+            strength=clean(row.get("strength"),20),until=day(row.get("until")))
+        out["notes"].append(note)
     out.update(team.pack(pid,read,clean,day,iso,state))
     out["studio"]=atelier.dashboard(pid)
     board_media.dress(out,listed)

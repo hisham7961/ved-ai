@@ -378,6 +378,23 @@ async function checkLetters(){
   b.op('forget');assert.ok(!kept()['order/sham-scent']);blank(b,'o-text');b.op('order','sham-scent');lacks(b.card(),/أعدنا ما كتبته/)
 }
 
+/* ── الترندات: في اليوم وفي صفحة المشروع وصفحة تجمعها. الفكرة كاملة، والمشترك مرة واحدة، وما انتهى وقته لا يظهر في اليوم ── */
+function checkTrends(){
+  const day=AT.slice(0,10),sign=(title,o={})=>({kind:'trend',title,text:'إشارة · خبر السوق ← فكرة المتجر',date:day,url:'https://news.example/a',...o}),long='يُرى كريم على رخام. '.repeat(40)+'وهنا آخر الفكرة',d=report();
+  d.projects[0].notes=[sign('بدر الليلة',{what:'يكتمل البدر فجراً',idea:long,strength:'مؤكد',until:'2026-12-20'}),sign('مشتركة'),sign('فات وقتها',{until:'2026-12-10'}),{kind:'plan',title:'خطة الشتاء',text:'نص الخطة',date:day,url:''}];
+  d.projects[1].notes=[sign('مشتركة'),sign('<img src=x onerror=alert(1)>',{idea:'<script>alert(2)</script>'}),sign('من الأمس',{date:'2026-12-17'})];
+  const b=boot(d,{now:AT}),part=(html,id)=>html.split('data-part="'+id+'"')[1]?.split('<section data-part=')[0]||'';
+  let h=b.html().split('class="mkt"')[1].split('class="bands"')[0],t=plain(h);
+  has(t,/ترندات اليوم ٣ كل الترندات/);has(t,/بدر الليلة عطور الشام كوزمتكس يُرى كريم/);has(t,/وهنا آخر الفكرة/);has(t,/ما الجديد يكتمل البدر فجراً/);has(t,/مشتركة مشروعان فكرة المتجر/);assert.equal(count(h,'<details'),3);
+  lacks(t,/فات وقتها|من الأمس|خطة الشتاء/);lacks(h,/<img src=x|<script>/);has(h,/href="https:\/\/news\.example\/a"/);
+  h=part(b.page('project/sham-scent'),'trends');t=plain(h);has(t,/الترندات ٣/);has(t,/خبر السوق/);has(t,/فات وقتها/);has(t,/انتهى وقتها/);lacks(t,/خطة الشتاء|إشارة ·/);
+  assert.ok(t.indexOf('فات وقتها')>t.indexOf('مشتركة'),'ما انتهى وقته آخر القائمة');
+  t=plain(b.page('project/sham-scent/plan'));has(t,/خطة الشتاء/);lacks(t,/بدر الليلة/);has(plain(b.page('project/sham-scent/trends')),/بدر الليلة/);
+  t=plain(b.page('trends'));has(t,/بدر الليلة/);has(t,/من الأمس/);assert.equal(count(t,'مشتركة'),1);has(plain(b.page('backstage')),/الترندات ٥ إشارات/);
+  /* لا ترندات: لا قسم فارغ في اليوم ولا فصل في صفحة المشروع */
+  const none=boot(report(),{now:AT});lacks(none.html(),/class="mkt"/);lacks(none.page('project/micro-mart'),/data-part="trends"|data-chapter="trends"/);lacks(plain(none.page('backstage')),/الترندات/);
+}
+
 /* ── ١٢. شريط اللحظة: التمرير فوقه لا يغيّر اللحظة، واللمسة والسحب على طوله يختارانها ── */
 function checkRail(){
   const b=boot(report());b.op('note','sham-scent/ready/umbrella');
@@ -508,7 +525,7 @@ async function checkHand(browser,file){
 }
 
 async function main(){
-  checkFile();const routes=await checkDemo(),b=checkHome();checkVisits();checkPages(b);await checkNote();await checkPacks();checkKit();checkWords();checkLayers();await checkLetters();checkRail();checkCycles();checkHard();checkHostile();await checkFrame();
+  checkFile();const routes=await checkDemo(),b=checkHome();checkVisits();checkPages(b);await checkNote();await checkPacks();checkKit();checkWords();checkLayers();await checkLetters();checkTrends();checkRail();checkCycles();checkHard();checkHostile();await checkFrame();
   const screen=process.argv.includes('--no-screen')?'لم يُفحص على شاشة: --no-screen':await checkScreen();
-  console.log('OK: '+routes+' project and global views of the old report, project isolation, narrator, intake, research, import and rollback; today, visits, chapters, gallery, search, notes, posts, unknown words, empty, old and 200-project reports, hostile text, frame without clipboard.\n    '+screen+'.')
+  console.log('OK: '+routes+' project and global views of the old report, project isolation, narrator, intake, research, import and rollback; today, visits, chapters, gallery, search, notes, posts, trends, unknown words, empty, old and 200-project reports, hostile text, frame without clipboard.\n    '+screen+'.')
 }

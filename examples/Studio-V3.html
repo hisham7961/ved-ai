@@ -665,7 +665,9 @@ dialog::backdrop{background:#000a}
   html{scroll-padding-bottom:20px}
   .shot,.row,.more,.bar1,summary,.ln,.pic{scroll-margin-top:130px}
   main{padding:0 24px 60px}
-  .desk{display:grid;grid-template-columns:minmax(0,1fr) 404px;gap:32px;align-items:start}
+  .desk{display:grid;grid-template-columns:minmax(0,1fr) 404px;grid-template-rows:auto 1fr;gap:32px;align-items:start}
+  .desk>.aside{grid-column:2;grid-row:1/span 2}
+  .desk>.mkt{grid-column:1;grid-row:2;margin:0}
   .aside{padding-top:26px}
   .aside .sheet{grid-template-columns:repeat(4,minmax(0,1fr))}
   .lead{padding:18px 0 28px}
@@ -824,7 +826,7 @@ const nice=n=>Number.isFinite(n)?ar((Math.round(n*100)/100).toLocaleString('en-U
 /* مفرد، مثنى، من ٣ إلى ١٠، من ١١ إلى ٩٩، مئات */
 const forms={
   film:['فيديو واحد','فيديوهان','فيديوهات','فيديو','فيديو'],pic:['صورة واحدة','صورتان','صور','صورة','صورة'],project:['مشروع واحد','مشروعان','مشاريع','مشروعاً','مشروع'],
-  choice:['قرار واحد','قراران','قرارات','قراراً','قرار'],idea:['فكرة واحدة','فكرتان','أفكار','فكرة','فكرة'],log:['سجل واحد','سجلان','سجلات','سجلاً','سجل'],hit:['نتيجة واحدة','نتيجتان','نتائج','نتيجة','نتيجة'],
+  choice:['قرار واحد','قراران','قرارات','قراراً','قرار'],idea:['فكرة واحدة','فكرتان','أفكار','فكرة','فكرة'],sign:['إشارة واحدة','إشارتان','إشارات','إشارة','إشارة'],log:['سجل واحد','سجلان','سجلات','سجلاً','سجل'],hit:['نتيجة واحدة','نتيجتان','نتائج','نتيجة','نتيجة'],
   round:['دورة عمل واحدة','دورتا عمل','دورات عمل','دورة عمل','دورة عمل'],job:['مهمة واحدة','مهمتان','مهام','مهمة','مهمة'],
   take:['تسجيل واحد','تسجيلان','تسجيلات','تسجيلاً','تسجيل'],cut:['نسخة مونتاج','نسختا مونتاج','نسخ مونتاج','نسخة مونتاج','نسخة مونتاج'],shotn:['لقطة واحدة','لقطتان','لقطات','لقطة','لقطة'],test:['تجربة واحدة','تجربتان','تجارب','تجربة','تجربة'],
   rival:['منافس واحد','منافسان','منافسين','منافساً','منافس'],post:['نص واحد','نصّان','نصوص','نصاً','نص'],
@@ -881,7 +883,7 @@ function markOpened(id){
 /* نصوص الفريق تحمل تواريخ بصيغة الآلة ونقاطاً فاصلة: تُعرض كما يقرؤها المالك. لا يُمسّ معرّف ولا رابط ولا حقل تاريخ مستقل */
 const DAY=/(^|[^\w/=.-])([0-9٠-٩]{4}-[0-9٠-٩]{2}-[0-9٠-٩]{2})(?![\w٠-٩-])/g;
 /* وتحمل كلام الآلة: أسماء ملفات وبصمات ومعرّفات وعلامات تنسيق. يُقال ما تعنيه للمالك، ويسقط ما لا يعنيه. السجل نفسه لا يتغيّر */
-const SAID=new Set('title question action result decision limit next owner executor note text angle evidence proof feature hypothesis goal strength gap reason task hook story transitions adaptation voiceReason observed why warnings'.split(' '));
+const SAID=new Set('title question action result decision limit next owner executor note text angle evidence proof feature hypothesis goal strength gap reason task hook story what idea transitions adaptation voiceReason observed why warnings'.split(' '));
 const FILE=/[\w@.\/-]*[\w-]\.(mp4|mov|webm|png|jpe?g|webp|svg|mp3|wav|m4a|srt|py|jsonl?|md|tsx?|c?js|html|css|gs|txt|csv)\b(?:\s+(?:init|build|plan|show|update|suggest)\b)?/gi;
 const LONGID=/(?:\b(?:Google\s+)?Drive\s+|(?:ال)?معرّفه?\s+)?\b(?=[\w-]*\d)(?=[\w-]*[A-Z])(?=[\w-]*[a-z])[\w-]{25,}/g;
 const HASH=/(?:[،,]?\s*(?:و|ب|وب)?(?:ال)?بصم(?:ة|ته|تها)\s+)?(?:sha-?256\s+(?:يبدأ\s+|تبدأ\s+)?)?\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,64}\b…?/gi;
@@ -1066,7 +1068,7 @@ function catalogue(){
     for(const [l,k] of [[p.facts,'نقوله'],[p.avoid,'لا نقوله'],[p.mind,'للانتباه']])for(const f of l)add('fact',p,f,[k],{text:f});
   }
   for(const r of R)add('rival',r.p,r.name,['منافس',r.type,r.goal,r.strength],r,earOf(r.name));
-  for(const n of N)add('plan',n.p,n.title,['خطة درس',n.text],n);
+  for(const n of N)n.kind==='trend'?add('trend',n.p,n.title,['ترند إشارة',n.text],n):add('plan',n.p,n.title,['خطة درس',n.text],n);
   for(const e of E)add('log',e.p,e.title,['سجل',e.result,e.action,e.question,roleName(e.role),...e.queries,...e.sources.map(s=>s?.title)],e);
   return index
 }
@@ -1195,7 +1197,7 @@ function home(){
 <p class="say">${news.length||n?h`وصل ${span} ${step('jump',news.length?'arrived':'pictures',both(news.length,n))}`:h`لم يصل جديد ${span}.`} ${work.length?h`قيد العمل ${step('jump','table',many(work.length,'film'))}`:'لا فيديو قيد العمل الآن.'} ${posts?h`${step('goto','posts',many(posts,'post'),'')} ${posts===1?'جاهز':posts===2?'جاهزان':'جاهزة'} لتنسخه.`:''} ${w.length?h`<button type="button" class="hl" data-op="${w.length===1?'answer':'jump'}" data-id="${w.length===1?0:'ask'}">${decisions(w)}</button>`:P.length?'لا قرار ينتظرك.':''}</p>
 ${since.newer?h`<p class="alert">فتحتَ من قبل تقريراً أحدث من هذا (${stamp(since.newer)}). افتح آخر ملف وصلك في المحادثة.</p>`:daysOld(D.at)>0&&!D.demo?h`<p class="alert">مضى على هذا التقرير ${many(daysOld(D.at),'day')}. اطلب تقريراً أحدث في المحادثة.</p>`:''}${D.demo?h`<p class="alert">بيانات تجريبية لتوضيح الشكل، لا عمل حقيقي.</p>`:''}</header>
 <section>${day(news.length&&!mixed?'وصل '+span:'آخر ما وصل','',l.length?h`<a href="#gallery?what=films">كل الفيديوهات</a>`:'','arrived')}${l.length?list(l,'in',first,a=>sheet(a,{news:mixed}),n=>others(n,'film')):none('تظهر الفيديوهات والصور هنا فور تسليمها.')}${sets.length?h`<div class="pair"><p class="sub" id="pictures" tabindex="-1">${many(n,'pic')} ${n===1?'جديدة':n===2?'جديدتان':'جديدة'}${sets.length===1?' لمشروع '+sets[0][0].name:' لـ'+(sets.length===2?'مشروعين':many(sets.length,'project'))}</p><a href="#gallery?what=pictures">كل الصور</a></div><div class="reel">${sets.map(([p,a])=>h`<a class="pic" href="#gallery?what=pictures&p=${p.id}">${cover(p,a)}<b>${p.name}</b></a>`)}</div>`:''}</section></div>
-<div class="aside">${w.length?h`<section>${cap(w.length===1?'قرار ينتظرك':'قرارات تنتظرك',w.length>1?ar(w.length):'','','ask')}<div class="strips">${w.map(asking)}</div></section>`:''}<section>${cap('قيد العمل',work.length?many(work.length,'film'):'','','table')}${now?h`<p class="sub">${now}</p>`:''}${work.length?h`${legend()}${list(work,'table',first,a=>table(a),n=>others(n,'film'))}`:none('لا فيديو قيد العمل الآن. اطلب واحداً من صفحة أي مشروع.')}</section></div></div>
+<div class="aside">${w.length?h`<section>${cap(w.length===1?'قرار ينتظرك':'قرارات تنتظرك',w.length>1?ar(w.length):'','','ask')}<div class="strips">${w.map(asking)}</div></section>`:''}<section>${cap('قيد العمل',work.length?many(work.length,'film'):'','','table')}${now?h`<p class="sub">${now}</p>`:''}${work.length?h`${legend()}${list(work,'table',first,a=>table(a),n=>others(n,'film'))}`:none('لا فيديو قيد العمل الآن. اطلب واحداً من صفحة أي مشروع.')}</section></div>${market()}</div>
 ${P.length?h`${bands(P.length>40?[...P].sort((a,b)=>b.last.localeCompare(a.last)).slice(0,40):P)}${P.length>40?h`<a class="more" href="#projects">كل المشاريع (${nice(P.length)})</a>`:''}`:none('لا مشاريع مسجّلة بعد. أضف أول مشروع من محادثة الاستوديو.',h`<br>${btn('intake','عرّف مشروعاً',{cl:'b k'})}`)}`
 }
 /* صورة المشروع في الشريط: أحدث صورة لها لقطة مصغّرة، وإلا فبلاطة بلونه وعنوانها */
@@ -1266,7 +1268,8 @@ const subs={
   research:['الأبحاث',p=>many(p.events.filter(isResearch).length,'log')+' بمصادرها',p=>!p.events.some(isResearch),p=>log(p,true)],
   team:['فريق المشروع',()=>'من عمل على ماذا',p=>!p.events.length,p=>team(p)],
   rivals:['المنافسون',p=>many(p.competitors.length,'rival')+' نتابعهم',p=>!p.competitors.length,p=>rivals(p)],
-  plan:['الخطط والدروس',p=>many(p.notes.length,'log'),p=>!p.notes.length,p=>plans(p)],
+  trends:['الترندات',p=>many(signalsOf(p).length,'sign'),p=>!signalsOf(p).length,p=>signalList(signalsOf(p),'st'+p.id,12)],
+  plan:['الخطط والدروس',p=>many(lessons(p).length,'log'),p=>!lessons(p).length,p=>plans(p)],
   lab:['التجارب والذوق',p=>p.studio?.tests?.length?many(p.studio.tests.length,'test'):'ملاحظات قلتها',p=>!(arr(p.studio?.tests).length+arr(p.studio?.feedback).length),p=>lab(p)],
   accounts:['حسابات التواصل',p=>{const n=p.accounts.filter(a=>a.status==='verified').length;return n?ar(n)+' مؤكّدة':'بانتظار روابطها'},()=>false,p=>accounts(p)],
   usage:['الاستهلاك',p=>costIn(voiceUse(p)),p=>!voiceUse(p).n,p=>usage(p)]
@@ -1278,6 +1281,7 @@ function chapters(p){
     ['films','الفيديوهات',p.ready.length,(p.ready.length||old.length)&&h`${p.ready.length?list(p.ready,'pf'+p.id,first,a=>wall(a,{one:true,when:true,news:mixed(p.ready)}),n=>others(n,'film')):none('لم يجهز فيديو لهذا المشروع بعد.')}${old.length?h`<details class="panel" style="margin-top:12px"><summary>نسخ سابقة وموقوفة (${ar(old.length)})</summary>${wall(old,{one:true})}</details>`:''}`],
     ['work','قيد العمل',p.work.length,p.work.length&&list(p.work,'pw'+p.id,24,a=>table([...a].sort((x,y)=>x.paused-y.paused||y.did-x.did),{one:true,hook:true,three:true}),n=>others(n,'film'))],
     ['pics','الصور',amount(p.pics),p.pics.length&&list(p.pics,'pp'+p.id,18,a=>wall(a,{one:true,news:mixed(p.pics)}),(n,m)=>others(amount(m),'pic'))],
+    ['trends','الترندات',signalsOf(p).length,signalsOf(p).length&&signalList(signalsOf(p),'pt'+p.id,6)],
     ['voice','الراوي','',h`<div class="cols2">${narrators(p)}</div>`],
     ['says','ما نقوله','',(p.facts.length||p.avoid.length||p.mind.length)&&says(p)],
     ['ideas','الأفكار',ideas.length,ideas.length&&h`<div class="strips cols2">${ideas.slice(0,6).map(x=>ideaBox(p,x,true))}</div>${ideas.length>6?h`<a class="more" href="#project/${p.id}/vault">كل الأفكار (${nice(ideas.length)})</a>`:''}`],
@@ -1297,7 +1301,7 @@ function shell(p,ch,body,low){
   return h`<div class="book${low?' low':''}" style="${p.tone}"><div class="side"><header class="cover"><a class="back" href="#${up[0]}" data-back>${ic('back')}${up[1]}</a><div class="id">${logo(p)}<div>${low?h`<p class="title">${p.name}</p>`:h`<h1 tabindex="-1">${p.name}</h1>`}<p class="aud">${who(p)}</p></div></div>${ways(p)}</header><nav class="toc" id="toc" aria-label="فصول المشروع">${ch.map(([id,t,n])=>h`<a href="#project/${p.id}" data-chapter="${id}"${low&&id==='behind'?new Safe(' aria-current="true"'):''}>${t}${n?h`<span>${ar(n)}</span>`:''}</a>`)}</nav></div><div class="pages">${body}</div></div>`
 }
 function project(p){
-  const all=chapters(p),ch=all.filter(x=>x[3]),no=all.filter(x=>!x[3]&&(x[0]!=='posts'||p.posts)).map(x=>missing[x[0]]),w=waiting().map((x,i)=>[x,i]).filter(([x])=>x.p===p),nx=p.next&&!/^يُجهَّز الآن/.test(p.next)?p.next:'',order=families(P).flatMap(s=>s[1]),i=order.indexOf(p),near=order.length>1?[order.at(i-1),order[(i+1)%order.length]]:[];
+  const all=chapters(p),ch=all.filter(x=>x[3]),no=all.filter(x=>!x[3]&&missing[x[0]]&&(x[0]!=='posts'||p.posts)).map(x=>missing[x[0]]),w=waiting().map((x,i)=>[x,i]).filter(([x])=>x.p===p),nx=p.next&&!/^يُجهَّز الآن/.test(p.next)?p.next:'',order=families(P).flatMap(s=>s[1]),i=order.indexOf(p),near=order.length>1?[order.at(i-1),order[(i+1)%order.length]]:[];
   return shell(p,ch,h`${w.length?h`<section class="strips">${w.map(([x,j])=>asking(x,j))}</section>`:''}<section class="start">${btn('order','اطلب عملاً لهذا المشروع',{cl:'b k',id:p.id,ic:'pen'})}${nx?h`<p>الخطوة التالية: ${nx}</p>`:''}</section>
 ${ch.map(([id,t,n,x])=>h`<section data-part="${id}">${cap(t,n?ar(n):'',id==='films'&&n>12?h`<a href="#gallery?p=${p.id}">في المعرض</a>`:'',id)}${x}</section>`)}
 ${no.length?h`<p class="quiet">لا ${no.join(' ولا ')} لهذا المشروع بعد.</p>`:''}
@@ -1379,8 +1383,26 @@ function rivals(p){
   const l=R.filter(r=>!p||r.p===p);
   return h`<div class="strips">${l.length?l.map(r=>h`<button type="button" class="row${p?'':' tone'}" style="${r.p.tone}" data-op="rival" data-id="${r.i}"><span><b dir="auto" class="t">${r.name}</b><small>${[r.type,p?'':r.p.name].filter(Boolean).join('، ')}</small><small class="cut">${about1(r)}</small></span><span class="end">${related(r).length?many(related(r).length,'log'):''}</span></button>`):none('لا منافسين مسجّلين بعد. اذكر أسماءهم في محادثة المشروع.')}</div>`
 }
+/* ── الترندات ──
+   كل بند: ما حدث في السوق، ثم الفكرة التي تخصّ المتجر، ومصدره وموعد مراجعته. ما انتهى وقته ينزل آخر القائمة ولا يظهر في صفحة اليوم.
+   السجلّ القديم سطر واحد «القوة · ما حدث ← الفكرة»، ويُقرأ مثل الجديد */
+const signal=n=>{const[a,...b]=String(n.text||'').split(' ← '),m=/^(مؤكد|إشارة|فرضية)\s*[·،]\s*/.exec(a);return{...n,level:n.strength||m?.[1]||'',what:n.what||a.slice(m?m[0].length:0),idea:n.idea||b.join(' ← '),over:ok(n.until)&&dayKey(n.until)<dayKey(Date.now())}};
+const lessons=p=>N.filter(n=>n.kind!=='trend'&&(!p||n.p===p)),signalsOf=p=>N.filter(n=>n.kind==='trend'&&n.p===p).map(signal).sort((a,b)=>a.over-b.over);
+/* كل بند مرة واحدة ومعه مشاريعه: ما يخصّ سوقاً واحدة أولاً، بند من كل مشروع ثم الذي يليه، ثم المشترك */
+function signals(){
+  const g=new Map(),n=new Map();
+  for(const x of N)if(x.kind==='trend'){const k=x.date+'|'+x.title;if(!g.has(k)){n.set(x.p,(n.get(x.p)||0)+1);g.set(k,{...signal(x),ps:[],turn:n.get(x.p)})}g.get(k).ps.push(x.p)}
+  return[...g.values()].sort((a,b)=>a.over-b.over||String(b.date).localeCompare(String(a.date))||(a.ps.length>1)-(b.ps.length>1)||a.turn-b.turn)
+}
+const signalBox=n=>h`<details class="panel"><summary><span>${n.title}<small class="cut">${n.ps?h`<b>${n.ps.length===1?n.ps[0].name:many(n.ps.length,'project')}</b> `:''}${n.idea||n.what}</small></span></summary><div class="in">${duo('ما الجديد',n.what)}${duo('فكرتنا',n.idea)}<div class="tags">${tag(n.over?'انتهى وقتها':n.level,n.over)}<span class="fine">${[ok(n.date)&&'رُصدت '+dayName(n.date,true),!n.over&&ok(n.until)&&'تُراجَع '+dayName(n.until,true)].filter(Boolean).join('، ')}</span>${safe(n.url,'المصدر')}</div></div></details>`;
+const signalList=(l,k,first)=>l.length?list(l,k,first,a=>h`<div class="strips cols2">${a.map(signalBox)}</div>`,n=>others(n,'sign')):none('لا ترندات مسجّلة بعد.');
+function market(){
+  const l=signals().filter(x=>!x.over),d=l[0]?.date,now=l.filter(x=>x.date===d);
+  return now.length?h`<section class="mkt">${cap(dayName(d)==='اليوم'?'ترندات اليوم':'آخر الترندات',ar(now.length),h`<a href="#trends">كل الترندات</a>`,'market')}<div class="strips cols2">${now.slice(0,6).map(signalBox)}</div></section>`:''
+}
+
 function plans(p){
-  const l=N.filter(n=>!p||n.p===p);
+  const l=lessons(p);
   return h`<div class="strips">${l.length?l.map(n=>h`<div class="panel"><div class="tags"><h3>${n.title}</h3>${tag(word(noteKinds,n.kind))}</div><p>${n.text}</p><p class="fine">${[p?'':n.p.name,ok(n.date)?dayName(n.date,true):''].filter(Boolean).join('، ')} ${safe(n.url,'المرجع')}</p></div>`):none('لا خطط ولا دروس مسجّلة بعد.')}</div>`
 }
 
@@ -1446,9 +1468,9 @@ function engineRoom(){
 }
 
 /* ── الكواليس ── */
-const pages={work:['سجل العمل',()=>log()],research:['الأبحاث',()=>log(null,true)],posts:['نصوص النشر',()=>posts(),()=>P.some(p=>p.posts)],team:['الفريق',()=>team()],rivals:['المنافسون',()=>rivals()],plans:['الخطط والدروس',()=>plans()],usage:['الاستهلاك',()=>usage()]};
+const pages={work:['سجل العمل',()=>log()],research:['الأبحاث',()=>log(null,true)],posts:['نصوص النشر',()=>posts(),()=>P.some(p=>p.posts)],team:['الفريق',()=>team()],rivals:['المنافسون',()=>rivals()],trends:['الترندات',()=>signalList(signals(),'sg',24),()=>N.some(n=>n.kind==='trend')],plans:['الخطط والدروس',()=>plans()],usage:['الاستهلاك',()=>usage()]};
 function backstage(){
-  const n=k=>P.reduce((s,p)=>s+(p.posts?.[k]||0),0),sum={work:many(E.length,'log'),research:many(E.filter(isResearch).length,'log')+' بمصادرها',posts:n('ready')?nice(n('ready'))+' جاهز للنسخ':nice(n('draft')+n('reviewed'))+' قيد المراجعة',team:'من عمل على ماذا',rivals:R.length?many(R.length,'rival')+' نتابعهم':'لا منافسين مسجّلين',plans:N.length?many(N.length,'log'):'لا خطط مسجّلة',usage:nice(P.reduce((s,p)=>s+voiceUse(p).sum,0))+' من رصيد الصوت'},m=mem.read();
+  const n=k=>P.reduce((s,p)=>s+(p.posts?.[k]||0),0),sum={work:many(E.length,'log'),research:many(E.filter(isResearch).length,'log')+' بمصادرها',posts:n('ready')?nice(n('ready'))+' جاهز للنسخ':nice(n('draft')+n('reviewed'))+' قيد المراجعة',team:'من عمل على ماذا',rivals:R.length?many(R.length,'rival')+' نتابعهم':'لا منافسين مسجّلين',trends:many(signals().length,'sign'),plans:lessons().length?many(lessons().length,'log'):'لا خطط مسجّلة',usage:nice(P.reduce((s,p)=>s+voiceUse(p).sum,0))+' من رصيد الصوت'},m=mem.read();
   return h`<header class="head"><h1 tabindex="-1">الكواليس</h1><p>كيف صُنع العمل، ومن عمله، وكم استهلك.</p></header><section><div class="strips cols2">${Object.entries(pages).filter(([,x])=>!x[2]||x[2]()).map(([k,[t]])=>h`<a class="row" href="#${k}"><b>${t}</b><span class="end">${sum[k]}</span></a>`)}</div></section>
 ${engineRoom()}
 <section>${cap('أدوات')}<div class="strips cols2">${[['intake','عرّف مشروعاً جديداً','جهّز رسالة التعريف وانسخها إلى المحادثة'],['import','افتح تقريراً آخر','ملف التقرير من المحادثة، يُقرأ على جهازك وحده'],['print','اطبع هذه الصفحة أو احفظها ملفاً','تقرير اليوم على ورق أبيض'],['about','عن هذا التقرير','من أين بياناته وماذا يُحفظ على جهازك']].map(([o,t,s])=>h`<button type="button" class="row" data-op="${o}"><span><b>${t}</b><small>${s}</small></span></button>`)}</div></section>
@@ -1567,7 +1589,7 @@ function searchRows(){
   const l=find(S),of=k=>l.filter(x=>x.kind===k),line=(x,href,small)=>h`<a class="row tone" style="${x.p.tone}" href="${href}"><span><b>${x.title}</b><small>${small||x.p.name}</small></span></a>`;
   const tiles=k=>a=>sheet(a,{three:true}),rows=(k,f)=>a=>h`<div class="strips">${a.map(f)}</div>`;
   const parts=[['project','مشاريع',4,a=>h`<ul class="bands thin">${a.map(p=>h`<li><a class="band" href="#project/${p.id}" style="${p.tone}">${logo(p)}<span class="who"><b>${p.name}</b><small>${voiceLine(p)}</small></span></a></li>`)}</ul>`,x=>x.ref],['film','فيديوهات',9,tiles('film'),x=>x.ref],['pic','صور',6,tiles('pic'),x=>x.ref],
-    ['idea','أفكار',4,rows('idea',x=>line(x,'#project/'+x.p.id+'/vault'))],['fact','حقائق مسجّلة',4,rows('fact',x=>line(x,'#project/'+x.p.id))],['plan','خطط ودروس',3,rows('plan',x=>line(x,'#project/'+x.p.id+'/plan'))],['rival','منافسون',4,rows('rival',x=>h`<button type="button" class="row tone" style="${x.p.tone}" data-op="rival" data-id="${x.ref.i}"><span><b class="t" dir="auto">${x.title}</b><small>${x.p.name}</small></span></button>`)],['log','سجل العمل',4,rows('log',x=>row(x.ref))]].map(([k,t,n,f,g])=>[k,t,n,f,g?of(k).map(g):of(k)]).filter(x=>x[4].length);
+    ['idea','أفكار',4,rows('idea',x=>line(x,'#project/'+x.p.id+'/vault'))],['fact','حقائق مسجّلة',4,rows('fact',x=>line(x,'#project/'+x.p.id))],['trend','ترندات',4,rows('trend',x=>line(x,'#project/'+x.p.id+'/trends'))],['plan','خطط ودروس',3,rows('plan',x=>line(x,'#project/'+x.p.id+'/plan'))],['rival','منافسون',4,rows('rival',x=>h`<button type="button" class="row tone" style="${x.p.tone}" data-op="rival" data-id="${x.ref.i}"><span><b class="t" dir="auto">${x.title}</b><small>${x.p.name}</small></span></button>`)],['log','سجل العمل',4,rows('log',x=>row(x.ref))]].map(([k,t,n,f,g])=>[k,t,n,f,g?of(k).map(g):of(k)]).filter(x=>x[4].length);
   return parts.length?h`<div class="hits">${parts.map(([k,t,n,f,a])=>h`<div>${cap(t,nice(a.length))}${list(a,'s-'+k,n,f,m=>show(ar(m)+' غيرها'))}</div>`)}</div>`:none('لا نتيجة. جرّب كلمة واحدة أقصر من اسم المشروع أو عنوان الفيديو.')
 }
 

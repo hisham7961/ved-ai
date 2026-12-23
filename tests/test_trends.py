@@ -40,6 +40,17 @@ class Trends(unittest.TestCase):
         trends.save(day(*[sig(title=f'ق{i}') for i in range(10)]), self.s); trends.save(day(*[sig(title=f'ج{i}') for i in range(6)], at='2026-12-23'), self.s); t = [x['title'] for x in self.notes() if x['kind'] == 'trend']
         self.assertEqual(len(t), trends.KEEP); self.assertEqual(t[:6], [f'ج{i}' for i in range(6)])
 
+    def test_long_idea_is_never_cut_and_too_long_is_refused(self):
+        long = 'مشهد ' * 180 + 'النهاية'; trends.save(day(sig(idea=long)), self.s); n = [x for x in self.notes() if x['kind'] == 'trend'][0]
+        self.assertTrue(n['text'].endswith('النهاية')); self.assertEqual((n['idea'], n['what'], n['strength'], n['until']), (long, 'وصف', 'مؤكد', '2027-01-05'))
+        with self.assertRaises(ValueError): trends.save(day(sig(idea='كلمة ' * 400)), self.s)
+
+    def test_own_market_comes_before_shared_and_bad_project_writes_nothing(self):
+        d = dict(date='2026-12-22', trends=[dict(projects=['demo'], market='سوق', signals=[sig(title='خاص')]), dict(projects=['demo'], market='صيغ', signals=[sig(title='مشترك')])])
+        trends.save(d, self.s); self.assertEqual([x['title'] for x in self.notes() if x['kind'] == 'trend'], ['خاص', 'مشترك'])
+        with self.assertRaises(ValueError): trends.save(day(sig(title='جديد'), projects=('demo', 'nobody'), at='2026-12-24'), self.s)
+        self.assertFalse((self.s / 'studio-overview/trends/2026-12-24.json').exists()); self.assertNotIn('جديد', [x['title'] for x in self.notes()])
+
     def test_due_splits_by_recheck_date(self):
         trends.save(day(sig(title='قريب', recheck='2026-12-25'), sig(title='بعيد', recheck='2027-02-01')), self.s); a, b = trends.due('2026-12-26', self.s)
         self.assertEqual([x[2] for x in a], ['قريب']); self.assertEqual([x[2] for x in b], ['بعيد'])

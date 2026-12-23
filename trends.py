@@ -18,6 +18,7 @@ STATE = Path(__file__).resolve().parent / 'studio-state'
 LEVELS = ('مؤكد', 'إشارة', 'فرضية')
 VERDICTS = ('ثابت', 'مؤيّد بالبحث', 'أضعف مما قيل', 'تعذّر الفتح', 'لا يثبت')
 KEEP = 12
+TEXT = 1300   # السطر المجموع للقالب القديم. لا يُقصّ من الفكرة، وهي أهمّ ما فيه
 
 
 def day(v):
@@ -37,6 +38,7 @@ def check(data):
             if s.get('strength') not in LEVELS: raise ValueError(f'قوّة الدليل غير معروفة في «{t}»')
             if not re.fullmatch(r'https://[A-Za-z0-9.-]+(?:/\S*)?', str(s.get('url') or '')): raise ValueError(f'رابط غير صالح في «{t}»')
             if day(s.get('recheck')) <= day(data['date']): raise ValueError(f'موعد إعادة الفحص في الماضي في «{t}»')
+            if len(str(s.get('what') or '')) + len(str(s.get('idea') or '')) > TEXT - 40: raise ValueError(f'نصّ أطول من أن يظهر كاملاً في «{t}»: اختصره ولا تتركه يُقصّ')
             v = s.get('verdict')
             if v not in VERDICTS: raise ValueError(f'بند بلا حكم مدقّق: «{t}»')
             if v == 'لا يثبت': continue
@@ -50,25 +52,29 @@ def check(data):
 
 def board_notes(old, signals, today):
     """ملاحظات اللوحة: الجديد أولاً، ثم القديم الذي لم يتكرّر، بحدّ ثابت. غير الترند يبقى كما هو."""
-    fresh = [dict(kind='trend', title=s['title'], text=f"{s['strength']} · {s['what']} ← {s['idea']}"[:640], date=today, url=s['url']) for s in signals if s['verdict'] != 'تعذّر الفتح']
+    fresh = [dict(kind='trend', title=s['title'], text=f"{s['strength']} · {s['what']} ← {s['idea']}", date=today, url=s['url'],
+                  what=s['what'], idea=s['idea'], strength=s['strength'], until=s['recheck']) for s in signals if s['verdict'] != 'تعذّر الفتح']
     seen = {n['title'] for n in fresh}; rest = [n for n in old if n.get('kind') != 'trend']; past = [n for n in old if n.get('kind') == 'trend' and n.get('title') not in seen]
     return rest + (fresh + past)[:KEEP]
 
 
 def save(data, state=STATE):
-    data = check(data); today = data['date']; box = state / 'studio-overview' / 'trends'; box.mkdir(parents=True, exist_ok=True)
-    (box / f'{today}.json').write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding='utf-8'); done = {}
+    data = check(data); today = data['date']; done = {}; mine = {}
+    for pid in (p for m in data['trends'] for p in m['projects']):   # كل الفحوص قبل أول كتابة
+        if not (state / pid / 'board.json').exists(): raise ValueError('مشروع غير معروف: ' + pid)
+    box = state / 'studio-overview' / 'trends'; box.mkdir(parents=True, exist_ok=True)
+    (box / f'{today}.json').write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding='utf-8')
     for m in data['trends']:
         for pid in m['projects']:
-            f = state / pid / 'board.json'
-            if not f.exists(): raise ValueError('مشروع غير معروف: ' + pid)
-            b = json.loads(f.read_text(encoding='utf-8')); b['notes'] = board_notes(b.get('notes') or [], m['signals'], today); f.write_text(json.dumps(b, ensure_ascii=False, indent=2), encoding='utf-8')
+            mine.setdefault(pid, []).extend(m['signals'])
             r = state / pid / 'roles' / 'trends.md'; r.parent.mkdir(exist_ok=True); text = r.read_text(encoding='utf-8') if r.exists() else '# راصد الترندات\n'
             head = f"\n## {today} · {m.get('market', '')}\n"
             if head not in text:
                 text += head + 'بحثنا: ' + '، '.join(m.get('searched') or ['غير مذكور']) + '\n' + ''.join(f"- **{s['title']}** ({s['strength']}، {s['verdict']}، نُشر: {s.get('date') or 'غير ظاهر'}، يُعاد: {s['recheck']})\n  {s['what']}\n  الفكرة: {s['idea']}\n  {s['url']}\n" for s in m['signals']) + ''.join(f"- موعد: {d['name']} · {d['date']} · {d['url']}\n" for d in m.get('dates') or [])
                 r.write_text(text, encoding='utf-8')
             done[pid] = done.get(pid, 0) + len(m['signals'])
+    for pid, signals in mine.items():   # مرة واحدة لكل مشروع: ما يخصّ سوقه أولاً، ثم المشترك، بترتيب الملف
+        f = state / pid / 'board.json'; b = json.loads(f.read_text(encoding='utf-8')); b['notes'] = board_notes(b.get('notes') or [], signals, today); f.write_text(json.dumps(b, ensure_ascii=False, indent=2), encoding='utf-8')
     return done
 
 
