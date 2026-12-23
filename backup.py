@@ -3,6 +3,7 @@
     python3 backup.py                       يبني الأرشيفات ويرفع ما تغيّر منها وحده
     python3 backup.py --dry                 يبنيها ويعرض أحجامها بلا رفع
     python3 backup.py --also work=DIR       ومعها ملفات نصّية من مجلد عمل آخر
+    python3 backup.py --whole assets=DIR    ومجلد انتُقيت ملفاته بيدنا: خطوط وخامات وأشكال، يدخل كله
     python3 backup.py --open FILE.zip DIR   يفكّ نسخة في مجلد جديد فارغ، ولا يمسّ الحالي
 
 أربعة أرشيفات، كل واحد يُبنى من محتواه فقط: المحتوى نفسه يعطي البصمة نفسها، فلا يُرفع مرتين.
@@ -36,7 +37,7 @@ def files(root, keep):
     return sorted(p for p in root.rglob('*') if p.is_file() and not p.is_symlink() and '__pycache__' not in p.parts and keep(p)) if root.is_dir() else []
 
 
-def parts(also=()):
+def parts(also=(), whole=()):
     """{اسم الأرشيف: [(الاسم داخله, الملف)]}"""
     here = lambda p: p.relative_to(R).as_posix()
     state = [p for p in files(STATE, lambda p: p.suffix in TEXT) if p.relative_to(STATE).parts[0] not in TOYS and p.name != REGISTER]
@@ -47,6 +48,8 @@ def parts(also=()):
            'goods': [(here(p), p) for p in files(LOCAL / 'products', lambda p: p.suffix in PICS and 'cut' in p.parts)]}
     for name, root in also:
         out[name] = [(name + '/' + p.relative_to(root).as_posix(), p) for p in files(Path(root), lambda p: p.suffix in TEXT and fits(p, root))]
+    for name, root in whole:
+        out[name] = [(name + '/' + p.relative_to(root).as_posix(), p) for p in files(Path(root), lambda p: True)]
     return {k: v for k, v in out.items() if v}
 
 
@@ -89,13 +92,13 @@ def unpack(file, into):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--dry', action='store_true'); ap.add_argument('--also', action='append', default=[]); ap.add_argument('--only'); ap.add_argument('--open', nargs=2, metavar=('FILE', 'DIR'))
+    ap.add_argument('--dry', action='store_true'); ap.add_argument('--also', action='append', default=[]); ap.add_argument('--whole', action='append', default=[]); ap.add_argument('--only'); ap.add_argument('--open', nargs=2, metavar=('FILE', 'DIR'))
     a = ap.parse_args()
     if a.open:
         return print('ملفات مفكوكة:', unpack(*a.open))
-    also = [tuple(x.split('=', 1)) for x in a.also]; register = STATE / REGISTER
+    also, whole = ([tuple(x.split('=', 1)) for x in v] for v in (a.also, a.whole)); register = STATE / REGISTER
     log = json.loads(register.read_text(encoding='utf-8')) if register.is_file() else []; done = {r['sha256'] for r in log}; values = hidden(); bad = 0
-    for name, rows in parts(also).items():
+    for name, rows in parts(also, whole).items():
         if a.only and name not in a.only.split(','):
             continue
         out, n, skipped = build(name, rows, LOCAL / 'backup', values); sha = hashlib.sha256(out.read_bytes()).hexdigest()

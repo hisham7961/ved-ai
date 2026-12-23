@@ -49,6 +49,11 @@ class Backup(unittest.TestCase):
         big, kinds = backup.missed(w)
         self.assertEqual((big, dict(kinds)), (['a/b/c/d/deeper.py', 'huge.html'], {'.exr': 1}))
 
+    def test_chosen_folder_goes_in_whole(self):
+        w = self.d / 'assets'; (w / 'b').mkdir(parents=True)
+        for n in ('font.ttf', 'b/cloth.npy', 'b/tile.png'): (w / n).write_bytes(b'x' * (backup.BIG + 1))
+        self.assertEqual([n for n, _ in backup.parts(whole=[('assets', w)])['assets']], ['assets/b/cloth.npy', 'assets/b/tile.png', 'assets/font.ttf'])
+
     def test_open_only_into_new_folder(self):
         out, _, _ = backup.build('t', self.rows('a.json'), self.d / 'o')
         self.assertEqual(backup.unpack(out, self.d / 'new'), 1); self.assertEqual(json.loads((self.d / 'new/a.json').read_text(encoding='utf-8'))['line'], 'سؤال')
