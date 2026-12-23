@@ -756,6 +756,17 @@ class Images(Case):
             with self.subTest(part): self.warns(path, [part], **self.shot('story', {'instagram': post, 'facebook': {'format': 'story'}}, 'story', '9:16'))
         self.warns('facebook', ['لا ملصق رابط'], **self.shot('story', {'instagram': insta, 'facebook': insta}, 'story', '9:16'))
 
+    def test_story_poll(self):
+        """التصويت سؤال ثم خيارات بينها «/»، وسؤال بلا خيارات ملصق أسئلة، ولا تصويت خارج الستوري."""
+        shot = lambda **more: self.shot('story', {'instagram': {'format': 'story', 'caption': 'شوف البطاقات', 'link': f'https://{URL}', **more}, 'facebook': {'format': 'story'}}, 'story', '9:16')
+        for good in ('مين سقى الريحان؟ أنا / الجار', 'شو اسم ريحانتك؟'):
+            with self.subTest(good): self.clean(**shot(poll=good))
+        for bad, part in (('مين سقى الريحان؟ أنا', 'من ٢ إلى ٤'), ('سقيتي؟ إي / لأ / يمكن / بكرا / نسيت', 'من ٢ إلى ٤'), ('مين سقى الريحان', 'السؤال بعلامته'),
+                          ('مين سقاه؟ أنا / الجار اللي ساكن فوق السطوح من زمان', 'خيار طويل')):
+            with self.subTest(bad): self.warns('instagram.poll', [part], **shot(poll=bad))
+        self.assertIn('poll', P.Studio(self.root).blank('instagram', 'story'))
+        self.assertNotIn('poll', P.Studio(self.root).blank('facebook', 'story'))
+
 
 class Shelf(Case):
     """ما قال عنه المالك «مؤجل غير صالح» لا يظهر جاهزاً للنشر، ولا يُحذف."""
@@ -925,7 +936,7 @@ class New(Case):
         poster, story = self.made('poster-ar'), self.made('story-ar')
         self.assertEqual((poster['asset']['name'], poster['asset']['ratio'], poster['kind']), ('rayhan-poster-ar-v2.png', '4:5', 'image'))
         self.assertEqual({p: v['format'] for p, v in poster['platforms'].items()}, {'instagram': 'image', 'facebook': 'image'})
-        self.assertEqual(story['platforms'], {'instagram': {'format': 'story', 'caption': '', 'link': ''}, 'facebook': {'format': 'story'}})
+        self.assertEqual(story['platforms'], {'instagram': {'format': 'story', 'caption': '', 'link': '', 'poll': ''}, 'facebook': {'format': 'story'}})
 
 
 class Export(Case):

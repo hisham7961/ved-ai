@@ -38,15 +38,15 @@ STATUS = {'draft': 'مسوّدة', 'reviewed': 'مُراجَعة', 'ready': 'ج�
 KINDS = {'video': 'فيديو', 'image': 'صورة', 'carousel': 'كاروسيل', 'story': 'ستوري'}
 LANGS = {'ar': 'عربي', 'en': 'إنجليزي'}
 MOVING, STILL = {'reel', 'video', 'short', 'spotlight'}, {'image', 'photo', 'carousel'}   # story وpost للنوعين
-FIELDS = ('title', 'caption', 'description', 'hashtags', 'chapters', 'playlist', 'tags', 'alt', 'link', 'firstComment', 'pinnedComment')
+FIELDS = ('title', 'caption', 'description', 'hashtags', 'chapters', 'playlist', 'tags', 'alt', 'link', 'poll', 'firstComment', 'pinnedComment')
 LISTS = ('hashtags', 'tags', 'chapters')
-SAID = ('title', 'caption', 'description', 'firstComment', 'pinnedComment')               # ما يقرؤه الناس
+SAID = ('title', 'caption', 'description', 'poll', 'firstComment', 'pinnedComment')               # ما يقرؤه الناس
 JOINED = {'caption': ('hashtags',), 'description': ('chapters', 'hashtags')}
 ONE_LINE = {'tiktok'}                                                                     # وصفه يُعرض متصلاً بلا أسطر
-STICKER = {'instagram'}                                                                   # ستوريه يقبل ملصق رابط
+STICKER = {'instagram'}                                                                   # ستوريه يقبل ملصق رابط وملصق تصويت
 OUR_IMAGE = '4:5'                                                                         # نسبة صورنا حين لا يُقاس الملف
 LABEL = {'title': 'العنوان', 'caption': 'الكابشن', 'description': 'الوصف', 'hashtags': 'الوسوم', 'tags': 'العلامات',
-         'alt': 'النص البديل', 'link': 'الرابط', 'firstComment': 'التعليق الأول', 'pinnedComment': 'التعليق المثبّت',
+         'alt': 'النص البديل', 'link': 'الرابط', 'poll': 'سؤال التصويت', 'firstComment': 'التعليق الأول', 'pinnedComment': 'التعليق المثبّت',
          'playlist': 'قائمة التشغيل', 'chapters': 'الفصول', 'format': 'الشكل', 'asset': 'الملف', 'cover': 'الغلاف',
          'claims': 'الادعاءات', 'status': 'الحالة', 'message': 'الرسالة', 'keywords': 'كلمات البحث', 'audience': 'الجمهور',
          'platforms': 'المنصّات', 'name': 'اسم الصفحة', 'bio': 'النبذة', 'about': 'عن الصفحة', 'intro': 'المقدّمة',
@@ -625,8 +625,8 @@ class Studio:
         return row[-1] if row and kind == 'video' else None
 
     def blank(self, p, fmt):
-        """حقول الشكل فارغة، كما تعرّفها المنصّة في ملف الحدود. والستوري ملصق رابط لا غير، حيث يوجد ملصق."""
-        if fmt == 'story': return {'format': fmt, **({'caption': '', 'link': ''} if p in STICKER else {})}
+        """حقول الشكل فارغة، كما تعرّفها المنصّة في ملف الحدود. والستوري ملصق رابط وملصق تصويت لا غير، حيث يوجد ملصق."""
+        if fmt == 'story': return {'format': fmt, **({'caption': '', 'link': '', 'poll': ''} if p in STICKER else {})}
         have = {**obj(self.limits[p].get('fields')), **obj(obj(obj(self.limits[p].get('formats')).get(fmt)).get('fields'))}
         return {'format': fmt, **{f: [] if f in LISTS else '' for f in FIELDS if f in have and (f != 'link' or obj(have[f]).get('clickable') is True)}}
 
@@ -1147,13 +1147,26 @@ class Check(Report):
             elif len(words(label)) > 4: self.warn(f'{p}.caption', 'الستوري بلا كابشن: هنا نصّ ملصق الرابط وحده، من كلمتين إلى أربع.', label)
             elif label and not link: self.warn(f'{p}.link', 'نصّ الملصق مكتوب بلا رابط: ضع رابط المشروع في link.', label)
             if post.get('hashtags'): self.warn(f'{p}.hashtags', 'الستوري بلا وسوم.')
+            self.poll(p, txt(post.get('poll')).strip())
             return
+        if txt(post.get('poll')).strip(): self.warn(f'{p}.poll', 'ملصق التصويت للستوري وحده.', post['poll'])
         body = 'description' if 'description' in obj(spec.get('fields')) else 'caption'
         empty = [f for f in (('title', body) if body == 'description' else (body,)) if not txt(post.get(f)).strip()]
         if empty: self.no(f'{p}.{empty[0]}', f'لم يُكتب بعد: {"، ".join(LABEL[f] for f in empty)}.')
         self.opening(p, post, spec, fmt)
         self.chapter_list(p, post, rule_of(spec, fmt, 'chapters'), fmt)
         self.manners(p, post, spec, fmt, body)
+
+    def poll(self, p, text):
+        """«سؤال؟ خيار / خيار». وسؤال بلا خيارات ملصق أسئلة يجيبه المتابع بكلامه."""
+        if not text: return
+        if p not in STICKER: return self.warn(f'{p}.poll', 'لا ملصق تصويت في هذا الستوري: اتركه فارغاً.', text)
+        ask, mark, rest = re.match(r'([^؟?]*)([؟?]?)(.*)', text, re.S).groups()
+        picks = [x.strip() for x in rest.split('/')] if rest.strip() else []
+        if not ask.strip() or not mark: self.warn(f'{p}.poll', 'اكتبه هكذا: السؤال بعلامته، ثم الخيارات بينها « / ».', text)
+        elif picks and not (2 <= len(picks) <= 4 and all(picks)): self.warn(f'{p}.poll', f'الخيارات من ٢ إلى ٤ بينها « / »، وهنا {len(picks)}.', text)
+        for x in picks:
+            if shown(x) > 26: self.warn(f'{p}.poll', f'خيار طويل على الملصق ({shown(x)} حرفاً): اختصره إلى ٢٦.', x)
 
     def media(self, p, fmt, shape):
         sec, top, low, good = self.seconds, cap(shape, 'maxSeconds'), cap(shape, 'minSeconds'), cap(shape, 'recommendedMaxSeconds')

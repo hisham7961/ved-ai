@@ -1018,7 +1018,7 @@ const waiting=()=>Array.isArray(D.waiting)?D.waiting.filter(Boolean).map(w=>({..
 const sinceOf=w=>ok(w.since)?(String(w.since).slice(0,10)>String(D.at).slice(0,10)?'موعده ':'منذ ')+dayName(w.since,true):'';
 
 /* ── نصوص المنشورات، يكتبها publish.py data. قد لا تكون في التقرير فلا يظهر شيء منها. الصفحة تنسخ النص ولا تنشره ── */
-const postFields={title:'العنوان',caption:'النص',description:'الوصف',playlist:'قائمة التشغيل',tags:'كلمات البحث',alt:'وصف الصورة لمن لا يراها',link:'الرابط',firstComment:'التعليق الأول',pinnedComment:'التعليق المثبّت'};
+const postFields={title:'العنوان',caption:'النص',description:'الوصف',playlist:'قائمة التشغيل',tags:'كلمات البحث',alt:'وصف الصورة لمن لا يراها',link:'الرابط',poll:'سؤال التصويت',firstComment:'التعليق الأول',pinnedComment:'التعليق المثبّت'};
 function takePosts(g){
   const of=new Map(arr(g?.projects).filter(x=>x&&typeof x==='object').map(x=>[x.id,x]));limits=g?.platforms&&typeof g.platforms==='object'?g.platforms:{};
   for(const p of P){
