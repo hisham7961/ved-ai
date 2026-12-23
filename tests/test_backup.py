@@ -39,6 +39,16 @@ class Backup(unittest.TestCase):
             backup.STATE, backup.LOCAL, backup.R = old
         self.assertEqual(([n for n, _ in got['voice']], [n for n, _ in got['state']]), (['state/voice/trials-1/A1.mp3'], ['state/voice/trials-1/A1.txt']))
 
+    def test_work_folder_loses_nothing_in_silence(self):
+        """ملف أنماط سقط يوماً بلا كلمة، وكل البوستات تعتمد عليه. ما لا يدخل يُذكر باسمه."""
+        w = self.d / 'work'; (w / 'a/b/c/d').mkdir(parents=True)
+        for n in ('type.css', 'cut.c', 'web.package-lock.json', 'a/b/c/deep.py', 'a/b/c/d/deeper.py'): (w / n).write_text('x', encoding='utf-8')
+        (w / 'huge.html').write_text('x' * backup.BIG, encoding='utf-8'); (w / 'shot.exr').write_bytes(b'x')
+        kept = [n for n, _ in backup.parts([('work', w)])['work']]
+        self.assertEqual(kept, ['work/a/b/c/deep.py', 'work/cut.c', 'work/type.css', 'work/web.package-lock.json'])
+        big, kinds = backup.missed(w)
+        self.assertEqual((big, dict(kinds)), (['a/b/c/d/deeper.py', 'huge.html'], {'.exr': 1}))
+
     def test_open_only_into_new_folder(self):
         out, _, _ = backup.build('t', self.rows('a.json'), self.d / 'o')
         self.assertEqual(backup.unpack(out, self.d / 'new'), 1); self.assertEqual(json.loads((self.d / 'new/a.json').read_text(encoding='utf-8'))['line'], 'سؤال')

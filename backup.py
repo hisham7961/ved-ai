@@ -9,12 +9,14 @@
 state ذاكرة المشاريع والحزم ونصوص الأفلام · voice الأصوات المدفوعة · brand الشعارات · goods عبوات المنتجات المفرّغة.
 ملف نصّي فيه ما يشبه مفتاحاً أو قيمة سرّ من البيئة لا يدخل، ويُذكر اسمه."""
 import argparse, hashlib, io, json, os, re, sys, zipfile
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
 R = Path(__file__).resolve().parent
 STATE, LOCAL, FOLDER, REGISTER = R / 'studio-state', R / '.studio-local', 'نسخ احتياطية', 'backups.json'
-TEXT = {'.json', '.md', '.txt', '.srt', '.py', '.sh', '.js', '.mjs', '.cjs', '.ts', '.html', '.svg', '.csv'}
+TEXT = {'.json', '.jsonl', '.md', '.txt', '.srt', '.py', '.sh', '.js', '.mjs', '.cjs', '.ts', '.tsx', '.html', '.css', '.c', '.svg', '.csv', '.tsv', '.lock'}
+DEPTH, BIG = 4, 1_000_000                       # مجلد عمل آخر: عمق الملف وحجمه. ما يتجاوزهما يُسمّى ولا يسقط بصمت
 PICS = {'.png', '.jpg', '.jpeg', '.webp', '.svg'}
 TOYS = {'studio-demo', 'studio-test'}
 SECRET = re.compile(r'(?i)(Bearer\s+[A-Za-z0-9._-]{12,}|private[_ -]?key\s*[:=]\s*\S{8,}|api[_ -]?key["\']?\s*[:=]\s*["\']?[A-Za-z0-9_-]{12,}|'
@@ -44,8 +46,18 @@ def parts(also=()):
            'brand': [(here(p), p) for d in sorted((LOCAL / 'projects').glob('*/library')) for p in files(d, lambda p: p.suffix in PICS and 'shots' not in p.parts)],
            'goods': [(here(p), p) for p in files(LOCAL / 'products', lambda p: p.suffix in PICS and 'cut' in p.parts)]}
     for name, root in also:
-        out[name] = [(name + '/' + p.relative_to(root).as_posix(), p) for p in files(Path(root), lambda p: p.suffix in TEXT and len(p.relative_to(root).parts) <= 3 and p.stat().st_size < 400_000)]
+        out[name] = [(name + '/' + p.relative_to(root).as_posix(), p) for p in files(Path(root), lambda p: p.suffix in TEXT and fits(p, root))]
     return {k: v for k, v in out.items() if v}
+
+
+def fits(p, root): return len(p.relative_to(root).parts) <= DEPTH and p.stat().st_size < BIG
+
+
+def missed(root):
+    """ما بقي خارج نسخة مجلد العمل: نصوص تجاوزت الحدّ بأسمائها، وعدد الباقي بحسب نوعه."""
+    big = [p.relative_to(root).as_posix() for p in files(Path(root), lambda p: p.suffix in TEXT and not fits(p, root))]
+    kinds = Counter(p.suffix or p.name for p in files(Path(root), lambda p: p.suffix not in TEXT))
+    return big, kinds
 
 
 def build(name, rows, folder, values=()):
@@ -90,6 +102,10 @@ def main():
         print(f'{name}: {n} ملفاً · {out.stat().st_size / 1e6:.1f} م.ب · {out.name}' + (f' · تُرك {len(skipped)}' if skipped else ''))
         for s in skipped:
             print('  تُرك (فيه ما يشبه مفتاحاً):', s)
+        if name in dict(also):
+            big, kinds = missed(dict(also)[name])
+            for s in big: print('  تُرك (أكبر أو أعمق من الحدّ):', s)
+            if kinds: print('  خارج النسخة لأنه ليس نصّاً:', '، '.join(f'{k} {n}' for k, n in kinds.most_common(8)))
         if a.dry or sha in done:
             print('  ' + ('تجربة بلا رفع' if a.dry else 'مرفوع من قبل')); continue
         import drive_upload as d
