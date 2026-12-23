@@ -170,6 +170,10 @@ def main(dry=False):
         return fail('الملف على Drive لا يطابق المبنيّ محلياً')
     print(f'✓ اللوحة محدَّثة · {src.name} · {fid}')
     print(f'  الوقت الذي يظهر للمالك: {d.get("at")}')
+    # اللوحة لا تتوقّف على صورة، لكن الناقص يُذكر باسمه في آخر كل دورة (المالك ٢٠٢٦-١٢-٢٣)
+    import badges
+    for n in badges.missing(ROOT / 'studio-state'):
+        print('⚠ بلا شارتي المتجرين:', n)
     return 0
 
 
