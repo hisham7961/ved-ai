@@ -1,35 +1,403 @@
 {
  "hub": {
   "services": [
-   {"id": "drive", "service": "Google Drive", "kind": "mcp", "status": "ready", "role": "حفظ الملفات المسلّمة", "note": "مثال توضيحي.", "project": "", "can": ["upload", "read"], "saved": true, "open": false, "needs": []},
-   {"id": "social", "service": "خدمة جدولة المنشورات", "kind": "api", "status": "planned", "role": "تجهيز المنشورات وقراءة نتائجها", "note": "لم تُربط. تنتظر بياناتها وتفويضك.", "project": "menu", "can": ["draft", "schedule", "status", "insights"], "saved": false, "open": false, "needs": ["رابط الواجهة ووثيقتها", "رمز محدود الصلاحية"]}
+   {
+    "id": "drive",
+    "service": "Google Drive",
+    "kind": "mcp",
+    "status": "ready",
+    "role": "حفظ الملفات المسلّمة",
+    "note": "مثال توضيحي.",
+    "project": "",
+    "can": [
+     "upload",
+     "read"
+    ],
+    "saved": true,
+    "open": false,
+    "needs": []
+   },
+   {
+    "id": "social",
+    "service": "خدمة جدولة المنشورات",
+    "kind": "api",
+    "status": "planned",
+    "role": "تجهيز المنشورات وقراءة نتائجها",
+    "note": "لم تُربط. تنتظر بياناتها وتفويضك.",
+    "project": "menu",
+    "can": [
+     "draft",
+     "schedule",
+     "status",
+     "insights"
+    ],
+    "saved": false,
+    "open": false,
+    "needs": [
+     "رابط الواجهة ووثيقتها",
+     "رمز محدود الصلاحية"
+    ]
+   }
   ],
   "lab": [
-   {"id": "lab-1", "at": "2026-09-13", "subject": "skill", "name": "sample-skill", "source": "مثال", "question": "هل تصلح لسطر عربي متحرّك؟", "result": "works", "found": "الحروف متصلة والحركة هادئة.", "use": "عناوين الأفلام القصيرة.", "verdict": "keep", "next": "تجربة على فيلم كامل.", "projects": ["menu"], "needs": ["local"]},
-   {"id": "lab-2", "at": "2026-09-12", "subject": "capability", "name": "كاميرا متحركة", "source": "مثال", "question": "هل تظهر الحركة طبيعية؟", "result": "partly", "found": "طبيعية في ثلاث ثوانٍ، وبطيئة في التصيير.", "use": "افتتاحية فيلم منتج.", "verdict": "retry", "next": "تقليل زمن الإطار.", "projects": [], "needs": ["local"]}
+   {
+    "id": "lab-1",
+    "at": "2026-09-13",
+    "subject": "skill",
+    "name": "sample-skill",
+    "source": "مثال",
+    "question": "هل تصلح لسطر عربي متحرّك؟",
+    "result": "works",
+    "found": "الحروف متصلة والحركة هادئة.",
+    "use": "عناوين الأفلام القصيرة.",
+    "verdict": "keep",
+    "next": "تجربة على فيلم كامل.",
+    "projects": [
+     "menu"
+    ],
+    "needs": [
+     "local"
+    ]
+   },
+   {
+    "id": "lab-2",
+    "at": "2026-09-12",
+    "subject": "capability",
+    "name": "كاميرا متحركة",
+    "source": "مثال",
+    "question": "هل تظهر الحركة طبيعية؟",
+    "result": "partly",
+    "found": "طبيعية في ثلاث ثوانٍ، وبطيئة في التصيير.",
+    "use": "افتتاحية فيلم منتج.",
+    "verdict": "retry",
+    "next": "تقليل زمن الإطار.",
+    "projects": [],
+    "needs": [
+     "local"
+    ]
+   }
   ],
   "tools": {
    "skills": [
-    {"id": "sample-skill", "name": "sample-skill", "source": "مثال", "state": "tried", "use": "عناوين متحركة", "result": "works", "needs": ["local"]},
-    {"id": "other-skill", "name": "other-skill", "source": "مثال", "state": "untried", "use": "خرائط متحركة", "needs": ["network"]}
+    {
+     "id": "sample-skill",
+     "name": "sample-skill",
+     "source": "مثال",
+     "state": "tried",
+     "use": "عناوين متحركة",
+     "result": "works",
+     "needs": [
+      "local"
+     ]
+    },
+    {
+     "id": "other-skill",
+     "name": "other-skill",
+     "source": "مثال",
+     "state": "untried",
+     "use": "خرائط متحركة",
+     "needs": [
+      "network"
+     ]
+    }
    ],
-   "engines": [{"name": "محرّك المشاهد", "state": "active", "use": "الصور والأفلام الواقعية"}, {"name": "محرّك الرسوم", "state": "ready", "use": "مخططات وأرقام"}],
-   "reach": [{"name": "استكشاف المواقع", "state": "works", "note": "صفحات وصور ومشاكل، بقراءة فقط."}, {"name": "محاكي أندرويد", "state": "blocked", "note": "يحتاج جهازاً آخر."}]
+   "engines": [
+    {
+     "name": "محرّك المشاهد",
+     "state": "active",
+     "use": "الصور والأفلام الواقعية"
+    },
+    {
+     "name": "محرّك الرسوم",
+     "state": "ready",
+     "use": "مخططات وأرقام"
+    }
+   ],
+   "reach": [
+    {
+     "name": "استكشاف المواقع",
+     "state": "works",
+     "note": "صفحات وصور ومشاكل، بقراءة فقط."
+    },
+    {
+     "name": "محاكي أندرويد",
+     "state": "blocked",
+     "note": "يحتاج جهازاً آخر."
+    }
+   ]
   },
   "calendar": {
-   "items": [{"title": "بداية العام الدراسي", "project": "menu", "kind": "season", "start": "2026-09-20", "end": "2026-09-27", "why": "مثال توضيحي", "late": true}, {"title": "كيف يصل رقم الطاولة مع الطلب؟", "project": "menu", "kind": "work", "start": "2026-09-22", "why": "عمل مخطط"}],
-   "campaigns": [{"id": "tables", "title": "كل طاولة برمزها", "project": "menu", "message": "الطلب يصل ومعه رقم الطاولة.", "goal": "تجربة المنيو", "start": "2026-09-20", "end": "2026-09-27", "status": "planned", "steps": [{"n": 1, "item": "a", "kind": "story", "role": "سؤال"}, {"n": 2, "item": "b", "kind": "image", "role": "دليل"}, {"n": 3, "item": "c", "kind": "carousel", "role": "شرح"}, {"n": 4, "item": "d", "kind": "video", "role": "دعوة"}]}],
-   "clashes": ["عملان للمشروع نفسه في اليوم نفسه (مثال)."]
+   "items": [
+    {
+     "title": "بداية العام الدراسي",
+     "project": "menu",
+     "kind": "season",
+     "start": "2026-09-20",
+     "end": "2026-09-27",
+     "why": "مثال توضيحي",
+     "late": true
+    },
+    {
+     "title": "كيف يصل رقم الطاولة مع الطلب؟",
+     "project": "menu",
+     "kind": "work",
+     "start": "2026-09-22",
+     "why": "عمل مخطط"
+    }
+   ],
+   "campaigns": [
+    {
+     "id": "tables",
+     "title": "كل طاولة برمزها",
+     "project": "menu",
+     "message": "الطلب يصل ومعه رقم الطاولة.",
+     "goal": "تجربة المنيو",
+     "start": "2026-09-20",
+     "end": "2026-09-27",
+     "status": "planned",
+     "steps": [
+      {
+       "n": 1,
+       "item": "a",
+       "kind": "story",
+       "role": "سؤال"
+      },
+      {
+       "n": 2,
+       "item": "b",
+       "kind": "image",
+       "role": "دليل"
+      },
+      {
+       "n": 3,
+       "item": "c",
+       "kind": "carousel",
+       "role": "شرح"
+      },
+      {
+       "n": 4,
+       "item": "d",
+       "kind": "video",
+       "role": "دعوة"
+      }
+     ]
+    }
+   ],
+   "clashes": [
+    "عملان للمشروع نفسه في اليوم نفسه (مثال)."
+   ]
   },
-  "notes": {"total": 2, "guarded": 1, "rows": [{"words": "كبّر الشعار شوي", "at": "2026-09-10", "scope": "كل الفيديوهات", "rule": "الشعار لا يقل عن مقاسه", "guard": "بالعين", "times": 2}, {"words": "بلا موسيقى عالية", "at": "2026-09-09", "scope": "كل الفيديوهات", "rule": "الموسيقى تحت الصوت", "guard": "مثال: فحص الصوت", "gap": "لا يقيس الذوق", "times": 1}]},
-  "quality": [{"id": "q1", "at": "2026-09-13", "project": "menu", "batch": "الدفعة التجريبية", "verdict": "fix", "rows": [{"seat": "التسويق", "by": "مثال", "verdict": "pass"}, {"seat": "اللغة", "by": "مثال", "verdict": "fix", "where": "الثانية ٤", "fix": "سطر أقصر"}]}],
-  "cost": {"at": "2026-09-13T12:00:00+03:00", "balance": 4000, "limit": 10000, "resets": "2026-10-01", "wasted": 300, "waste": {"share": 0.12}, "reusable": 5, "cap": null, "proposed": {"credits": 900, "why": ["ستة تسجيلات جديدة، ومعها هامش إعادة."]}},
-  "growth": [{"title": "التأسيس", "state": "running", "note": "مثال توضيحي.", "steps": [{"title": "مركز الوصول", "state": "done"}, {"title": "معرفة المشاريع", "state": "running", "note": "تُجمع الآن"}]}, {"title": "مع الإنتاج", "state": "waiting", "note": "ينتظر كلمتك.", "steps": []}]
+  "notes": {
+   "total": 2,
+   "guarded": 1,
+   "rows": [
+    {
+     "words": "كبّر الشعار شوي",
+     "at": "2026-09-10",
+     "scope": "كل الفيديوهات",
+     "rule": "الشعار لا يقل عن مقاسه",
+     "guard": "بالعين",
+     "times": 2
+    },
+    {
+     "words": "بلا موسيقى عالية",
+     "at": "2026-09-09",
+     "scope": "كل الفيديوهات",
+     "rule": "الموسيقى تحت الصوت",
+     "guard": "مثال: فحص الصوت",
+     "gap": "لا يقيس الذوق",
+     "times": 1
+    }
+   ]
+  },
+  "quality": [
+   {
+    "id": "q1",
+    "at": "2026-09-13",
+    "project": "menu",
+    "batch": "الدفعة التجريبية",
+    "verdict": "fix",
+    "rows": [
+     {
+      "seat": "التسويق",
+      "by": "مثال",
+      "verdict": "pass"
+     },
+     {
+      "seat": "اللغة",
+      "by": "مثال",
+      "verdict": "fix",
+      "where": "الثانية ٤",
+      "fix": "سطر أقصر"
+     }
+    ]
+   }
+  ],
+  "cost": {
+   "at": "2026-09-13T12:00:00+03:00",
+   "balance": 4000,
+   "limit": 10000,
+   "resets": "2026-10-01",
+   "wasted": 300,
+   "waste": {
+    "share": 0.12
+   },
+   "reusable": 5,
+   "cap": null,
+   "proposed": {
+    "credits": 900,
+    "why": [
+     "ستة تسجيلات جديدة، ومعها هامش إعادة."
+    ]
+   }
+  },
+  "growth": [
+   {
+    "title": "التأسيس",
+    "state": "running",
+    "note": "مثال توضيحي.",
+    "steps": [
+     {
+      "title": "مركز الوصول",
+      "state": "done"
+     },
+     {
+      "title": "معرفة المشاريع",
+      "state": "running",
+      "note": "تُجمع الآن"
+     }
+    ]
+   },
+   {
+    "title": "مع الإنتاج",
+    "state": "waiting",
+    "note": "ينتظر كلمتك.",
+    "steps": []
+   }
+  ]
  },
  "project": {
-  "access": {"targets": [{"id": "site", "kind": "site", "name": "الموقع", "url": "https://example.org/", "status": "open", "level": 2, "levelName": "التصوير والاختبار", "login": "بلا دخول", "seen": {"at": "2026-09-12T10:00:00+03:00", "pages": 12, "issues": 3}, "change": {"at": "2026-09-12", "added": 1, "removed": 0, "changed": 2}}, {"id": "panel", "kind": "dashboard", "name": "لوحة التحكم", "url": "https://example.org/panel", "status": "needs-login", "level": 0, "levelName": "لا إذن بعد", "login": "حساب تجريبي", "seen": null, "change": null}],
-   "apps": [{"package": "org.example.menu", "name": "منيو", "store": {"url": "https://play.google.com/store/apps/details?id=org.example.menu", "version": "1.4.0", "updated": "2026-09-01", "publisher": "مثال", "checkedAt": "2026-09-12"}, "builds": [{"versionName": "1.4.0", "code": 14, "hash": "0f1e2d3c4b5a", "at": "2026-09-12", "from": "المالك"}]}]},
-  "knowledge": {"at": "2026-09-12T10:00:00+03:00", "total": 4, "count": {"feature": 2, "issue": 1, "limit": 1}, "rows": [{"kind": "feature", "title": "طلب من الطاولة", "text": "يمسح الزبون الرمز فيصل الطلب ومعه رقم الطاولة.", "proof": "مجرّب", "at": "2026-09-10"}, {"kind": "feature", "title": "تعديل الأصناف", "text": "من لوحة التحكم.", "proof": "موثّق", "at": "2026-09-10"}, {"kind": "issue", "title": "صورة لا تظهر", "text": "في صفحة الأسعار.", "proof": "شوهد", "at": "2026-09-12"}, {"kind": "limit", "title": "لا نعد بزيادة المبيعات", "text": "", "proof": "من المالك", "at": "2026-09-01"}]},
-  "performance": {"results": [{"item": "reel-01", "platform": "instagram", "at": "2026-09-12", "source": "screenshot", "hours": 168, "organic": true, "metrics": {"views": 1200, "saves": 14}}], "accounts": [], "slots": []}
+  "access": {
+   "targets": [
+    {
+     "id": "site",
+     "kind": "site",
+     "name": "الموقع",
+     "url": "https://example.org/",
+     "status": "open",
+     "level": 2,
+     "levelName": "التصوير والاختبار",
+     "login": "بلا دخول",
+     "seen": {
+      "at": "2026-09-12T10:00:00+03:00",
+      "pages": 12,
+      "issues": 3
+     },
+     "change": {
+      "at": "2026-09-12",
+      "added": 1,
+      "removed": 0,
+      "changed": 2
+     }
+    },
+    {
+     "id": "panel",
+     "kind": "dashboard",
+     "name": "لوحة التحكم",
+     "url": "https://example.org/panel",
+     "status": "needs-login",
+     "level": 0,
+     "levelName": "لا إذن بعد",
+     "login": "حساب تجريبي",
+     "seen": null,
+     "change": null
+    }
+   ],
+   "apps": [
+    {
+     "package": "org.example.menu",
+     "name": "منيو",
+     "store": {
+      "url": "https://play.google.com/store/apps/details?id=org.example.menu",
+      "version": "1.4.0",
+      "updated": "2026-09-01",
+      "publisher": "مثال",
+      "checkedAt": "2026-09-12"
+     },
+     "builds": [
+      {
+       "versionName": "1.4.0",
+       "code": 14,
+       "hash": "0f1e2d3c4b5a",
+       "at": "2026-09-12",
+       "from": "المالك"
+      }
+     ],
+     "apple": {
+      "url": "https://apps.apple.com/app/id1234567890",
+      "version": "1.3.0",
+      "updated": "2026-08-20",
+      "checkedAt": "2026-09-12"
+     }
+    }
+   ]
+  },
+  "knowledge": {
+   "at": "2026-09-12T10:00:00+03:00",
+   "total": 4,
+   "count": {
+    "feature": 2,
+    "issue": 1,
+    "limit": 1
+   },
+   "rows": [
+    {
+     "kind": "feature",
+     "title": "طلب من الطاولة",
+     "text": "يمسح الزبون الرمز فيصل الطلب ومعه رقم الطاولة.",
+     "proof": "مجرّب",
+     "at": "2026-09-10"
+    },
+    {
+     "kind": "feature",
+     "title": "تعديل الأصناف",
+     "text": "من لوحة التحكم.",
+     "proof": "موثّق",
+     "at": "2026-09-10"
+    },
+    {
+     "kind": "issue",
+     "title": "صورة لا تظهر",
+     "text": "في صفحة الأسعار.",
+     "proof": "شوهد",
+     "at": "2026-09-12"
+    },
+    {
+     "kind": "limit",
+     "title": "لا نعد بزيادة المبيعات",
+     "text": "",
+     "proof": "من المالك",
+     "at": "2026-09-01"
+    }
+   ]
+  },
+  "performance": {
+   "results": [
+    {
+     "item": "reel-01",
+     "platform": "instagram",
+     "at": "2026-09-12",
+     "source": "screenshot",
+     "hours": 168,
+     "organic": true,
+     "metrics": {
+      "views": 1200,
+      "saves": 14
+     }
+    }
+   ],
+   "accounts": [],
+   "slots": []
+  }
  }
 }

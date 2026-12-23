@@ -76,7 +76,7 @@ def access(pid):
     apps = []
     for a in rows(load(root / 'apps.json', {}).get('apps')):
         s = a.get('store') or {}
-        apps.append({**pick(a, package=120, name=80), 'store': pick(s, url=300, version=40, updated=40, publisher=80, checkedAt=40),
+        apps.append({**pick(a, package=120, name=80), 'store': pick(s, url=300, version=40, updated=40, publisher=80, checkedAt=40), 'apple': pick(a.get('apple') or {}, url=300, version=40, updated=40, checkedAt=40),
                      'builds': [{**pick(b, versionName=40, at=40, **{'from': 60}), 'code': b.get('versionCode'), 'hash': say(b.get('sha256'), 64)[:12]} for b in rows(a.get('builds'))][-4:]})
     return {'targets': out, 'apps': apps} if out or apps else None
 

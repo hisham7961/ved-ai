@@ -11,6 +11,7 @@
     python3 access.py changes demo [site]
     python3 access.py app FILE.apk                      هوية ملف APK بلا تثبيت ولا تشغيل
     python3 access.py app --play com.example.app [--project demo]    ما تعرضه صفحة Google Play العامة
+    python3 access.py app --apple com.example.app [--project demo]   ما تعرضه صفحة App Store العامة
     python3 access.py doctor [--local]                  ما تدعمه هذه البيئة الآن، وهل يفتح كل موقع
 
 القرار كله في allowed() ويستورده الجميع: ما لم يُسمح به صراحةً مرفوض، وكل سؤال يُكتب في access.log.jsonl بلا محتوى.
@@ -581,6 +582,35 @@ def play(thing, project=''):
     return dict(package=package, url=url, projects=owners, **got)
 
 
+APPLE = 'https://itunes.apple.com/lookup?'                  # واجهة Apple العامة: لا دخول ولا مفتاح
+COUNTRIES = ('sa', 'ae', 'kw', 'iq', 'sy', 'us')
+
+
+def apple(thing, project='', *, why='', get=None):
+    """ما يعرضه App Store فعلاً: الاسم والإصدار وتاريخه وموقع الناشر، من رابط التطبيق أو معرّف حزمته. اسم الشخص الناشر لا يُحفظ."""
+    number = re.search(r'/id(\d{6,12})(?!\d)', thing) if '://' in thing else None
+    if not number and not re.fullmatch(PACKAGE, thing): raise ValueError('أعطِ معرّف حزمة أو رابط App Store')
+    ask = 'id=' + number[1] if number else 'bundleId=' + thing; get = get or (lambda url: fetch(url, 400_000)); x = None
+    for land in COUNTRIES:
+        code, page = get(f'{APPLE}{ask}&country={land}')
+        if code != 200: continue
+        x = next((a for a in (json.loads(page).get('results') or []) if a.get('bundleId')), None)
+        if x: break
+    if not x: raise ValueError('لا صفحة لهذا التطبيق على App Store في: ' + '، '.join(COUNTRIES))
+    site = key(x['sellerUrl']) if x.get('sellerUrl') else ''; package = x['bundleId']; url = 'https://apps.apple.com/app/id' + str(x['trackId'])
+    got = dict(package=package, name=board.clean(x.get('trackName', ''), 80), version=board.clean(str(x.get('version', '')), 40), updated=str(x.get('currentVersionReleaseDate', ''))[:10], url=url, site=site, land=land)
+    if project:
+        mine = known().get(project, {}); proof = next((f'موقع الناشر على App Store هو {site}، وهو {mine[site]}' for _ in [0] if site and site in mine), '') or next((f'الحزمة نفسها: {mine["app:" + package]}' for _ in [0] if 'app:' + package in mine), '')
+        if not proof and not why: raise ValueError(f'{package} لا يربطه بـ{project} شيء في الذاكرة' + (f'، وموقع ناشره {site}' if site else ' ولا موقع لناشره') + '. أكّده بـ --why "السبب"')
+        with edit(project) as d:
+            if not any(key(t.get('url') or 'https://-') == key(url) for t in d['targets']): target(d, 'app', url, '', id='app-ios' if not any(t['id'] == 'app-ios' for t in d['targets']) else '', name=got['name'] + ' · App Store', belongs=' · '.join(filter(None, (proof, why))))
+        with edit(project, 'apps.json') as d:
+            a = record(d, package, got['name']); old = (a.get('apple') or {}).get('version')
+            a['apple'] = dict(url=url, version=got['version'], updated=got['updated'], site=site, checkedAt=board.now().isoformat())
+        if old and old != got['version']: got['was'] = old
+    return got
+
+
 def tool(name, *args):
     import subprocess
     path = shutil.which(name)
@@ -678,7 +708,7 @@ def run(o):
         for r in rows: print(tell(r))
         if not rows: print('لا تغيّر مسجّلاً.')
     elif o.do == 'app':
-        print(json.dumps(play(o.thing, o.project) if o.play else app(o.thing), ensure_ascii=False, indent=1))
+        print(json.dumps(play(o.thing, o.project) if o.play else apple(o.thing, o.project, why=o.why) if o.apple else app(o.thing), ensure_ascii=False, indent=1))
     elif o.do == 'doctor':
         rows = doctor(not o.local)
         for n, ok, why in rows: print(f'{"نعم" if ok else "لا":<4}{n} · {why}')
@@ -704,7 +734,7 @@ def main(args=None):
     cmd('revoke', 'project', 'grant'); cmd('use', 'project', 'target', 'action')
     c = cmd('explore', 'project', 'target'); c.add_argument('--pages', type=int, default=40); c.add_argument('--depth', type=int, default=3); c.add_argument('--viewport', choices=('mobile', 'desktop'), default='mobile')
     cmd('changes', 'project').add_argument('target', nargs='?', default='')
-    c = cmd('app', 'thing'); c.add_argument('--play', action='store_true'); c.add_argument('--project', default='')
+    c = cmd('app', 'thing'); c.add_argument('--play', action='store_true'); c.add_argument('--apple', action='store_true'); c.add_argument('--why', default=''); c.add_argument('--project', default='')
     cmd('doctor').add_argument('--local', action='store_true')
     try: return run(ap.parse_args(args))
     except BAD as e: print(f'مرفوض: {e}', file=sys.stderr); return 1

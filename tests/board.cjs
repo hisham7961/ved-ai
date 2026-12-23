@@ -533,7 +533,7 @@ function checkHub(){
   has(b.page('services'),/بانتظار بياناتها/,'الخدمات');has(b.html(),/ما نحتاجه منك لربطها/);has(b.html(),/غير محفوظة/);lacks(b.html(),/ACCESS_|Bearer|token/i,'لا سرّ ولا اسم متغيّر');
   has(b.page('tools'),/غير متاحة هنا/,'الأدوات');has(b.html(),/لم تُجرَّب بعد/);has(b.page('labs'),/نجحت جزئياً/,'المختبر');has(b.page('quality'),/يُعاد/,'الجودة');has(b.page('notes'),/بلا موسيقى عالية/,'الملاحظات');has(b.html(),/لا يقيس الذوق/);
   has(b.page('growth'),/ينتظرك/,'التطوير');has(b.page('usage'),/السقف المقترح/,'الاستهلاك');has(b.html(),/اقتراح ينتظر قرارك/);
-  has(b.page('project/menu/reach'),/التصوير والاختبار/,'الوصول');has(b.html(),/لا إذن بعد/);has(b.html(),/الإصدار في المتجر/);has(b.page('project/menu/know'),/طلب من الطاولة/,'المعرفة');has(b.html(),/ما لا نقوله/);has(b.page('project/menu/numbers'),/مشاهدة/,'النتائج');
+  has(b.page('project/menu/reach'),/التصوير والاختبار/,'الوصول');has(b.html(),/لا إذن بعد/);has(b.html(),/App Store/);has(b.html(),/الإصدار 1\.3\.0/);has(b.page('project/menu/know'),/طلب من الطاولة/,'المعرفة');has(b.html(),/ما لا نقوله/);has(b.page('project/menu/numbers'),/مشاهدة/,'النتائج');
   /* تقرير قديم بلا المنظومة: لا قسم فارغ ولا عطل */
   const old=boot(base());sound(old);lacks(old.page('backstage'),/المنظومة/,'تقرير قديم');
   /* بيانات غريبة: لا تكسر صفحة */

@@ -268,6 +268,21 @@ class Store(Base):
         s = json.loads((self.s / 'demo/apps.json').read_text(encoding='utf-8'))['apps'][0]['store']; self.assertEqual((s['version'], s['publisher']), ('3.2.0', 'Demo LLC'))
         with mock.patch.object(access, 'fetch', return_value=(404, '')), self.assertRaisesRegex(ValueError, 'رد 404'): access.play('org.example.demo')
 
+    def test_app_store_page_needs_proof_that_it_is_ours(self):
+        """الناشر على موقعنا، أو الحزمة نفسها، أو سبب مكتوب. واسم الشخص الناشر لا يُحفظ."""
+        def shop(version='1.0', site='https://demo.example.org/x', bundle='org.example.seller', land='ae'):
+            row = dict(bundleId=bundle, trackId=1234567890, trackName='بائع', version=version, currentVersionReleaseDate='2026-12-05T08:00:00Z', artistName='Some Person', sellerName='Some Person', **({'sellerUrl': site} if site else {}))
+            return lambda url: (200, json.dumps({'results': [row] if f'country={land}' in url else []}))
+        got = access.apple('org.example.seller', 'demo', get=shop()); self.assertEqual((got['version'], got['updated'], got['land']), ('1.0', '2026-12-05', 'ae'))
+        self.assertEqual(access.apple('https://apps.apple.com/sa/app/x/id1234567890', 'demo', get=shop('1.1'))['was'], '1.0')
+        apps = (self.s / 'demo/apps.json').read_text(encoding='utf-8'); self.assertNotIn('Some Person', apps + (self.s / 'demo/access.json').read_text(encoding='utf-8'))
+        self.assertEqual(sum(t.get('url') == 'https://apps.apple.com/app/id1234567890' for t in self.file()['targets']), 1)
+        for site in ('https://else.example.net/', ''):
+            with self.assertRaisesRegex(ValueError, 'لا يربطه'): access.apple('org.example.seller', 'other', get=shop(site=site))
+        self.assertEqual(access.apple('org.example.seller', 'other', why='قاله المالك', get=shop(site=''))['version'], '1.0')
+        self.assertEqual(access.apple('org.example.demo', 'demo', get=shop(site='', bundle='org.example.demo'))['name'], 'بائع')
+        with self.assertRaisesRegex(ValueError, 'لا صفحة'): access.apple('org.example.none', get=lambda url: (200, '{"results": []}'))
+
 
 class Explore(Base):
     def setUp(self):

@@ -1,0 +1,19 @@
+{
+  "url": "https://example.org/",
+  "screen": "mobile",
+  "locale": "ar",
+  "steps": [
+    {"see": "h1"},
+    {"hold": 900},
+    {"shot": "home"},
+    {"scroll": 700},
+    {"click": "role=link[name=\"تواصل\"]"},
+    {"expect": {"path": "/contact", "text": "راسلنا"}},
+    {"fill": {"on": "[name=email]", "value": "demo@example.org"}},
+    {"shot": "contact"},
+    {"back": true},
+    {"goto": "/pricing"},
+    {"scroll": "bottom"},
+    {"shot": "pricing"}
+  ]
+}
