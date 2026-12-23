@@ -28,6 +28,15 @@ def load(path, default):
         return default
 
 
+def lines(path):
+    """سجل من سطور JSON. سطر مقطوع (كتابة توقفت في وسطها) يُتخطّى ولا يوقف التقرير."""
+    out = []
+    for x in Path(path).read_text(encoding='utf-8').splitlines() if Path(path).is_file() else []:
+        try: out.append(json.loads(x))
+        except ValueError: continue
+    return rows(out)
+
+
 def say(v, n=240):
     """نصّ يُعرض: يُقصّ عند كلمة ولا يُرفض لطوله، ويُرفض ما يشبه مفتاحاً."""
     import board
@@ -63,7 +72,7 @@ def access(pid):
         folder = root / 'access' / str(t.get('id'))
         maps = sorted(folder.glob('map-*.json')) if folder.is_dir() else []
         last = load(maps[-1], {}) if maps else {}
-        change = [json.loads(x) for x in (folder / 'changes.jsonl').read_text(encoding='utf-8').splitlines() if x.strip()][-1:] if (folder / 'changes.jsonl').is_file() else []
+        change = lines(folder / 'changes.jsonl')[-1:]
         seen = [p for p in rows(last.get('pages')) if p.get('status') == 200]
         out.append({**pick(t, id=60, kind=20, name=80, url=300, status=20, notes=200), 'level': level, 'levelName': LEVELS.get(level, 'لا إذن بعد'),
                     'login': {'none': 'بلا دخول', 'env': 'حساب تجريبي', 'owner-device': 'من جهاز المالك', 'oauth': 'ربط مأذون'}.get((t.get('login') or {}).get('method', 'none'), ''),
@@ -138,6 +147,17 @@ def lab():
              'projects': [say(x, 60) for x in c.get('projects') or []][:12], 'needs': [say(x, 20) for x in c.get('needs') or []][:6]} for c in sorted(keep, key=lambda c: str(c.get('at')), reverse=True)]
 
 
+def craft():
+    """مراجع الإخراج التي فُتحت ودُرست: المبدأ وما نصنعه نحن منه. من `trends.py craft`."""
+    try:
+        import trends
+        book, kinds = trends.craft(home().parent), trends.MEDIUMS
+    except (ImportError, AttributeError, ValueError, OSError):
+        return []
+    return [{**pick(x, id=80, title=120, maker=80, url=300, opened=20, principle=420, ours=420, leave=420), 'medium': kinds.get(x.get('medium'), ''),
+             'fits': [say(i, 40) for i in x.get('fits') or []][:8], 'used': [say(i, 60) for i in x.get('used') or []][:8]} for x in rows(book)][:40]
+
+
 def tools():
     """المهارات بحالها من `lab.skills()`، والمحرّكات من ملف يكتبه المدير بعد الفحص."""
     try:
@@ -190,7 +210,7 @@ def growth():
 
 
 def hub(pids):
-    out = dict(services=services(pids), lab=lab(), tools=tools(), calendar=calendar(pids), notes=notes(), quality=quality(), cost=money(), growth=growth())
+    out = dict(services=services(pids), lab=lab(), craft=craft(), tools=tools(), calendar=calendar(pids), notes=notes(), quality=quality(), cost=money(), growth=growth())
     return {k: v for k, v in out.items() if v}
 
 

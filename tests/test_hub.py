@@ -1,0 +1,60 @@
+import json, tempfile, unittest
+from pathlib import Path
+from unittest import mock
+
+import board_hub as hub
+from tools import meter
+
+
+class Hub(unittest.TestCase):
+    """ما تقرؤه اللوحة عن المنظومة: لا سرّ يمرّ، ولا مشروع يظهر في غيره، ولا ملف معطوب يوقف التقرير."""
+
+    def setUp(self):
+        t = tempfile.TemporaryDirectory(); self.addCleanup(t.cleanup); self.r = Path(t.name).resolve(); self.s = self.r / 'studio-state'
+        for p in ('studio-overview', 'one', 'two'): (self.s / p).mkdir(parents=True)
+        for m in (mock.patch.object(meter, 'ROOT', self.r), mock.patch.object(meter, 'STATE', self.r / '.studio-local')): m.start(); self.addCleanup(m.stop)
+
+    def put(self, path, data): p = self.s / path; p.parent.mkdir(parents=True, exist_ok=True); p.write_text(data if isinstance(data, str) else json.dumps(data, ensure_ascii=False), encoding='utf-8')
+
+    def test_nothing_recorded_is_no_section(self):
+        self.assertEqual(hub.project('one'), {}); got = hub.hub(['one', 'two'])
+        for k in ('services', 'craft', 'notes', 'quality', 'cost', 'growth', 'lab'): self.assertNotIn(k, got)
+
+    def test_broken_files_empty_their_own_section_only(self):
+        for n in ('access.json', 'apps.json', 'knowledge.json', 'calendar.json', 'integrations.json'): self.put('one/' + n, '{"half": ')
+        for n in ('craft.json', 'cost.json', 'feedback.json', 'development.json', 'engines.json', 'reach.json', 'lab/x.json', 'quality/x.json'): self.put('studio-overview/' + n, '[{')
+        self.put('two/knowledge.json', {'entries': [{'kind': 'feature', 'title': 'ميزة', 'text': 'نصّ', 'proof': {'level': 'seen', 'at': '2026-12-23'}}]})
+        with mock.patch('builtins.print') as said:
+            self.assertEqual(hub.project('one'), {}); hub.hub(['one', 'two']); self.assertEqual(hub.project('two')['knowledge']['total'], 1)
+        self.assertTrue(any('knowledge.json' in str(c) for c in said.call_args_list), 'الملف المعطوب يُذكر باسمه')
+
+    def test_a_cut_line_in_the_change_log_is_skipped(self):
+        self.put('one/access.json', {'targets': [{'id': 'site', 'kind': 'site', 'name': 'الموقع', 'url': 'https://one.example.org/', 'status': 'open'}]})
+        self.put('one/access/site/changes.jsonl', '{"at": "2026-12-22", "added": ["/a", "/b"], "removed": []}\n{"at": "2026-12-2')
+        self.assertEqual(hub.project('one')['access']['targets'][0]['change'], {'at': '2026-12-22', 'added': 2, 'removed': 0, 'changed': 0})
+
+    def test_login_details_never_reach_the_report(self):
+        login = {'method': 'env', 'userEnv': 'ACCESS_ONE_ADMIN_USER', 'passEnv': 'ACCESS_ONE_ADMIN_PASS'}
+        self.put('one/access.json', {'targets': [{'id': 'admin', 'kind': 'dashboard', 'name': 'لوحة', 'url': 'https://one.example.org/admin', 'status': 'needs-login', 'login': login}], 'grants': [{'id': 'g1', 'target': 'admin', 'level': 3, 'words': 'كلام المالك'}]})
+        self.put('one/integrations.json', {'services': [{'id': 's', 'service': 'خدمة', 'kind': 'api', 'status': 'planned', 'can': ['read'], 'base': 'https://api.one.example.org', 'auth': {'type': 'network-secret', 'host': 'api.one.example.org', 'header': 'X-Private-Header', 'saved': False}}]})
+        text = json.dumps([hub.project('one'), hub.hub(['one'])], ensure_ascii=False)
+        for x in ('ACCESS_ONE', 'X-Private-Header', 'api.one.example.org', 'userEnv', 'كلام المالك'): self.assertNotIn(x, text)
+        self.assertIn('حساب تجريبي', text)
+
+    def test_one_project_never_shows_in_another(self):
+        for p in ('one', 'two'):
+            self.put(p + '/knowledge.json', {'entries': [{'kind': 'feature', 'title': 'ميزة ' + p, 'text': 'نصّ ' + p, 'proof': {'level': 'seen'}}]})
+            self.put(p + '/apps.json', {'apps': [{'package': 'org.example.' + p, 'name': p, 'apple': {'url': 'https://apps.apple.com/app/id1', 'version': '2.0', 'updated': '2026-12-01'}}]})
+        a = json.dumps(hub.project('one'), ensure_ascii=False); self.assertIn('ميزة one', a); self.assertNotIn('two', a); self.assertIn('"version": "2.0"', a)
+
+    def test_long_knowledge_is_counted_whole_and_shown_in_part(self):
+        self.put('one/knowledge.json', {'entries': [{'kind': 'idea', 'title': f'فكرة {i}', 'text': 'نصّ'} for i in range(300)] + [{'kind': 'limit', 'title': 'قيد', 'text': 'لا يُقال'}, {'kind': 'feature', 'title': 'قديم', 'text': 'x', 'status': 'old'}]})
+        k = hub.project('one')['knowledge']; self.assertEqual((k['total'], k['count']['idea']), (301, 300)); self.assertLessEqual(len(k['rows']), hub.SHOWN); self.assertEqual(k['rows'][0]['kind'], 'limit'); self.assertNotIn('قديم', json.dumps(k, ensure_ascii=False))
+
+    def test_studied_references(self):
+        self.put('studio-overview/craft.json', [{'id': 'craft-a', 'title': 'عمل', 'maker': 'مثال', 'medium': 'film', 'url': 'https://example.org/a', 'opened': '2026-12-23', 'seen': 'ما رأيناه', 'principle': 'مبدأ', 'ours': 'فكرتنا', 'leave': 'العبارة', 'fits': ['product'], 'used': []}])
+        got = hub.hub([])['craft'][0]; self.assertEqual((got['medium'], got['principle'], got['fits']), ('فيلم', 'مبدأ', ['product'])); self.assertNotIn('seen', got)
+
+
+if __name__ == '__main__':
+    unittest.main()

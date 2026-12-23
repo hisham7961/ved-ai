@@ -531,13 +531,13 @@ function checkHub(){
   const behind=b.page('backstage');for(const x of ['المنظومة','التقويم والحملات','الخدمات والوصول','الأدوات والمهارات','المختبر','مراجعات الجودة','ملاحظاتك وفحوصها','تطوير الاستوديو'])has(behind,new RegExp(x),'الكواليس');
   has(b.page('calendar'),/بداية العام الدراسي/,'التقويم');has(b.html(),/يفوت قريباً/);has(b.html(),/كل طاولة برمزها/);has(b.html(),/مواعيد متعارضة/);
   has(b.page('services'),/بانتظار بياناتها/,'الخدمات');has(b.html(),/ما نحتاجه منك لربطها/);has(b.html(),/غير محفوظة/);lacks(b.html(),/ACCESS_|Bearer|token/i,'لا سرّ ولا اسم متغيّر');
-  has(b.page('tools'),/غير متاحة هنا/,'الأدوات');has(b.html(),/لم تُجرَّب بعد/);has(b.page('labs'),/نجحت جزئياً/,'المختبر');has(b.page('quality'),/يُعاد/,'الجودة');has(b.page('notes'),/بلا موسيقى عالية/,'الملاحظات');has(b.html(),/لا يقيس الذوق/);
+  has(b.page('tools'),/غير متاحة هنا/,'الأدوات');has(b.html(),/لم تُجرَّب بعد/);has(b.page('labs'),/نجحت جزئياً/,'المختبر');has(b.html(),/أعمال عالمية درسناها/);has(b.html(),/حساء ينسكب/);has(b.html(),/table-qr/);has(b.page('quality'),/يُعاد/,'الجودة');has(b.page('notes'),/بلا موسيقى عالية/,'الملاحظات');has(b.html(),/لا يقيس الذوق/);
   has(b.page('growth'),/ينتظرك/,'التطوير');has(b.page('usage'),/السقف المقترح/,'الاستهلاك');has(b.html(),/اقتراح ينتظر قرارك/);
   has(b.page('project/menu/reach'),/التصوير والاختبار/,'الوصول');has(b.html(),/لا إذن بعد/);has(b.html(),/App Store/);has(b.html(),/الإصدار 1\.3\.0/);has(b.page('project/menu/know'),/طلب من الطاولة/,'المعرفة');has(b.html(),/ما لا نقوله/);has(b.page('project/menu/numbers'),/مشاهدة/,'النتائج');
   /* تقرير قديم بلا المنظومة: لا قسم فارغ ولا عطل */
   const old=boot(base());sound(old);lacks(old.page('backstage'),/المنظومة/,'تقرير قديم');
   /* بيانات غريبة: لا تكسر صفحة */
-  for(const bad of [null,'x',7,[],{services:'x',lab:7,tools:'x',calendar:[],notes:'x',quality:{},cost:'x',growth:7},{services:[{}],lab:[{}],tools:{skills:[{}],engines:[{}],reach:[{}]},calendar:{items:[{}],campaigns:[{}]},notes:{rows:[{}]},quality:[{}],cost:{},growth:[{}]}]){const d=base();d.hub=copy(bad);d.projects[0].hub=copy(bad);sound(boot(d))}
+  for(const bad of [null,'x',7,[],{services:'x',lab:7,craft:'x',tools:'x',calendar:[],notes:'x',quality:{},cost:'x',growth:7},{services:[{}],lab:[{}],craft:[{}],tools:{skills:[{}],engines:[{}],reach:[{}]},calendar:{items:[{}],campaigns:[{}]},notes:{rows:[{}]},quality:[{}],cost:{},growth:[{}]}]){const d=base();d.hub=copy(bad);d.projects[0].hub=copy(bad);sound(boot(d))}
   for(const bad of [{access:{},knowledge:{},performance:{}},{access:{targets:[{}],apps:[{}]},knowledge:{rows:[{}],total:1},performance:{results:[{}]}}]){const d=base();d.projects[0].hub=bad;sound(boot(d))}
 }
 
