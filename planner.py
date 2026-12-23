@@ -214,7 +214,7 @@ def works(st, today, trouble):
     """كل عمل مكتوب في الخطط، بنافذته إن وُجدت: (المشروع، المعرّف، السطر، المكان، من، إلى، القالب، الترتيب، التسجيل، ما يوقفه، ما يبعد عنه)."""
     plans, out = st.state / 'studio-overview' / 'plans', []
     row = lambda **k: out.append({**dict.fromkeys(('project', 'id', 'line', 'where', 'from', 'last', 'template', 'seq', 'rec', 'hold', 'apart', 'kind', 'film', 'season')), 'film': False, **k})
-    ramadan = None
+    ramadan, same = None, {}                                          # same: عمل في خطة المواسم حُسم أنه هو نفسه عمل في خطة أخرى (sameAs)، فيُعدّ مرة واحدة بنافذة المواسم
     for f in sorted(plans.glob('seasons-*.json')):
         data, why = read_json(f)
         if why: trouble.append(f'{f.name}: {why}')
@@ -222,8 +222,11 @@ def works(st, today, trouble):
         ramadan = ramadan or ramadan_window(data)
         for part in ('chosen', 'reserve'):
             for x in map(obj, seq(data.get(part))):
+                if txt(x.get('sameAs')):
+                    same[txt(x.get('project')), txt(x['sameAs'])] = _date(x.get('publishFrom')), _date(x.get('publishLast'))
+                    continue
                 row(project=txt(x.get('project')), id=txt(x.get('id')), line=txt(x.get('hook')), where=f.stem + (' · احتياط' if part == 'reserve' else ''),
-                    **{'from': _date(x.get('publishFrom')), 'last': _date(x.get('publishLast'))}, kind='video',
+                    **{'from': _date(x.get('publishFrom')), 'last': _date(x.get('publishLast'))}, kind='video', film=True,
                     hold='إطلاق الخدمة' if x.get('stage') == 'waiting-for-launch' else None)
     for f in sorted((plans / 'data').glob('*.json')):
         data, why = read_json(f)
@@ -239,11 +242,13 @@ def works(st, today, trouble):
             if not any(own):
                 own = next((w for k in ('publish', 'check', 'fix', 'why', 'note', 'review') if (w := window(x.get(k), today, ramadan))), (None, None))
             key = txt(x.get('id')) or (f"{x['key']}/{x['folder']}" if x.get('key') and x.get('folder') else f"{f.stem}/v{x.get('n') or n}")
+            link = same.get((txt(x.get('project')), key))
+            if link and not any(own): own = link
             row(project=txt(x.get('project')), id=key, line=txt(x.get('hook')) or ' '.join(filter(None, (txt(x.get('line1')), txt(x.get('line2'))))),
                 where=f'plans/data/{f.name}' + (' · فيديو' if film else ''), **{'from': own[0], 'last': own[1]}, template=txt(x.get('template')) or None,
-                seq=x.get('seq') if type(x.get('seq')) is int else None, rec=txt(x.get('rec')).split()[0] if txt(x.get('rec')).strip() else None,
+                seq=int(str(x['seq'])) if str(x.get('seq', '')).isdecimal() else None, rec=txt(x.get('rec')).split()[0] if txt(x.get('rec')).strip() else None,
                 hold=txt(x.get('hold')) or None, apart=[a for a in seq(x.get('apart')) if txt(a)], kind='video' if film else txt(x.get('format')), film=film,
-                season=any(_SEASONS.search(fold(x.get(k))) for k in ('check', 'fix')))
+                season=not link and any(_SEASONS.search(fold(x.get(k))) for k in ('check', 'fix')))
     return out
 
 
@@ -338,7 +343,7 @@ def clashes(st, pids, plan, books):
             if not {a['project'], b['project']} & pids: continue
             if a['project'] != b['project']:
                 if alike_lines(a['line'], b['line']): out.append(('منسوخ', a['project'], f"السطر نفسه لمشروعين: {a['id']} ({a['project']}) و{b['id']} ({b['project']}): «{publish.excerpt(a['line'], 60)}»"))
-            elif a['rec'] and a['rec'] == b['rec'] and a['film'] != b['film']: twin.add((i, j))
+            elif a['film'] != b['film'] and (a['rec'] and a['rec'] == b['rec'] or alike_lines(a['line'], b['line'])): twin.add((i, j))      # الفكرة نفسها فيلماً وصورة: خطوتان من حملة
             elif alike_lines(a['line'], b['line']): close.add((i, j))
     for i, j in twin | close: group[root(i)] = root(j)
     packs_ = collections.defaultdict(list)
@@ -350,7 +355,7 @@ def clashes(st, pids, plan, books):
         if w['season'] and w['project'] in pids: out.append(('مكرّر', w['project'], f"{w['id']} مكتوب في خطته أنه من خطة المواسم أيضاً: يُربط بصاحبه هناك ({'، '.join(x['id'] for x in plan if x['where'].startswith('seasons') and x['project'] == w['project']) or 'لا يظهر'})"))
     recs = collections.defaultdict(list)
     for w in plan:
-        if w['rec'] and w['project'] in pids: recs[w['project'], publish.base_item(w['rec'])[0], w['film']].append(w['id'])
+        if w['rec'] and w['project'] in pids and (w['film'] or w['kind'] in ('video', 'فيديو')): recs[w['project'], publish.base_item(w['rec'])[0], w['film']].append(w['id'])
     out += [('تسجيل', p, f'التسجيل {rec} مطلوب لعملين من النوع نفسه: {"، ".join(who)}') for (p, rec, _), who in sorted(recs.items()) if len(who) > 1]
     lanes = collections.defaultdict(list)
     for w in plan:

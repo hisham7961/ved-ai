@@ -74,13 +74,21 @@ class Calendar(Case):
 
     def test_clashes(self):
         same = 'مين سقى الريحان ليلة السفر؟'
-        self.plans(a={'items': [self.item(1, same, rec='tape'), self.item(2, 'سطر مختلف تماماً هنا'), self.item(3, 'وهذا سطر آخر كلياً', template='ب', rec='tape'),
+        self.plans(a={'items': [self.item(1, same, rec='tape', format='فيديو'), self.item(2, 'سطر مختلف تماماً هنا'), self.item(3, 'وهذا سطر آخر كلياً', template='ب', rec='tape', format='فيديو'),
                                 self.item(4, same, decision='ندمجها'), self.item(5, same, template='-')]},
                    b=[{'project': 'rayhan', 'n': 1, 'hook': same, 'rec': 'tape'}, {'project': 'neighbour', 'n': 2, 'hook': same}])
         kinds = [k for k, _, _ in self.got()['clashes']]
         self.assertEqual(sorted(kinds), ['تسجيل', 'قالب', 'منسوخ', 'منسوخ'])        # السطر وفيلمه من التسجيل نفسه عمل واحد، والمدموج والمتروك لا يُعدّان
         self.plans(c={'items': [self.item(9, same, rec='')]})
         self.assertIn('مكرّر', [k for k, _, _ in self.got()['clashes']])
+
+    def test_one_idea_in_two_forms_and_one_work_in_two_plans(self):
+        """الصورة وفيلمها خطوتان من حملة، والبوست لا يحتاج التسجيل. وما كُتب sameAs عملٌ واحد يأخذ نافذته من خطة المواسم."""
+        line = 'مين سقى الريحان ليلة السفر؟'; season = lambda **k: self.write('studio-state/studio-overview/plans/seasons-2027-q1.json', {'dates': [], 'chosen': [{'project': 'rayhan', 'id': 'rayhan/1', 'hook': line, 'publishFrom': '2027-01-02', 'publishLast': '2027-01-20', **k}]})
+        self.plans(a={'items': [self.item(1, line, rec='tape'), self.item(2, 'سطر مختلف تماماً هنا', template='ب', rec='tape')]}, b=[{'project': 'rayhan', 'n': 7, 'hook': line, 'rec': 'tape'}])
+        season(); self.assertEqual([k for k, _, _ in self.got()['clashes']], ['مكرّر'])
+        season(sameAs='b/v7'); got = self.got(); self.assertEqual(got['clashes'], [])
+        self.assertEqual([(str(r['from']), str(r['last'])) for r in got['rows'] if r.get('id') == 'b/v7'], [('2027-01-02', '2027-01-20')])
 
     def test_two_works_on_one_day_and_repeated_theme(self):
         self.image('rayhan-frost-poster-ar-v1.png'); self.image('rayhan-frost-story-ar-v1.png', 'story')

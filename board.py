@@ -217,6 +217,9 @@ def collect(seconds=9):
     at=now()
     data={"schema":2,"demo":False,"at":at.isoformat(),"account":account(read(d/"account.json",{})),
           "cycle":cycle_state(at),"projects":[project_data(p) for p in ids]}
+    import board_hub
+    data["hub"]=board_hub.hub(ids)
+    for p in data["projects"]: p["hub"]=board_hub.project(p["id"])
     left=board_media.finish(data,seconds)
     if left: print(f"بقي {left} بلا لقطة لضيق الوقت. أكملها: python3 board_media.py")
     return data
