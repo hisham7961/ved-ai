@@ -357,20 +357,28 @@ def from_plan(d, src, p, shots):
 
 
 def from_map(m, src, target):
+    """موقع يبدّل لغته على الرابط نفسه يُمسح مرتين: صفحته واجهة واحدة بلغتيها، ومشكلتها المكرّرة مشكلة واحدة."""
+    tongues, drawn, told = {}, set(), set()
+    for g in m.get('pages', []):
+        if g.get('status') == 200: tongues.setdefault(g['url'], []).append(g.get('lang'))
     for g in m.get('pages', []):
         path = urlsplit(g.get('url', '')).path or '/'
-        if g.get('status') == 200:
+        if g.get('status') == 200 and g['url'] not in drawn:
+            drawn.add(g['url'])
             forms = '؛ '.join(join(f.get('purpose'), '، '.join(x.get('label', '') for x in f.get('fields', []) if x.get('label'))) for f in g.get('forms', []))
-            yield item('screen', key('screen', target, tag8(g['url'])), cut(g.get('title') or (g.get('h1') or [path])[0], 120), join('الصفحة ' + path, g.get('h1') and 'العنوان: ' + '، '.join(g['h1'][:3]), g.get('h2') and 'الأقسام: ' + '، '.join(g['h2'][:8]), g.get('actions') and 'الأزرار: ' + '، '.join(g['actions'][:10]), forms and 'النماذج: ' + forms), 'seen', src, m.get('at'), links=[g['url']], tags=['واجهة', target])
+            yield item('screen', key('screen', target, tag8(g['url'])), cut(g.get('title') or (g.get('h1') or [path])[0], 120), join('الصفحة ' + path, len(set(filter(None, tongues[g['url']]))) > 1 and 'لها نسخة بالعربية وأخرى بالإنجليزية', g.get('h1') and 'العنوان: ' + '، '.join(g['h1'][:3]), g.get('h2') and 'الأقسام: ' + '، '.join(g['h2'][:8]), g.get('actions') and 'الأزرار: ' + '، '.join(g['actions'][:10]), forms and 'النماذج: ' + forms), 'seen', src, m.get('at'), links=[g['url']], tags=['واجهة', target])
         for x in dict.fromkeys(g.get('issues', []) + ([] if g.get('status') == 200 else [f"الصفحة ترجع {g.get('status')}"])):
+            if (g.get('url'), x) in told: continue
+            told.add((g.get('url'), x))
             yield item('issue', key('issue', target, tag8(g.get('url'), x)), cut(x, 110), join(x, 'الصفحة ' + path), 'seen', src, m.get('at'), tags=['واجهة', target])
     for x in dict.fromkeys(m.get('issues', [])): yield item('issue', key('issue', target, tag8(x)), cut(x, 110), x, 'seen', src, m.get('at'), tags=['واجهة', target])
 
 
 def from_apps(d, src):
     for a in d.get('apps', []):
-        s, name = a.get('store') or {}, a.get('name') or a.get('package')
+        s, i, name = a.get('store') or {}, a.get('apple') or {}, a.get('name') or a.get('package')
         if s.get('version'): yield item('version', key('version-store', a['package']), f'{name} في المتجر', join('الإصدار ' + s['version'], s.get('updated') and 'آخر تحديث ' + s['updated'], s.get('publisher') and 'الناشر ' + s['publisher']), 'seen', s.get('url') or src, s.get('checkedAt'))
+        if i.get('version'): yield item('version', key('version-apple', a['package']), f'{name} على App Store', join('الإصدار ' + i['version'], i.get('updated') and 'آخر تحديث ' + i['updated']), 'seen', i.get('url') or src, i.get('checkedAt'))
         for b in a.get('builds', [])[-1:]: yield item('version', key('version-build', a['package']), f'{name}: ملف التثبيت الذي عندنا', join(f"الإصدار {b.get('versionName')} ({b.get('versionCode')})", f"أندرويد SDK {b.get('minSdk')} فأعلى"), 'seen', src, b.get('at'))
 
 

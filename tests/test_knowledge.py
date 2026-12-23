@@ -138,6 +138,17 @@ class Import(Base):
         self.assertEqual(sum(e['kind'] == 'screen' for e in r.values()), 1); self.assertTrue(any('404' in e['text'] for e in r.values() if e['kind'] == 'issue'))
         self.assertEqual(k.check('demo')[0], [])
 
+    def test_a_page_in_two_languages_is_one_screen(self):
+        ar = {**self.map['pages'][0], 'lang': 'ar'}; en = {**ar, 'lang': 'en', 'title': 'Home', 'h1': ['Hello'], 'issues': ['زرّ بلا اسم', 'صورة لا تظهر']}
+        self.file('demo/access/site/map-20260102-1000.json', {**self.map, 'pages': [ar, en]}); out = self.run_('import', 'demo')[1]; r = self.rows()
+        shown = [e for e in r.values() if e['kind'] == 'screen']; self.assertEqual(len(shown), 1); self.assertIn('لها نسخة بالعربية وأخرى بالإنجليزية', shown[0]['text']); self.assertNotIn('مكرّر', out)
+        self.assertEqual(sorted(e['title'] for e in r.values() if e['id'].startswith('issue-site')), ['زرّ بلا اسم', 'صورة لا تظهر'])
+
+    def test_versions_from_both_stores(self):
+        self.file('demo/apps.json', {'apps': [{'package': 'org.example.demo', 'name': 'تجربة', 'store': {'version': '1.2', 'updated': DAY, 'url': 'https://play.google.com/store/apps/details?id=org.example.demo', 'checkedAt': DAY},
+                                               'apple': {'version': '1.1', 'updated': DAY, 'url': 'https://apps.apple.com/app/id1234567890', 'checkedAt': DAY}}]})
+        self.run_('import', 'demo'); r = self.rows(); self.assertIn('1.2', r['version-store-org.example.demo']['text']); self.assertIn('1.1', r['version-apple-org.example.demo']['text'])
+
     def test_twice_changes_no_byte(self):
         self.run_('import', 'demo'); f = self.s / 'demo/knowledge.json'; before = f.read_bytes(); os.utime(self.s / 'demo/family.json', (0, 0))
         self.assertIn('كما هو', self.run_('import', 'demo')[1]); self.assertEqual(f.read_bytes(), before)
