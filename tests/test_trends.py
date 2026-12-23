@@ -56,4 +56,20 @@ class Trends(unittest.TestCase):
         self.assertEqual([x[2] for x in a], ['قريب']); self.assertEqual([x[2] for x in b], ['بعيد'])
 
 
+class Craft(unittest.TestCase):
+    row = dict(title='كوب ينسكب ببطء', maker='مثال', medium='film', url='https://example.org/ad', opened='2026-12-23', seen='لقطة واحدة بلا قطع', principle='السائل يحكي القوام قبل أي كلمة', ours='قطرة سيروم على حجر', leave='الموسيقى والعبارة والعبوة', fits=['product'])
+
+    def test_a_study_needs_an_opened_page_a_principle_and_what_we_leave(self):
+        got = trends.craft_check([self.row]); self.assertEqual((got[0]['id'], got[0]['used']), ('craft-example-org-ad', []))
+        for bad in (dict(leave=''), dict(principle=''), dict(url='http://example.org/ad'), dict(medium='poster'), dict(opened='أمس'), dict(fits='product'), dict(ours='x' * 401)):
+            with self.assertRaises(ValueError): trends.craft_check([{**self.row, **bad}])
+        for again in (self.row, {**self.row, 'url': 'https://example.org/ad/'}):
+            with self.assertRaises(ValueError): trends.craft_check([again], got)
+
+    def test_studies_are_kept_newest_first(self):
+        with tempfile.TemporaryDirectory() as d:
+            s = Path(d); trends.craft_save(trends.craft_check([self.row]), s); two = trends.craft_check([{**self.row, 'url': 'https://example.org/two'}], trends.craft(s)); trends.craft_save(two + trends.craft(s), s)
+            self.assertEqual([x['url'][-3:] for x in trends.craft(s)], ['two', '/ad'])
+
+
 if __name__ == '__main__': unittest.main()

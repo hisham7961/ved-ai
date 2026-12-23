@@ -3,6 +3,8 @@
 
     python3 trends.py save FILE.json     يفحص الرصد ويوزّعه على المشاريع
     python3 trends.py due                ما انتهى موعد إعادة فحصه، وما بقي سارياً
+    python3 trends.py craft add FILE.json     مراجع إخراج عالمية فُتحت فعلاً: المبدأ، وما نصنعه نحن منه، وما لا نأخذه
+    python3 trends.py craft list [نوع أو قالب]  وcraft used ID WORK: أي عمل بُني على المبدأ
 
 الملف: {"date": "YYYY-MM-DD", "trends": [{"projects": ["id"], "market": "...", "searched": [...],
 "signals": [{"title","what","strength","url","date","idea","recheck","verdict"?}], "dates": [...]}]}
@@ -78,6 +80,39 @@ def save(data, state=STATE):
     return done
 
 
+# ── مراجع الإخراج: دراسة أعمال ناجحة لاستخراج مبدأ، لا لنقل شكل ──
+CRAFT = ('title', 'maker', 'medium', 'url', 'opened', 'seen', 'principle', 'ours', 'leave', 'fits')
+MEDIUMS = {'film': 'فيلم', 'image': 'صورة', 'carousel': 'كاروسيل', 'campaign': 'حملة', 'type': 'نصّ متحرّك', '3d': 'ثلاثي الأبعاد', 'ui': 'شرح تطبيق'}
+
+
+def craft_check(rows, old=()):
+    """مرجع بلا صفحة مفتوحة، أو بلا مبدأ، أو بلا «ما لا نأخذه» ليس دراسة. والرابط نفسه مرة واحدة."""
+    links = {x['url'].rstrip('/') for x in old}; ids = {x['id'] for x in old}; out = []
+    for x in rows:
+        t = str(x.get('title') or '').strip(); lost = [k for k in CRAFT if not x.get(k)]
+        if lost: raise ValueError(f'«{t or "بلا عنوان"}» ينقصه: ' + '، '.join(lost))
+        if x['medium'] not in MEDIUMS: raise ValueError(f'نوع غير معروف في «{t}»: {x["medium"]}. المقبول: ' + '، '.join(MEDIUMS))
+        if not re.fullmatch(r'https://[A-Za-z0-9.-]+(?:/\S*)?', x['url']): raise ValueError(f'رابط غير صالح في «{t}»')
+        if x['url'].rstrip('/') in links: raise ValueError(f'الرابط مدروس من قبل: {x["url"]}')
+        day(x['opened'])
+        if any(len(str(x[k])) > 400 for k in ('seen', 'principle', 'ours', 'leave')): raise ValueError(f'سطر أطول من ٤٠٠ حرف في «{t}»: المبدأ جملة أو اثنتان')
+        if not isinstance(x['fits'], list): raise ValueError(f'fits قائمة أنواع محتوى أو قوالب في «{t}»')
+        key = x.get('id') or 'craft-' + re.sub(r'[^a-z0-9]+', '-', re.sub(r'^https://(www\.)?', '', x['url'].lower())).strip('-')[:48]
+        if key in ids: raise ValueError(f'معرّف مستعمل: {key}')
+        links.add(x['url'].rstrip('/')); ids.add(key); out.append(dict({k: x[k] for k in CRAFT}, id=key, used=list(x.get('used') or [])))
+    return out
+
+
+def craft(state=STATE):
+    f = state / 'studio-overview' / 'craft.json'
+    return json.loads(f.read_text(encoding='utf-8')) if f.is_file() else []
+
+
+def craft_save(rows, state=STATE):
+    f = state / 'studio-overview' / 'craft.json'; f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding='utf-8'); return rows
+
+
 def due(today, state=STATE):
     old, live = [], []
     for f in sorted((state / 'studio-overview' / 'trends').glob('*.json')):
@@ -92,4 +127,15 @@ if __name__ == '__main__':
         except ValueError as e: sys.exit('توقف: ' + str(e))
     elif len(sys.argv) >= 2 and sys.argv[1] == 'due':
         a, b = due(sys.argv[2] if len(sys.argv) > 2 else date.today().isoformat()); print('يُعاد فحصه الآن:', len(a)); [print(' ', *x, sep=' · ') for x in a]; print('سارٍ:', len(b)); [print(' ', *x, sep=' · ') for x in b]
+    elif len(sys.argv) >= 3 and sys.argv[1] == 'craft':
+        try:
+            old, do, rest = craft(), sys.argv[2], sys.argv[3:]
+            if do == 'add' and rest: new = json.loads(Path(rest[0]).read_text(encoding='utf-8')); new = craft_check(new if isinstance(new, list) else [new], old); craft_save(new + old); print('أضيف', len(new), '· المجموع', len(new) + len(old))
+            elif do == 'used' and len(rest) == 2:
+                x = next((x for x in old if x['id'] == rest[0]), None)
+                if not x: raise ValueError('لا مرجع بهذا المعرّف: ' + rest[0])
+                x['used'] = sorted({*x['used'], rest[1]}); craft_save(old); print(x['title'], '←', '، '.join(x['used']))
+            elif do == 'list': [print(f"{x['id']} · {MEDIUMS[x['medium']]} · {x['title']} ({x['maker']})\n  المبدأ: {x['principle']}\n  عندنا: {x['ours']}\n  لا نأخذ: {x['leave']}\n  يناسب: {'، '.join(x['fits'])}" + (f"\n  بُني عليه: {'، '.join(x['used'])}" if x['used'] else '')) for x in old if not rest or rest[0] in x['fits'] or rest[0] == x['medium']]
+            else: raise ValueError('الأمر: craft add FILE.json، أو craft list، أو craft used ID WORK')
+        except (ValueError, KeyError) as e: sys.exit('توقف: ' + str(e))
     else: sys.exit(__doc__)
