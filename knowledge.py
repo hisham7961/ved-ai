@@ -270,8 +270,16 @@ def from_family(f, src):
     if f.get('logo'): yield item('identity', 'identity-logo', 'ملف الشعار', join('على الفاتح: ' + f['logo'], f.get('logoOn') and 'على الملوّن: ' + f['logoOn'], 'مفرّغ الخلفية، بلا إعادة رسم'), 'documented', src)
     for lang, line in (f.get('cta') or {}).items():
         yield item('identity', f'identity-cta-{lang}', 'الدعوة إلى الفعل' + ('' if lang == 'ar' else ' بالإنجليزية'), line, 'documented', src, lang=lang)
+    look = f.get('look') or {}
+    if look:
+        at, font = look.get('since'), look.get('font') or {}
+        yield item('identity', 'identity-look', 'الشكل المعتمد', join('مشهد واقعي بعبوة أو غرض حقيقي، لا رسوم', look.get('world'), look.get('film') and 'الفيلم: ' + look['film']), 'owner', src, at)
+        if font.get('ar'): yield item('identity', 'identity-look-font', 'خطّ الشكل المعتمد', join('العربي ' + font['ar'], font.get('en') and 'واللاتيني ' + font['en'], 'كما في القوالب التي اعتمدها المالك'), 'owner', src, at)
+        if look.get('ink'): yield item('identity', 'identity-look-ink', 'لون الكلام فوق المشهد', '، '.join(look['ink']), 'owner', src, at)
+        for t in look.get('templates') or []:
+            yield item('identity', key('identity-template', t['key']), 'قالب معتمد: ' + t.get('name', t['key']), join(t.get('scene'), 'يصلح لـ: ' + '، '.join(t.get('for') or [])), 'owner', src, at, tags=['قالب'])
     live, gone = [t.get('name', t.get('key', '')) for t in f.get('themes', []) if isinstance(t, dict) and t.get('key') not in f.get('retired', [])], f.get('retired', [])
-    if live: yield item('identity', 'identity-themes', 'ثيمات الرسم المسجّلة', join('السارية: ' + '، '.join(live), gone and 'المتقاعدة، لا تُستعمل: ' + '، '.join(gone)), 'documented', src)
+    if live: yield item('identity', 'identity-themes', 'ثيمات الرسم المسجّلة', join('السارية: ' + '، '.join(live), gone and 'المتقاعدة، لا تُستعمل: ' + '، '.join(gone), look and 'للشكل المرسوم السابق وحده'), 'documented', src, '', 'old' if look else '')
     a = f.get('apps') or {}
     for store, name in (('play', 'Google Play'), ('apple', 'App Store')):
         if a.get(store): yield item('version', f'version-app-{store}', f'التطبيق على {name}', join('الاسم هناك: ' + (a.get(store + 'Name') or a.get('playName') or '؟'), 'صفحة المتجر مفتوحة. لم يُجرَّب التطبيق نفسه'), 'seen', a[store], a.get('checked'), links=[a[store]])
@@ -397,6 +405,8 @@ def gather(project):
         if d is not None: out[name] = (file, list(make(d, rel(file), *more)))
     for name, make in (('family', from_family), ('channels', from_channels), ('rules', from_rules), ('apps', from_apps)): put(name, root / f'{name}.json', make)
     put('production', root / 'production.json', from_production, titles, made)
+    if ((get(root / 'family.json') or {}).get('look') or {}).get('font') and 'production' in out:     # خطّ الشكل المعتمد يغلب خطّ المحرّك المرسوم
+        f, rows_ = out['production']; out['production'] = (f, [e for e in rows_ if e['id'] != 'identity-font'])
     if rows: out['receipts'] = (root / 'receipts', list(from_receipts(rows, archived, titles)))
     shots, wanted = [key('shot', i) for i in prod.get('shots') or {}], set()
     for f in sorted((state / 'studio-overview/plans/data').glob('*.json')):

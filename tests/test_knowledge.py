@@ -144,6 +144,14 @@ class Import(Base):
         shown = [e for e in r.values() if e['kind'] == 'screen']; self.assertEqual(len(shown), 1); self.assertIn('لها نسخة بالعربية وأخرى بالإنجليزية', shown[0]['text']); self.assertNotIn('مكرّر', out)
         self.assertEqual(sorted(e['title'] for e in r.values() if e['id'].startswith('issue-site')), ['زرّ بلا اسم', 'صورة لا تظهر'])
 
+    def test_the_approved_look_beats_the_old_drawn_identity(self):
+        self.file('demo/production.json', {'brand': {'fontName': 'Old Font'}}); fam = k.board.read(self.s / 'demo/family.json', {}); old = {**fam, 'themes': [{'key': 'shelf', 'name': 'الرفّ'}]}
+        self.file('demo/family.json', old); self.run_('import', 'demo'); r = self.rows(); self.assertEqual((r['identity-font']['status'], r['identity-themes']['status']), ('live', 'live'))
+        self.file('demo/family.json', {**old, 'look': {'since': DAY, 'world': 'رخام وشمس', 'ink': ['#102030'], 'font': {'ar': 'New Font', 'en': 'Latin'}, 'templates': [{'key': 'pedestal', 'name': 'المنصّة', 'for': ['poster'], 'scene': 'غرض على منصّة'}]}})
+        self.run_('import', 'demo'); r = self.rows(); self.assertEqual((r['identity-font']['status'], r['identity-themes']['status']), ('old', 'old'))
+        self.assertIn('New Font', r['identity-look-font']['text']); self.assertIn('غرض على منصّة', r['identity-template-pedestal']['text']); self.assertEqual(r['identity-look']['proof']['level'], 'owner')
+        self.run_('briefs', 'demo'); text = (self.s / 'demo/briefs/designer.md').read_text(encoding='utf-8'); self.assertIn('New Font', text); self.assertNotIn('Old Font', text)
+
     def test_versions_from_both_stores(self):
         self.file('demo/apps.json', {'apps': [{'package': 'org.example.demo', 'name': 'تجربة', 'store': {'version': '1.2', 'updated': DAY, 'url': 'https://play.google.com/store/apps/details?id=org.example.demo', 'checkedAt': DAY},
                                                'apple': {'version': '1.1', 'updated': DAY, 'url': 'https://apps.apple.com/app/id1234567890', 'checkedAt': DAY}}]})
