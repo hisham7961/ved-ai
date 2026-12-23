@@ -1,0 +1,411 @@
+"""اختبارات التخطيط: التقويم والحملات والمواعيد والنتائج، ببيانات مصطنعة معلومة الجواب. لا شبكة إلا خادماً محلياً في الدورة الكاملة."""
+import contextlib, datetime as dt, http.server, io, json, pathlib, sys, threading, unittest
+from types import SimpleNamespace
+from unittest import mock
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+for p in (ROOT, ROOT / 'tests'): sys.path.insert(0, str(p))
+import planner as L, publish as P, test_publish as T
+
+NOW = dt.datetime.fromisoformat('2026-12-23T12:00:00+03:00')
+AT = '2027-01-05T20:30:00+03:00'
+VERIFIED = {'accounts': [{'platform': 'Instagram', 'status': 'verified', 'url': 'https://www.instagram.com/rayhan.demo'},
+                         {'platform': 'TikTok', 'status': 'pending', 'url': 'https://www.tiktok.com/@rayhan.demo'}]}
+
+
+class Case(T.Case):
+    def setUp(self):
+        super().setUp()
+        self.ready(memory='')
+        self.project('neighbour')
+        self.write('studio-state/rayhan/board.json', {'name': 'مشتل', 'market': 'سوريا'})
+        self.write('studio-state/rayhan/channels.json', VERIFIED)
+        self.pack(status='reviewed', reviewedBy='مراجع')
+
+    @property
+    def st(self): return P.Studio(self.root)
+    def cal(self, pid='rayhan'): return json.loads((self.root / f'studio-state/{pid}/calendar.json').read_text(encoding='utf-8'))
+    def edit(self, change, pid='rayhan'):
+        data = self.cal(pid)
+        change(data)
+        self.write(f'studio-state/{pid}/calendar.json', data)
+    def slot(self, item='which-pot', at=AT, **k):
+        if not L.load(self.st, 'rayhan')['accounts']: L.add_account(self.st, 'rayhan', 'instagram', 'social')
+        return L.add_slot(self.st, 'rayhan', item, 'instagram', at, now=NOW, **k)
+    def no(self, *parts, call=None):
+        """يُرفض، وفي أسبابه كل ما في parts."""
+        with self.assertRaises(L.Refused) as c: call()
+        for x in parts: self.assertIn(x, '\n'.join(c.exception.why))
+        return c.exception.why
+
+
+class Calendar(Case):
+    def plans(self, **files):
+        for name, data in files.items(): self.write(f'studio-state/studio-overview/plans/data/{name}.json', data)
+    def item(self, n, line, **k): return {'id': f'ra-{n:02}', 'project': 'rayhan', 'template': 'الرفّ', 'format': 'بوست وستوري', 'line1': line, 'line2': '', 'seq': n, **k}
+    def got(self, pid=None): return L.calendar(self.st, pid, NOW)
+
+    def test_nearest_deadline_first_from_every_source(self):
+        self.write('studio-state/studio-overview/plans/seasons-2027-q1.json', {
+            'dates': [{'moment': 'بداية رمضان', 'date': '2027-02-08', 'status': 'متوقّع', 'publishFrom': '2026-12-28', 'publishLast': '2027-01-25'}, {'moment': 'غبار', 'date': None}],
+            'chosen': [{'id': 'rayhan/1', 'project': 'rayhan', 'hook': 'مين نسي الريحان ليلة رمضان؟', 'publishFrom': '2026-12-28', 'publishLast': '2027-01-20', 'stage': 'waiting-for-launch'}], 'reserve': []})
+        self.write('studio-state/studio-overview/trends/2026-12-23.json', {'date': '2026-12-23', 'trends': [{'projects': ['rayhan'], 'signals': [{'title': 'موجة برد', 'recheck': '2026-12-26', 'idea': '(نُفّذ اليوم.) صورة'}],
+                                                                                                         'dates': [{'name': 'عطلة', 'date': '٣١ كانون الأول ٢٠٢٦ و١ كانون الثاني ٢٠٢٧'}, {'name': 'مهرجان', 'date': 'بداية 2027'}]}]})
+        self.plans(shop={'items': [self.item(1, 'أول الربيع سقاية', fix='تُنشر بين ٢٨ كانون الأول و٣ كانون الثاني.')]})
+        self.slot(at='2026-12-24T20:30:00+03:00')
+        got = self.got()
+        self.assertEqual([(r['type'], str(r['last'])) for r in got['rows']], [('slot', '2026-12-24'), ('signal', '2026-12-26'), ('moment', '2027-01-01'), ('work', '2027-01-03'), ('work', '2027-01-20'), ('moment', '2027-02-08')])
+        self.assertEqual((got['undated'], got['works']['all'], got['works']['hold']), (2, 2, 1))
+        self.assertTrue(got['rows'][-1]['rough'])
+        self.assertEqual(got['trouble'], [])
+
+    def test_window_is_read_only_beside_a_publishing_word(self):
+        today, D = NOW.date(), dt.date
+        for text, want in (('موعدها ٢١ آذار، عيد الأم.', (D(2027, 3, 21),) * 2), ('موسمه قبل رمضان: من 8 إلى 18 كانون الثاني، وآخر يوم 25، حسب الخطة.', (D(2027, 1, 8), D(2027, 1, 25))),
+                           ('يُنشر من ٨ شباط ٢٠٢٧.', (D(2027, 2, 8), None)), ('يُنشر قبل آخر فبراير.', (None, D(2027, 2, 28))), ('أنسب وقت له من الحين لين نص يناير.', (None, D(2027, 1, 15))),
+                           ('يُنشر قبل رمضان بأسبوعين.', (D(2026, 12, 28), D(2027, 1, 25))), ('فُحص الموقع ٢٣ ديسمبر ٢٠٢٦.', None), ('لا يُنشر قبل الإطلاق. فُحص ٢٣ ديسمبر.', None), ('يُنشر ٣٥ يناير', None), ('ولا يُنشر قبل ٥ يناير', None), (None, None)):
+            self.assertEqual(L.window(text, today, (D(2026, 12, 28), D(2027, 1, 25))), want, text)
+
+    def test_delivered_comes_from_receipts_and_shelved_is_not_delivered(self):
+        self.deliver('rayhan-cold-night-ar-v1.mp4', video='cold-night', archived='2026-12-22', scenes=None)
+        self.plans(shop={'items': [self.item(1, 'سطر أول هنا', rec='which-pot', fix='يُنشر ٣ يناير'), self.item(2, 'سطر ثان هناك', rec='cold-night', fix='يُنشر ٤ يناير', template='ب'), self.item(3, 'لكل أصيص يومه', fix='يُنشر ٥ يناير')]})
+        rows = {r['id']: (r['state'], r['file']) for r in self.got()['rows'] if r['type'] == 'work'}
+        self.assertEqual(rows, {'ra-01': ('delivered', 'which-pot'), 'ra-02': ('old', 'cold-night'), 'ra-03': ('delivered', 'which-pot')})
+
+    def test_clashes(self):
+        same = 'مين سقى الريحان ليلة السفر؟'
+        self.plans(a={'items': [self.item(1, same, rec='tape'), self.item(2, 'سطر مختلف تماماً هنا'), self.item(3, 'وهذا سطر آخر كلياً', template='ب', rec='tape'),
+                                self.item(4, same, decision='ندمجها'), self.item(5, same, template='-')]},
+                   b=[{'project': 'rayhan', 'n': 1, 'hook': same, 'rec': 'tape'}, {'project': 'neighbour', 'n': 2, 'hook': same}])
+        kinds = [k for k, _, _ in self.got()['clashes']]
+        self.assertEqual(sorted(kinds), ['تسجيل', 'قالب', 'منسوخ', 'منسوخ'])        # السطر وفيلمه من التسجيل نفسه عمل واحد، والمدموج والمتروك لا يُعدّان
+        self.plans(c={'items': [self.item(9, same, rec='')]})
+        self.assertIn('مكرّر', [k for k, _, _ in self.got()['clashes']])
+
+    def test_two_works_on_one_day_and_repeated_theme(self):
+        self.image('rayhan-frost-poster-ar-v1.png'); self.image('rayhan-frost-story-ar-v1.png', 'story')
+        self.write('studio-state/rayhan/themes.json', [{'item': 'which-pot', 'theme': 'arch'}, {'item': 'frost', 'theme': 'arch'}])
+        self.slot('frost-poster'); self.slot('frost-story')
+        self.assertEqual(self.got()['clashes'], [])                                      # بوست وستوريه عمل واحد
+        _, notes = self.slot('which-pot')
+        self.assertEqual(len(notes), 2)
+        self.assertEqual(sorted(k for k, _, _ in self.got()['clashes']), ['قالب', 'يوم'])
+
+    def test_reads_only_and_names_what_it_could_not_read(self):
+        self.write('studio-state/studio-overview/plans/data/bad.json', '{')
+        self.write('studio-state/neighbour/calendar.json', '{"version": 1')
+        before = self.tree()
+        trouble = ' '.join(self.got()['trouble'])
+        self.assertIn('bad.json', trouble); self.assertIn('neighbour', trouble)
+        self.assertEqual(before, self.tree())
+
+    def test_board_shape(self):
+        self.plans(shop={'items': [self.item(1, 'سطر أول هنا', fix='يُنشر ٣ يناير', hold='صورة'), self.item(2, 'سطر بعيد جداً', fix='يُنشر ١ آذار', template='ب')]})
+        self.write('studio-state/neighbour/calendar.json', '{')
+        got = L.board_data(['rayhan', 'neighbour', 'ghost'], self.st, NOW)
+        self.assertEqual([(x['kind'], x['project'], x['end'], x['late']) for x in got['items']], [('work', 'rayhan', '2027-01-03', True), ('work', 'rayhan', '2027-03-01', False)])
+        self.assertIn('ينتظر: صورة', got['items'][0]['why'])
+        self.assertEqual((got['campaigns'], got['clashes'], len(got['trouble'])), ([], [], 1))
+        json.dumps(got)
+
+    def test_cli(self):
+        code, out = self.run_cli('calendar', 'rayhan')
+        self.assertEqual(code, 0); self.assertIn('التعارض: 0', out)
+        code, out = self.run_cli('calendar', '--json')
+        self.assertEqual((code, json.loads(out)['clashes']), (0, []))
+        self.assertEqual(self.run_cli('calendar', 'nobody')[0], 1)
+        self.assertEqual(self.run_cli('rayhan', 'slot', 'show'), (0, 'لا مواعيد بعد.\n'))
+
+
+class Accounts(Case):
+    def test_only_this_projects_verified_account(self):
+        self.assertEqual(L.add_account(self.st, 'rayhan', 'instagram')['handle'], 'rayhan.demo')
+        self.no('pending', call=lambda: L.add_account(self.st, 'rayhan', 'tiktok'))
+        self.no('غير مكتوب', call=lambda: L.add_account(self.st, 'rayhan', 'facebook'))
+        self.no('غير معروفة', call=lambda: L.add_account(self.st, 'rayhan', 'myspace'))
+
+    def test_account_shared_with_another_project_is_refused(self):
+        self.slot()
+        self.write('studio-state/neighbour/channels.json', VERIFIED)
+        self.no('neighbour', call=lambda: L.add_account(self.st, 'rayhan', 'instagram'))
+
+    def test_hand_written_account_of_another_project_books_nothing(self):
+        """من كتب في calendar.json حساب الجار بيده وسمّاه مؤكّداً لا يحجز عليه."""
+        L.add_account(self.st, 'rayhan', 'instagram')
+        self.edit(lambda d: d['accounts'][0].update(handle='neighbour.shop'))
+        self.no('ليس حساب rayhan', call=self.slot)
+        self.assertEqual(self.cal()['slots'], [])
+
+
+class Slots(Case):
+    def test_id_is_stable_and_same_file_is_refused(self):
+        a, _ = self.slot()
+        self.assertRegex(a['id'], r'^s-[0-9a-f]{16}$')
+        self.no('المادة نفسها محجوزة', call=lambda: self.slot(at='2027-02-01T20:30:00+03:00'))
+        L.cancel(self.st, 'rayhan', a['id'])
+        self.assertEqual(self.slot()[0]['id'], a['id'])                                  # الملغى يُفتح بمعرّفه نفسه
+        self.assertEqual(len(self.cal()['slots']), 1)
+
+    def test_same_bytes_under_a_new_drive_id_and_a_newer_edition(self):
+        self.deliver('rayhan-which-pot-ar-v1.mp4', sha256Checksum='a' * 64)
+        a, _ = self.slot()
+        self.deliver('rayhan-which-pot-ar-v1.mp4', sha256Checksum='a' * 64, fileId='another-id')
+        self.no('المادة نفسها محجوزة', call=self.slot)
+        self.deliver('rayhan-which-pot-ar-v2.mp4', sha256Checksum='b' * 64)
+        self.no('نسخة أخرى', call=self.slot)
+
+    def test_material_of_another_project_shelved_or_unknown(self):
+        self.deliver('neighbour-door-ar-v1.mp4', 'neighbour', video='door')
+        self.deliver('rayhan-old-ar-v1.mp4', video='old', archived='2026-12-22')
+        self.no('مادة مشروع آخر (neighbour)', call=lambda: self.slot('door'))
+        self.no('مؤجل غير صالح', call=lambda: self.slot('old'))
+        self.no('لا مادة مسلَّمة', call=lambda: self.slot('nothing'))
+
+    def test_time_platform_and_project(self):
+        self.no('في الماضي', call=lambda: self.slot(at='2026-12-01T20:00:00+03:00'))
+        self.no('ISO', call=lambda: self.slot(at='2027-01-05 20:30'))
+        self.image('rayhan-leaf-poster-ar-v1.png')
+        self.no('لا يأخذ', call=lambda: L.add_slot(self.st, 'rayhan', 'leaf-poster', 'youtube', AT, now=NOW))
+        for bad in ('../rayhan', 'Rayhan', 'ghost'): self.no('مشروع', call=lambda: L.load(self.st, bad))
+        self.write('studio-state/neighbour/calendar.json', {'version': 1, 'project': 'rayhan'})
+        self.no('ليس لهذا المشروع', call=lambda: L.load(self.st, 'neighbour'))
+
+    def test_refusal_writes_nothing(self):
+        self.slot()
+        before = self.tree()
+        self.no('محجوزة', call=self.slot)
+        self.assertEqual(before, self.tree())
+
+    def test_states(self):
+        a, _ = self.slot()
+        self.no('كلام المالك', call=lambda: L.approve(self.st, 'rayhan', a['id'], ' '))
+        self.assertEqual(L.approve(self.st, 'rayhan', a['id'], 'انشر هذا المنشور')['state'], 'approved')
+        self.no('معتمد', call=lambda: L.approve(self.st, 'rayhan', a['id'], 'مرة ثانية'))
+        self.edit(lambda d: d['slots'][0].update(state='failed'))
+        self.no('--checked', call=lambda: L.approve(self.st, 'rayhan', a['id'], 'أعد المحاولة'))
+        self.no('--checked', call=lambda: L.cancel(self.st, 'rayhan', a['id']))
+        self.assertEqual(L.approve(self.st, 'rayhan', a['id'], 'أعد المحاولة', True)['state'], 'approved')
+        later, url = NOW + dt.timedelta(30), 'https://www.instagram.com/reel/abc/'
+        self.no('ليس على instagram', call=lambda: L.published(self.st, 'rayhan', a['id'], 'https://instagram.com.example.org/x', now=later))
+        self.no('المستقبل', call=lambda: L.published(self.st, 'rayhan', a['id'], url, now=NOW))
+        self.assertEqual(L.published(self.st, 'rayhan', a['id'], url, now=later)['state'], 'published')
+        self.no('لا يُلغى', call=lambda: L.cancel(self.st, 'rayhan', a['id'], True))
+
+    def test_suggested_time_says_its_reason_and_its_zone(self):
+        w = L.when(self.st, 'rayhan', 'instagram', now=NOW)
+        self.assertEqual((w['at'], w['zone'], w['basis']), ('2026-12-23T20:30:00+03:00', 'Asia/Damascus', 'rule'))
+        self.assertIn('ليس رقماً مقيساً', w['why'])
+        self.slot(at='2026-12-23T20:30:00+03:00')
+        self.assertEqual(L.when(self.st, 'rayhan', 'instagram', now=NOW)['at'][:10], '2026-12-24')      # اليوم محجوز
+        self.write('studio-state/rayhan/family.json', {'url': T.URL, 'timezone': 'Asia/Dubai'})
+        self.assertEqual(L.when(self.st, 'rayhan', 'instagram', now=NOW)['at'], '2026-12-24T20:30:00+04:00')
+        self.no('لا سوق معروفاً', call=lambda: L.when(self.st, 'neighbour', 'instagram', now=NOW))
+
+
+class Campaigns(Case):
+    def setUp(self):
+        super().setUp()
+        for kind, k in (('poster', 'image'), ('story', 'story')): self.image(f'rayhan-frost-{kind}-ar-v1.png', k)
+        self.image('rayhan-frost-carousel-ar-01-v1.png', 'carousel')
+    def camp(self, **k):
+        return {'id': 'frost', 'title': 'ليلة الصقيع', 'message': 'غطِّ أصيصك قبل النوم', 'goal': 'زيارات', 'from': '2027-01-01', 'to': '2027-01-10',
+                'steps': [{'item': i, 'kind': t, 'role': 'دورها'} for i, t in (('frost-story', 'story'), ('frost-poster', 'image'), ('frost-carousel', 'carousel'), ('which-pot', 'video'))], **k}
+    def new(self, **k): return L.new_campaign(self.st, 'rayhan', self.camp(**k))
+
+    def test_sound_campaign_and_its_slots(self):
+        self.assertEqual([s['n'] for s in self.new()['steps']], [1, 2, 3, 4])
+        self.no('الخطوة 1', 'خارج مدّة', call=lambda: self.slot(at='2027-02-05T20:30:00+03:00', campaign='frost', step=1))
+        self.assertEqual(self.slot(campaign='frost', step=4)[0]['campaign'], 'frost')
+        self.no('مواعيد قائمة', call=lambda: L.cancel_campaign(self.st, 'rayhan', 'frost'))
+        self.assertEqual(self.run_cli('rayhan', 'campaign', 'check')[0], 0)
+
+    def test_every_fault_is_told_at_once(self):
+        self.no('جملة واحدة', 'الأقل أربع', 'تنقص أنواع', 'بلا دور', 'ليس مادة مسلَّمة', 'نوعه ستوري', 'البداية قبل النهاية',
+                call=lambda: self.new(message='غطِّ أصيصك. واشترِ بطاقة.', **{'from': '2027-02-01'}, steps=[{'item': 'frost-story', 'kind': 'image', 'role': 'أ'}, {'item': 'ghost', 'kind': 'image'}]))
+
+    def test_no_work_in_two_campaigns(self):
+        self.new()
+        self.no('في حملة أخرى: frost', call=lambda: self.new(id='second'))
+        L.cancel_campaign(self.st, 'rayhan', 'frost')
+        self.assertEqual(self.new(id='second')['id'], 'second')
+        self.no('موجودة', call=lambda: self.new(id='second'))
+
+
+class Sending(Case):
+    """الباب المغلق، ثم دورة كاملة بالوحدتين الحقيقيتين access وintegrations على خادم محلي."""
+    def test_closed_by_default_and_lists_every_reason(self):
+        a, _ = self.slot()
+        self.pack(status='draft')
+        self.write('studio-state/rayhan/integrations.json', {'services': [{'id': 'social', 'status': 'testing', 'can': ['draft'], 'target': 'social'}]})
+        never = mock.Mock(side_effect=AssertionError('خرج طلب'))
+        shut = SimpleNamespace(allowed=lambda *a, **k: SimpleNamespace(ok=False, why='لا إذن مكتوب', grant=''))
+        with mock.patch.dict(sys.modules, access=shut, integrations=SimpleNamespace(call=never)):
+            why = self.no('مخطَّط', 'مسوّدة', 'ليست جاهزة: testing', 'لا تعرف الفعل schedule', 'لا إذن من المالك', call=lambda: L.send(self.st, 'rayhan', a['id'], True, NOW))
+        self.assertEqual(len(why), 5)
+        self.assertEqual(self.cal()['slots'][0]['state'], 'planned')
+
+    def test_no_access_module_means_no(self):
+        a, _ = self.slot()
+        with mock.patch.dict(sys.modules, access=None): self.no('access.py غير موجود', call=lambda: L.send(self.st, 'rayhan', a['id'], True, NOW))
+
+    def test_changed_file_and_lost_account_stop_an_approved_slot(self):
+        a, _ = self.slot()
+        L.approve(self.st, 'rayhan', a['id'], 'انشر هذا المنشور')
+        self.deliver('rayhan-which-pot-ar-v2.mp4')
+        self.write('studio-state/rayhan/channels.json', {'accounts': [{**VERIFIED['accounts'][0], 'status': 'unknown'}]})
+        self.no('الملف تغيّر', 'حالته «unknown»', call=lambda: L.send(self.st, 'rayhan', a['id'], True, NOW))
+        self.no('فات موعده', call=lambda: L.send(self.st, 'rayhan', a['id'], True, NOW + dt.timedelta(60)))
+
+    def world(self):
+        """خدمة محلية تقبل الجدولة، ومشروع كل شروطه مكتملة إلا الإذن."""
+        try: import access, integrations
+        except ImportError as e: self.skipTest(f'وحدة زميلة غير موجودة: {e}')
+        from tools import meter
+        box = self.box = SimpleNamespace(posts=[], fail=False)
+
+        class Mock(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a): pass
+            def reply(self, body, code=200):
+                raw = json.dumps(body).encode()
+                self.send_response(code); self.send_header('Content-Length', str(len(raw))); self.end_headers(); self.wfile.write(raw)
+            def do_POST(self):
+                body = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+                if box.fail: return self.reply({}, 500)
+                box.posts.append(body); self.reply({'data': {'id': f'p{len(box.posts)}', 'state': 'scheduled', 'at': body['at']}}, 201)
+            def do_GET(self): self.reply({'data': {'at': '', 'metrics': {'views': 120, 'saves': None}}})
+        server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Mock)
+        threading.Thread(target=server.serve_forever, kwargs={'poll_interval': .02}, daemon=True).start()
+        self.addCleanup(server.server_close); self.addCleanup(server.shutdown)
+        for m in (mock.patch.object(meter, 'ROOT', self.root), mock.patch.object(meter, 'STATE', self.root / '.studio-local'), mock.patch.object(integrations, 'sleep', lambda s: None)):
+            m.start(); self.addCleanup(m.stop)
+        self.write('studio-state/rayhan/access.json', {'version': 1, 'project': 'rayhan', 'grants': [], 'targets': [{'id': 'social', 'kind': 'api', 'name': 'جدولة تجريبية', 'url': f'http://127.0.0.1:{server.server_port}', 'package': '',
+                       'hosts': ['127.0.0.1'], 'belongs': 'اختبار', 'login': {'method': 'none', 'twoFactor': None}, 'status': 'open', 'added': '2026-12-23', 'notes': ''}]})
+        self.write('studio-state/rayhan/integrations.json', {'version': 1, 'project': 'rayhan', 'services': [{'id': 'social', 'service': 'جدولة تجريبية', 'kind': 'api', 'base': f'http://127.0.0.1:{server.server_port}', 'connector': 'mock-social',
+                       'auth': {'type': 'none'}, 'can': ['schedule', 'insights'], 'target': 'social', 'status': 'ready', 'note': ''}]})
+        now = L.board.now()
+        a, _ = self.slot(at=(now + dt.timedelta(2)).isoformat())
+        L.approve(self.st, 'rayhan', a['id'], 'جدول هذا المنشور')
+        return a['id'], access
+
+    def permit(self, action):
+        data = json.loads((self.root / 'studio-state/rayhan/access.json').read_text(encoding='utf-8'))
+        data['grants'].append({'id': 'g-' + action, 'target': 'social', 'level': 1 if action == 'insights' else 3, 'actions': [action], 'words': 'أذنت لك بهذا الفعل وحده', 'at': '2026-01-01T00:00:00+03:00', 'until': '2099-01-01T00:00:00+03:00'})
+        self.write('studio-state/rayhan/access.json', data)
+
+    def test_full_cycle_against_a_local_service(self):
+        sid, _ = self.world()
+        self.assertEqual(len(self.no('لا إذن من المالك', call=lambda: L.send(self.st, 'rayhan', sid, True))), 1)       # كل شيء مكتمل إلا الإذن
+        self.permit('publish')
+        self.no('لا إذن من المالك', call=lambda: L.send(self.st, 'rayhan', sid, True))                                   # إذن بفعل آخر لا يكفي
+        self.assertEqual(self.box.posts, [])
+        self.permit('schedule')
+        dry = L.send(self.st, 'rayhan', sid)
+        self.assertTrue(dry['dry']); self.assertIn('alt', dry['unsent']); self.assertEqual((self.box.posts, self.cal()['slots'][0]['state']), ([], 'approved'))
+        self.assertEqual(L.send(self.st, 'rayhan', sid, True)['post'], 'p1')
+        slot = self.cal()['slots'][0]
+        self.assertEqual((slot['state'], slot['post']['id'], self.box.posts[0]['account']), ('scheduled', 'p1', 'rayhan.demo'))
+        self.assertIn('الريحان يابس', self.box.posts[0]['text'])
+        self.no('مجدوَل', call=lambda: L.send(self.st, 'rayhan', sid, True))                                             # لا إرسال ثانياً
+        self.assertEqual(len(self.box.posts), 1)
+
+    def test_unclear_answer_locks_the_slot(self):
+        sid, _ = self.world()
+        self.permit('schedule')
+        self.box.fail = True
+        self.no('تعثّر', call=lambda: L.send(self.st, 'rayhan', sid, True))
+        self.box.fail = False
+        self.no('تعثّر', call=lambda: L.send(self.st, 'rayhan', sid, True))
+        self.assertEqual((self.box.posts, self.cal()['slots'][0]['state']), ([], 'failed'))
+
+    def test_pull_insights(self):
+        sid, _ = self.world()
+        ago = (L.board.now() - dt.timedelta(hours=72)).isoformat()
+        self.edit(lambda d: d['slots'][0].update(state='published', at=ago, post={'id': 'p1', 'url': 'https://www.instagram.com/reel/a/', 'checkedAt': ''}))
+        self.no('الصلاحية', call=lambda: L.pull(self.st, 'rayhan', sid, True))
+        self.permit('insights')
+        self.assertEqual(L.pull(self.st, 'rayhan', sid, True), (1, 0))
+        r = self.cal()['results'][0]
+        self.assertEqual((r['source'], r['organic'], r['metrics']['views'], r['metrics']['saves'], round(r['ageHours'])), ('api', True, 120, None, 72))
+
+
+class Results(Case):
+    LATER = NOW + dt.timedelta(60)
+    def live(self):
+        a, _ = self.slot()
+        L.published(self.st, 'rayhan', a['id'], 'https://www.instagram.com/reel/abc/', now=self.LATER)
+        return a['id']
+    def add(self, rows, source='csv'): return L.add_results(self.st, 'rayhan', rows, source, self.LATER)
+
+    def test_csv_blank_is_null_and_age_is_computed(self):
+        sid = self.live()
+        f = self.root / 'r.csv'
+        f.write_text(f'\ufeffslot,at,organic,views,likes,saves,avgWatch\n{sid},2027-01-08T20:30:00+03:00,true,"1,200",,غير متاح,4.25\n', encoding='utf-8')
+        self.assertEqual(self.add(*L.read_results(f)), (1, 0))
+        r = self.cal()['results'][0]
+        self.assertEqual((r['ageHours'], r['source'], r['item'], r['platform']), (72.0, 'csv', 'which-pot', 'instagram'))
+        self.assertEqual((r['metrics']['views'], r['metrics']['likes'], r['metrics']['saves'], r['metrics']['avgWatch'], r['metrics']['clicks']), (1200, None, None, 4.25, None))
+        self.assertEqual(self.add(*L.read_results(f)), (0, 1))
+
+    def test_bad_rows_refuse_the_whole_batch(self):
+        sid, ok = self.live(), {'at': '2027-01-08T20:30:00+03:00', 'organic': True, 'views': 5}
+        for row, why in (({'organic': None}, 'organic'), ({'views': -1}, 'غير صالح'), ({'views': 'كثير'}, 'ليس رقماً'), ({'views': 1.5}, 'عدد صحيح'), ({'views': None}, 'بلا أي رقم'), ({'impressions': 3}, 'غير معروفة'),
+                         ({'at': '2027-01-04T00:00:00+03:00'}, 'قبل وقت النشر'), ({'at': '2030-01-01T00:00:00+03:00'}, 'المستقبل'), ({'source': 'ظنّ'}, 'مصدر'), ({'item': 'other'}, 'لا تطابق'), ({'slot': 's-0'}, 'لا موعد')):
+            self.no('السطر 2', why, call=lambda: self.add([{**ok, 'slot': sid}, {**ok, 'slot': sid, **row}]))
+        self.no('ageHours', call=lambda: self.add([{**ok, 'item': 'which-pot', 'platform': 'instagram'}]))
+        self.no('ليست مادة', call=lambda: self.add([{**ok, 'item': 'ghost', 'platform': 'instagram', 'ageHours': 5}]))
+        self.assertEqual(self.cal()['results'], [])
+
+    def test_no_result_before_publishing(self):
+        a, _ = self.slot()
+        self.no('لا نتائج قبل النشر', call=lambda: self.add([{'slot': a['id'], 'at': '2027-01-08T20:30:00+03:00', 'organic': True, 'views': 5}]))
+
+
+class Learning(Case):
+    """منشورات مصطنعة: السؤال ٣٠٠ مشاهدة والجملة ١٠٠، فالجواب المعروف ٣."""
+    NOW, FIRST = NOW, NOW - dt.timedelta(60)
+    def feed(self, questions, plain, hour=lambda i: 20, organic=True, age=72):
+        slots, results = [], []
+        for i in range(questions + plain):
+            ask, item = i < questions, f'film-{i}'
+            self.pack({'cover': {'title': 'مين سقى الريحان؟' if ask else 'الريحان عند الجار', 'scene': 1}}, item=item)
+            at = self.FIRST.replace(hour=hour(i)) + dt.timedelta(i)
+            slots.append({'id': f's-{i}', 'item': item, 'kind': 'video', 'lang': 'ar', 'platform': 'instagram', 'account': 'rayhan.demo', 'at': at.isoformat(), 'campaign': '', 'step': 0, 'state': 'published',
+                          'post': {'id': '', 'url': f'https://www.instagram.com/reel/{i}/', 'checkedAt': ''}})
+            results.append({'slot': f's-{i}', 'item': item, 'platform': 'instagram', 'at': (at + dt.timedelta(hours=age)).isoformat(), 'ageHours': age, 'organic': organic, 'source': 'csv',
+                            'metrics': {'views': (300 if ask else 100) + i}})
+        self.write('studio-state/rayhan/calendar.json', {'version': 1, 'project': 'rayhan', 'accounts': [], 'campaigns': [], 'slots': slots, 'results': results})
+    def learn(self): return L.learn(self.st, 'rayhan', self.NOW)
+    def title(self, got): return {r['value']: r for r in got['findings'] if r['field'] == 'title'}
+
+    def test_known_answer_with_five_each(self):
+        self.feed(5, 5)
+        got = self.learn()
+        q, s = self.title(got)['سؤال'], self.title(got)['جملة']
+        self.assertEqual((q['median'], q['multiple'], q['n'], q['rest']), (302, round(302 / 107, 2), 5, 5))
+        self.assertLess(s['multiple'], 1)
+        e = got['experiment']
+        self.assertEqual((e['variable'], e['a'], e['b'], e['window']), ('صيغة العنوان', 'سؤال', 'جملة', '72h'))
+        self.assertNotIn('صيغة العنوان', e['fixed'])
+
+    def test_four_is_not_enough(self):
+        self.feed(5, 4)
+        got = self.learn()
+        for r in self.title(got).values():
+            self.assertFalse(r['enough']); self.assertIsNone(r['multiple']); self.assertIn('لا يكفي', r['reason'])
+        self.assertEqual(got['experiment']['need'], {'جملة': 1, 'سؤال': 1})
+        code, out = self.run_cli('rayhan', 'learn')
+        self.assertEqual(code, 0); self.assertIn('لا يكفي', out)
+
+    def test_paid_and_odd_ages_do_not_enter(self):
+        self.feed(5, 5, organic=False); self.assertEqual(self.learn()['posts'], 0)
+        self.feed(5, 5, age=50); self.assertEqual(self.learn()['posts'], 0)
+        self.assertEqual(self.learn()['experiment']['variable'], 'صيغة العنوان')
+
+    def test_time_comes_from_results_once_enough(self):
+        self.feed(5, 5, hour=lambda i: 12 if i < 5 else 20)
+        w = L.when(self.st, 'rayhan', 'instagram', 'video', self.NOW)
+        self.assertEqual((w['basis'], w['at'][11:16]), ('results', '12:00'))
+        self.assertIn('لا يثبت', ' '.join(w['limits']))
+
+
+if __name__ == '__main__': unittest.main()

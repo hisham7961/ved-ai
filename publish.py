@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """أداة النشر: حزمة بوست لكل مادة مسلَّمة على كل منصّة، مفحوصة ومرتّبة كما تُلصق.
 
-**تجهيز فقط.** لا تنشر ولا تجدول ولا تفتح حساباً ولا تلمس الشبكة. المالك وحده ينشر.
+**تجهيز وتخطيط.** لا تفتح حساباً، والإرسال `send` مغلق حتى يكتب المالك إذنه. المالك وحده ينشر.
 
     python3 publish.py status [PROJECT]              كل مادة مسلَّمة وحزمتها وحالتها
     python3 publish.py PROJECT new ITEM [--lang en]  هيكل حزمة من الإيصال والسكربت، ونصوصه فارغة عمداً
     python3 publish.py PROJECT check [ITEM]          فحص الحزم وملف الصفحات. يخرج بـ1 عند أي رفض
     python3 publish.py PROJECT export [ITEM]         نصوص جاهزة للنسخ وملف CSV في .studio-local/publish/PROJECT/
     python3 publish.py data                          كائن JSON واحد للوحة الويب
+    python3 publish.py calendar [PROJECT]            كل المواعيد بالأقرب فواتاً، والتعارض، وما سُلّم (قراءة)
+    python3 publish.py PROJECT campaign|account|when|slot|send|results|learn …    التخطيط، وشرحه في planner.py
 
 المصادر كلها ملفات، ولا اسم مشروع ولا حقيقة عنه مكتوبة هنا:
   • حدود المنصّات وأشكال كل نوع مادة من `skills/publish-kit/platforms.json`.
@@ -53,6 +55,7 @@ LABEL = {'title': 'العنوان', 'caption': 'الكابشن', 'description': 
          'handleIdeas': 'اقتراح المعرّف', 'highlights': 'الهايلايت', 'pinned': 'المثبّت', 'grid': 'الشبكة',
          'playlists': 'قوائم التشغيل', 'banner': 'نصّ الغلاف', 'trailer': 'الفيديو التعريفي', 'category': 'الفئة',
          'button': 'الزر', 'strategy': 'الخطة', 'reviewedBy': 'المراجع', 'file': 'ملف الحزمة', 'limits': 'حدود المنصّات'}
+PLANNING = ('campaign', 'account', 'when', 'slot', 'send', 'results', 'learn')              # أوامر planner.py
 SLUG = re.compile(r'[a-z0-9][a-z0-9_-]{0,63}')
 SAFE_ID = re.compile(r'[\w-]{5,200}')
 Finding = namedtuple('Finding', 'level path why text', defaults=('',))
@@ -1613,6 +1616,9 @@ def cmd_export(studio, pid, item, lang):
 
 def main(argv=None):
     a, lang = list(sys.argv[1:] if argv is None else argv), None
+    if a[:1] == ['calendar'] or len(a) > 1 and a[1] in PLANNING:
+        import planner
+        return planner.main(a, Studio())
     if '--lang' in a:
         i = a.index('--lang')
         lang = a[i + 1] if i + 1 < len(a) else ''

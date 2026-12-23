@@ -1,5 +1,8 @@
-"""ElevenLabs-only Arabic voice generation. Never send a script from a dry run."""
-import argparse, base64, hashlib, itertools, json, math, os, re, shutil, subprocess, sys, unicodedata
+"""ElevenLabs-only Arabic voice generation. Never send a script from a dry run.
+
+قبل كل توليد حارس: يقدّر الكلفة من النسبة المقيسة، ويوقف قبل الإرسال ما يتجاوز سقف الدفعة أو الرصيد الباقي، وما له تسجيل سابق
+بالنصّ والراوي أنفسهما. الأرقام والسقف في cost.py، والشرح في docs/Meter.md."""
+import argparse, base64, datetime as dt, hashlib, itertools, json, math, os, re, shutil, subprocess, sys, unicodedata
 from pathlib import Path
 from urllib import request, error, parse
 
@@ -24,6 +27,9 @@ def secret():
 
 class Refused(ValueError):
     """رفض صريح من ElevenLabs قبل أي توليد: لا صوت ولا كلفة، فلا يبقى أثر يمنع محاولة لاحقة."""
+
+class Held(Refused):
+    """أوقفه حارسنا قبل الإرسال: تسجيل سابق، أو سقف، أو رصيد لا يكفي. لم يُرسل شيء، فتُعاد المحاولة بعد زوال السبب."""
 
 class NoRedirect(request.HTTPRedirectHandler):
     def redirect_request(self,*args,**kwargs):return None
@@ -303,6 +309,102 @@ def fingerprint(lines,vid,model,say=None,settings=None):
     data=json.dumps([PROVIDER,vid,model,lines]+([extra] if extra else []),ensure_ascii=False,separators=(',',':'))
     return hashlib.sha256(data.encode('utf8')).hexdigest()
 
+# ——— قبل الصرف: ما دُفع سابقاً، وكم يكلّف النصّ، وهل يتّسع له السقف والرصيد ———
+RECENT=30   # النسبة تتبدّل (تبدّلت مرة في ديسمبر ٢٠٢٦)، فالتقدير من آخر القياسات وحدها
+
+def read(path):
+    try:data=json.loads(path.read_text(encoding='utf-8-sig'))
+    except (OSError,ValueError):return {}
+    return data if isinstance(data,dict) else {}
+
+def moment(text):
+    """وقت بمنطقته، أو None. ما لا تاريخ له لا يُخمَّن."""
+    try:when=dt.datetime.fromisoformat(text)
+    except (TypeError,ValueError):return None
+    return when if when.tzinfo else None
+
+def takes():
+    """مجلدات المحاولات على هذا الجهاز: [(المجلد، المشروع، الفيلم أو العيّنة، النوع)]."""
+    from tools import meter
+    base=meter.STATE/'projects'
+    rows=[(p,p.parents[3].name,p.parents[1].name,'film') for p in base.glob('*/videos/*/edit/*') if p.is_dir()]
+    rows+=[(p,p.parents[2].name,p.name,'sample') for p in base.glob('*/library/voices/*') if p.is_dir()]
+    return rows+[(p,'',p.name,'test') for p in (meter.STATE/'voice-tests').glob('*') if p.is_dir()]
+
+def history():
+    """كل تسجيل معروف مرة واحدة: دفاتر المشاريع (narrations وtakes) وإيصالات المحاولات. النسخة المنقولة لا تُعدّ مرتين."""
+    from tools import meter
+    found={}
+    for book in sorted((meter.ROOT/'studio-state').glob('*/production.json')):
+        data,pid=read(book),book.parent.name
+        rows=[(sig,'film',x) for sig,x in (data.get('narrations') or {}).items()]+[(None,'sample',x) for x in (data.get('takes') or {}).values() if x.get('provider')==PROVIDER]
+        for sig,kind,x in rows:
+            row=dict(project=pid,video=x.get('video') or '',take=x.get('take') or x.get('id') or '',kind=kind,fingerprint=sig,file=None)
+            row.update({k:x.get(k) for k in ('model','characters','credits','seconds','digest','at')},trimmed=x.get('trimmedFrom') and str(x['trimmedFrom']),parent=None)
+            found[x.get('digest') or (pid,kind,sig or row['take'])]=row
+    for folder,pid,name,kind in takes():
+        x=read(folder/'receipt.json')
+        if x.get('provider')!=PROVIDER:continue
+        row=found.setdefault(x.get('digest') or str(folder),dict(project=pid,video=name,take=folder.name,kind=kind,fingerprint=None,file=None,seconds=None,trimmed=None,parent=None,at=None,model=None,characters=None,credits=None,digest=x.get('digest')))
+        for k,v in dict(model=x.get('model'),characters=x.get('characters'),credits=x.get('credits',x.get('cost')),fingerprint=x.get('fingerprint'),at=x.get('at')).items():
+            if row[k] is None:row[k]=v
+        if row['seconds'] is None:row['seconds']=read(folder/'timings.json').get('duration')
+        if isinstance(x.get('trimmedFrom'),dict):row.update(trimmed=x['trimmedFrom'].get('take'),parent=x['trimmedFrom'].get('digest'))
+        if row['file'] is None and (folder/'voice.mp3').is_file():row['file']=str(folder/'voice.mp3')
+    return list(found.values())
+
+def ratios(model,rows):
+    """نسب الرصيد إلى الحرف لهذا المحرّك كما قيست، الأقدم أولاً. ما قُصّ محلياً بلا رصيد لا يدخل."""
+    seen=[(moment(r['at']) or dt.datetime.min.replace(tzinfo=dt.timezone.utc),r['credits']/r['characters']) for r in rows if r['model']==model and r['credits'] and r['characters'] and not r['trimmed']]
+    return [x for _,x in sorted(seen)]
+
+def estimate(characters,model,rows):
+    """(الكلفة المقدّرة، أهي من قياس؟): بأعلى نسبة حديثة. وبلا قياس يُحسب الحرف برصيد كامل، وهو احتياط لا قياس."""
+    seen=ratios(model,rows)[-RECENT:]
+    return math.ceil(characters*(max(seen) if seen else 1)-1e-9),bool(seen)
+
+def budget():
+    """السقف وقراءة الرصيد كما كتبهما cost.py في الذاكرة الخاصة."""
+    from tools import meter
+    return read(meter.ROOT/'studio-state/studio-overview/voice-budget.json')
+
+def spent(since,rows):
+    """ما صُرف منذ هذا الوقت، ومعه تقدير كل طلب أُرسل ولم يرجع إيصاله بعد (أربعة أصوات قد تُسجَّل معاً)."""
+    paid=[r for r in rows if not r['trimmed'] and (moment(r['at']) or since)>since]
+    total=sum(r['credits'] if r['credits'] is not None else estimate(r['characters'] or 0,r['model'],rows)[0] for r in paid)
+    for folder,*_ in takes():
+        ask=folder/'request.json'
+        if ask.is_file() and not (folder/'receipt.json').exists() and ask.stat().st_mtime>since.timestamp():
+            x=read(ask)
+            total+=estimate(x.get('characters') or 0,x.get('model'),rows)[0]
+    return total
+
+def left(rows,now=None):
+    """الرصيد الباقي: آخر قراءة ناقص ما صُرف بعدها، أو None إن لم يُقرأ أو تجدّد بعد القراءة."""
+    seen=budget().get('balance') or {}
+    at,ends=moment(seen.get('at')),moment(seen.get('resets'))
+    if type(seen.get('left')) is not int or not at or (ends and (now or dt.datetime.now(dt.timezone.utc))>=ends):return None
+    return max(0,seen['left']-spent(at,rows))
+
+def guard(sig,model,characters):
+    """آخر بوابة قبل الإرسال. ترفع Held بسببه وبما العمل، وإلا فتعيد الكلفة المقدّرة."""
+    rows=history()
+    old=next((r for r in rows if r['fingerprint']==sig),None)
+    if old:
+        where=old['file'] or f"{old['project']}/{old['video']}/{old['take']} وملفه غير موجود هنا، فاستعده من النسخة الاحتياطية"
+        raise Held('توقف قبل الإرسال: هذا النصّ مسجّل سابقاً بالراوي والمحرّك والتوجيه نفسها. أعد استعماله بلا رصيد: '+where)
+    cost,known=estimate(characters,model,rows)
+    note=f"الكلفة المقدّرة {cost} من الرصيد لـ{characters} حرفاً"+('' if known else ' (لا قياس لهذا المحرّك، فحُسب الحرف برصيد)')
+    cap=budget().get('cap') or {}
+    if cap:
+        limit,since=cap.get('credits'),moment(cap.get('from'))
+        if type(limit) is not int or limit<0 or not since:raise Held('توقف قبل الإرسال: سقف الدفعة المحفوظ غير مقروء. صحّحه: python3 cost.py cap')
+        used=spent(since,rows)
+        if used+cost>limit:raise Held(f'توقف قبل الإرسال: {note}، وصُرف من الدفعة {used} من سقف {limit}. السقف يغيّره المالك وحده: python3 cost.py cap')
+    rest=left(rows)
+    if rest is not None and cost>rest:raise Held(f'توقف قبل الإرسال: {note}، والباقي في الحساب نحو {rest}. لا شراء رصيد. حدّث القراءة: python3 check_voice.py --balance')
+    return cost
+
 def settle(folder,lines,align,fps):
     """المدّة من الملف نفسه، ثم timings.json وcaptions.srt من المحاذاة."""
     media=str(folder/'voice.mp3')
@@ -331,6 +433,7 @@ def generate(folder,lines,vid,model,approved=False,fps=60,say=None,settings=None
     secret()
     if not all(shutil.which(k) for k in ('ffmpeg','ffprobe')):raise ValueError('Install ffmpeg and ffprobe before synthesis')
     if folder.exists():raise FileExistsError('Take already exists. Reuse it or inspect before trying another take.')
+    guard(sig,model,len(text))
     folder.mkdir(parents=True)
     write_json(folder/'request.json',dict(meta,lines=lines,said=said) if said else meta)
     extra={}
@@ -344,7 +447,7 @@ def generate(folder,lines,vid,model,approved=False,fps=60,say=None,settings=None
         raise
     media=folder/'voice.mp3'
     media.write_bytes(audio)
-    meta.update(credits=cost,digest=hashlib.sha256(audio).hexdigest())
+    meta.update(credits=cost,digest=hashlib.sha256(audio).hexdigest(),at=dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds'))
     write_json(folder/'receipt.json',meta)
     if said:
         write_json(folder/'raw-timing.said.json',align)

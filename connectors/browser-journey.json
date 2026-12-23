@@ -1,0 +1,10 @@
+{
+ "name": "browser-journey",
+ "version": "1",
+ "verified": false,
+ "docs": "خدمة بلا واجهة برمجية: العملية ملف رحلة في studio-state/PROJECT/journeys/ تنفّذه tools/capture.py. لا طلب يخرج من integrations.py.",
+ "ops": {
+  "shots": {"action": "shot", "journey": "{journey}"},
+  "record": {"action": "record", "journey": "{journey}"}
+ }
+}

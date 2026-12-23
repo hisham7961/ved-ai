@@ -1,5 +1,6 @@
 """Read-only ElevenLabs checks by default. No key values in the report."""
 import argparse, json, os, shutil, sys, uuid
+import cost
 from tools import voice,meter
 SAMPLE='غيّرت السعر، شو شاف الزبون؟ افتح المنيو من موبايل تاني.'
 
@@ -20,7 +21,9 @@ def main():
     p.add_argument('--model',choices=voice.MODELS)
     a=p.parse_args()
     if a.voices:report=voice.available(a.search)
-    elif a.balance:report=voice.balance()
+    elif a.balance:
+        report=voice.balance()
+        cost.remember(report)      # الحارس في tools/voice.py يقارن بهذه القراءة
     elif a.send_approved:
         run(a.voice,a.model)
         return

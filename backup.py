@@ -5,11 +5,13 @@
     python3 backup.py --also work=DIR       ومعها ملفات نصّية من مجلد عمل آخر
     python3 backup.py --whole assets=DIR    ومجلد انتُقيت ملفاته بيدنا: خطوط وخامات وأشكال، يدخل كله
     python3 backup.py --open FILE.zip DIR   يفكّ نسخة في مجلد جديد فارغ، ولا يمسّ الحالي
+    python3 backup.py --fetch work,assets DIR   ينزّل أحدث نسخة من Drive نفسه، ويطابق بصمتها، ثم يفكّها. يعمل على جهاز جديد بلا أي سجل محلي
 
-أربعة أرشيفات، كل واحد يُبنى من محتواه فقط: المحتوى نفسه يعطي البصمة نفسها، فلا يُرفع مرتين.
+كل أرشيف يُبنى من محتواه فقط: المحتوى نفسه يعطي البصمة نفسها، فلا يُرفع مرتين. وبصمته في اسمه.
 state ذاكرة المشاريع والحزم ونصوص الأفلام · voice الأصوات المدفوعة · brand الشعارات · goods عبوات المنتجات المفرّغة.
+ومحرّك الشكل المعتمد: work كوده · assets خطوطه وخاماته وأشكاله · scenes خلفيات بوستاته.
 ملف نصّي فيه ما يشبه مفتاحاً أو قيمة سرّ من البيئة لا يدخل، ويُذكر اسمه."""
-import argparse, hashlib, io, json, os, re, sys, zipfile
+import argparse, hashlib, io, json, os, re, sys, tempfile, urllib.parse, urllib.request, zipfile
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
@@ -26,7 +28,8 @@ SECRET = re.compile(r'(?i)(Bearer\s+[A-Za-z0-9._-]{12,}|private[_ -]?key\s*[:=]\
 
 def hidden(env=os.environ):
     """قيم الأسرار الموجودة في البيئة، للبحث عنها لا لطباعتها."""
-    return [v for k, v in env.items() if len(v) >= 8 and re.search(r'(?i)key|secret|token|passw|credential', k) and not re.search(r'(?i)path|file|dir|url|host', k)]
+    named = lambda k: re.fullmatch(r'ACCESS_\w+_PASS', k) or re.search(r'(?i)key|secret|token|passw|credential', k) and not re.search(r'(?i)path|file|dir|url|host', k)
+    return [v for k, v in env.items() if len(v) >= 8 and named(k)]
 
 
 def leaks(body, values=()):
@@ -34,7 +37,7 @@ def leaks(body, values=()):
 
 
 def files(root, keep):
-    return sorted(p for p in root.rglob('*') if p.is_file() and not p.is_symlink() and '__pycache__' not in p.parts and keep(p)) if root.is_dir() else []
+    return sorted(p for p in root.rglob('*') if p.is_file() and not p.is_symlink() and '__pycache__' not in p.parts and (LOCAL / 'vault') not in p.parents and keep(p)) if root.is_dir() else []
 
 
 def parts(also=(), whole=()):
@@ -81,8 +84,16 @@ def build(name, rows, folder, values=()):
 
 def unpack(file, into):
     into = Path(into)
+    vacant(into)
+    return spread(file, into)
+
+
+def vacant(into):
     if into.exists() and any(into.iterdir()):
         sys.exit('المجلد ليس فارغاً: ' + str(into) + '. اختر مجلداً جديداً، ثم انقل ما تريده بيدك.')
+
+
+def spread(file, into):
     with zipfile.ZipFile(file) as z:
         for n in z.namelist():
             if n.startswith(('/', '\\')) or '..' in Path(n).parts or ':' in n:
@@ -90,12 +101,39 @@ def unpack(file, into):
         into.mkdir(parents=True, exist_ok=True); z.extractall(into); return len(z.namelist())
 
 
+def from_drive(url):
+    import drive_upload as d
+    return urllib.request.urlopen(urllib.request.Request(url, headers={'Authorization': 'Bearer ' + d.access_token()}), timeout=120)
+
+
+def fetch(names, into, get=from_drive):
+    """من Drive نفسه لا من الجهاز: أحدث أرشيف لكل جزء، ببصمته المكتوبة في اسمه."""
+    into = Path(into); vacant(into); api = 'https://www.googleapis.com/drive/v3/files'; count = {}
+    for name in names:
+        ask = {'q': f"name contains 'studio-{name}-' and trashed=false", 'orderBy': 'createdTime desc', 'pageSize': 50, 'fields': 'files(id,name,size,createdTime)'}
+        rows = [f for f in json.loads(get(api + '?' + urllib.parse.urlencode(ask)).read())['files'] if re.fullmatch(rf'studio-{re.escape(name)}-[0-9a-f]{{12}}\.zip', f['name'])]
+        if not rows:
+            sys.exit(f'لا نسخة من «{name}» على Drive.')
+        with tempfile.TemporaryDirectory(dir=into.parent if into.parent.is_dir() else None) as t:
+            file, sha = Path(t) / rows[0]['name'], hashlib.sha256()
+            with get(f"{api}/{rows[0]['id']}?alt=media") as r, file.open('wb') as w:
+                for b in iter(lambda: r.read(1 << 20), b''):
+                    sha.update(b); w.write(b)
+            if sha.hexdigest()[:12] != rows[0]['name'][-16:-4]:
+                sys.exit('بصمة ما نزل لا تطابق اسمه: ' + rows[0]['name'] + '. أعد المحاولة.')
+            count[name] = spread(file, into)
+        print(f"{name}: {count[name]} ملفاً من {rows[0]['name']} ({rows[0]['createdTime'][:16]}) وبصمته مطابقة", flush=True)
+    return count
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--dry', action='store_true'); ap.add_argument('--also', action='append', default=[]); ap.add_argument('--whole', action='append', default=[]); ap.add_argument('--only'); ap.add_argument('--open', nargs=2, metavar=('FILE', 'DIR'))
+    ap.add_argument('--dry', action='store_true'); ap.add_argument('--also', action='append', default=[]); ap.add_argument('--whole', action='append', default=[]); ap.add_argument('--only'); ap.add_argument('--open', nargs=2, metavar=('FILE', 'DIR')); ap.add_argument('--fetch', nargs=2, metavar=('PARTS', 'DIR'))
     a = ap.parse_args()
     if a.open:
         return print('ملفات مفكوكة:', unpack(*a.open))
+    if a.fetch:
+        return print('المجموع:', sum(fetch(a.fetch[0].split(','), a.fetch[1]).values()))
     also, whole = ([tuple(x.split('=', 1)) for x in v] for v in (a.also, a.whole)); register = STATE / REGISTER
     log = json.loads(register.read_text(encoding='utf-8')) if register.is_file() else []; done = {r['sha256'] for r in log}; values = hidden(); bad = 0
     for name, rows in parts(also, whole).items():

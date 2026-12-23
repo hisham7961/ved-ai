@@ -1,0 +1,19 @@
+{
+ "name": "mock-social",
+ "version": "1",
+ "verified": true,
+ "local": true,
+ "docs": "عقد مقترح لخدمة جدولة محتوى. مجرّب على الخادم المحلي داخل tests/test_integrations.py وحده. لخدمة حقيقية: انسخ الملف باسم جديد، وبدّل المسارات والحقول من توثيقها، واحذف local، واجعل verified تساوي false.",
+ "ops": {
+  "accounts": {"action": "read", "method": "GET", "path": "/v1/accounts", "returns": {"accounts": "data"}},
+  "draft": {"action": "draft", "method": "POST", "path": "/v1/posts",
+   "body": {"state": "draft", "account": "{account}", "text": "{text}", "media": "{media?}"},
+   "returns": {"id": "data.id", "state": "data.state"}, "idempotent": true},
+  "schedule": {"action": "schedule", "method": "POST", "path": "/v1/posts",
+   "body": {"state": "scheduled", "draft": "{draft?}", "account": "{account}", "text": "{text}", "media": "{media?}", "at": "{at}"},
+   "returns": {"id": "data.id", "state": "data.state", "at": "data.at"}, "idempotent": true},
+  "status": {"action": "status", "method": "GET", "path": "/v1/posts/{id}", "returns": {"id": "data.id", "state": "data.state", "url": "data.url"}},
+  "insights": {"action": "insights", "method": "GET", "path": "/v1/posts/{id}/insights", "query": {"since": "{since?}"}, "returns": {"at": "data.at", "metrics": "data.metrics"}},
+  "cancel": {"action": "cancel", "method": "POST", "path": "/v1/posts/{id}/cancel", "returns": {"id": "data.id", "state": "data.state"}, "idempotent": false}
+ }
+}

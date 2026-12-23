@@ -1,5 +1,5 @@
 """النسخة الاحتياطية: المحتوى نفسه ببصمة واحدة، ولا سرّ يدخل، والفكّ لا يمسّ مجلداً فيه شيء."""
-import json, tempfile, unittest, zipfile
+import io, json, tempfile, unittest, zipfile
 from pathlib import Path
 import backup
 
@@ -29,6 +29,7 @@ class Backup(unittest.TestCase):
         self.assertFalse(backup.leaks('الأسماء فقط: GDRIVE_CLIENT_SECRET و`GDRIVE_REFRESH_TOKEN`، وكلمة password في نصّ.'))
         self.assertTrue(backup.leaks('Authorization: Bearer abcdefghijklmnop')); self.assertTrue(backup.leaks('https://x.test/f?signature=abcdefgh12'))
         self.assertEqual(backup.hidden({'MY_TOKEN': '12345678', 'KEY_FILE': '/tmp/aaaaaaa', 'SHORT_KEY': '1', 'NAME': 'xxxxxxxxxx'}), ['12345678'])
+        self.assertEqual(backup.hidden({'ACCESS_DEMO_PATH_PASS': 'abcdefgh', 'ACCESS_DEMO_SITE_USER': 'someone1'}), ['abcdefgh'])      # كلمة سرّ دخول يضيفها المالك بيده
 
     def test_paid_voice_trials_are_kept(self):
         d = self.d / 'state/voice/trials-1'; d.mkdir(parents=True); (d / 'A1.mp3').write_bytes(b'x'); (d / 'A1.txt').write_text('نصّ', encoding='utf-8')
@@ -54,6 +55,14 @@ class Backup(unittest.TestCase):
         for n in ('font.ttf', 'b/cloth.npy', 'b/tile.png'): (w / n).write_bytes(b'x' * (backup.BIG + 1))
         self.assertEqual([n for n, _ in backup.parts(whole=[('assets', w)])['assets']], ['assets/b/cloth.npy', 'assets/b/tile.png', 'assets/font.ttf'])
 
+    def test_sessions_never_enter_a_backup(self):
+        v = self.d / 'local/vault/demo'; v.mkdir(parents=True); (v / 'site.age').write_bytes(b'x'); (self.d / 'local/note.txt').write_text('x', encoding='utf-8')
+        old, backup.LOCAL = backup.LOCAL, self.d / 'local'
+        try:
+            self.assertEqual([n for n, _ in backup.parts(whole=[('x', self.d / 'local')])['x']], ['x/note.txt'])
+        finally:
+            backup.LOCAL = old
+
     def test_open_only_into_new_folder(self):
         out, _, _ = backup.build('t', self.rows('a.json'), self.d / 'o')
         self.assertEqual(backup.unpack(out, self.d / 'new'), 1); self.assertEqual(json.loads((self.d / 'new/a.json').read_text(encoding='utf-8'))['line'], 'سؤال')
@@ -64,6 +73,24 @@ class Backup(unittest.TestCase):
             z.writestr('../out.txt', 'x')
         with self.assertRaises(SystemExit):
             backup.unpack(bad, self.d / 'new2')
+
+    def test_fetch_needs_no_local_register_and_checks_the_print(self):
+        """جهاز جديد فارغ: القائمة من Drive، والبصمة من اسم الملف، والأحدث وحده."""
+        new, _, _ = backup.build('work', self.rows('a.json'), self.d / 'o'); body = new.read_bytes(); asked = []
+
+        def drive(names, content):
+            def get(url):
+                asked.append(url)
+                return io.BytesIO(json.dumps({'files': [{'id': str(i), 'name': n, 'createdTime': '2026-12-23T18:00:00Z'} for i, n in enumerate(names)]}).encode() if 'alt=media' not in url else content)
+            return get
+        self.assertEqual(backup.fetch(['work'], self.d / 'back', drive(['studio-work-notes.zip', new.name, 'studio-work-000000000000.zip'], body)), {'work': 1})
+        self.assertIn('/1?alt=media', asked[-1])
+        self.assertTrue((self.d / 'back/a.json').is_file())
+        for rows, content in ([[], body], [[new.name], body + b'x']):
+            with self.assertRaises(SystemExit):
+                backup.fetch(['work'], self.d / 'other', drive(rows, content))
+        with self.assertRaises(SystemExit):
+            backup.fetch(['work'], self.d / 'back', drive([new.name], body))
 
 
 if __name__ == '__main__':
