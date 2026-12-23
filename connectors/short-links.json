@@ -1,0 +1,13 @@
+{
+ "name": "short-links",
+ "version": "1",
+ "verified": false,
+ "docs": "روابط قصيرة تُقاس نقراتها، ورموز QR. كُتب من وثيقة المطوّرين العامة للخدمة (قُرئت ٢٠٢٦-١٢-٢٣)، ولم يُجرَّب بمفتاح حقيقي. الحدّ المكتوب فيها ٣٠ طلباً في الدقيقة، والمفتاح في Authorization: Bearer. الأصل base من سجل الخدمة.",
+ "ops": {
+  "links": {"action": "read", "method": "GET", "path": "/api/urls", "query": {"limit": "{limit?}", "page": "{page?}", "order": "{order?}", "q": "{q?}"}, "returns": {"links": "data.urls", "count": "data.result"}},
+  "insights": {"action": "insights", "method": "GET", "path": "/api/url/{id}", "returns": {"id": "id", "url": "details.shorturl", "to": "details.longurl", "clicks": "data.clicks", "unique": "data.uniqueClicks"}},
+  "campaigns": {"action": "read", "method": "GET", "path": "/api/campaigns", "query": {"limit": "{limit?}", "page": "{page?}"}, "returns": {"campaigns": "data.campaigns"}},
+  "link": {"action": "create", "method": "POST", "path": "/api/url/add", "body": {"url": "{url}", "custom": "{alias?}", "campaign": "{campaign?}", "description": "{note?}", "status": "public"}, "returns": {"id": "id", "url": "shorturl"}, "idempotent": false},
+  "campaign": {"action": "create", "method": "POST", "path": "/api/campaign/add", "body": {"name": "{name}", "slug": "{slug?}", "public": false}, "returns": {"id": "id"}, "idempotent": false}
+ }
+}

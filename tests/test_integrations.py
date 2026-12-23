@@ -79,7 +79,7 @@ class Base(unittest.TestCase):
         self.base = f'http://127.0.0.1:{s.server_port}'
         self.may, self.asked, self.used, self.slept, self.still = {'read', 'draft', 'schedule', 'status', 'insights', 'cancel', 'login', 'shot'}, [], [], [], True
         stub = SimpleNamespace(allowed=self.allowed, use=self.use, NEVER={'purchase', 'message'},
-                               NEEDS=dict(read=1, status=1, insights=1, shot=2, record=2, login=2, draft=3, schedule=3, cancel=3, publish=3, delete=4))
+                               NEEDS=dict(read=1, status=1, insights=1, shot=2, record=2, login=2, draft=3, create=3, schedule=3, cancel=3, publish=3, delete=4))
         for m in (mock.patch.object(meter, 'ROOT', self.root), mock.patch.object(meter, 'STATE', self.root / '.studio-local'),
                   mock.patch.dict(sys.modules, access=stub), mock.patch.object(hub, 'sleep', self.slept.append), mock.patch.object(hub, 'TIMEOUT', 5)):
             m.start(); self.addCleanup(m.stop)
@@ -119,6 +119,21 @@ class Cycle(Base):
         a = self.send('schedule', dict(POST, at=AT)); b = self.send('schedule', dict(at=AT, **POST))
         self.assertTrue(b['replayed']); self.assertEqual(b['data']['id'], a['data']['id']); self.assertEqual((len(self.s.posts), len(self.s.hits)), (1, 1))
         hub.release('demo', 'social', a['key']); self.assertFalse(self.send('schedule', dict(POST, at=AT)).get('replayed'))
+
+
+class PublicContracts(Base):
+    def test_short_links_contract_reads_the_documented_answers(self):
+        """وصف كُتب من وثيقة عامة: الطلب كما تصفه، والردّ كما تعرضه. ولا كتابة قبل تجربته بمفتاح حقيقي."""
+        self.hosts('links.example.org'); self.put(connector='short-links', base='https://links.example.org', status='testing', can=['links', 'insights', 'campaigns', 'link', 'campaign']); self.may |= {'create'}; seen = []
+        def answer(body):
+            def go(req, timeout): seen.append((req.get_method(), req.full_url)); return 200, {'Content-Type': 'application/json'}, json.dumps(body).encode()
+            return go
+        got = self.send('insights', dict(id='7'), transport=answer({'error': 0, 'id': 7, 'details': {'id': 7, 'shorturl': 'https://links.example.org/pot', 'longurl': 'https://example.org/'}, 'data': {'clicks': 31, 'uniqueClicks': 19}}))
+        self.assertEqual({k: got['data'][k] if 'data' in got else got[k] for k in ('clicks', 'unique', 'url')}, {'clicks': 31, 'unique': 19, 'url': 'https://links.example.org/pot'})
+        self.send('links', dict(limit=2), transport=answer({'error': '0', 'data': {'result': 1, 'urls': [{'id': 7, 'clicks': 31}]}}))
+        self.assertEqual(seen, [('GET', 'https://links.example.org/api/url/7'), ('GET', 'https://links.example.org/api/urls?limit=2')])
+        with self.assertRaises(hub.Refused): self.send('link', dict(url='https://example.org/'), transport=answer({'error': 0, 'id': 8, 'shorturl': 'x'}))
+        self.assertEqual(len(seen), 2)
 
 
 class Trouble(Base):
