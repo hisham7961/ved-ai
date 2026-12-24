@@ -494,7 +494,8 @@ def line(e, size=PER_ITEM):
     title, text = e['title'], e['text']; body = text if norm(title).rstrip('…') in norm(text) else f'**{title}** · {text}'
     words = body.split(); body = ' '.join(words[:size]) + ('…' if len(words) > size else '')
     if body.count('**') == 1: body += '**'
-    return f"- {body} [{LEVELS[e['proof']['level']]} {e['proof']['at']}] `{e['id']}`"
+    url = re.search(r'https://[^\s،؛)]+', e['proof'].get('source', '')) if e['proof']['level'] == 'documented' else None      # الموثّق بلا رابطه يوقف الكاتب (اختبار الفريق ٢٠٢٦-١٢-٢٤)
+    return f"- {body} [{LEVELS[e['proof']['level']]} {e['proof']['at']}] `{e['id']}`" + (f' {url[0]}' if url else '')
 
 
 def brief(project, role, data=None, bad=()):

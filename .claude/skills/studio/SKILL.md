@@ -15,4 +15,4 @@ $ARGUMENTS
 - `board` يصدر اللوحة من المشاريع المستعادة وفق docs/Web.md. بعد كل مرحلة وثّق النتائج والخطوة التالية ثم احفظ التقارير والذاكرة وفق docs/Continuity.md. لا ترسل محتوى خاصاً إلى GitHub العام.
 
 - في V3 افتح `docs/Studio-V3.md`. `reference` لتحليل الفيديو المأذون، `direct` لمقترح الإخراج و`test` لافتتاحيات من نفس المادة. `voice` يقارن عينات مأذونة ويسجل اختيار المالك. `learn` يميّز الذوق عن الأداء. جهّز الملفات بنفسك، ولا تطلب JSON من المالك.
-- `board` وكل نهاية مرحلة تتطلب `python3 board.py build` وإرفاق `.studio-local/dashboard.html` في المحادثة. الرابط الثابت متوقف. لا ترفع اللوحة إلى Drive أو GitHub.
+- `board` وكل نهاية مرحلة تتطلب `python3 board.py build` وإرفاق `.studio-local/dashboard.html` في المحادثة. وفي نهاية الدورة `python3 publish_board.py` يحدّث الرابط الدائم من مجلد التقارير الخاص. لا ترفع اللوحة إلى GitHub.

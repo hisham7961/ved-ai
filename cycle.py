@@ -14,7 +14,8 @@ def now():
     return board.now()
 
 def blank():
-    return dict(version=1, stopped=False, lock=None, lastCycle=None, resumeAt=None,
+    # بلا ملف حالة: موقوف. نسخة مستعادة بلا طابور كانت تبدو كأن الإنتاج مأذون (اختبار الاستعادة ٢٠٢٦-١٢-٢٤)
+    return dict(version=1, stopped=True, lock=None, lastCycle=None, resumeAt=None,
                 nextChoice=None, cycles=0, queue=[], history=[])
 
 def load():
@@ -28,7 +29,7 @@ def load():
 def save(d):
     ROOT.mkdir(parents=True, exist_ok=True)
     d['updatedAt'] = now().isoformat()
-    STATE.write_text(json.dumps(d, ensure_ascii=False, indent=2), encoding='utf-8')
+    board.write(STATE, d)                    # ملف مؤقت ثم استبدال: انقطاع في الوسط لا يترك طابوراً نصفه
     return d
 
 def need(v, msg):
@@ -102,10 +103,78 @@ def end(d, a):
     return dict(ended=lock['task'], endedAt=ended.isoformat(), resumeAt=resume.isoformat(),
                 nextChoice=d['nextChoice'])
 
+def health():
+    """[(البند، ok أو warn أو bad، التفصيل)]: صحة النظام بفحص الآن لا من ذاكرة. بلا شبكة ولا رصيد."""
+    import shutil, subprocess
+    out, day = [], now()
+    say = lambda name, state, note: out.append(dict(name=name, state=state, note=note))
+    def tried(name, fn):
+        try: fn()
+        except Exception as e: say(name, 'bad', f'{type(e).__name__}: {str(e)[:140]}')
+    def disk():
+        d = shutil.disk_usage('.'); free = d.free / 2**30
+        say('المساحة', 'ok' if free > 5 else 'warn' if free > 2 else 'bad', f'الفاضي {free:.1f} غ.ب')
+    def memory():
+        bad, n = [], 0
+        for f in board.state().rglob('*.json'):
+            n += 1
+            try: json.loads(f.read_text(encoding='utf-8-sig'))
+            except ValueError: bad.append(str(f.relative_to(board.state())))
+        say('ملفات الذاكرة', 'bad' if bad else 'ok', f'{n} ملفاً يُقرأ كلّه' if not bad else f'{len(bad)} لا يُقرأ: ' + '، '.join(bad[:4]))
+    def saved():
+        rows = json.loads((board.state() / 'backups.json').read_text(encoding='utf-8')); last = {}
+        for r in rows: last[r['part']] = max(last.get(r['part'], ''), board.iso(r['at']))
+        age = (day - __import__('datetime').datetime.fromisoformat(last['state'])).total_seconds() / 3600
+        say('النسخة الاحتياطية', 'ok' if age < 30 else 'warn' if age < 72 else 'bad', f'آخر نسخة للذاكرة قبل {age:.0f} ساعة، والأجزاء المحفوظة {len(last)}')
+    def queue():
+        d = load(); lock = d.get('lock'); wait = sum(x['status'] == 'queued' for x in d['queue'])
+        say('الطابور', 'warn' if lock else 'ok', f'{wait} مهمة، ' + ('موقوف حتى «ابدا العمل»' if d['stopped'] else 'يعمل') + ('، وقفل دورة لم تُغلق' if lock else ''))
+    def trend():
+        last = max((f.stem for f in (board.state() / 'studio-overview/trends').glob('20*.json')), default='')
+        age = (day.date() - __import__('datetime').date.fromisoformat(last)).days if last else 99
+        say('رصد الترندات', 'ok' if age <= 1 else 'warn', f'آخر رصد {last}' if last else 'لا رصد')
+    def engines():
+        from tools import explore
+        need_ = {n: shutil.which(n) for n in ('ffmpeg', 'ffprobe', 'node')}; lost = [n for n, p in need_.items() if not p]
+        ok, why = __import__('access').browser()
+        say('المحرّكات', 'bad' if lost or not ok else 'ok', ('ناقص: ' + '، '.join(lost)) if lost else f'ffmpeg وnode والمتصفّح تعمل' if ok else why)
+    def look():
+        files = [Path('.studio-local'), board.state()]; scene = Path(json.loads((board.state() / 'studio-overview/health.json').read_text()).get('scenes', '')) if (board.state() / 'studio-overview/health.json').is_file() else Path('')
+        here = scene.is_dir() and str(scene) != '.'
+        say('محرّك المشاهد', 'ok' if here else 'warn', 'مجلده موجود هنا' if here else 'ليس في هذه الحاوية: `python3 backup.py --fetch work,assets,scenes DIR` يعيده من Drive')
+    def code():
+        dirty = subprocess.run(['git', 'status', '--porcelain'], capture_output=True, text=True).stdout.strip().splitlines(); ahead = subprocess.run(['git', 'rev-list', '--count', '@{u}..HEAD'], capture_output=True, text=True).stdout.strip()
+        say('الكود', 'warn' if dirty or ahead not in ('0', '') else 'ok', f'{len(dirty)} ملفاً غير محفوظ، و{ahead or "؟"} حفظاً لم يُرفع' if dirty or ahead not in ('0', '') else 'محفوظ ومرفوع')
+    def know():
+        import knowledge
+        bad = sum(len(knowledge.check(p)[0]) for p in knowledge.projects())
+        say('معرفة المشاريع', 'warn' if bad else 'ok', f'{bad} بنداً مرفوضاً' if bad else 'بلا بند مرفوض')
+    for name, fn in (('المساحة', disk), ('ملفات الذاكرة', memory), ('النسخة الاحتياطية', saved), ('الطابور', queue), ('رصد الترندات', trend), ('المحرّكات', engines), ('محرّك المشاهد', look), ('معرفة المشاريع', know), ('الكود', code)): tried(name, fn)
+    f = board.state() / 'studio-overview/health.json'; old = json.loads(f.read_text(encoding='utf-8')) if f.is_file() else {}
+    board.write(f, {**old, 'at': day.isoformat(), 'rows': out}); return out
+
+def doing(a):
+    """ما يعمل عليه الفريق الآن، للوحة: يبدأ بـ--what و--who، ويُغلق بـ--done رقم، ويُوقف بـ--halt رقم مع --why."""
+    f = board.state() / 'studio-overview/now.json'
+    with board.locked('now'):
+        d = json.loads(f.read_text(encoding='utf-8')) if f.is_file() else dict(doing=[], finished=[], halted=[], n=0)
+        if a.what:
+            d['n'] += 1; d['doing'].append(dict(id=d['n'], what=board.clean(a.what, 200), who=board.clean(a.who, 30), tool=board.clean(a.tool, 100), project=board.clean(a.project, 60), since=now().isoformat()))
+        for num, to in ((a.done, 'finished'), (a.halt, 'halted')):
+            if num:
+                row = next((x for x in d['doing'] if x['id'] == num), None); need(row, 'لا عمل بهذا الرقم'); need(to != 'halted' or a.why, 'اكتب سبب التوقف --why')
+                d['doing'].remove(row); d[to].append({**row, 'at': now().isoformat(), 'result': board.clean(a.result, 240), 'why': board.clean(a.why, 240)}); d[to] = d[to][-60:]
+        d['at'] = now().isoformat(); board.write(f, d)
+    return dict(doing=[(x['id'], x['what']) for x in d['doing']])
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest='op', required=True)
     sub.add_parser('show')
+    sub.add_parser('health', help='صحة النظام الآن: المساحة والذاكرة والنسخة والطابور والمحرّكات')
+    g = sub.add_parser('doing', help='ما يجري الآن، للوحة')
+    for k in ('what', 'who', 'tool', 'project', 'result', 'why'): g.add_argument('--' + k, default='')
+    g.add_argument('--done', type=int, default=0); g.add_argument('--halt', type=int, default=0)
     sub.add_parser('stop')
     sub.add_parser('resume')
     t = sub.add_parser('retry', help='يعيد مهمة محجوبة إلى الانتظار بعد زوال سببها')
@@ -127,6 +196,10 @@ def main():
     e.add_argument('--reason', default='')
     e.add_argument('--chosen-by', default='')
     a = p.parse_args()
+    if a.op == 'doing': return doing(a)
+    if a.op == 'health':
+        rows = health()
+        return dict(ok=not any(r['state'] == 'bad' for r in rows), rows=rows)
     d = load()
     if a.op == 'show':
         out = {k: d[k] for k in ('stopped', 'lock', 'resumeAt', 'nextChoice', 'cycles', 'lastCycle')}
@@ -159,6 +232,7 @@ def main():
 
 if __name__ == '__main__':
     try:
-        print(json.dumps(main(), ensure_ascii=False, indent=2))
+        with board.locked('cycle'):                       # أمران معاً: لا تبدأ دورتان ولا تضيع مهمة
+            print(json.dumps(main(), ensure_ascii=False, indent=2))
     except (ValueError, KeyError, TypeError, OSError) as e:
         sys.exit('توقف: ' + str(e))

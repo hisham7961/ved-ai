@@ -3,6 +3,7 @@
    والزمن ثُمن زمن Remotion تقريباً. العمّال يتقاسمون مقاطع متساوية ثم تُوصل بلا إعادة ترميز.
    الرسم متجهيّ فيُصيَّر بأي عرض: STUDIO_WIDTH (الافتراضي ١٤٤٠، أي ١٤٤٠×٢٥٦٠، وللهيئة العريضة ٢٥٦٠×١٤٤٠).
    node motion/fast.mjs plan.json out.mp4                     */
+import {temp} from './temp.mjs';
 import {spawn, spawnSync} from 'node:child_process'; import {fileURLToPath, pathToFileURL} from 'node:url'; import {once} from 'node:events';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import {Resvg} from '@resvg/resvg-js'; import {createCanvas, loadImage, GlobalFonts} from '@napi-rs/canvas'; import * as spp from 'svg-path-properties';
@@ -81,7 +82,7 @@ async function worker(planFile, work, list) {
   for (const p of pics) if (p.most > 1.05) console.log(`تنبيه · صورة مكبّرة ×${p.most.toFixed(2)} فوق مقاسها (${p.w} بكسل): ستظهر ناعمة. هات ملفاً أكبر أو صغّرها.`);
 }
 export async function render(planFile, out) {
-  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'fast-')), plan = JSON.parse(fs.readFileSync(planFile, 'utf8')), n = Number(process.env.STUDIO_CONCURRENCY || Math.max(1, os.cpus().length));
+  const work = temp('fast-'), plan = JSON.parse(fs.readFileSync(planFile, 'utf8')), n = Number(process.env.STUDIO_CONCURRENCY || Math.max(1, os.cpus().length));
   try {
     let left = Array.from({length: Math.ceil(plan.frames / CHUNK)}, (_, c) => c);
     for (let round = 1; left.length; round++) {

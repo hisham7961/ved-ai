@@ -2,6 +2,7 @@
    ويُمسك الرمز الزينة: ثلاث زوايا تشبه الرمز ولا قارئ يقرأها. المشاهد سيجرّبه، ومنتجنا يصنع هذه الرموز.
    node motion/qr.mjs plan.json [مشاهد 0,3] | node motion/qr.mjs image.png …
    الخروج ١ حين يبقى شكل رمز ثانية فأكثر بحجم يُمسح ولا يُقرأ مرة واحدة في مشهده. */
+import {temp} from './temp.mjs';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import {pathToFileURL} from 'node:url';
 import {createCanvas, loadImage} from '@napi-rs/canvas'; import jsqr from 'jsqr'; import {painter, raster, sizeOf} from './fast.mjs';
 const read = jsqr.default || jsqr, W = 1080, SMALL = 540, BIG = 1080, STEP = .5, HOLD = 1, ENOUGH = 2, TURN = .8;
@@ -44,6 +45,6 @@ export async function picture(file) { const im = await loadImage(file), k = Math
   const d = x.getImageData(0, 0, w, h).data, hit = trio(corners(d, w, h)); return hit && {url: decode(...crop(d, w, h, hit)), size: Math.round(hit.size * W / w)}; }
 export const say = (x) => `  المشهد ${x.i} ${x.name}: ` + (x.urls.length ? `يفتح ${x.urls.join('، ')} · ${x.held.toFixed(1)}${x.held >= ENOUGH ? '+' : ''} ث متّصلة` + (x.held < 1.5 ? ' (قصيرة على من يفتح الكاميرا)' : '') : `شكل رمز ${x.seen.toFixed(1)} ث بعرض ${x.size} ولا يُقرأ` + (x.size < TINY ? ' (أصغر من أن يُمسح)' : ''));
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) { const [, , file, ...rest] = process.argv; if (!file) throw new Error('Use: node motion/qr.mjs plan.json [indexes] | image.png …');
-  if (/\.json$/.test(file)) { const plan = JSON.parse(fs.readFileSync(file, 'utf8')), work = fs.mkdtempSync(path.join(os.tmpdir(), 'qr-')); let l; try { l = codes(await painter(work, process.env.STUDIO_ENTRY || undefined, plan, 1), plan, rest[0]?.split(',')); } finally { fs.rmSync(work, {recursive: true, force: true}); }
+  if (/\.json$/.test(file)) { const plan = JSON.parse(fs.readFileSync(file, 'utf8')), work = temp('qr-'); let l; try { l = codes(await painter(work, process.env.STUDIO_ENTRY || undefined, plan, 1), plan, rest[0]?.split(',')); } finally { fs.rmSync(work, {recursive: true, force: true}); }
     if (!l.length) console.log('سليم · لا رمز QR في الرسمات'); else { const stop = l.filter(bad); console.log((stop.length ? 'تنبيه · رمز مرسوم لا يفتحه الجوال (ارسمه بـ qr() من kit.ts برابطه الحقيقي):\n' : 'سليم · رموز الفيلم:\n') + l.map(say).join('\n')); process.exitCode = stop.length ? 1 : 0; } }
   else for (const f of [file, ...rest]) { const x = await picture(f); console.log(`${path.basename(f)} · ${x ? x.url ? 'يفتح ' + x.url : 'شكل رمز بعرض ' + x.size + ' ولا يُقرأ' : 'لا رمز'}`); if (x && !x.url && x.size >= TINY) process.exitCode = 1; } }

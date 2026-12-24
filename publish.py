@@ -30,7 +30,7 @@ from types import SimpleNamespace
 
 import product_rules
 from chapters import stamp
-from lint_copy import brand_slip, echoes, forbidden, gender_slip, gender_slips, lazim, num_values
+from lint_copy import brand_slip, claim, echoes, forbidden, gender_slip, gender_slips, lazim, num_values
 
 ROOT = pathlib.Path(__file__).resolve().parent
 TZ = dt.timezone(dt.timedelta(hours=3))
@@ -55,7 +55,7 @@ LABEL = {'title': 'العنوان', 'caption': 'الكابشن', 'description': 
          'handleIdeas': 'اقتراح المعرّف', 'highlights': 'الهايلايت', 'pinned': 'المثبّت', 'grid': 'الشبكة',
          'playlists': 'قوائم التشغيل', 'banner': 'نصّ الغلاف', 'trailer': 'الفيديو التعريفي', 'category': 'الفئة',
          'button': 'الزر', 'strategy': 'الخطة', 'reviewedBy': 'المراجع', 'file': 'ملف الحزمة', 'limits': 'حدود المنصّات'}
-PLANNING = ('campaign', 'account', 'when', 'slot', 'send', 'results', 'learn')              # أوامر planner.py
+PLANNING = ('campaign', 'account', 'when', 'slot', 'send', 'results', 'learn', 'lifecycle', 'roi')              # أوامر planner.py
 SLUG = re.compile(r'[a-z0-9][a-z0-9_-]{0,63}')
 SAFE_ID = re.compile(r'[\w-]{5,200}')
 Finding = namedtuple('Finding', 'level path why text', defaults=('',))
@@ -207,9 +207,9 @@ GRATIS = re.compile(rf'{_W}(?:ال|ب|و)*مجان(?:ا|ي[ةه]?){_E}|(?<![-\w]
 FREE = re.compile(rf'{GRATIS.pattern}|{_W}(?:ال|ب|و)*(?:خصم|تخفيض){_E}|\bdiscount')
 DISCOUNT = re.compile(r'خصم\s*\d+|\d+\s*[%٪]\s*(?:خصم|off\b|discount)')
 
-_THING = (r'(?:ال)?(?:منص(?:[ةه]|ات)|متجر|متاجر|مو[ا]?قع|تطبيق(?:ات)?|نظام|خدم(?:[ةه]|ات)|شرك(?:[ةه]|ات)|برنامج|[أا]دا[ةه]|حل|خيار|وجه[ةه]|سعر|'
+_THING = (r'(?:ال)?(?:منص(?:[ةه]|ات)|متجر|محل(?:ات)?|صيدلي[ةه]|متاجر|مو[ا]?قع|تطبيق(?:ات)?|نظام|خدم(?:[ةه]|ات)|شرك(?:[ةه]|ات)|برنامج|[أا]دا[ةه]|حل|خيار|وجه[ةه]|سعر|'
           r'[أا]سعار|منتج(?:ات)?|عروض|جود[ةه]|صال[ةه]|قاع[ةه]|كريم|سيروم)')
-_WHO = r'(?:(?:ال)?(?:منص[ةه]|متجر|موقع|تطبيق|نظام|شرك[ةه]|وجه[ةه]|خيار)|وجهتك|خيارك)'
+_WHO = r'(?:(?:ال)?(?:منص[ةه]|متجر|محل|صيدلي[ةه]|موقع|تطبيق|نظام|شرك[ةه]|وجه[ةه]|خيار)|وجهتك|خيارك)'
 _EN_THING = r'(?:platform|tool|store|shop|app|system|service|solution|choice|software|company|brand|price)s?'
 _WHERE = r'(?:سوريا|السعودي[ةه]|الخليج|العراق|الشام|العالم|السوق|المنطق[ةه]|الوطن|مجال\w*)'
 _PEOPLE = r'(?:عملاء|زبا[ئي]ن|تجار|متاجر|شركات|مستخدمين|مبيعات|[أا]رباح|طلبات)'
@@ -961,6 +961,7 @@ class Report:
         if hit and hit[1] == _TOTAL and re.search(r'100|مي[ةه]|مئ[ةه]', self.filed): self.warn(path, f'رقم مطلق «{hit[0]}»: تأكّد أنه وصف مثبت لا وعد.', text)
         elif hit: self.no(path, f'{hit[1]}: «{hit[0]}». احذفها أو اكتب ما يفعله المنتج.', text)
         elif hit := promise(text, DOUBT): self.warn(path, f'{hit[1]}: «{hit[0]}». تأكّد أنه حكاية لا وصف لمنتجنا.', text)
+        for kind, hit, why in claim(text): self.warn(path, f'ادعاء {kind} «{hit}»: {why}. ودليله في claims إن بقي.', text)
         self.price(path, text)
         hit = signup(text, ctx.brand.values()) if ctx.soon else None
         if hit: self.no(path, f'«{hit}» والمنتج «قريباً»: لا تسجيل ولا تجربة بعد. الفعل المطلوب «{txt(ctx.cta.get(lang or "ar")) or "تعرّف عليها"}».', text)
@@ -1616,7 +1617,7 @@ def cmd_export(studio, pid, item, lang):
 
 def main(argv=None):
     a, lang = list(sys.argv[1:] if argv is None else argv), None
-    if a[:1] == ['calendar'] or len(a) > 1 and a[1] in PLANNING:
+    if a[:1] in (['calendar'], ['lifecycle'], ['roi']) or len(a) > 1 and a[1] in PLANNING:
         import planner
         return planner.main(a, Studio())
     if '--lang' in a:

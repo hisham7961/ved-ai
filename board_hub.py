@@ -57,6 +57,13 @@ def part(name, fn, *a):
     except Exception as e: print(f'تنبيه: قسم «{name}» غاب من التقرير · {" ".join(map(str, a))[:60]} · {type(e).__name__}: {str(e)[:120]}'); return None
 
 
+def mine(d, pid):
+    """ملف نُقل خطأً من مشروع إلى آخر لا يُعرض تحت غير صاحبه."""
+    other = d.get('project') if isinstance(d, dict) else None
+    if other and other != pid: print(f'تنبيه: ملف في {pid} مكتوب لمشروع {other}، فلم يُعرض'); return True
+    return False
+
+
 def pick(row, **fields):
     return {k: say(row.get(k), n) for k, n in fields.items() if row.get(k)}
 
@@ -70,6 +77,7 @@ def access(pid):
     import board
     root = board.state() / pid
     d = load(root / 'access.json', {})
+    if mine(d, pid): return None
     out, names = [], {}
     try:
         import access as gate
@@ -105,6 +113,7 @@ def access(pid):
 def knowledge(pid):
     import board
     d = load(board.state() / pid / 'knowledge.json', {})
+    if mine(d, pid): return None
     live = [e for e in rows(d.get('entries')) if e.get('status', 'live') != 'old']
     if not live:
         return None
@@ -128,6 +137,7 @@ def knowledge(pid):
 def results(pid):
     import board
     d = load(board.state() / pid / 'calendar.json', {})
+    if mine(d, pid): return None
     seen = [{**pick(r, item=80, platform=20, at=40, source=20), 'hours': r.get('ageHours'), 'organic': r.get('organic', True),
              'metrics': {k: v for k, v in (r.get('metrics') or {}).items() if isinstance(v, (int, float))}} for r in rows(d.get('results'))][-60:]
     accounts = [{**pick(a, platform=20, handle=60), 'verified': bool(a.get('verified'))} for a in rows(d.get('accounts'))]
@@ -214,12 +224,130 @@ def money():
     return json.loads(json.dumps(keep, ensure_ascii=False)) if len(json.dumps(keep, ensure_ascii=False)) < 20000 else {k: v for k, v in keep.items() if not isinstance(v, (list, dict))}
 
 
+def health():
+    d = load(home() / 'health.json', {})
+    return {'at': say(d.get('at'), 40), 'rows': [pick(r, name=60, state=10, note=220) for r in rows(d.get('rows'))]} if rows(d.get('rows')) else None
+
+
+def life(pids):
+    """عدد أعمال كل مشروع في كل مرحلة، وما يحتاج تحديثاً باسمه."""
+    import planner, publish
+    st, out = publish.Studio(), []
+    for p in pids:
+        if p not in st.projects(): continue
+        got = planner.lifecycle(st, p); n = {}
+        for r in got: n[r['stage']] = n.get(r['stage'], 0) + 1
+        out.append({'project': p, 'count': {k: n[k] for k in planner.STAGES if k in n}, 'refresh': [{'title': say(r['title'], 90), 'why': say(r['why'], 160)} for r in got if r['stage'] == 'يُحدَّث'][:12]})
+    return out
+
+
+def returns(pids):
+    """ما كلّفه كل عمل وما رجع منه. الغائب يبقى غائباً: لا يُكتب صفر مكان «لم يُقَس»."""
+    import planner, publish
+    st, out = publish.Studio(), []
+    for p in pids:
+        if p not in st.projects(): continue
+        got = planner.roi(st, p)
+        if got: out.append({'project': p, 'spent': sum(r['credits'] or 0 for r in got), 'wasted': sum(r['wasted'] or 0 for r in got), 'works': len(got), 'measured': sum(r['views'] is not None for r in got),
+                            'rows': [{k: (say(v, 80) if k == 'item' else v) for k, v in r.items() if v is not None} for r in got[:12]]})
+    return out
+
+
+ROLES = ('director', 'research', 'rivals', 'social', 'trends', 'writer', 'script', 'voice', 'designer', 'producer', 'editor', 'reviewer', 'publish', 'analyst')
+
+
+def staff(pids):
+    """كل موظف: اختصاصه من تعريفه، وعمله من سجل الفريق، وامتحانه من staff.json الذي يكتبه المدير بعد اختباره."""
+    import board, re
+    from pathlib import Path
+    book, exam, out = {}, load(home() / 'staff.json', {}), []
+    for p in pids:
+        for f in (board.state() / p / 'work').glob('*.json') if (board.state() / p / 'work').is_dir() else []:
+            e = load(f, {})
+            if isinstance(e, dict) and e.get('role') and e.get('at'): book.setdefault(e['role'], []).append({**e, 'project': p})
+    now_ = rows(load(home() / 'now.json', {}).get('doing'))
+    for role in ROLES:
+        f = Path(__file__).resolve().parent / '.claude' / 'agents' / f'studio-{role}.md'; text = f.read_text(encoding='utf-8') if f.is_file() else ''
+        head = dict(re.findall(r'^(description|tools): *"?(.*?)"?$', text, re.M)); mine = sorted(book.get(role, []), key=lambda e: str(e['at']), reverse=True); x = exam.get(role) if isinstance(exam.get(role), dict) else {}
+        out.append({'id': role, 'about': say(head.get('description'), 320), 'tools': [say(t, 30) for t in (head.get('tools') or '').split(',') if t.strip()], 'skills': [say(s, 60) for s in x.get('skills') or []][:16],
+                    'duties': [say(s, 160) for s in x.get('duties') or []][:8], 'limits': [say(s, 160) for s in x.get('limits') or []][:6], 'count': len(mine), 'projects': len({e['project'] for e in mine}), 'last': say(mine[0]['at'], 40) if mine else '',
+                    'week': sum(str(e['at'])[:10] >= str(__import__('datetime').date.today() - __import__('datetime').timedelta(7)) for e in mine), 'blocked': [{'title': say(e.get('title'), 120), 'project': e['project'], 'at': say(e['at'], 40)} for e in mine if e.get('status') == 'blocked'][:6],
+                    'done': [{'title': say(e.get('title'), 120), 'project': e['project'], 'at': say(e['at'], 40)} for e in mine if e.get('status') == 'done'][:10], 'decisions': [{'text': say(e.get('decision') or e.get('recommendation'), 220), 'project': e['project'], 'at': say(e['at'], 40)} for e in mine if e.get('decision') or e.get('recommendation')][:6],
+                    'doing': [pick(d, what=160, project=60, since=40, tool=80) for d in now_ if d.get('who') == role][:4],
+                    'exam': {**pick(x, at=40, task=240, verdict=30, note=400), 'score': x.get('score'), 'good': [say(s, 160) for s in x.get('good') or []][:8], 'bad': [say(s, 200) for s in x.get('bad') or []][:8]} if x.get('at') else None})
+    return out
+
+
+def ops(pids):
+    """ماذا يجري، ومن، وبماذا، وما التالي، ولماذا توقف. من now.json (يكتبه `cycle.py doing`) والطابور ومراحل الأعمال، لا من تقدير."""
+    import cycle, board
+    d = load(home() / 'now.json', {}); q = cycle.load(); wait = [x for x in q['queue'] if x['status'] == 'queued']
+    order = sorted(wait, key=lambda x: (x['priority'] != 'urgent', x.get('seq', 0)))
+    done = {}; total = {}
+    for r in life(pids) or []:
+        n = r['count']; total[r['project']] = sum(v for k, v in n.items() if k != 'مؤرشف'); done[r['project']] = total[r['project']] - n.get('مخطَّط', 0) - n.get('موقوف', 0)
+    return {'at': say(d.get('at'), 40), 'stopped': bool(q['stopped']), 'why': say(d.get('why'), 240), 'doing': [pick(x, what=200, who=30, tool=100, project=60, since=40) for x in rows(d.get('doing'))][:20], 'finished': [pick(x, what=200, who=30, project=60, at=40, result=240) for x in rows(d.get('finished'))][-20:][::-1],
+            'halted': [pick(x, what=200, why=260, project=60) for x in rows(d.get('halted'))][:20] + [{'what': say(x['task'], 200), 'why': say(x.get('why') or 'محجوبة', 260), 'project': x['project']} for x in q['queue'] if x['status'] == 'blocked'][:10],
+            'next': [{'what': say(x['task'], 200), 'project': x['project'], 'why': say(x.get('why'), 200), 'urgent': x['priority'] == 'urgent'} for x in order[:12]], 'waiting': len(wait), 'closed': sum(x['status'] == 'done' for x in q['queue']),
+            'progress': [{'project': p, 'done': done[p], 'total': total[p]} for p in pids if total.get(p)]}
+
+
+STATE_OF = {'production': 'مستخدمة إنتاجياً', 'lab': 'مختبرة تجريبياً', 'unused': 'لم تُستخدم', 'setup': 'تحتاج إعداداً', 'blocked': 'تواجه عائقاً تقنياً'}
+
+
+def kit():
+    """صفحة لكل مهارة ومحرك وأداة، من kit.json (نتائج الفحص المستقل) وبطاقات المختبر وسجل الاستعمال uses.json."""
+    import lab as book
+    d, used, cards = load(home() / 'kit.json', {}), {}, {}
+    for u in rows(load(home() / 'uses.json', [])): used.setdefault(u.get('name'), []).append(u)
+    for c in book.cards(): cards.setdefault(c.get('name'), []).append(c)
+    out = []
+    for x in rows(d.get('rows')):
+        u = sorted(used.get(x.get('name'), []), key=lambda r: str(r.get('at')), reverse=True); t = sorted(cards.get(x.get('name'), []), key=lambda r: str(r.get('at')), reverse=True)
+        state = x.get('state') or ('production' if u else 'lab' if t or x.get('result') else 'unused')
+        out.append({**pick(x, name=80, kind=20, title=120, does=400, how=500, source=120, url=300, license=80, version=60, value=300, quality=240, cost=160, runs=20, overlap=300, result=40, reason=300, tested=500, checkedAt=20, updatedAt=20, whyNot=300), 'state': state, 'staff': [say(s, 30) for s in x.get('staff') or []][:14], 'fields': [say(s, 60) for s in x.get('fields') or []][:8],
+                    'projects': [say(s, 60) for s in x.get('projects') or []][:22], 'deps': [say(s, 80) for s in x.get('deps') or []][:10], 'uses': len(u), 'last': say(u[0].get('at'), 40) if u else '', 'works': [pick(r, project=60, item=100, what=200, at=40) for r in u[:12]],
+                    'tests': [pick(c, at=20, question=240, result=20, found=420, verdict=20, next=240, use=300) for c in t[:4]], 'shot': x['shot'] if str(x.get('shot') or '').startswith('data:image/') and len(x['shot']) < 60000 else ''})
+    return {'at': say(d.get('at'), 40), 'rows': out} if out else None
+
+
+def memory(pids):
+    """ذاكرة كل مشروع بأعدادها وآخر تحديثها، والنسخ والاستعادة، وما تغيّر بسبب كلام المالك."""
+    import board, datetime as dt, re
+    copies, last = rows(load(board.state() / 'backups.json', [])), {}
+    for r in copies: last[r.get('part')] = r if str(r.get('at')) >= str(last.get(r.get('part'), {}).get('at', '')) else last[r['part']]
+    names = {'state': 'الذاكرة والحزم والنصوص', 'voice': 'الأصوات', 'brand': 'الشعارات والخطوط', 'goods': 'عبوات المنتجات', 'work': 'كود المشاهد', 'assets': 'خامات المشاهد', 'scenes': 'خلفيات البوستات'}
+    out = []
+    for p in pids:
+        d = board.state() / p; mem = (d / 'MEMORY.md').read_text(encoding='utf-8') if (d / 'MEMORY.md').is_file() else ''; k = load(d / 'knowledge.json', {}); fam = load(d / 'family.json', {})
+        files = [f for f in d.rglob('*') if f.is_file()] if d.is_dir() else []; look = fam.get('look') if isinstance(fam.get('look'), dict) else {}
+        said = [say(m, 220) for m in re.findall(r'«([^»]{8,200})»', mem)]
+        out.append({'project': p, 'files': len(files), 'at': dt.datetime.fromtimestamp(max((f.stat().st_mtime for f in files), default=0), dt.timezone.utc).isoformat(), 'known': sum(e.get('status') == 'live' for e in rows(k.get('entries'))), 'limits': [say(e.get('title'), 120) for e in rows(k.get('entries')) if e.get('kind') == 'limit' and e.get('status') == 'live'][:8],
+                    'decisions': list(dict.fromkeys(s for s in said if s))[:10], 'font': say((look.get('font') or {}).get('ar'), 60), 'templates': [say(t.get('name'), 60) for t in rows(look.get('templates'))], 'colors': [c for c in (fam.get('palette') or {}).values() if re.fullmatch(r'#[0-9A-Fa-f]{6}', str(c))][:8]})
+    return {'projects': out, 'copies': [{'name': names.get(k, k), 'at': say(r.get('at'), 40), 'files': r.get('files'), 'bytes': r.get('bytes')} for k, r in last.items() if k in names], 'restore': pick(load(home() / 'restore.json', {}), at=40, result=30, note=500)}
+
+
+def rules(pids):
+    """الالتزام التسويقي: كم حزمة تمرّ، وما أكثر ما ينبّه عليه الحارس، بلا نصّ الحزمة."""
+    import collections, publish, re
+    st, out = publish.Studio(), []
+    for p in pids:
+        if p not in st.projects(): continue
+        n, why, total = collections.Counter(), collections.Counter(), 0
+        for _, _, _, found in st.judged(p):
+            total += 1
+            n['refused' if any(f.level == publish.NO for f in found) else 'clean'] += 1
+            for kind in {re.split('[«:(]', f.why)[0].strip()[:60] for f in found}: why[kind] += 1
+        if total: out.append({'project': p, 'packs': total, 'refused': n['refused'], 'clean': n['clean'], 'top': [{'why': say(k, 80), 'n': v} for k, v in why.most_common(5)]})
+    return out
+
+
 def growth():
     return [{**pick(p, title=120, state=20, note=260), 'steps': [pick(s, title=160, state=20, note=220, at=20) for s in rows(p.get('steps'))]} for p in rows(load(home() / 'development.json', []))]
 
 
 def hub(pids):
-    out = dict(services=part('الخدمات', services, pids), lab=part('المختبر', lab), craft=part('المراجع', craft), tools=part('الأدوات', tools), calendar=part('التقويم', calendar, pids), notes=part('الملاحظات', notes), quality=part('الجودة', quality), cost=part('التكلفة', money), growth=part('التطوير', growth))
+    out = dict(services=part('الخدمات', services, pids), lab=part('المختبر', lab), craft=part('المراجع', craft), tools=part('الأدوات', tools), calendar=part('التقويم', calendar, pids), notes=part('الملاحظات', notes), quality=part('الجودة', quality), cost=part('التكلفة', money), health=part('الصحة', health), life=part('دورة الحياة', life, pids), roi=part('العائد', returns, pids), staff=part('الموظفون', staff, pids), ops=part('غرفة العمليات', ops, pids), kit=part('مركز المهارات', kit), memory=part('الذاكرة', memory, pids), rules=part('الالتزام', rules, pids), growth=part('التطوير', growth))
     return {k: v for k, v in out.items() if v}
 
 

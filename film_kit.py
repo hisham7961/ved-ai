@@ -160,7 +160,7 @@ def upload(project, video, kit, meta):
               'name': x['name'], 'fileId': x['fileId'], 'sha256': x['sha256'], 'match': True, **({'products': meta['products']} if meta.get('products') else {})}
              for x in done if x['file'].endswith('.png')]
     names = {x['name'] for x in fresh}
-    reg.write_text(json.dumps([x for x in have if x['name'] not in names] + fresh, ensure_ascii=False, indent=1), encoding='utf-8')
+    __import__('backup').put(reg, [x for x in have if x['name'] not in names] + fresh)
     return 0
 
 

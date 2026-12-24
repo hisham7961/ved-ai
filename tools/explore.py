@@ -82,10 +82,10 @@ def mask(s):
     return re.sub(PHONE, '[هاتف]', re.sub(MAIL, '[بريد]', s or ''))
 
 
-def launch(pw, scale=0, headless=True):
+def launch(pw, scale=0, headless=True, extra=()):
     """كروم المثبّت: ما تعرفه Playwright أولاً، ثم STUDIO_CHROME، ثم المثبّت على الجهاز.
     scale يساوي device_scale_factor في السياق: بلاه يخرج الفيديو بمقاس CSS، وتصغر صورة الصفحة الأعرض من الشاشة."""
-    args = [f'--force-device-scale-factor={scale}'] if scale else []
+    args = [*extra, *([f'--force-device-scale-factor={scale}'] if scale else [])]
     root = os.getenv('PLAYWRIGHT_BROWSERS_PATH') or str(Path.home() / '.cache/ms-playwright')
     paths = [os.getenv('STUDIO_CHROME'), None, *sorted(glob.glob(root + '/chromium_headless_shell*/*/chrome-headless-shell'), reverse=True)[:1 if headless else 0],
              *sorted(glob.glob(root + '/chromium-*/*/chrome'), reverse=True)[:1], shutil.which('google-chrome'), shutil.which('chromium')]

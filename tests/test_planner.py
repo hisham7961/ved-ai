@@ -269,6 +269,27 @@ class Campaigns(Case):
         self.no('موجودة', call=lambda: self.new(id='second'))
 
 
+class Life(Case):
+    def test_stage_comes_from_the_files_and_a_changed_proof_asks_for_a_refresh(self):
+        at = lambda: {r['item']: (r['stage'], r['why']) for r in L.lifecycle(self.st, 'rayhan', NOW + dt.timedelta(120))}
+        self.assertEqual(at()['which-pot'][0], 'جاهز للنشر')
+        s, _ = self.slot(); self.assertEqual(at()['which-pot'][0], 'له موعد')
+        L.published(self.st, 'rayhan', s['id'], 'https://www.instagram.com/reel/abc/', now=NOW + dt.timedelta(90)); self.assertEqual(at()['which-pot'], ('منشور', ''))
+        self.write('studio-state/rayhan/knowledge.json', {'entries': [{'id': 'feature-card', 'status': 'old'}]}); self.pack(status='reviewed', reviewedBy='مراجع', claims=[{'text': 'البطاقة', 'evidence': 'feature-card'}])
+        self.assertEqual(at()['which-pot'][0], 'يُحدَّث'); self.assertIn('feature-card', at()['which-pot'][1])
+
+    def test_old_posts_are_looked_at_again(self):
+        s, _ = self.slot(); L.published(self.st, 'rayhan', s['id'], 'https://www.instagram.com/reel/abc/', now=NOW + dt.timedelta(90))
+        self.assertIn('يوماً', next(r for r in L.lifecycle(self.st, 'rayhan', NOW + dt.timedelta(400)) if r['item'] == 'which-pot')['why'])
+
+    def test_what_a_piece_cost_and_what_came_back(self):
+        s, _ = self.slot(); L.published(self.st, 'rayhan', s['id'], 'https://www.instagram.com/reel/abc/', now=NOW + dt.timedelta(20))
+        bill = {'films': [{'project': 'rayhan', 'video': 'which-pot', 'credits': 200, 'waste': 40}, {'project': 'neighbour', 'video': 'which-pot', 'credits': 999, 'waste': 0}]}
+        self.assertEqual([(r['credits'], r['views'], r['per1000']) for r in L.roi(self.st, 'rayhan', bill)], [(200, None, None)])      # بلا قراءة: غير متاح لا صفر
+        for day, n in ((21, 1000), (24, 4000)): L.add_results(self.st, 'rayhan', [{'slot': s['id'], 'at': (NOW + dt.timedelta(day)).isoformat(), 'organic': 'true', 'views': str(n)}], source='screenshot', now=NOW + dt.timedelta(30))
+        self.assertEqual([(r['credits'], r['wasted'], r['views'], r['per1000']) for r in L.roi(self.st, 'rayhan', bill)], [(200, 40, 4000, 50.0)])
+
+
 class Sending(Case):
     """الباب المغلق، ثم دورة كاملة بالوحدتين الحقيقيتين access وintegrations على خادم محلي."""
     def test_closed_by_default_and_lists_every_reason(self):

@@ -74,15 +74,11 @@ def load(pid):
 def save(d):
     require(len(json.dumps(d,ensure_ascii=False).encode())<3000000,'Archive old work before continuing')
     path=base(d['project'])/'production.json'
-    lock=path.with_suffix('.lock')
-    with lock.open('x') as f:
-        f.write(board.now().isoformat())
-    try:
+    with board.locked('ledger-'+d['project']):          # قفل يموت مع صاحبه: ملف القفل القديم كان يبقى بعد القتل ويمنع كل حفظ
         require(not path.is_symlink() and (sha(path) if path.is_file() else None)==d.revision,
                 'Another update has been saved. Refresh this project before retrying.')
         board.write(path,d)
         d.revision=sha(path)
-    finally:lock.unlink()
 def media(pid):
     return studio.project_dir(pid)/'library'
 def settings(v):

@@ -2,7 +2,7 @@
 
 قبل كل توليد حارس: يقدّر الكلفة من النسبة المقيسة، ويوقف قبل الإرسال ما يتجاوز سقف الدفعة أو الرصيد الباقي، وما له تسجيل سابق
 بالنصّ والراوي أنفسهما. الأرقام والسقف في cost.py، والشرح في docs/Meter.md."""
-import argparse, base64, datetime as dt, hashlib, itertools, json, math, os, re, shutil, subprocess, sys, unicodedata
+import argparse, base64, contextlib, datetime as dt, hashlib, itertools, json, math, os, re, shutil, subprocess, sys, unicodedata
 from pathlib import Path
 from urllib import request, error, parse
 
@@ -391,8 +391,16 @@ def left(rows,now=None):
     if type(seen.get('left')) is not int or not at or (ends and (now or dt.datetime.now(dt.timezone.utc))>=ends):return None
     return max(0,seen['left']-spent(at,rows))
 
+def stopped():
+    """«وقّف» توقف الصرف أيضاً لا الطابور وحده. ما يطلبه المالك بعينه أثناء التوقف يُشغَّل بكلامه في STUDIO_OWNER_SAID."""
+    from tools import meter
+    f=meter.STATE/'studio'/'cycle.json'
+    if os.environ.get('STUDIO_OWNER_SAID','').strip() or not f.is_file():return
+    if read(f).get('stopped',True):raise Held('توقف قبل الإرسال: الاستوديو موقوف حتى يقول المالك «ابدا العمل». وإن طلب هذا الصوت بعينه: STUDIO_OWNER_SAID="كلامه"')
+
 def guard(sig,model,characters):
     """آخر بوابة قبل الإرسال. ترفع Held بسببه وبما العمل، وإلا فتعيد الكلفة المقدّرة."""
+    stopped()
     rows=history()
     old=next((r for r in rows if r['fingerprint']==sig),None)
     if old:
@@ -424,6 +432,13 @@ def settle(folder,lines,align,fps):
     export_cues(cues,duration,fps,folder)
     return duration,cues
 
+@contextlib.contextmanager
+def turn():
+    import fcntl
+    from tools import meter
+    f=meter.STATE/'locks'/'voice.lock';f.parent.mkdir(parents=True,exist_ok=True)
+    with f.open('w') as h:fcntl.flock(h,fcntl.LOCK_EX);yield
+
 def generate(folder,lines,vid,model,approved=False,fps=60,say=None,settings=None,lang='ar'):
     """يولّد مرة واحدة ويحفظ كل ما رجع. say توجيه لكل سطر وsettings إعدادات المحرّك؛ وبلاهما الطلب والبصمة والملفات كما كانت حرفاً بحرف."""
     folder=Path(folder).absolute()
@@ -441,9 +456,10 @@ def generate(folder,lines,vid,model,approved=False,fps=60,say=None,settings=None
     secret()
     if not all(shutil.which(k) for k in ('ffmpeg','ffprobe')):raise ValueError('Install ffmpeg and ffprobe before synthesis')
     if folder.exists():raise FileExistsError('Take already exists. Reuse it or inspect before trying another take.')
-    guard(sig,model,len(text))
-    folder.mkdir(parents=True)
-    write_json(folder/'request.json',dict(meta,lines=lines,said=said) if said else meta)
+    with turn():                                     # الحكم وكتابة الطلب معاً: أصوات متزامنة لا تتجاوز السقف معاً
+        guard(sig,model,len(text))
+        folder.mkdir(parents=True)
+        write_json(folder/'request.json',dict(meta,lines=lines,said=said) if said else meta)
     extra={}
     if settings:extra['settings']=settings
     if said:extra['both']=True

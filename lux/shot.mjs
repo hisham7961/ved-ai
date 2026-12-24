@@ -74,10 +74,12 @@ async function contrast(lines) {
 const WORDS = `
 import json, sys
 sys.path.insert(0, sys.argv[1])
-import lint_copy as L, product_rules as R, os
+import lint_copy as L, product_rules as R, publish as P, os
 os.chdir(sys.argv[1]); d = json.load(sys.stdin); out = []; rules = L.owner_rules(d['project']) if d['project'] else None
 for t in d['texts']:
     L.check_caption(t, 'الكلام', out)
+    hit = P.promise(t)
+    if hit: out.append(('إنذار', 'الكلام', f'{hit[1]} «{hit[0]}»: اكتب ما يفعله المنتج', t))
     for why in (L.brand_slip(t) and f'اسم العلامة «{L.brand_slip(t)}»', L.gender_slip(t) and f'«{L.gender_slip(t)}» تذكير وتأنيث', L.gender_slips(t) and f'«{L.gender_slips(t)[0]}» عدد ومعدود', rules and L.forbidden(t, rules) and 'قاعدة المالك: ' + L.forbidden(t, rules)):
         if why: out.append(('رفض', 'الكلام', why, t))
 out = [('إنذار', *x[1:]) if x[2].startswith('فعل لازم') else x for x in out]        # قاعدة للمنطوق، و«يوصله كود» على الصورة مفهومة ومعتمدة

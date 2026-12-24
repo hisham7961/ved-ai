@@ -1,6 +1,7 @@
 /* عائلة لنوميا. يصيّر فيديو صامتاً، أو ورقة معاينة سريعة بلا Remotion.
    node motion/family.mjs plan.json out.mp4
    node motion/family.mjs plan.json sheet.png --at 0.5,2,4 [--cols 6]   */
+import {temp} from './temp.mjs';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 import fs from 'node:fs/promises';
@@ -12,7 +13,7 @@ if (!planFile || !out) throw new Error('Use: node motion/family.mjs plan.json ou
 const plan = JSON.parse(await fs.readFile(planFile, 'utf8'));
 const opt = (k, d) => rest.includes(k) ? rest[rest.indexOf(k) + 1] : d;
 const faces = ['arabic', 'latin'].flatMap((s) => [500, 700].map((w) => [s, w, path.join(here, `node_modules/@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-${s}-${w}-normal.woff2`)]));
-const work = await fs.mkdtemp(path.join(os.tmpdir(), 'family-'));
+const work = temp('family-');
 process.on('exit', () => rmSync(work, {recursive: true, force: true})); // المجلد المؤقت لا يبقى بعد العمل، وقد تراكم منه ٣٩٠
 if (rest.includes('--at')) {
   const {build} = await import('esbuild'); const {createRequire} = await import('node:module');

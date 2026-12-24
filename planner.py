@@ -925,6 +925,69 @@ def experiment(rows, found):
                 window=pick['window'] if pick else '72h', measure='المشاهدات العضوية', why=why)
 
 
+# ——— دورة حياة المحتوى وعائده ———
+STAGES = ('مخطَّط', 'موقوف', 'مُسلَّم بلا حزمة', 'حزمته مسوّدة', 'جاهز للنشر', 'له موعد', 'منشور', 'مقيس', 'يُحدَّث', 'مؤرشف')
+STALE_DAYS = 180
+
+
+def lifecycle(st, pid, now=None):
+    """[{item, title, stage, why}]: أين وصل كل عمل، من ملفاته لا من حقل يُكتب بيد. و«يُحدَّث» لمنشور تغيّر ما بُني عليه."""
+    now, data = clock(now), load(st, pid); today = now.date(); out, seen = [], set()
+    know = {e['id']: e for e in map(obj, seq(obj(read_json(st.state / pid / 'knowledge.json')[0]).get('entries'))) if e.get('id')}
+    packs = {}
+    for stem, pack, _ in st.packs(pid): packs.setdefault(publish.split(stem)[0], pack)
+    slots = collections.defaultdict(list); [slots[s['item']].append(s) for s in data['slots'] if s['state'] != 'cancelled']
+    read = {r['item'] for r in data['results']}; shelf = {i for i, _ in st.shelved(pid)}
+    for item in dict.fromkeys(i for i, _ in st.delivered(pid)):
+        seen.add(item); pack, mine = packs.get(item), slots.get(item, []); live = [s for s in mine if s['state'] == 'published']
+        gone = sorted({c['evidence'] for c in map(obj, seq(obj(pack).get('claims'))) if know.get(txt(c.get('evidence')), {}).get('status') in ('old', 'hold')})
+        why = f'دليل فيه تغيّر أو توقّف: {"، ".join(gone)}' if gone else ''
+        if live:
+            age = (today - min(local_day(st, pid, obj(s.get('post')).get('at') or s['at']) for s in live)).days
+            if not why and age > STALE_DAYS: why = f'منشور منذ {age} يوماً: راجع السعر والميزة والموسم'
+            stage = 'يُحدَّث' if why else 'مقيس' if item in read else 'منشور'
+        elif mine: stage = 'له موعد'
+        elif pack: stage = 'جاهز للنشر' if pack.get('status') in ('ready', 'reviewed') and not why else 'حزمته مسوّدة'
+        else: stage = 'مُسلَّم بلا حزمة'
+        out.append(dict(item=item, title=txt(obj(obj(pack).get('cover')).get('title')) or item, stage=stage, why=why))
+    out += [dict(item=i, title=i, stage='مؤرشف', why='') for i in sorted(shelf - seen)]
+    for w in works(st, today, []):
+        if w['project'] == pid and done(st, pid, w)[0] is None: out.append(dict(item=w['id'], title=w['line'], stage='موقوف' if w['hold'] else 'مخطَّط', why=w['hold'] or ''))
+    return out
+
+
+def roi(st, pid, bill=None):
+    """[{item, credits, wasted, views, clicks, conversions, per1000}]: ما كلّفه كل عمل وما رجع. الغائب None لا صفراً، والعضوي وحده، وآخر قراءة لكل منشور."""
+    bill = obj(read_json(st.state / 'studio-overview' / 'cost.json')[0]) if bill is None else bill; cost = {}
+    for f in map(obj, seq(bill.get('films'))):
+        if f.get('project') == pid:
+            c = cost.setdefault(publish.base_item(txt(f.get('video')))[0], dict(credits=0, wasted=0)); c['credits'] += f.get('credits') or 0; c['wasted'] += f.get('waste') or 0
+    last = {}
+    for r in load(st, pid)['results']:
+        if r['organic'] and r['at'] >= last.get((r['slot'], r['platform']), {'at': ''})['at']: last[r['slot'], r['platform']] = r
+    got = collections.defaultdict(lambda: collections.defaultdict(list)); [got[r['item']][k].append(v) for r in last.values() for k, v in r['metrics'].items() if v is not None]
+    total = lambda i, k: sum(got[i][k]) if got[i][k] else None
+    rows = [dict(item=i, credits=cost.get(i, {}).get('credits'), wasted=cost.get(i, {}).get('wasted'), views=total(i, 'views'), clicks=total(i, 'clicks'), conversions=total(i, 'conversions')) for i in sorted({*cost, *(r['item'] for r in last.values())})]
+    for r in rows: r['per1000'] = round(r['credits'] * 1000 / r['views'], 1) if r['credits'] and r['views'] else None
+    return sorted(rows, key=lambda r: (r['views'] is None, -(r['views'] or 0), -(r['credits'] or 0)))
+
+
+def show_life(st, pids, out=print):
+    for p in pids:
+        rows = lifecycle(st, p); n = collections.Counter(r['stage'] for r in rows)
+        out(f'{p}: ' + ' · '.join(f'{s} {n[s]}' for s in STAGES if n[s]))
+        for r in rows:
+            if r['stage'] == 'يُحدَّث' or r['why'] and r['stage'] == 'حزمته مسوّدة': out(f"  {r['stage']} · {r['item']} · {r['why']}")
+
+
+def show_roi(st, pids, out=print):
+    na = lambda v: 'غير متاح' if v is None else f'{v:,}'
+    for p in pids:
+        rows = roi(st, p); seen = [r for r in rows if r['views'] is not None]
+        out(f'{p}: {len(rows)} عملاً له تكلفة، و{len(seen)} له أرقام')
+        for r in (seen or rows[:5]): out(f"  {r['item']} · رصيد {na(r['credits'])} (أُهدر {na(r['wasted'])}) · مشاهدات {na(r['views'])} · نقرات {na(r['clicks'])} · طلبات {na(r['conversions'])} · رصيد لكل ألف مشاهدة {na(r['per1000'])}")
+
+
 # ——— الأوامر ———
 def parser():
     ap = argparse.ArgumentParser(prog='publish.py PROJECT', description='التخطيط والمواعيد والنتائج')
@@ -950,7 +1013,7 @@ def parser():
     x = r.add_parser('pull'); x.add_argument('id'); how = x.add_mutually_exclusive_group(required=True)
     how.add_argument('--organic', dest='organic', action='store_true'); how.add_argument('--paid', dest='organic', action='store_false')
     r.add_parser('show')
-    top.add_parser('learn')
+    top.add_parser('learn'); top.add_parser('lifecycle'); top.add_parser('roi')
     return ap
 
 
@@ -1006,6 +1069,8 @@ def run(st, pid, a):
         rows = load(st, pid)['results']
         for r in rows: print(f"{r['at'][:16]} · {r['platform']} · {r['item']} · عمرها {r['ageHours']:g} ساعة · {r['source']} · {'عضوي' if r['organic'] else 'مدفوع'} · " + ' '.join(f'{k}={"غير متاح" if v is None else v}' for k, v in r['metrics'].items()))
         if not rows: print('لا قراءات بعد.')
+    elif a.cmd == 'lifecycle': show_life(st, [pid])
+    elif a.cmd == 'roi': show_roi(st, [pid])
     elif a.cmd == 'learn':
         got = learn(st, pid)
         print(f"{got['readings']} قراءة، منها {got['posts']} منشوراً صالحاً للمقارنة.")
@@ -1019,6 +1084,8 @@ def main(argv, st=None):
     """يناديها publish.py. يخرج بـ1 عند الرفض و2 عند خطأ في الأمر."""
     st = st or publish.Studio()
     try:
+        if argv[:1] in (['lifecycle'], ['roi']):
+            (show_life if argv[0] == 'lifecycle' else show_roi)(st, argv[1:2] or st.projects()); return 0
         if argv[:1] == ['calendar']:
             ap = argparse.ArgumentParser(prog='publish.py calendar')
             ap.add_argument('project', nargs='?'); ap.add_argument('--days', type=int, default=45); ap.add_argument('--json', action='store_true')

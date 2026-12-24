@@ -128,6 +128,13 @@ class Guard(Base):
         with self.assertRaisesRegex(voice.Held, 'لم يرجع إيصاله'): self.speak('take-02')
         self.assertEqual(self.asked, [])
 
+    def test_a_stopped_studio_spends_nothing_until_the_owner_says(self):
+        board.write(cost.meter.STATE / 'studio/cycle.json', {'version': 1, 'stopped': True, 'queue': []})
+        with self.assertRaisesRegex(voice.Held, 'ابدا العمل'): self.speak()
+        self.assertEqual(self.asked, [])
+        with patch.dict(os.environ, {'STUDIO_OWNER_SAID': 'بدي هالصوت'}): self.speak()
+        self.assertEqual(len(self.asked), 1)
+
     def test_two_writers_lose_nothing(self):
         import threading
         t = [threading.Thread(target=cost.budget, kwargs={f'k{i}': i}) for i in range(12)]; [x.start() for x in t]; [x.join() for x in t]

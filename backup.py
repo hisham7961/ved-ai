@@ -61,10 +61,12 @@ def parts(also=(), whole=()):
     """{اسم الأرشيف: [(الاسم داخله, الملف)]}"""
     here = lambda p: p.relative_to(R).as_posix()
     state = [p for p in files(STATE, lambda p: p.suffix in TEXT) if p.relative_to(STATE).parts[0] not in TOYS and p.name != REGISTER]
+    state += files(STATE / 'studio-overview' / 'lab' / 'out', lambda p: p.suffix in PICS | {'.mp4'} and p.stat().st_size < 3_000_000)      # نماذج التجارب: لا تُعاد بأمر
+    state += [p for p in (LOCAL / 'studio' / 'cycle.json',) if p.is_file()]                                                   # الطابور وكلمة التوقف: كانا خارج النسخة حتى ٢٠٢٦-١٢-٢٤
     edits = lambda want: [p for v in sorted((LOCAL / 'projects').glob('*/videos/*/edit')) for p in files(v, want)]
     out = {'state': [(here(p), p) for p in state + edits(lambda p: p.suffix in ('.json', '.srt'))],
            'voice': [(here(p), p) for p in edits(lambda p: p.suffix == '.mp3' and p.parent.name.startswith('take-')) + files(STATE / 'voice', lambda p: p.suffix == '.mp3')],
-           'brand': [(here(p), p) for d in sorted((LOCAL / 'projects').glob('*/library')) for p in files(d, lambda p: p.suffix in PICS and 'shots' not in p.parts)],
+           'brand': [(here(p), p) for d in sorted((LOCAL / 'projects').glob('*/library')) for p in files(d, lambda p: p.suffix in PICS | {'.ttf', '.otf', '.woff2', '.mp3', '.json', '.srt'} and 'shots' not in p.parts)],
            'goods': [(here(p), p) for p in files(LOCAL / 'products', lambda p: p.suffix in PICS and 'cut' in p.parts)]}
     for name, root in also:
         out[name] = [(name + '/' + p.relative_to(root).as_posix(), p) for p in files(Path(root), lambda p: p.suffix in TEXT and fits(p, root))]
@@ -83,6 +85,11 @@ def missed(root):
     return big, kinds
 
 
+def put(path, data):
+    """ملف مؤقت ثم استبدال: قرص ممتلئ أو قتل في الوسط لا يترك ملفاً نصفه."""
+    tmp = path.with_name(f'.{path.name}.{os.getpid()}.tmp'); tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding='utf-8'); os.replace(tmp, path)
+
+
 def build(name, rows, folder, values=()):
     """يكتب الأرشيف ويرجّع (مساره، عدد ملفاته، ما تُرك)."""
     skipped, body = [], io.BytesIO()
@@ -94,8 +101,8 @@ def build(name, rows, folder, values=()):
             z.writestr(zipfile.ZipInfo(inner, (2026, 1, 1, 0, 0, 0)), raw, zipfile.ZIP_DEFLATED if p.suffix in TEXT else zipfile.ZIP_STORED)
     raw = body.getvalue(); sha = hashlib.sha256(raw).hexdigest(); folder.mkdir(parents=True, exist_ok=True)
     out = folder / f'studio-{name}-{sha[:12]}.zip'
-    if not out.exists():
-        out.write_bytes(raw)
+    if not out.exists() or hashlib.sha256(out.read_bytes()).hexdigest() != sha:       # أرشيف انقطعت كتابته يحمل اسم الكامل: البصمة تحكم لا الاسم
+        tmp = out.with_suffix(f'.{os.getpid()}.part'); tmp.write_bytes(raw); os.replace(tmp, out)
     return out, len(rows) - len(skipped), skipped
 
 
@@ -169,12 +176,12 @@ def main():
         import drive_upload as d
         ids = json.loads((STATE / 'drive.json').read_text(encoding='utf-8')); root = os.environ.get('GDRIVE_FOLDER_ID') or ids.get('root')
         if not ids.get('backup'):
-            ids['backup'] = d.ensure_folder(d.access_token(), root, FOLDER); (STATE / 'drive.json').write_text(json.dumps(ids, ensure_ascii=False, indent=1), encoding='utf-8')
+            ids['backup'] = d.ensure_folder(d.access_token(), root, FOLDER); put(STATE / 'drive.json', ids)
         r = d.upload(out, ids['backup'], out.name, d.kind(out)); f = r.get('drive') or (r.get('files') or [{}])[0]; ok = bool(r.get('match')); bad += not ok
         print('  ' + ('وصل وبصمته مطابقة' if ok else 'لم يُثبَت وصوله') + ' · ' + str(f.get('id')))
         if ok:
             log.append({'part': name, 'name': out.name, 'files': n, 'bytes': out.stat().st_size, 'sha256': sha, 'fileId': f.get('id'), 'at': datetime.now(timezone.utc).isoformat(timespec='seconds')})
-            register.write_text(json.dumps(log, ensure_ascii=False, indent=1), encoding='utf-8')
+            put(register, log)
     sys.exit(1 if bad else 0)
 
 

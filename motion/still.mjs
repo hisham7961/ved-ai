@@ -3,6 +3,7 @@
       node motion/still.mjs spec.json out.png [spec2.json out2.png ...]
    ٢) إطارات ساكنة من تركيب Remotion للمعاينة قبل التصيير الكامل:
       node motion/still.mjs <Root.tsx> <compId> <plan.json> <outDir> <sec,sec,...> */
+import {temp} from './temp.mjs';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 import fs from 'node:fs/promises';
@@ -21,7 +22,7 @@ try { os.networkInterfaces(); } catch (e) {
   os.networkInterfaces = () => ({lo: [{address: '127.0.0.1', family: 'IPv4', internal: true}]});
 }
 await fs.mkdir(outDir, {recursive: true});
-const work = await fs.mkdtemp(path.join(os.tmpdir(), 'still-'));
+const work = temp('still-');
 const {bundle} = await import('@remotion/bundler');
 const {selectComposition, renderStill} = await import('@remotion/renderer');
 const serveUrl = await bundle({entryPoint: path.join(project, 'src', root),

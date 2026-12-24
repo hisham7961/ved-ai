@@ -6,7 +6,7 @@
 
 ## التركيب (مرة واحدة، مجاني)
 ```bash
-python3 -m venv --system-site-packages lux/env && lux/env/bin/pip install bpy==5.3.1 contourpy shapely
+python3 -m venv --system-site-packages lux/env && lux/env/bin/pip install bpy==5.3.1 contourpy shapely   # والقائمة الكاملة requirements.txt في الجزء work من النسخة الاحتياطية
 ```
 الأداة برخصة GPL، ونتاجها ملك من صنعه ويصلح للعمل التجاري. خرائط الإضاءة المرفقة معها CC0. الخطوط من `@fontsource` برخصة OFL. المجلد `env` لا يدخل Git.
 

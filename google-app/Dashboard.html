@@ -157,7 +157,7 @@ img{display:block}
 .tools{display:flex;align-items:center;margin-inline-start:auto;gap:2px;min-width:0}
 .tool{display:grid;place-items:center;min-width:44px;height:44px;border-radius:4px}
 .tool .wd{display:none}
-.nav{position:fixed;z-index:6;inset:auto 0 0;display:grid;grid-template-columns:repeat(4,1fr);gap:3px;background:var(--black);color:var(--dimblack);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
+.nav{position:fixed;z-index:6;inset:auto 0 0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;background:var(--black);color:var(--dimblack);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
 .nav a{position:relative;display:grid;justify-items:center;align-content:center;gap:1px;min-height:54px;border-radius:3px;font-size:.9rem;font-weight:600;line-height:1.3;text-decoration:none}
 .nav a[aria-current]{background:var(--strip);color:var(--ink);font-weight:700}
 .nav a[aria-current]:focus-visible{outline-offset:-6px;outline-color:var(--ink)}
@@ -457,6 +457,82 @@ details[open]>summary .cut{display:none}
 .meter{height:12px;border-radius:3px;background:var(--blank);overflow:hidden}
 .meter i{display:block;height:100%;background:var(--ink);border-radius:4px 0 0 4px}
 
+/* ── غرفة العمليات وأقسامها ── */
+.age{padding:0 0 2px}
+.hold{display:flex;gap:12px;align-items:flex-start;background:var(--black);color:var(--onblack);border-radius:3px;padding:14px 16px 15px;margin-bottom:22px}
+.hold svg{width:26px;height:26px;margin-top:2px}
+.hold h2{font-size:1.3rem;font-weight:800;line-height:1.35}
+.hold p{color:var(--dimblack)}
+.room h3,.kitgrid h3{line-height:1.4}
+.room .row a:not(.hit),.panel a:not([class]),.row small a{position:relative;font-weight:600}
+.row small a::after,.kv a:not([class])::after{content:"";position:absolute;inset:-7px -4px}
+.kv a:not([class]){position:relative}
+.rl{position:relative;z-index:1}
+.lede{font-size:1.14rem;line-height:1.6;max-width:44em;padding:4px 4px 16px}
+.head+.lede{padding-top:0}
+.tags+.lede{padding-top:10px}
+.panel h4{margin:0 0 6px;font-size:1rem;font-weight:700}
+.kitgrid{align-items:stretch;margin-bottom:30px}
+.kitgrid>section,.why{margin:0}
+.why{margin-bottom:var(--gap);border-inline-start:6px solid var(--ink)}
+.tests:not(:first-child){margin-top:var(--gap)}
+.tests:empty{display:none}
+.proof{max-width:100%;max-height:70vh;border-radius:3px;background:var(--strip)}
+.kitl small.cut,.crew small.cut{display:-webkit-box}
+.say2{font-weight:500!important}
+.quote{border-inline-start:3px solid var(--edge);padding-inline-start:12px}
+.num{counter-reset:n}
+.num .row{grid-template-columns:1.7em minmax(0,1fr) auto}
+.num .row::before{counter-increment:n;content:counter(n,arabic-indic);font-weight:800;font-size:1.14rem}
+.hubs{display:grid;gap:16px}
+.hubs h3{font-size:1rem;font-weight:700;color:var(--soft);padding:0 4px 6px}
+.hubs ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap)}
+.hubs li:only-child{grid-column:1/-1}
+.hubs a{display:block;height:100%;min-height:58px;padding:8px 14px 9px;background:var(--strip);border-radius:3px;text-decoration:none}
+.hubs b,.hubs small{display:block;line-height:1.35}
+.hubs small{color:var(--soft);font-size:.92rem}
+.prog{display:grid;gap:1px;background:var(--strip);border-radius:3px;padding:6px 16px 10px}
+.bar2{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;align-items:baseline;min-height:50px;padding:7px 0 8px;text-decoration:none}
+.bar2 b{font-weight:600}
+.bar2 small{display:inline-block;min-width:3.1em;text-align:end;color:var(--soft);font-size:.95rem;font-weight:500}
+.bar2 .meter{grid-column:1/-1;height:9px}
+.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.figs div{display:flex;flex-direction:column-reverse;justify-content:flex-end}
+.figs dd{font-size:1.6rem;font-weight:800;line-height:1.25}
+.figs dt{color:var(--soft);line-height:1.35;font-size:.95rem}
+.tally{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:var(--gap);margin:12px 0}
+.tally button{grid-column:span 2;min-height:76px;padding:8px 12px 10px;background:var(--strip);border-radius:3px;line-height:1.3}
+.tally button:nth-child(n+4){grid-column:span 3}
+.tally b{display:block;font-size:1.6rem;font-weight:800;line-height:1.2}
+.tally span{font-weight:500;font-size:.95rem}
+.tally button[aria-pressed=true]{background:var(--ink);color:var(--board)}
+.spark{display:flex;align-items:flex-end;gap:2px;direction:ltr;width:82px;height:34px;box-shadow:0 1.5px 0 var(--edge)}
+.spark i{flex:1 1 0;background:var(--ink);border-radius:2px 2px 0 0}
+.spark.big{width:100%;max-width:420px;height:72px;gap:3px}
+.two{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.fill{flex:1}
+.stack{display:flex;gap:2px;height:14px;width:100%;margin:5px 0 3px;border-radius:3px;overflow:hidden}
+.stack i{flex:var(--n,1) 1 0;min-width:3px}
+.stack i,.key2 i{background:var(--ink);opacity:var(--o,1)}
+.stack .hatch,.key2 .hatch{background:repeating-linear-gradient(135deg,var(--ink) 0 2px,transparent 2px 5px)}
+.stack .thick,.key2 .thick{background:repeating-linear-gradient(135deg,var(--ink) 0 4px,transparent 4px 6px)}
+.stack .hollow,.key2 .hollow{background:none;box-shadow:inset 0 0 0 1.5px var(--edge);border-radius:2px}
+.key2{display:flex;flex-wrap:wrap;gap:4px 16px;padding:2px 4px 12px;line-height:1.5}
+.key2 span{display:inline-flex;align-items:center;gap:7px}
+.key2 i{width:16px;height:14px;border-radius:2px;flex:none}
+.lifer{gap:5px}
+.chain{display:grid;gap:10px;background:var(--strip);border-radius:3px;padding:13px 16px 15px}
+.chain dt{color:var(--soft);font-weight:600;font-size:.94rem}
+.chain dd{overflow-wrap:anywhere;line-height:1.55}
+.chain div+div{border-top:1.5px solid var(--edge);padding-top:8px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;line-height:1.4}
+th,td{padding:8px 0;padding-inline-end:14px;text-align:start;vertical-align:baseline}
+thead th{color:var(--soft);font-weight:600;font-size:.93rem;white-space:nowrap}
+tbody th{font-weight:600;min-width:9em}
+tbody tr{border-top:1.5px solid var(--edge)}
+.form select{width:100%;min-height:46px;background:var(--strip);border:1.5px solid var(--field);border-radius:4px;padding:6px 10px;text-overflow:ellipsis}
+
 /* ── النوافذ: رأس ثابت، وجسم يُمرَّر، وذيل ثابت لزر النسخ ── */
 dialog{border:0;padding:0;width:100%;max-width:100%;max-height:94vh;max-height:94dvh;margin:auto 0 0;border-radius:6px 6px 0 0;background:var(--board);color:var(--ink);overflow:hidden;box-shadow:0 0 0 1px var(--rim)}
 dialog[open]{display:flex;flex-direction:column;animation:up .2s cubic-bezier(.2,.8,.3,1)}
@@ -647,6 +723,10 @@ dialog::backdrop{background:#000a}
   .start{grid-template-columns:auto minmax(0,1fr);align-items:center;gap:18px}
   .cols2{grid-template-columns:repeat(2,minmax(0,1fr))}
   .cols2>.none{grid-column:1/-1}
+  .cols2>[data-list]{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .tally{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .tally button,.tally button:nth-child(n+4){grid-column:auto}
+  .prog{padding-block:10px 14px}
 }
 @media (min-width:700px) and (max-width:959px){.peek img:nth-child(3){display:block}}
 @media (min-width:960px){
@@ -690,6 +770,10 @@ dialog::backdrop{background:#000a}
   .find-log+#result .day{top:56px}
   section{scroll-margin-top:72px;margin-bottom:36px}
   .cap h2{font-size:1.9rem}
+  .chain{grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+  .chain div+div{border-top:0;padding-top:0;border-inline-start:1.5px solid var(--edge);padding-inline-start:20px}
+  .room>.aside{padding-top:0}
+  .hubs a:hover,.bar2:hover,.tally button:not([aria-pressed=true]):hover{background:var(--press)}
   .bands{grid-template-columns:repeat(2,minmax(0,1fr))}
   .thin{grid-template-columns:minmax(0,1fr)}
   .band{grid-template-columns:88px minmax(0,1fr) auto;min-height:124px;gap:18px;padding-inline-start:15px;transition:filter .12s}
@@ -834,7 +918,8 @@ const forms={
   takes:['تسجيل واحد','تسجيلين','تسجيلات','تسجيلاً','تسجيل'],
   USD:['دولار واحد','دولاران','دولارات','دولاراً','دولار'],characters:['حرف واحد','حرفان','حروف','حرفاً','حرف'],seconds:['ثانية واحدة','ثانيتان','ثوانٍ','ثانية','ثانية'],
   minute:['دقيقة','دقيقتين','دقائق','دقيقة','دقيقة'],hour:['ساعة','ساعتين','ساعات','ساعة','ساعة'],day:['يوم','يومين','أيام','يوماً','يوم'],
-  fact:['حقيقة واحدة','حقيقتان','حقائق','حقيقة','حقيقة'],page:['صفحة واحدة','صفحتان','صفحات','صفحة','صفحة'],issue:['ملاحظة واحدة','ملاحظتان','ملاحظات','ملاحظة','ملاحظة'],target:['وجهة واحدة','وجهتان','وجهات','وجهة','وجهة'],app:['تطبيق واحد','تطبيقان','تطبيقات','تطبيقاً','تطبيق'],reading:['قراءة واحدة','قراءتان','قراءات','قراءة','قراءة'],rule:['قاعدة واحدة','قاعدتان','قواعد','قاعدة','قاعدة'],skill:['مهارة واحدة','مهارتان','مهارات','مهارة','مهارة'],sheet:['ورقة واحدة','ورقتان','ورقات','ورقة','ورقة'],date:['موعد واحد','موعدان','مواعيد','موعداً','موعد']};
+  fact:['حقيقة واحدة','حقيقتان','حقائق','حقيقة','حقيقة'],page:['صفحة واحدة','صفحتان','صفحات','صفحة','صفحة'],issue:['ملاحظة واحدة','ملاحظتان','ملاحظات','ملاحظة','ملاحظة'],target:['وجهة واحدة','وجهتان','وجهات','وجهة','وجهة'],app:['تطبيق واحد','تطبيقان','تطبيقات','تطبيقاً','تطبيق'],reading:['قراءة واحدة','قراءتان','قراءات','قراءة','قراءة'],rule:['قاعدة واحدة','قاعدتان','قواعد','قاعدة','قاعدة'],skill:['مهارة واحدة','مهارتان','مهارات','مهارة','مهارة'],sheet:['ورقة واحدة','ورقتان','ورقات','ورقة','ورقة'],date:['موعد واحد','موعدان','مواعيد','موعداً','موعد'],
+  member:['موظف واحد','موظفان','موظفين','موظفاً','موظف'],use:['استعمال واحد','استعمالان','استعمالات','استعمالاً','استعمال'],work:['عمل واحد','عملان','أعمال','عملاً','عمل'],file:['ملف واحد','ملفان','ملفات','ملفاً','ملف']};
 const many=(n,k)=>{const f=forms[k],r=n%100;return n===1?f[0]:n===2?f[1]:nice(n)+' '+(r>2&&r<11?f[2]:r>10?f[3]:f[4])};
 /* مبلغ بوحدته كما تُقال: لا رمز لاتينياً أمام المالك */
 const coins={KWD:'د.ك',AED:'د.إ',EGP:'ج.م',SAR:'ر.س',credits:'من الرصيد'};
@@ -883,14 +968,14 @@ function markOpened(id){
 /* نصوص الفريق تحمل تواريخ بصيغة الآلة ونقاطاً فاصلة: تُعرض كما يقرؤها المالك. لا يُمسّ معرّف ولا رابط ولا حقل تاريخ مستقل */
 const DAY=/(^|[^\w/=.-])([0-9٠-٩]{4}-[0-9٠-٩]{2}-[0-9٠-٩]{2})(?![\w٠-٩-])/g;
 /* وتحمل كلام الآلة: أسماء ملفات وبصمات ومعرّفات وعلامات تنسيق. يُقال ما تعنيه للمالك، ويسقط ما لا يعنيه. السجل نفسه لا يتغيّر */
-const SAID=new Set('title question action result decision limit next owner executor note text angle evidence proof feature hypothesis goal strength gap reason task hook story what idea transitions adaptation voiceReason observed why warnings'.split(' '));
+const SAID=new Set('title question action result decision limit next owner executor note text angle evidence proof feature hypothesis goal strength gap reason task hook story what idea transitions adaptation voiceReason observed why warnings does how whyNot tested found overlap value quality use good bad duties limits'.split(' '));
 const FILE=/[\w@.\/-]*[\w-]\.(mp4|mov|webm|png|jpe?g|webp|svg|mp3|wav|m4a|srt|py|jsonl?|md|tsx?|c?js|html|css|gs|txt|csv)\b(?:\s+(?:init|build|plan|show|update|suggest)\b)?/gi;
 const LONGID=/(?:\b(?:Google\s+)?Drive\s+|(?:ال)?معرّفه?\s+)?\b(?=[\w-]*\d)(?=[\w-]*[A-Z])(?=[\w-]*[a-z])[\w-]{25,}/g;
 const HASH=/(?:[،,]?\s*(?:و|ب|وب)?(?:ال)?بصم(?:ة|ته|تها)\s+)?(?:sha-?256\s+(?:يبدأ\s+|تبدأ\s+)?)?\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,64}\b…?/gi;
 const states0={passed:'ناجح',failed:'لم ينجح',pending:'بانتظار التحقق',verified:'مؤكّد',unknown:'غير معروف','checksum-verified':'مطابق'};
 function spoken(t,names){
   if(!/[A-Za-z0-9]{3}|\*\*|`/.test(t)||!/[\u0621-\u064a]/.test(t))return t;
-  return t.replace(/\*\*|`+/g,'').replace(/\s*§\s*\d+/g,'')
+  return t.replace(/`(?:python3|node|npx|bash)\s[^`]*`/g,'أمر يشغّله الفريق').replace(/\*\*|`+/g,'').replace(/\s*§\s*\d+/g,'')
     .replace(FILE,(m,x)=>/^(mp4|mov|webm)$/i.test(x)?(/-en(?:-v\d+)?\.\w+$/.test(m)?'النسخة الإنجليزية':/-ar(?:-v\d+)?\.\w+$/.test(m)?'النسخة العربية':'ملف الفيديو'):/^(png|jpe?g|webp|svg)$/i.test(x)?'ملف الصورة':/^(mp3|wav|m4a)$/i.test(x)?'ملف الصوت':x==='srt'?'ملف الترجمة':x==='py'?'أداة الاستوديو':'ملف العمل').replace(/بـ(?=ملف |أداة |النسخة )/g,'ب')
     .replace(LONGID,'على درايف').replace(HASH,'').replace(/\b(?:Google\s+)?Drive\b/g,'درايف').replace(/على\s+على\s/g,'على ')
     .replace(/([\u0621-\u064a]\s+)(passed|failed|pending|verified|unknown|checksum-verified)(?![\w-]|\s+[A-Za-z])/g,(m,a,k)=>a+states0[k])
@@ -940,6 +1025,7 @@ function assign(d){
   const year=d.at.slice(0,4),known=d.projects.map(p=>[p.id,String(p.name)]);
   for(const p of d.projects)tidy(p,year,new Map([...known,...p.videos.filter(v=>v.title&&v.title!==v.id).map(v=>[v.id,'«'+v.title+'»'])]));
   for(const x of [d.waiting,d.cycle])if(x)tidy(x,year,new Map(known));
+  if(d.hub&&typeof d.hub==='object')tidy(d.hub,year,new Map(known));
   D=d;FX=new Map();PX=new Map();index=null;
   P=d.projects.map((x,i)=>dress({...x,i}));takePosts(d.publish);
   const join=f=>P.flatMap(p=>p[f].map(x=>({...x,p})));
@@ -1069,6 +1155,10 @@ function catalogue(){
   }
   for(const r of R)add('rival',r.p,r.name,['منافس',r.type,r.goal,r.strength],r,earOf(r.name));
   for(const n of N)n.kind==='trend'?add('trend',n.p,n.title,['ترند إشارة',n.text],n):add('plan',n.p,n.title,['خطة درس',n.text],n);
+  /* المهارة والموظف لا مشروع لهما: مشروع فارغ يكفي البحث */
+  const nobody={name:'',id:'',tone:'',about:''};
+  for(const x of kitRows())add('skill',nobody,x.title||x.name,['مهارة أداة',x.name,x.does,x.source,kitWord(x.state),word(kitKinds,x.kind),...arr(x.fields)],{row:x},earOf([x.title,x.name].join(' ')));
+  for(const x of staffRows())add('staff',nobody,roles[x.id],['موظف',x.about,...arr(x.duties)],{row:x});
   for(const e of E)add('log',e.p,e.title,['سجل',e.result,e.action,e.question,roleName(e.role),...e.queries,...e.sources.map(s=>s?.title)],e);
   return index
 }
@@ -1080,7 +1170,7 @@ function find(text,only){
 }
 
 /* ── قطع الواجهة ── */
-const glyph={sheet:'M5 3h14v18H5zM5 8h14M9 12.4h6M9 16.4h6',strips:'M3 4.6h18v3.8H3zM3 10.1h18v3.8H3zM3 15.6h18v3.8H3z',frames:'M3.5 4h7.3v16H3.5zM13.2 4h7.3v16h-7.3z',clap:'M4 10.5h16V20H4zM4 10.5l-1-3.8L18.6 3l1 3.7zM8.4 5.4l2.4 3.4M13.2 4.3l2.4 3.4',find:'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.4 15.4 20.5 20.5',close:'M6 6l12 12M18 6 6 18',play:'M8 5l11 7-11 7z',pen:'M4 20l1-4.6L16.4 4 20 7.6 8.6 19zM14 6.4 17.6 10',back:'M9 5l7 7-7 7',next:'M15 5l-7 7 7 7',down:'M5 9l7 7 7-7',check:'M5 12.6l4.6 4.6L19 7',copy:'M9 9h11v11H9zM5 15H4V4h11v1',stop:'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM8 12h8',half:'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 3.5v17M12 8l5-2M12 12.4l8-2.6M12 16.8l6.6-2',plus:'M12 5v14M5 12h14',folder:'M3.5 5.5h6l2 2.5h9V19h-17z',phone:'M7.5 3h9v18h-9zM11 18h2',globe:'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM3.7 12h16.6M12 3.5c-4.8 4.8-4.8 12.2 0 17M12 3.5c4.8 4.8 4.8 12.2 0 17'};
+const glyph={pulse:'M3 12.5h4L10 5l4 14.5 3-7h4',sheet:'M5 3h14v18H5zM5 8h14M9 12.4h6M9 16.4h6',strips:'M3 4.6h18v3.8H3zM3 10.1h18v3.8H3zM3 15.6h18v3.8H3z',frames:'M3.5 4h7.3v16H3.5zM13.2 4h7.3v16h-7.3z',clap:'M4 10.5h16V20H4zM4 10.5l-1-3.8L18.6 3l1 3.7zM8.4 5.4l2.4 3.4M13.2 4.3l2.4 3.4',find:'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.4 15.4 20.5 20.5',close:'M6 6l12 12M18 6 6 18',play:'M8 5l11 7-11 7z',pen:'M4 20l1-4.6L16.4 4 20 7.6 8.6 19zM14 6.4 17.6 10',back:'M9 5l7 7-7 7',next:'M15 5l-7 7 7 7',down:'M5 9l7 7 7-7',check:'M5 12.6l4.6 4.6L19 7',copy:'M9 9h11v11H9zM5 15H4V4h11v1',stop:'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM8 12h8',half:'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 3.5v17M12 8l5-2M12 12.4l8-2.6M12 16.8l6.6-2',plus:'M12 5v14M5 12h14',folder:'M3.5 5.5h6l2 2.5h9V19h-17z',phone:'M7.5 3h9v18h-9zM11 18h2',globe:'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM3.7 12h16.6M12 3.5c-4.8 4.8-4.8 12.2 0 17M12 3.5c4.8 4.8 4.8 12.2 0 17'};
 const ic=(k,c='')=>h`<svg class="${c}" viewBox="0 0 24 24" aria-hidden="true"><path d="${glyph[k]}"/></svg>`;
 const mark=new Safe('<svg viewBox="0 0 15 25" aria-hidden="true"><path d="M2 0h11a2 2 0 0 1 2 2v21a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2zm.2 2.2v10h10.6v-10z" fill-rule="evenodd"/></svg>');
 const btn=(op,t,o={})=>h`<button type="button" class="${o.cl??'b'}" data-op="${op}" data-id="${o.id??''}">${o.ic?ic(o.ic):''}${t}</button>`;
@@ -1363,7 +1453,7 @@ function accounts(p){
 
 /* ── سجل العمل والأبحاث والفريق والمنافسون ── */
 /* own: السجل داخل صفحة مشروعه، فلا يتكرر اسمه ولا لونه */
-const row=(e,own)=>h`<button type="button" class="row${own?'':' tone'}" style="${e.p.tone}" data-op="event" data-id="${e.i}"><span><b>${e.title}</b><small>${roleName(e.role)}${own?'':'، '+e.p.name}</small>${e.result?h`<small class="cut">${e.result}</small>`:''}</span><span class="end">${e.status==='done'?'':tag(word(stat,e.status))}${clock(e.at)}</span></button>`;
+const row=(e,own)=>staffRows().some(x=>x.id===e.role)?h`<div class="row${own?'':' tone'}" style="${e.p.tone}"><span><b><button type="button" class="hit" data-op="event" data-id="${e.i}">${e.title}</button></b><small>${roleLink(e.role)}${own?'':'، '+e.p.name}</small>${e.result?h`<small class="cut">${e.result}</small>`:''}</span><span class="end">${e.status==='done'?'':tag(word(stat,e.status))}${clock(e.at)}</span></div>`:h`<button type="button" class="row${own?'':' tone'}" style="${e.p.tone}" data-op="event" data-id="${e.i}"><span><b>${e.title}</b><small>${roleName(e.role)}${own?'':'، '+e.p.name}</small>${e.result?h`<small class="cut">${e.result}</small>`:''}</span><span class="end">${e.status==='done'?'':tag(word(stat,e.status))}${clock(e.at)}</span></button>`;
 const L={role:'',p:'',q:''};
 function log(p,only){
   const own=P.find(x=>x.id===L.p);
@@ -1508,13 +1598,13 @@ function toolbox(){
   if(!s.length&&!arr(t.engines).length&&!arr(t.reach).length)return none('لا سجل للأدوات في هذا التقرير.');
   return h`${arr(t.reach).length?h`<section>${cap('ما تستطيعه بيئة العمل')}<div class="strips cols2">${t.reach.map(x=>h`<div class="panel"><div class="tags"><h3 dir="auto">${x.name}</h3>${tag({works:'تعمل',partly:'جزئياً',blocked:'غير متاحة هنا',owner:'من جهازك'}[x.state]||x.state,x.state==='works')}</div><p>${x.note}</p></div>`)}</div></section>`:''}
 ${arr(t.engines).length?h`<section>${cap('محرّكات الإنتاج',ar(t.engines.length))}<div class="strips cols2">${t.engines.map(x=>h`<div class="panel"><div class="tags"><h3 dir="auto">${x.name}</h3>${tag({active:'نشط',ready:'متاح',paused:'متوقف ويبقى متاحاً'}[x.state]||x.state,x.state==='active')}</div><p>${x.use}</p></div>`)}</div></section>`:''}
-${grouped(s,x=>x.state).map(([k,a])=>h`<section>${cap('مهارات: '+word(skillStates,k),ar(a.length))}<div class="strips cols2">${list(a,'sk'+k,14,b=>b.map(x=>h`<div class="panel"><div class="tags"><h3 dir="auto">${x.name}</h3>${tag(word(labStates,x.result,''),x.result==='works')}</div><p>${x.use}</p><p class="fine">${[x.source,arr(x.needs).map(n=>needs[n]||n).join('، ')].filter(Boolean).join('، ')}</p></div>`),n=>show(ar(n)+' غيرها'))}</div></section>`)}`
+${kitRows().length?h`<a class="more" href="#kit">كل مهارة وصفحتها (${ar(kitRows().length)})</a>`:grouped(s,x=>x.state).map(([k,a])=>h`<section>${cap('مهارات: '+word(skillStates,k),ar(a.length))}<div class="strips cols2">${list(a,'sk'+k,14,b=>b.map(x=>h`<div class="panel"><div class="tags"><h3 dir="auto">${x.name}</h3>${tag(word(labStates,x.result,''),x.result==='works')}</div><p>${x.use}</p><p class="fine">${[x.source,arr(x.needs).map(n=>needs[n]||n).join('، ')].filter(Boolean).join('، ')}</p></div>`),n=>show(ar(n)+' غيرها'))}</div></section>`)}`
 }
 function labs(){
   const l=arr(H().lab).filter(x=>x&&x.name),kinds={skill:'تجارب المهارات',capability:'قدرات جديدة',tool:'أدوات'};
   const c=arr(H().craft).filter(x=>x&&x.title&&x.principle);
   if(!l.length&&!c.length)return none('لا تجارب مسجّلة بعد.');
-  return h`<p class="sub">المختبر منفصل عن الإنتاج. يعتمد الفريق ما يحافظ على هوية مشاريعك، وما يغيّرها ينتظر موافقتك.</p>${grouped(l,x=>x.subject).map(([k,a])=>h`<section>${cap(word(kinds,k),ar(a.length))}<div class="strips">${list(a,'lab'+k,10,b=>b.map(x=>h`<details class="panel"><summary><b dir="auto">${x.name}</b> ${tag(word(labStates,x.result),x.result==='works')}${tag(word(verdicts,x.verdict))}</summary>${kv([['السؤال',x.question],['ما لاحظناه',x.found],['فائدتها',x.use],['تناسب',arr(x.projects).map(i=>nameOf(i)||i).join('، ')],['تحتاج',arr(x.needs).map(n=>needs[n]||n).join('، ')],['التالي',x.next]])}<p class="fine">${ok(x.at)?dayName(x.at,true):''}</p></details>`),n=>show(ar(n)+' غيرها'))}</div></section>`)}
+  return h`<p class="sub">المختبر منفصل عن الإنتاج. يعتمد الفريق ما يحافظ على هوية مشاريعك، وما يغيّرها ينتظر موافقتك.</p>${grouped(l,x=>x.subject).map(([k,a])=>h`<section>${cap(word(kinds,k),ar(a.length))}<div class="strips">${list(a,'lab'+k,10,b=>b.map(x=>h`<details class="panel"><summary><b dir="auto">${x.name}</b> ${tag(word(labStates,x.result),x.result==='works')}${tag(word(verdicts,x.verdict))}</summary>${kv([['السؤال',x.question],['ما لاحظناه',x.found],['فائدتها',x.use],['تناسب',arr(x.projects).map(i=>nameOf(i)||i).join('، ')],['تحتاج',arr(x.needs).map(n=>needs[n]||n).join('، ')],['التالي',x.next],['صفحتها',skillOf(x.name)&&kitLink(x.name)]])}<p class="fine">${ok(x.at)?dayName(x.at,true):''}</p></details>`),n=>show(ar(n)+' غيرها'))}</div></section>`)}
 ${c.length?h`<section>${cap('أعمال عالمية درسناها',ar(c.length))}<p class="fine">نأخذ المبدأ ونبني عليه فكرة لنا. لا ننقل شكلاً ولا عبارة.</p><div class="strips">${list(c,'craft',8,b=>b.map(x=>h`<details class="panel"><summary><b dir="auto">${x.title}</b> ${x.medium?tag(x.medium):''}</summary>${kv([['لمن',x.maker],['المبدأ',x.principle],['فكرتنا',x.ours],['لا نأخذ',x.leave],['تناسب',arr(x.fits).map(i=>nameOf(i)||word(contentKinds,i,i)).join('، ')],['بُني عليه',arr(x.used).join('، ')]])}<p class="fine">${safe(x.url,'صفحة العمل')}${ok(x.opened)?'، فُتحت '+dayName(x.opened,true):''}</p></details>`),n=>show(ar(n)+' غيرها'))}</div></section>`:''}`
 }
 const contentKinds={product:'منتج',sale:'بيع',carousel:'كاروسيل',tip:'نصيحة','tip-film':'فيلم نصيحة',tips:'نصائح',trend:'ترند',story:'ستوري',post:'بوست',film:'فيلم',image:'صورة',campaign:'حملة',explainer:'شرح',medium:'فيلم متوسط',long:'فيلم طويل'};
@@ -1539,13 +1629,176 @@ function growth(){
 }
 const hubLine={calendar:()=>many(arr(H().calendar?.items).length,'date'),services:()=>{const l=arr(H().services),n=l.filter(x=>x.status==='ready').length;return n?ar(n)+' تعمل':ar(P.filter(p=>p.hub?.access).length)+' مشروعاً'},tools:()=>many(arr(H().tools?.skills).length,'skill'),labs:()=>[arr(H().lab).length?many(arr(H().lab).length,'test'):'',arr(H().craft).length?many(arr(H().craft).length,'study'):''].filter(Boolean).join('، '),quality:()=>many(arr(H().quality).length,'sheet'),notes:()=>many(H().notes?.total||0,'rule'),growth:()=>{const s=arr(H().growth).flatMap(g=>arr(g.steps));return ar(s.filter(x=>x.state==='done').length)+' من '+ar(s.length)}};
 
+/* ── غرفة العمليات ── ما يجري الآن وما توقف وما التالي، ثم أقسام المنظومة. الأرقام من التقرير نفسه، والغائب «غير متاح» لا صفر.
+   الصفحة لا تنفّذ شيئاً: قسم التحكم ينسخ طلباً يلصقه المالك في المحادثة */
+const O=()=>H().ops&&typeof H().ops==='object'&&!Array.isArray(H().ops)?H().ops:null;
+const NA='غير متاح',num=n=>Number.isFinite(n)?nice(n):NA,share=(a,b)=>b>0?Math.round(100*a/b):0;
+const kitStates={production:'مستخدمة إنتاجياً',lab:'مختبرة تجريبياً',unused:'لم تُستخدم',setup:'تحتاج إعداداً',blocked:'تواجه عائقاً تقنياً'},kitKinds={skill:'مهارة',engine:'محرّك',tool:'أداة'};
+const toolNames={Read:'قراءة الملفات',Write:'كتابة الملفات',Edit:'تعديل الملفات',Bash:'تشغيل الأدوات',Grep:'البحث في الملفات',Glob:'البحث في الملفات',WebSearch:'البحث في الإنترنت',WebFetch:'فتح الصفحات'};
+const lifeStages=['مخطَّط','موقوف','مُسلَّم بلا حزمة','حزمته مسوّدة','جاهز للنشر','له موعد','منشور','مقيس','يُحدَّث','مؤرشف'];
+const kitRows=()=>arr(H().kit?.rows).filter(x=>x&&typeof x.name==='string'&&x.name),staffRows=()=>arr(H().staff).filter(x=>x&&Object.hasOwn(roles,x.id||''));
+/* الاسم في الرابط كما هو، إلا ما يقسم الرابط */
+const inUrl=n=>String(n).replace(/[?#]/g,encodeURIComponent),skillOf=n=>kitRows().find(x=>x.name===n||inUrl(x.name)===n);
+const kitLink=n=>{const x=skillOf(n);return x?h`<a href="#kit/${inUrl(x.name)}">${x.title||x.name}</a>`:h`${n}`},rowsWith=(l,f)=>l.map((x,i)=>h`${i?'، ':''}${f(x)}`);
+const roleLink=k=>staffRows().some(x=>x.id===k)?h`<a class="rl" href="#staff/${k}">${roleName(k)}</a>`:Object.hasOwn(roles,k||'')?roles[k]:k||'';
+const projectLink=id=>nameOf(id)?h`<a href="#project/${id}">${nameOf(id)}</a>`:'';
+const sinceThen=x=>ok(x)?minutesOld(x)<2?'بدأ الآن':ago(x).replace('قبل ','منذ '):'';
+/* وقت القراءة وعمرها. ما قدم أكثر من يوم يُقال صراحة */
+const fresher=(x,t='حُدّثت')=>ok(x)?h`<p class="fine age">${t} ${ago(x)}، ${stamp(x)}</p>${daysOld(x)>0&&!D.demo?h`<p class="alert">مضى على هذه البيانات ${many(daysOld(x),'day')}، وقد تغيّر الحال بعدها. اطلب تقريراً أحدث في المحادثة.</p>`:''}`:h`<p class="fine age">وقت آخر تحديث غير مسجّل</p>`;
+const lines2=(...l)=>l.filter(x=>x&&(typeof x!=='string'||x.trim())).map((x,i)=>h`${i?'، ':''}${x}`);
+const figure=(n,t)=>h`<div><dt>${t}</dt><dd>${n}</dd></div>`,figures=l=>h`<dl class="figs">${l.map(([t,n])=>figure(n,t))}</dl>`;
+
+/* الأقسام. كل رابط صفحة قائمة: لا يُعرض شيء مرتين */
+const hubs=[['العمليات الآن',['work','plans']],['الموظفون',['staff']],['المهارات والمحركات',['kit','tools']],['المختبر والتطوير',['labs','growth']],['الذاكرة والمعرفة',['memory','notes']],['الوصول والتكاملات',['services']],['التسويق والإنتاج',['calendar','trends','rivals','research','posts','roi','life','rules','quality']],['الصحة والتكلفة',['health','usage']]];
+function sections8(){
+  const has=k=>!pages[k][2]||pages[k][2](),bare=O()?hubs.flatMap(g=>g[1]).filter(k=>!has(k)):[];
+  return h`<nav class="hubs" aria-label="أقسام العمليات">${hubs.map(([t,l])=>[t,l.filter(has)]).filter(x=>x[1].length).map(([t,l])=>h`<div><h3>${t}</h3><ul>${l.map(k=>h`<li><a href="#${k}"><b>${pages[k][0]}</b><small>${pageLine(k)}</small></a></li>`)}</ul></div>`)}</nav>${bare.length?h`<p class="quiet">لا شيء بعد في ${bare.map((k,i)=>{const last=i===bare.length-1;return h`${i?last?' ':'، ':''}<span class="nb">${i&&last?'و':''}<a href="#${k}">${pages[k][0]}</a>${last?'.':''}</span>`})}</p>`:''}`
+}
+const cleanJob=t=>String(t||'').replace(/[،,]?\s*حسب (?:ملف العمل|studio-state\S*)\s*$/,'');
+function meters(l){
+  return h`<ul class="prog">${l.map(x=>{const n=share(x.done,x.total);return h`<li><a href="#project/${x.project}" class="bar2"><span>${nameOf(x.project)}</span><b>${ar(x.done)} من ${ar(x.total)}<small>${ar(n)}٪</small></b><span class="meter" aria-hidden="true"><i style="width:${n}%"></i></span></a></li>`})}</ul>`
+}
+function opsRoom(){
+  const o=O(),c=D.cycle&&typeof D.cycle==='object'?D.cycle:{},stopped=o?!!o.stopped:!!c.stopped,doing=arr(o?.doing).filter(x=>x?.what),halted=arr(o?.halted).filter(x=>x?.what),next=arr(o?.next).filter(x=>x?.what),fin=arr(o?.finished).filter(x=>x?.what);
+  const prog=arr(o?.progress).filter(x=>x&&nameOf(x.project)&&x.total>0&&Number.isFinite(x.done)).sort((a,b)=>b.done/b.total-a.done/a.total),sum=k=>prog.reduce((s,x)=>s+x[k],0),same=next.length>1&&next.every(x=>x.why===next[0].why)?next[0].why:'',done=fin.length?[]:E.filter(e=>e.status==='done').slice(0,6);
+  const item=(x,...more)=>h`<li class="row"><span><b>${cleanJob(x.what)}</b><small>${lines2(...more)}</small></span></li>`;
+  return h`<header class="head"><h1 tabindex="-1">غرفة العمليات</h1>${o?fresher(o.at):fresher(D.at,'هذا التقرير من')}${btn('jump','إلى قسم التحكم',{id:'control',cl:'ln'})}</header>
+<div class="desk room"><div>${stopped?h`<div class="hold on-black">${ic('stop')}<div><h2>الإنتاج موقوف حتى تقول «ابدا العمل»</h2><p>${o?.waiting?many(o.waiting,'job')+' في الطابور تنتظر هذه الكلمة. ':''}${o?.why||''}</p></div></div>`:''}
+<section>${cap('الآن',doing.length?ar(doing.length):'')}${doing.length?h`<ul class="strips">${doing.map(x=>h`<li class="panel"><h3>${cleanJob(x.what)}</h3>${kv([['من',x.who&&roleLink(x.who)],['بماذا',x.tool&&kitLink(x.tool)],['المشروع',projectLink(x.project)],['منذ متى',ok(x.since)?sinceThen(x.since)+'، '+stamp(x.since):NA]])}</li>`)}</ul>`:none(o?'لا مهمة مسجّلة جارية الآن.':cycleNow(c)||'هذا التقرير لا يحمل بيانات العمل الجاري.')}</section>
+${halted.length?h`<section>${cap('متوقف وسببه',ar(halted.length))}<ul class="strips">${halted.map(x=>h`<li class="panel"><h3>${cleanJob(x.what)}</h3>${kv([['السبب',x.why||'غير مسجّل'],['المشروع',projectLink(x.project)]])}</li>`)}</ul></section>`:''}</div>
+<div class="aside"><section>${cap('الأقسام')}${sections8()}</section></div>
+<div class="mkt">${o?h`<section>${cap('التالي بترتيبه',o.waiting?ar(o.waiting):'')}${same&&!stopped?h`<p class="sub">${same}</p>`:''}${next.length?list(next,'opn',6,a=>h`<ol class="strips num">${a.map(x=>h`<li class="row"><span><b>${cleanJob(x.what)}</b><small>${lines2(projectLink(x.project),same||stopped&&/ابدا العمل/.test(x.why||'')?'':x.why)}</small></span>${x.urgent?h`<span class="end">${tag('عاجلة',1)}</span>`:''}</li>`)}</ol>`,n=>others(n,'job')):none('الطابور فارغ.')}${o.waiting>next.length&&next.length?h`<p class="fine" style="padding:8px 4px 0">هذه أول ${ar(next.length)} من ${ar(o.waiting)}. ${arr(c.queue).length?h`<a href="#backstage">الطابور كله في الكواليس</a>`:''}</p>`:''}</section>
+<section>${cap('المكتمل مؤخراً',o.closed?many(o.closed,'job')+' أُغلقت':'')}${fin.length?h`<ul class="strips">${fin.slice(0,8).map(x=>item(x,x.who&&roleLink(x.who),projectLink(x.project),ok(x.at)&&stamp(x.at),x.result))}</ul>`:done.length?h`<p class="sub">من سجل العمل</p><div class="strips">${done.map(e=>row(e))}</div>`:none('لا مهمة مكتملة في هذا التقرير.')}</section>
+<section>${cap('ما أُنجز من خطة كل مشروع')}${prog.length?h`<p class="sub">خرج ${many(sum('done'),'work')} من ${ar(sum('total'))} (${ar(share(sum('done'),sum('total')))}٪). المحسوب ما صُنع فعلاً، والمؤرشف خارج العدّ.</p>${list(prog,'opp',12,meters,n=>others(n,'project'))}`:none('لا أرقام إنجاز في هذا التقرير.')}</section>`:engineRoom()}${control(stopped)}</div></div>`
+}
+/* الطلبات الأربعة. المستوى من مستويات الصلاحية الأربعة في access.py */
+const queued=()=>arr(D.cycle?.queue).filter(x=>x&&x.task&&x.status==='queued');
+function control(stopped){
+  const orders2=[stopped?null:['ask-stop','إيقاف العمل','يتوقف الطابور كما هو ولا يُحذف منه شيء.','٣، تنفيذ مصرّح به','أوقفوا العمل الذاتي الآن، واتركوا الطابور كما هو. لا تبدؤوا أي مهمة جديدة حتى أقول «ابدا العمل».'],stopped?['ask-go','استئناف الإنتاج','يبدأ الفريق بأول الطابور.','٤، موافقتك الخاصة','ابدا العمل. استأنفوا الطابور من أوله وبترتيبه، من الرصيد المشمول وحده. لا نشر ولا شراء.']:null].filter(Boolean);
+  const row2=(t,s,lv,b,x='')=>h`<div class="panel"><h3>${t}</h3><p>${s}</p>${x}<p class="fine">المستوى المطلوب: ${lv}</p><div>${b}</div></div>`;
+  return h`<section>${cap('التحكم','','','control')}<p class="sub">هذه الصفحة للقراءة ولا تنفّذ شيئاً. تنسخ منها طلباً جاهزاً وتلصقه في المحادثة، والفريق ينفّذه هناك.</p><div class="strips cols2">${orders2.map(([id,t,s,lv,text])=>row2(t,s,lv,h`<button type="button" class="b k" data-op="take" data-id="${copyable(id,(D.demo?'مثال توضيحي فقط. ':'')+text)}">${ic('copy')}<span>انسخ الطلب</span></button>`,h`<p class="quote" id="${id}">${text}</p>`))}
+${queued().length>1?row2('رفع أولوية مهمة','تختار مهمة من الطابور لتصير الأولى.','٣، تنفيذ مصرّح به',btn('raise','اختر المهمة',{cl:'b o'})):''}${P.length?row2('إضافة مهمة','تكتبها كما تحكيها، وتدخل آخر الطابور.','٣، تنفيذ مصرّح به',btn('addJob','اكتب المهمة',{cl:'b o'})):''}</div></section>`
+}
+const choose=(id,t,opts)=>h`<label>${t}<select id="${id}">${opts}</select></label>`;
+function raiseJob(){
+  const q=queued(),of=()=>q.find(x=>x.id===val('r-job'))||q[0];
+  letter({id:'raise',ids:['r-job','r-why'],title:'رفع أولوية مهمة',send:'انسخ الطلب',lead:'تصير أول ما يُعمل حين يمشي الطابور.',body:h`${choose('r-job','المهمة',grouped(q,x=>nameOf(x.project)||'مهام عامة').map(([t,l])=>h`<optgroup label="${t}">${l.map(x=>option(x.id,cleanJob(x.task),q[0].id))}</optgroup>`))}${input('r-why','السبب إن وُجد','','مناسبة قريبة مثلاً')}`,
+    text:()=>{const x=of();return['ارفعوا هذه المهمة إلى أول الطابور: '+cleanJob(x.task)+(nameOf(x.project)?'، مشروع '+nameOf(x.project):'')+'.',val('r-why')&&'السبب: '+val('r-why'),'لا تغيّروا بقية الترتيب، ولا تبدؤوا الإنتاج إن كان موقوفاً.','للفريق: '+x.id].filter(Boolean).join('\n')}})
+}
+function addJob(){
+  letter({id:'addJob',ids:['j-p','j-text'],title:'إضافة مهمة',send:'انسخ الطلب',body:h`${choose('j-p','المشروع',projectOptions(P[0].id))}${area('j-text','المهمة','مثال: كاروسيل عن طريقة استعمال منتج')}`,
+    text:()=>{const p=P.find(x=>x.id===val('j-p'))||P[0];return['أضيفوا هذه المهمة إلى طابور '+p.name+':',val('j-text')||'[اكتب المهمة في الخانة أعلاه]','تأخذ دورها في الطابور، ولا يبدأ إنتاج إن كان موقوفاً.','للفريق: '+p.id].join('\n')},
+    check:()=>!val('j-text')?{field:'j-text',say:'اكتب المهمة أولاً.'}:null})
+}
+
+/* ── المهارات والمحركات ── العدّاد هو نفسه مرشّح الحالة */
+const K={q:'',state:'',kind:'',src:'',who:''};
+const crewOf=x=>[...new Set([...arr(x.staff),...staffRows().filter(s=>arr(s.skills).includes(x.name)).map(s=>s.id)])];
+const kitWord=k=>word(kitStates,k,'بلا تصنيف');
+function kitPage(name){
+  if(name)return kitCard(skillOf(name));
+  const all=kitRows();if(!all.length)return none('لا سجل للمهارات في هذا التقرير.');
+  const pick=(id,t,cur,l)=>l.length>1||cur?pill(id,t,cur,l.find(x=>x[0]===cur)?.[1]||cur,h`${option('','الكل',cur)}${l.map(([k,n])=>option(k,n,cur))}`):'',uniq=f=>[...new Set(all.flatMap(f))].filter(Boolean).sort((a,b)=>String(a).localeCompare(String(b),'ar'));
+  return h`${fresher(H().kit.at,'فُحصت')}<div class="tally" role="group" aria-label="الحالة">${Object.entries(kitStates).map(([k,t])=>h`<button type="button" data-op="set" data-id="ks|${k}" aria-pressed="${String(K.state===k)}"><b>${ar(all.filter(x=>x.state===k).length)}</b><span>${t}</span></button>`)}</div>
+<div class="filters">${field('kq','ابحث باسم المهارة أو عملها',K.q)}${pick('kk','النوع',K.kind,uniq(x=>x.kind).map(k=>[k,word(kitKinds,k,k)]))}${pick('kf','المصدر',K.src,uniq(x=>x.source).map(k=>[k,k]))}${pick('kw','الموظف',K.who,uniq(crewOf).map(k=>[k,word(roles,k,k)]))}</div><div id="result">${kitList()}</div>`
+}
+function kitList(){
+  const hit=K.q.trim()?new Set(find(K.q,['skill']).map(x=>x.ref.row)):null,order=Object.keys(kitStates),l=kitRows().filter(x=>(!K.state||x.state===K.state)&&(!K.kind||x.kind===K.kind)&&(!K.src||x.source===K.src)&&(!K.who||crewOf(x).includes(K.who))&&(!hit||hit.has(x))),used=Object.values(K).some(Boolean);
+  const at=x=>{const i=order.indexOf(x.state);return i<0?9:i};
+  return h`${used?h`<p class="also" role="status">${l.length?many(l.length,'hit'):'لا مهارة بهذا الاختيار'}. ${btn('kitAll','أظهر الكل',{cl:'ln'})}</p>`:''}${grouped([...l].sort((a,b)=>at(a)-at(b)||(b.uses||0)-(a.uses||0)),x=>x.state).map(([k,a])=>h`<section>${cap(kitWord(k),ar(a.length))}${list(a,'kit'+k,12,b=>h`<div class="strips cols2 kitl">${b.map(x=>h`<a class="row" href="#kit/${inUrl(x.name)}"><span><b class="t" dir="auto">${x.title||x.name}</b><small class="cut t" dir="auto">${x.does||x.value||'بلا وصف بعد'}</small></span><span class="end">${x.uses?many(x.uses,'use'):x.kind!=='skill'?word(kitKinds,x.kind,''):''}</span></a>`)}</div>`,n=>show(ar(n)+' غيرها'))}</section>`)}`
+}
+function kitCard(x){
+  if(!x)return none('لا مهارة بهذا الاسم في هذا التقرير.',h`<br><a class="ln" href="#kit">كل المهارات</a>`);
+  const crew=crewOf(x),shotImg=image(x.shot),git=/^https:\/\/(?:www\.)?github\.com\//.test(x.url||''),tests=arr(x.tests).filter(Boolean),works=arr(x.works).filter(Boolean),idle=x.state!=='production';
+  const title=w=>{const p=P.find(p=>p.id===w.project),f=p&&([...p.ready,...p.work,...p.past,...p.stopped].find(k=>k.pair===w.item)||filmOf(p,w.item)||p.pics.find(k=>k.id===p.id+'/'+w.item));return f?h`<button type="button" class="ln" data-op="${f.sort==='pic'?'picture':'film'}" data-id="${f.id}">${f.title}</button>`:w.what||w.item||''};
+  return h`<div class="tags">${tag(kitWord(x.state),x.state==='production')}${tag(word(kitKinds,x.kind,''))}${x.title&&x.title!==x.name?h`<bdi class="fine">${x.name}</bdi>`:''}</div>${x.does?h`<p class="lede">${x.does}</p>`:''}
+${idle||x.whyNot?h`<section class="panel why"><h3>${idle?'لماذا لا تُستعمل في الإنتاج':'ما يحدّ استعمالها'}</h3><p>${x.whyNot||x.reason||'لم يُسجَّل السبب بعد.'}</p></section>`:''}
+<div class="cols2 kitgrid"><section class="panel"><h3>عملها</h3>${kv([['كيف تعمل',x.how],['ما تضيفه لنا',x.value],['المجالات',arr(x.fields).join('، ')],['الموظفون',crew.length&&rowsWith(crew,roleLink)],['المشاريع',arr(x.projects).length&&rowsWith(x.projects,i=>projectLink(i)||i)],['تشبه',x.overlap]])||h`<p class="dim">لا تفاصيل مسجّلة بعد.</p>`}</section>
+<section class="panel"><h3>بطاقتها</h3>${kv([['المصدر',x.source||NA],['الرابط',x.url?safe(x.url,git?'المستودع على GitHub':'صفحة المصدر','lk')||NA:NA],['الترخيص',x.license||NA],['الإصدار',x.version?h`<bdi>${x.version}</bdi>`:NA],['أين تعمل',x.runs],['تحتاج',arr(x.deps).join('، ')],['التكلفة',x.cost||NA],['آخر تحديث',ok(x.updatedAt)?dayName(x.updatedAt,true):NA],['آخر فحص',ok(x.checkedAt)?dayName(x.checkedAt,true):NA]])}</section></div>
+${shotImg?h`<section>${cap('نموذج منها')}<img class="proof" src="${shotImg}" alt="نموذج من مخرجات ${x.title||x.name}"></section>`:''}
+<section>${cap('نتائج التجارب',tests.length?ar(tests.length):'')}${x.tested||x.quality||x.result||x.whyNot&&x.reason?h`<div class="panel">${kv([['النتيجة',x.result],['ما جُرّب',x.tested],['الجودة',x.quality],['سبب التصنيف',idle&&!x.whyNot?'':x.reason]])}</div>`:''}<div class="strips tests">${tests.map(t=>h`<div class="panel"><div class="tags"><h3>${t.question||'تجربة'}</h3>${tag(word(labStates,t.result),t.result==='works')}${tag(word(verdicts,t.verdict))}</div>${kv([['ما لاحظناه',t.found],['فائدتها',t.use!==x.does&&t.use],['التالي',t.next],['اليوم',ok(t.at)&&dayName(t.at,true)]])}</div>`)}</div>${tests.length||x.tested||x.quality||x.result?'':none('لم تُجرَّب بعد.')}</section>
+<section>${cap('الأعمال التي ساهمت فيها',x.uses?many(x.uses,'use'):'')}${works.length?h`<ul class="strips">${works.map(w=>h`<li class="row"><span><b>${title(w)}</b><small>${lines2(projectLink(w.project),w.what!==w.item&&w.what,ok(w.at)&&dayName(w.at,true))}</small></span></li>`)}</ul>${x.uses>works.length?h`<p class="fine" style="padding:8px 4px 0">هذه أحدث ${ar(works.length)} من ${ar(x.uses)}.</p>`:''}`:none('لا عمل مسجّل استعملها حتى الآن.')}</section>`
+}
+
+/* ── الموظفون ── النشاط اليومي محسوب من سجل العمل نفسه */
+const DAYS=14;
+function rhythm(id){const end=when(dayKey(D.at)),k=Array.from({length:DAYS},(_,i)=>dayKey(end-(DAYS-1-i)*864e5)),n=new Map(k.map(d=>[d,0]));for(const e of E)if(e.role===id){const d=dayKey(e.at);if(n.has(d))n.set(d,n.get(d)+1)}return[...n]}
+const spark=(id,big)=>{const l=rhythm(id),top=Math.max(1,...l.map(x=>x[1])),sum=l.reduce((s,x)=>s+x[1],0);return h`<span class="spark${big?' big':''}" role="img" aria-label="${sum?many(sum,'log')+' في آخر ١٤ يوماً، وأكثرها في يوم واحد '+ar(top):'لا سجل في آخر ١٤ يوماً'}">${l.map(([d,n])=>h`<i title="${dayName(d)}: ${ar(n)}" style="height:${n?Math.max(12,Math.round(100*n/top)):0}%"></i>`)}</span>`};
+/* تعريف الوكيل يحمل تعليمات تشغيله بعد اختصاصه. للمالك اختصاصه وحده */
+const craftOf=x=>String(x.about||'').split(/\s(?=استخدمه|يعمل على مشروع محدد)/)[0];
+function staffPage(id){
+  if(id)return staffCard(staffRows().find(x=>x.id===id));
+  const l=staffRows();if(!l.length)return none('لا بيانات للموظفين في هذا التقرير.');const now=l.filter(x=>arr(x.doing).length).length,seen=l.filter(x=>x.exam).length;
+  return h`<p class="sub">${many(l.length,'member')}، ${now?ar(now)+' منهم في مهمة الآن':'لا أحد منهم في مهمة مسجّلة الآن'}. ${seen?'اختُبر '+ar(seen)+' منهم':'لم تُسجَّل نتيجة امتحان لأحد بعد'}. الأعمدة نشاط آخر ١٤ يوماً من سجل العمل.</p><div class="strips cols2">${l.map(x=>h`<a class="row crew" href="#staff/${x.id}"><span><b>${roles[x.id]}</b><small class="cut">${arr(x.doing)[0]?.what?'الآن: '+x.doing[0].what:craftOf(x)||'بلا وصف بعد'}</small><small>${lines2(x.count?many(x.count,'log')+'، منها '+ar(x.week||0)+' هذا الأسبوع':'لا عمل موثّق بعد',arr(x.blocked).length&&ar(x.blocked.length)+' متوقف',x.exam?.verdict)}</small></span>${spark(x.id)}</a>`)}</div>`
+}
+function staffCard(x){
+  if(!x)return none('لا موظف بهذا الاسم في هذا التقرير.',h`<br><a class="ln" href="#staff">كل الموظفين</a>`);
+  const e=x.exam,own=[...new Set([...arr(x.skills),...kitRows().filter(k=>arr(k.staff).includes(x.id)).map(k=>k.name)])],line=(l,f)=>h`<ul class="strips">${l.map(f)}</ul>`,when2=(k)=>lines2(projectLink(k.project),ok(k.at)&&dayName(k.at,true));
+  return h`${x.about?h`<p class="lede">${craftOf(x)}</p>`:''}
+<section>${cap('يعمل عليه الآن')}${arr(x.doing).length?line(x.doing,d=>h`<li class="panel"><h3>${cleanJob(d.what)}</h3>${kv([['بماذا',d.tool&&kitLink(d.tool)],['المشروع',projectLink(d.project)],['منذ متى',sinceThen(d.since)]])}</li>`):none('لا مهمة مسجّلة له الآن.')}</section>
+<section>${cap('نشاطه')}<div class="panel">${figures([['هذا الأسبوع',num(x.week)],['الكل',num(x.count)],['مشاريع',num(x.projects)]])}${spark(x.id,1)}<p class="fine">كل عمود يوم، والأحدث يميناً. آخر ١٤ يوماً${ok(x.last)?'، وآخر عمل '+stamp(x.last):''}.</p>${x.count?h`<div>${btn('member','كل سجله',{id:x.id+'|',cl:'b o'})}</div>`:''}</div></section>
+<div class="cols2 kitgrid"><section class="panel"><h3>اختصاصه</h3>${arr(x.duties).length?bullets(x.duties,8):h`<p class="dim">لم تُكتب مهامه مفصّلة بعد.</p>`}</section><section class="panel"><h3>حدوده</h3>${arr(x.limits).length?bullets(x.limits,8,' no'):h`<p class="dim">لم تُكتب حدوده بعد.</p>`}</section>
+<section class="panel"><h3>مهاراته</h3>${own.length?h`<p>${rowsWith(own,kitLink)}</p>`:h`<p class="dim">لم تُربط به مهارات بعد.</p>`}${arr(x.tools).length?h`<p class="fine">يُسمح له: ${[...new Set(x.tools.map(t=>word(toolNames,t,t)))].join('، ')}</p>`:''}</section>
+<section class="panel"><h3>امتحانه</h3>${e?h`<div class="tags">${tag(e.verdict,1)}${e.score!=null&&e.score!==''?tag('الدرجة '+ar(e.score)):''}</div>${kv([['المهمة',e.task],['الملاحظة',e.note],['اليوم',ok(e.at)&&dayName(e.at,true)]])}${arr(e.good).length?h`<h4>الجيد</h4>${bullets(e.good,8)}`:''}${arr(e.bad).length?h`<h4>الناقص</h4>${bullets(e.bad,8,' no')}`:''}`:h`<p class="dim">لم يُسجَّل له امتحان بعد.</p>`}</section></div>
+${arr(x.blocked).length?h`<section>${cap('متوقف عنده',ar(x.blocked.length))}${line(x.blocked,k=>h`<li class="row"><span><b>${k.title}</b><small>${when2(k)}</small></span></li>`)}</section>`:''}
+${arr(x.done).length?h`<section>${cap('أحدث ما أنجزه')}${line(x.done,k=>h`<li class="row"><span><b>${k.title}</b><small>${when2(k)}</small></span></li>`)}</section>`:''}
+${arr(x.decisions).length?h`<section>${cap('قراراته ومراجعاته')}${line(x.decisions,k=>h`<li class="row"><span><b class="say2">${k.text}</b><small>${when2(k)}</small></span></li>`)}</section>`:''}`
+}
+
+/* ── الذاكرة ── */
+const weight=b=>!Number.isFinite(b)?NA:b>=1e9?nice(Math.round(b/1e8)/10)+' غيغابايت':b>=1e6?nice(Math.round(b/1e6))+' ميغابايت':nice(Math.max(1,Math.round(b/1e3)))+' كيلوبايت';
+/* المقتطف كلمة واحدة أو اسم لاتيني لا يقول قراراً، فلا يُعرض */
+const tells=s=>typeof s==='string'&&s.trim().split(/\s+/).length>2&&!mostlyLatin(s);
+function memoryPage(){
+  const m=H().memory||{},l=arr(m.projects).filter(x=>x&&nameOf(x.project)),c=arr(m.copies).filter(x=>x&&x.name),r=m.restore||{},n=arr(H().notes?.rows).filter(x=>x&&x.words&&x.rule),guard=x=>x.guard||'لا شيء بعد';
+  if(!l.length&&!c.length&&!n.length)return none('لا بيانات للذاكرة في هذا التقرير.');
+  return h`<section>${cap('النسخ الاحتياطية',c.length?ar(c.length):'')}${c.length?h`<div class="strips cols2">${c.map(x=>h`<div class="row"><span><b>${x.name}</b><small>${lines2(Number.isFinite(x.files)&&many(x.files,'file'),weight(x.bytes))}</small></span><span class="end">${ok(x.at)?ago(x.at):NA}</span></div>`)}</div>`:none('لا نسخة مسجّلة.')}<div class="panel" style="margin-top:var(--gap)"><div class="tags"><h3>اختبار الاستعادة</h3>${tag(r.result)}</div><p>${r.note||(r.at?'':'لا نتيجة مسجّلة بعد، فلا نقول إن الاستعادة مضمونة.')}</p>${ok(r.at)?h`<p class="fine">${dayName(r.at,true)}</p>`:''}</div></section>
+<section>${cap('ذاكرة كل مشروع',l.length?ar(l.length):'')}<div class="strips cols2">${list(l,'mem',30,a=>a.map(x=>{const p=P.find(k=>k.id===x.project),dec=arr(x.decisions).filter(tells),col=arr(x.colors).filter(k=>hex(k));return h`<details class="panel"><summary><span>${p.name}<small>${lines2(x.known?many(x.known,'fact'):'لا معرفة مجموعة',ok(x.at)&&'حُدّثت '+ago(x.at))}</small></span></summary><div class="in">${col.length?h`<div class="tags">${col.map(k=>h`<span class="swatch"><i style="background:${k}"></i>${k}</span>`)}</div>`:''}${kv([['الخط',x.font&&h`<bdi>${x.font}</bdi>`],['القوالب',arr(x.templates).join('، ')],['الملفات',Number.isFinite(x.files)&&ar(x.files)]])}${dec.length?h`<div><h4>من قراراته</h4>${bullets(dec,4)}</div>`:h`<p class="dim">لا قرارات مقتطفة في هذا التقرير.</p>`}${arr(x.limits).length?h`<div><h4>ما لا نقوله</h4>${bullets(x.limits,4,' no')}</div>`:''}<a class="ln" href="#project/${p.id}${p.hub?.knowledge?'/know':''}">${p.hub?.knowledge?'معرفته كاملة':'صفحة المشروع'}</a></div></details>`}),k=>others(k,'project'))}</div></section>
+${n.length?h`<section>${cap('ما تعلّمناه من ملاحظاتك',ar(H().notes.total||n.length),h`<a href="#notes">كلها</a>`)}<div class="strips">${n.slice(0,6).map(x=>h`<dl class="chain"><div><dt>الملاحظة</dt><dd>«${x.words}»</dd></div><div><dt>القاعدة</dt><dd>${x.rule}</dd></div><div><dt>الفحص الذي يحرسها</dt><dd>${guard(x)}</dd></div></dl>`)}</div></section>`:''}`
+}
+
+/* ── العائد ودورة الحياة والالتزام والصحة ── */
+const workName=(pid,i)=>{const p=P.find(x=>x.id===pid);return p&&([...p.ready,...p.work,...p.past,...p.stopped].find(k=>k.pair===i)||filmOf(p,i))?.title||i};
+/* العمود الذي لا قراءة فيه لعمل واحد يُقال مرة تحت الجدول، لا في كل خانة */
+function roiTable(x){
+  const l=arr(x.rows).filter(Boolean),all=[['credits','الرصيد'],['views','المشاهدات'],['clicks','النقرات'],['conversions','التحويل']],on=all.filter(([k])=>l.some(r=>Number.isFinite(r[k]))),off1=all.filter(c=>!on.includes(c));
+  return h`<div class="scroll" tabindex="0" role="region" aria-label="أعمال ${nameOf(x.project)}"><table><thead><tr><th>العمل</th>${on.map(c=>h`<th>${c[1]}</th>`)}</tr></thead><tbody>${l.map(r=>h`<tr><th class="t" dir="auto">${workName(x.project,r.item)}</th>${on.map(([k])=>h`<td>${num(r[k])}</td>`)}</tr>`)}</tbody></table></div>${off1.length?h`<p class="fine">غير متاح بعد: ${off1.map(c=>c[1]).join('، ')}.</p>`:''}`
+}
+function roiPage(){
+  const l=arr(H().roi).filter(x=>x&&nameOf(x.project)).sort((a,b)=>(b.spent||0)-(a.spent||0));if(!l.length)return none('لا أرقام عائد في هذا التقرير.');
+  const sum=k=>l.reduce((s,x)=>s+(Number.isFinite(x[k])?x[k]:0),0),top=Math.max(1,...l.map(x=>x.spent||0)),priced=x=>x.spent>0||arr(x.rows).some(r=>Number.isFinite(r.credits)),read=P.filter(p=>p.hub?.performance?.results?.length);
+  return h`<div class="panel">${figures([['صُرف من رصيد الصوت',num(sum('spent'))],['لم يدخل التسليم',num(sum('wasted'))],['أعمال قيست نتائجها',ar(sum('measured'))+' من '+ar(sum('works'))]])}${sum('measured')?'':h`<p>لم تصل نتائج أي منشور بعد، فالعائد ${NA}. أرسل لقطة إحصاءات المنشور في المحادثة ليبدأ القياس.</p>`}</div>${read.length?h`<p class="quiet">نتائج المنشورات: ${rowsWith(read,p=>h`<a href="#project/${p.id}/numbers">${p.name}</a>`)}</p>`:''}
+<section style="margin-top:26px">${cap('لكل مشروع')}<p class="key2"><span><i style="--o:1"></i>دخل عملاً مسلّماً</span><span><i class="hatch"></i>لم يدخل التسليم</span></p><div class="strips">${list(l,'roi',30,a=>a.map(x=>{const w=x.wasted||0,used=Math.max(0,(x.spent||0)-w);return h`<details class="panel"><summary><span class="fill"><span class="two"><b>${nameOf(x.project)}</b><span>${priced(x)?nice(x.spent):NA}</span></span>${priced(x)?h`<span class="stack" style="width:${Math.max(1.5,100*x.spent/top)}%" role="img" aria-label="${nice(used)} دخلت التسليم، و${nice(w)} لم تدخله">${used?h`<i style="--n:${used};--o:1"></i>`:''}${w?h`<i class="hatch" style="--n:${w}"></i>`:''}</span>`:''}<small>${lines2(many(x.works||0,'work'),x.measured?ar(x.measured)+' مقيس':'المشاهدات '+NA+'ة')}</small></span></summary>${roiTable(x)}${x.works>arr(x.rows).length?h`<p class="fine">هذه ${ar(arr(x.rows).length)} من ${ar(x.works)}.</p>`:''}</details>`}),k=>others(k,'project'))}</div></section>`
+}
+/* تدرّج واحد: كلما اقترب العمل من القياس زاد السواد. والموقوف مخطّط، والمؤرشف مفرّغ */
+const tone=(s,n=1)=>new Safe((s==='مؤرشف'?'class="hollow" ':s==='موقوف'?'class="hatch" ':s==='يُحدَّث'?'class="hatch thick" ':'')+'style="--n:'+n+';--o:'+({'مخطَّط':.16,'مُسلَّم بلا حزمة':.32,'حزمته مسوّدة':.46,'جاهز للنشر':.62,'له موعد':.74,'منشور':.87}[s]||1)+'"');
+function lifePage(){
+  const l=arr(H().life).filter(x=>x&&nameOf(x.project)&&x.count&&typeof x.count==='object'),of=x=>lifeStages.filter(s=>x.count[s]>0),all=lifeStages.filter(s=>l.some(x=>x.count[s]>0)),old=l.flatMap(x=>arr(x.refresh).map(r=>({...r,project:x.project})));if(!l.length)return none('لا بيانات لمراحل الأعمال في هذا التقرير.');
+  return h`<section>${cap('يحتاج تحديثاً',old.length?ar(old.length):'')}${old.length?h`<ul class="strips">${old.map(r=>h`<li class="row"><span><b>${workName(r.project,r.title)}</b><small>${lines2(projectLink(r.project),r.why)}</small></span></li>`)}</ul>`:none('لا عمل منشور يحتاج تحديثاً.')}</section>
+<section>${cap('أين وصل كل عمل')}<p class="key2">${all.map(s=>h`<span><i ${tone(s)}></i>${s} <b>${ar(l.reduce((n,x)=>n+(x.count[s]||0),0))}</b></span>`)}</p><div class="strips cols2">${l.map(x=>{const total=of(x).reduce((n,s)=>n+x.count[s],0),say=of(x).map(s=>s+' '+ar(x.count[s])).join('، ');return h`<div class="panel lifer"><span class="two"><b>${projectLink(x.project)}</b><span>${ar(total)}</span></span><span class="stack" role="img" aria-label="${say}">${of(x).map(s=>h`<i ${tone(s,x.count[s])} title="${s}: ${ar(x.count[s])}"></i>`)}</span><p class="fine">${say}</p></div>`})}</div></section>`
+}
+function rulesPage(){
+  const l=arr(H().rules).filter(x=>x&&nameOf(x.project)&&x.packs>0),sum=k=>l.reduce((s,x)=>s+(x[k]||0),0);if(!l.length)return none('لم تُفحص نصوص منشورات بعد.');
+  return h`<p class="sub">حارس آلي يفحص نص كل منشور. التنبيه يراجعه الفريق بعينه، ولا يعني الرفض.</p><div class="panel">${figures([['نصوص فُحصت',ar(sum('packs'))],['تمرّ',ar(sum('clean'))],['مرفوضة',ar(sum('refused'))]])}</div>
+<section style="margin-top:26px">${cap('لكل مشروع')}<div class="strips cols2">${[...l].sort((a,b)=>(b.refused||0)-(a.refused||0)).map(x=>h`<div class="panel"><span class="two"><b>${projectLink(x.project)}</b><span>${ar(x.clean||0)} من ${ar(x.packs)} تمرّ</span></span>${x.refused?h`<div class="meter" aria-hidden="true"><i style="width:${share(x.clean||0,x.packs)}%"></i></div>`:''}${arr(x.top).length?h`<ul class="says">${x.top.map(t=>h`<li>${ar(spoken(String(t.why||'')))} <span class="dim">(${ar(t.n)})</span></li>`)}</ul>`:h`<p class="fine">بلا تنبيه.</p>`}</div>`)}</div></section>${H().quality?h`<a class="more" href="#quality">مراجعات لجنة الجودة</a>`:''}`
+}
+const healthWords={ok:'سليم',warn:'انتبه',bad:'عطل'};
+function healthPage(){
+  const l=arr(H().health?.rows).filter(x=>x&&x.name),rank=['bad','warn','ok'],n=k=>l.filter(x=>x.state===k).length,ages=[['التقرير',D.at],['غرفة العمليات',O()?.at],['فحص المهارات',H().kit?.at],['صحة النظام',H().health?.at],['التكلفة',H().cost?.at]].filter(x=>ok(x[1]));
+  return h`${H().health?fresher(H().health.at,'فُحصت'):''}${l.length?h`<div class="panel">${figures([['سليم',ar(n('ok'))],['انتبه',ar(n('warn'))],['عطل',ar(n('bad'))]])}</div><div class="strips cols2" style="margin-top:var(--gap)">${[...l].sort((a,b)=>rank.indexOf(a.state)-rank.indexOf(b.state)).map(x=>h`<div class="row"><span><b>${x.name}</b><small>${ar(x.note||'')}</small></span><span class="end">${tag(word(healthWords,x.state,x.state),x.state&&x.state!=='ok')}</span></div>`)}</div>`:none('لا فحص صحة في هذا التقرير.')}
+<section style="margin-top:26px">${cap('عمر البيانات')}<div class="strips cols2">${ages.map(([t,x])=>h`<div class="row"><span><b>${t}</b><small>${stamp(x)}</small></span><span class="end">${ago(x)}${daysOld(x)>0?tag('قديمة',1):''}</span></div>`)}</div></section>${H().cost?h`<a class="more" href="#usage">التكلفة ورصيد الصوت</a>`:''}`
+}
+const pageLine=k=>({work:()=>E.length?many(E.length,'log'):'لا سجلات بعد',research:()=>{const n=E.filter(isResearch).length;return n?many(n,'log'):'لا أبحاث بعد'},plans:()=>lessons().length?many(lessons().length,'log'):'لا خطط بعد',rivals:()=>R.length?many(R.length,'rival'):'لا منافسين بعد',trends:()=>many(signals().length,'sign'),posts:()=>{const n=P.reduce((s,p)=>s+(p.posts?.ready||0),0);return n?ar(n)+' جاهز للنسخ':'قيد التجهيز'},usage:()=>Number.isFinite(H().cost?.balance)?'الباقي '+nice(H().cost.balance):'رصيد الصوت',
+  tools:()=>kitRows().length?'المحرّكات وبيئة العمل':hubLine.tools(),staff:()=>many(staffRows().length,'member'),kit:()=>{const l=kitRows(),n=l.filter(x=>x.state==='production').length;return ar(n)+' من '+ar(l.length)+' في الإنتاج'},memory:()=>many(arr(H().memory?.projects).length,'project'),roi:()=>arr(H().roi).some(x=>x?.measured)?'نتائج مقيسة':'بانتظار أول أرقام',life:()=>{const n=arr(H().life).reduce((s,x)=>s+arr(x?.refresh).length,0);return n?ar(n)+' يحتاج تحديثاً':'مراحل الأعمال'},
+  rules:()=>{const n=arr(H().rules).reduce((s,x)=>s+(x?.refused||0),0);return n?ar(n)+' مرفوضة':'بلا مرفوض'},health:()=>{const l=arr(H().health?.rows),b=l.filter(x=>x&&x.state!=='ok').length;return b?ar(b)+' للانتباه':'كلها سليمة'}}[k]||hubLine[k]||(()=>''))();
+
 /* ── الكواليس ── */
-const pages={work:['سجل العمل',()=>log()],research:['الأبحاث',()=>log(null,true)],posts:['نصوص النشر',()=>posts(),()=>P.some(p=>p.posts)],team:['الفريق',()=>team()],rivals:['المنافسون',()=>rivals()],trends:['الترندات',()=>signalList(signals(),'sg',24),()=>N.some(n=>n.kind==='trend')],plans:['الخطط والدروس',()=>plans()],usage:['الاستهلاك',()=>usage()],
-  calendar:['التقويم والحملات',()=>calendar(),()=>!!H().calendar,1],services:['الخدمات والوصول',()=>services(),()=>!!(H().services||P.some(p=>p.hub?.access)),1],tools:['الأدوات والمهارات',()=>toolbox(),()=>!!H().tools,1],labs:['المختبر',()=>labs(),()=>!!(H().lab||H().craft),1],quality:['مراجعات الجودة',()=>quality(),()=>!!H().quality,1],notes:['ملاحظاتك وفحوصها',()=>notes(),()=>!!H().notes,1],growth:['تطوير الاستوديو',()=>growth(),()=>!!H().growth,1]};
+const pages={work:['سجل العمل',()=>log()],research:['الأبحاث',()=>log(null,true)],posts:['نصوص النشر',()=>posts(),()=>P.some(p=>p.posts)],team:['الفريق',()=>team(),()=>!staffRows().length],rivals:['المنافسون',()=>rivals()],trends:['الترندات',()=>signalList(signals(),'sg',24),()=>N.some(n=>n.kind==='trend')],plans:['الخطط والدروس',()=>plans()],usage:['الاستهلاك',()=>usage()],
+  calendar:['التقويم والحملات',()=>calendar(),()=>!!H().calendar,1],services:['الخدمات والوصول',()=>services(),()=>!!(H().services||P.some(p=>p.hub?.access)),1],tools:['الأدوات والمهارات',()=>toolbox(),()=>!!H().tools,1],labs:['المختبر',()=>labs(),()=>!!(H().lab||H().craft),1],quality:['مراجعات الجودة',()=>quality(),()=>!!H().quality,1],notes:['ملاحظاتك وفحوصها',()=>notes(),()=>!!H().notes,1],growth:['تطوير الاستوديو',()=>growth(),()=>!!H().growth,1],
+  staff:['الموظفون',id=>staffPage(id),()=>!!staffRows().length,1],kit:['المهارات والمحركات',n=>kitPage(n),()=>!!kitRows().length,1],memory:['الذاكرة',()=>memoryPage(),()=>!!H().memory,1],roi:['العائد',()=>roiPage(),()=>!!H().roi,1],life:['دورة حياة المحتوى',()=>lifePage(),()=>!!H().life,1],rules:['الالتزام التسويقي',()=>rulesPage(),()=>!!H().rules,1],health:['صحة النظام',()=>healthPage(),()=>!!H().health,1]};
 function backstage(){
   const n=k=>P.reduce((s,p)=>s+(p.posts?.[k]||0),0),sum={work:many(E.length,'log'),research:many(E.filter(isResearch).length,'log')+' بمصادرها',posts:n('ready')?nice(n('ready'))+' جاهز للنسخ':nice(n('draft')+n('reviewed'))+' قيد المراجعة',team:'من عمل على ماذا',rivals:R.length?many(R.length,'rival')+' نتابعهم':'لا منافسين مسجّلين',trends:many(signals().length,'sign'),plans:lessons().length?many(lessons().length,'log'):'لا خطط مسجّلة',usage:nice(P.reduce((s,p)=>s+voiceUse(p).sum,0))+' من رصيد الصوت'},m=mem.read();
-  return h`<header class="head"><h1 tabindex="-1">الكواليس</h1><p>كيف صُنع العمل، ومن عمله، وكم استهلك.</p></header><section><div class="strips cols2">${Object.entries(pages).filter(([,x])=>!x[3]&&(!x[2]||x[2]())).map(([k,[t]])=>h`<a class="row" href="#${k}"><b>${t}</b><span class="end">${sum[k]}</span></a>`)}</div></section>
-${Object.values(pages).some(x=>x[3]&&x[2]())?h`<section>${cap('المنظومة')}<div class="strips cols2">${Object.entries(pages).filter(([,x])=>x[3]&&x[2]()).map(([k,[t]])=>h`<a class="row" href="#${k}"><b>${t}</b><span class="end">${hubLine[k]()}</span></a>`)}</div></section>`:''}
+  return h`<header class="head"><h1 tabindex="-1">الكواليس</h1><p>كيف صُنع العمل، ومن عمله، وكم استهلك. وما يجري الآن في <a href="#ops">العمليات</a>.</p></header><section><div class="strips cols2">${Object.entries(pages).filter(([,x])=>!x[3]&&(!x[2]||x[2]())).map(([k,[t]])=>h`<a class="row" href="#${k}"><b>${t}</b><span class="end">${sum[k]}</span></a>`)}</div></section>
 ${engineRoom()}
 <section>${cap('أدوات')}<div class="strips cols2">${[['intake','عرّف مشروعاً جديداً','جهّز رسالة التعريف وانسخها إلى المحادثة'],['import','افتح تقريراً آخر','ملف التقرير من المحادثة، يُقرأ على جهازك وحده'],['print','اطبع هذه الصفحة أو احفظها ملفاً','تقرير اليوم على ورق أبيض'],['about','عن هذا التقرير','من أين بياناته وماذا يُحفظ على جهازك']].map(([o,t,s])=>h`<button type="button" class="row" data-op="${o}"><span><b>${t}</b><small>${s}</small></span></button>`)}</div></section>
 <section>${cap('المظهر')}<div>${seg('theme',[['','حسب الجهاز'],['light','فاتح'],['dark','داكن']],m.theme||'')}</div></section>`
@@ -1640,7 +1893,7 @@ const filmOf=(p,id)=>id?[...p.ready,...p.work,...p.stopped,...p.past].find(x=>x.
 const doer=e=>String(e.executor||'').replace(/\bstudio-([a-z]+)\b/g,(m,k)=>word(roles,k,'الفريق')).trim();
 function eventInfo(e){
   const x=filmOf(e.p,e.video);
-  modal(roleName(e.role),h`<h3 class="big">${e.title}</h3><div class="tags">${tag(word(stat,e.status),e.status==='done')}<span class="fine">${[stamp(e.at),word(mode,e.mode)].filter(Boolean).join('، ')}</span></div>${by(e.p)}${duo('السؤال',e.question)}${duo('ما نفّذه الفريق',e.action)}${duo('النتيجة',e.result)}${duo('القرار',e.decision)}${duo('حدود الدليل',e.limit)}${duo('التالي',e.next)}${duo('المتابعة عند',e.owner)}${duo('نفّذه',doer(e))}${e.queries.length?h`<div><p class="dim">عبارات البحث</p><div class="tags">${e.queries.map(q=>h`<bdi class="tag" style="white-space:normal">${q}</bdi>`)}</div></div>`:''}${e.sources.length?h`<div><p class="dim">المصادر</p>${sources(e.sources)}</div>`:''}<div class="acts">${x?btn('film','افتح الفيديو',{id:x.id,ic:'play'}):''}${R.filter(r=>r.p===e.p&&e.rivals.includes(r.id)).map(r=>btn('rival','ملف '+r.name,{id:r.i}))}</div>`)
+  modal(roleName(e.role),h`<h3 class="big">${e.title}</h3><div class="tags">${tag(word(stat,e.status),e.status==='done')}<span class="fine">${[stamp(e.at),word(mode,e.mode)].filter(Boolean).join('، ')}</span></div>${by(e.p)}${duo('السؤال',e.question)}${duo('ما نفّذه الفريق',e.action)}${duo('النتيجة',e.result)}${duo('القرار',e.decision)}${duo('حدود الدليل',e.limit)}${duo('التالي',e.next)}${duo('المتابعة عند',e.owner)}${duo('نفّذه',doer(e))}${staffRows().some(x=>x.id===e.role)?h`<a class="ln" href="#staff/${e.role}">صفحة ${roleName(e.role)}</a>`:''}${e.queries.length?h`<div><p class="dim">عبارات البحث</p><div class="tags">${e.queries.map(q=>h`<bdi class="tag" style="white-space:normal">${q}</bdi>`)}</div></div>`:''}${e.sources.length?h`<div><p class="dim">المصادر</p>${sources(e.sources)}</div>`:''}<div class="acts">${x?btn('film','افتح الفيديو',{id:x.id,ic:'play'}):''}${R.filter(r=>r.p===e.p&&e.rivals.includes(r.id)).map(r=>btn('rival','ملف '+r.name,{id:r.i}))}</div>`)
 }
 function rivalInfo(r){
   const l=related(r);
@@ -1648,7 +1901,7 @@ function rivalInfo(r){
 }
 function memberInfo(k,p){
   const odd=!Object.hasOwn(roles,k),l=E.filter(e=>(odd?!Object.hasOwn(roles,e.role):e.role===k)&&(!p||e.p===p)),rs=odd?[]:R.filter(r=>r.role===k&&(!p||r.p===p));
-  modal(roleName(k),h`${rs.length?h`<p class="dim">يتابع ${rs.map(r=>r.name).join('، ')}</p>`:''}<div class="strips">${l.length?l.slice(0,60).map(e=>row(e,!!p)):none('لا عمل موثّق لهذا الدور بعد.')}</div>${l.length>60?h`<p class="fine">هذه أحدث ٦٠ من ${nice(l.length)}. الباقي في سجل العمل.</p>`:''}`)
+  modal(roleName(k),h`${rs.length?h`<p class="dim">يتابع ${rs.map(r=>r.name).join('، ')}</p>`:''}${staffRows().some(x=>x.id===k)?h`<a class="ln" href="#staff/${k}">صفحة ${roleName(k)}</a>`:''}<div class="strips">${l.length?l.slice(0,60).map(e=>row(e,!!p)):none('لا عمل موثّق لهذا الدور بعد.')}</div>${l.length>60?h`<p class="fine">هذه أحدث ٦٠ من ${nice(l.length)}. الباقي في سجل العمل.</p>`:''}`)
 }
 function about(){
   modal('عن هذا التقرير',h`<p>${D.demo?'هذا تقرير تجريبي':'هذا تقرير خاص بك وحدك'}، وهو صورة من عمل الاستوديو كما كان ${dayLong(D.at)}، ${clock(D.at)} بتوقيت الكويت. لا تتجدد وهي مفتوحة: كل تقرير جديد يصلك في المحادثة.</p><p>الصفحة لا تتصل بأي حساب ولا ترسل شيئاً. كل رسالة تجهّزها هنا تنسخها أنت وتلصقها في المحادثة.</p><p>يُحفظ على هذا الجهاز وحده: موعد آخر تقرير فتحته لنعرف الجديد، والفيديوهات التي فتحتها، ومسودات ما تكتبه حتى تنسخه، وموضعك في الصفحة، والمظهر.</p><div class="acts">${btn('import','افتح تقريراً آخر',{cl:'b k'})}${btn('forget','امسح ما حُفظ على الجهاز')}</div><p class="fine">الخط Beiruti برخصة SIL OFL 1.1 المفتوحة.</p>`)
@@ -1659,11 +1912,11 @@ let S='';
 function finder(){modal('بحث',h`${field('sq','اسم مشروع أو كلمة من فيديو',S)}<p class="vh" id="sn" role="status"></p><div id="sr">${searchRows()}</div>`,'','long')}
 const tally=()=>{const n=foldText(S).replace(/ /g,'').length<2?-1:find(S).length;return n<0?'':n?many(n,'hit'):'لا نتيجة'};
 function searchRows(){
-  if(foldText(S).replace(/ /g,'').length<2)return h`<p class="dim">اكتب حرفين أو أكثر. يبحث في المشاريع والفيديوهات والصور والأفكار والحقائق والرواة وسجل العمل.</p>`;
+  if(foldText(S).replace(/ /g,'').length<2)return h`<p class="dim">اكتب حرفين أو أكثر. يبحث في المشاريع والفيديوهات والصور والأفكار والحقائق والرواة والموظفين والمهارات وسجل العمل.</p>`;
   const l=find(S),of=k=>l.filter(x=>x.kind===k),line=(x,href,small)=>h`<a class="row tone" style="${x.p.tone}" href="${href}"><span><b>${x.title}</b><small>${small||x.p.name}</small></span></a>`;
   const tiles=k=>a=>sheet(a,{three:true}),rows=(k,f)=>a=>h`<div class="strips">${a.map(f)}</div>`;
   const parts=[['project','مشاريع',4,a=>h`<ul class="bands thin">${a.map(p=>h`<li><a class="band" href="#project/${p.id}" style="${p.tone}">${logo(p)}<span class="who"><b>${p.name}</b><small>${voiceLine(p)}</small></span></a></li>`)}</ul>`,x=>x.ref],['film','فيديوهات',9,tiles('film'),x=>x.ref],['pic','صور',6,tiles('pic'),x=>x.ref],
-    ['idea','أفكار',4,rows('idea',x=>line(x,'#project/'+x.p.id+'/vault'))],['fact','حقائق مسجّلة',4,rows('fact',x=>line(x,'#project/'+x.p.id))],['trend','ترندات',4,rows('trend',x=>line(x,'#project/'+x.p.id+'/trends'))],['plan','خطط ودروس',3,rows('plan',x=>line(x,'#project/'+x.p.id+'/plan'))],['rival','منافسون',4,rows('rival',x=>h`<button type="button" class="row tone" style="${x.p.tone}" data-op="rival" data-id="${x.ref.i}"><span><b class="t" dir="auto">${x.title}</b><small>${x.p.name}</small></span></button>`)],['log','سجل العمل',4,rows('log',x=>row(x.ref))]].map(([k,t,n,f,g])=>[k,t,n,f,g?of(k).map(g):of(k)]).filter(x=>x[4].length);
+    ['idea','أفكار',4,rows('idea',x=>line(x,'#project/'+x.p.id+'/vault'))],['fact','حقائق مسجّلة',4,rows('fact',x=>line(x,'#project/'+x.p.id))],['trend','ترندات',4,rows('trend',x=>line(x,'#project/'+x.p.id+'/trends'))],['plan','خطط ودروس',3,rows('plan',x=>line(x,'#project/'+x.p.id+'/plan'))],['rival','منافسون',4,rows('rival',x=>h`<button type="button" class="row tone" style="${x.p.tone}" data-op="rival" data-id="${x.ref.i}"><span><b class="t" dir="auto">${x.title}</b><small>${x.p.name}</small></span></button>`)],['staff','موظفون',4,rows('staff',x=>h`<a class="row" href="#staff/${x.ref.row.id}"><span><b>${x.title}</b><small class="cut">${craftOf(x.ref.row)}</small></span></a>`)],['skill','مهارات ومحركات',5,rows('skill',x=>h`<a class="row" href="#kit/${inUrl(x.ref.row.name)}"><span><b class="t" dir="auto">${x.title}</b><small class="cut">${x.ref.row.does}</small></span><span class="end">${kitWord(x.ref.row.state)}</span></a>`)],['log','سجل العمل',4,rows('log',x=>row(x.ref))]].map(([k,t,n,f,g])=>[k,t,n,f,g?of(k).map(g):of(k)]).filter(x=>x[4].length);
   return parts.length?h`<div class="hits">${parts.map(([k,t,n,f,a])=>h`<div>${cap(t,nice(a.length))}${list(a,'s-'+k,n,f,m=>show(ar(m)+' غيرها'))}</div>`)}</div>`:none('لا نتيجة. جرّب كلمة واحدة أقصر من اسم المشروع أو عنوان الفيديو.')
 }
 
@@ -1700,7 +1953,7 @@ ${time?h`<div class="time" style="${p.tone}"><div class="clock"><output id="nt" 
 <div class="out"><label class="lab" for="prompt">الرسالة كما ستُنسخ</label><textarea id="prompt" class="msgbox" readonly rows="9"></textarea></div></div>`,sendBar(),'wide');
   syncNote()
 }
-const sendBar=()=>h`<button type="button" class="b k wide" data-op="copy">${ic('copy')}انسخ الرسالة</button><p class="fine" id="copyStatus" role="status">الصقها بعدها في المحادثة. لا يُرسل شيء من هنا.</p>`;
+const sendBar=(t='انسخ الرسالة')=>h`<button type="button" class="b k wide" data-op="copy">${ic('copy')}${t}</button><p class="fine" id="copyStatus" role="status">الصقها بعدها في المحادثة. لا يُرسل شيء من هنا.</p>`;
 const grow=()=>{const e=$('prompt');if(e&&e.style&&e.scrollHeight){e.style.height='auto';e.style.height=e.scrollHeight+4+'px'}};
 function syncNote(){
   const sc=scenes(),all=W.t==null;
@@ -1729,7 +1982,7 @@ function noteText(){
 const letters=new Map(),draftOf=id=>{const d=letters.get(id)||mem.read().letters?.[id];return d&&typeof d==='object'&&d.v&&typeof d.v==='object'?d:null};
 function letter(o){
   const d=draftOf(o.id);M=o;W=null;
-  modal(o.title,h`${o.lead?h`<p>${o.lead}</p>`:''}${d?h`<p class="again" id="again"><span>أعدنا ما كتبته هنا من قبل.</span> ${btn('fresh','ابدأ من جديد',{cl:'ln'})}</p>`:''}<div class="form" id="lf">${o.body}</div><div class="group"><label class="lab" for="prompt">الرسالة كما ستُنسخ</label><textarea id="prompt" class="msgbox" readonly rows="6"></textarea></div>`,sendBar());
+  modal(o.title,h`${o.lead?h`<p>${o.lead}</p>`:''}${d?h`<p class="again" id="again"><span>أعدنا ما كتبته هنا من قبل.</span> ${btn('fresh','ابدأ من جديد',{cl:'ln'})}</p>`:''}<div class="form" id="lf">${o.body}</div><div class="group"><label class="lab" for="prompt">الرسالة كما ستُنسخ</label><textarea id="prompt" class="msgbox" readonly rows="6"></textarea></div>`,sendBar(o.send));
   if(d)for(const k of o.ids)if(typeof d.v[k]==='string'&&$(k))$(k).value=d.v[k];
   syncLetter()
 }
@@ -1806,7 +2059,7 @@ async function copyNow(){
 }
 async function take(id,b){
   const done=clip.has(id)&&await toClipboard(clip.get(id),$(id));
-  if(done){getSelection?.()?.removeAllRanges?.();const s=b?.querySelector?.('span');if(s){s.textContent='نُسخ';setTimeout(()=>{s.textContent='انسخ'},1800)}}
+  if(done){getSelection?.()?.removeAllRanges?.();const s=b?.querySelector?.('span');if(s){const t=s.dataset?.t||s.textContent;if(s.dataset)s.dataset.t=t;s.textContent='نُسخ';setTimeout(()=>{s.textContent=t},1800)}}
   toast(done?'نُسخ النص':'لم يسمح المتصفح بالنسخ. النص محدّد أمامك، انسخه بيدك.')
 }
 /* ── التنقّل ──
@@ -1824,11 +2077,11 @@ function deeper(){
   if(!framed)try{while(held<layers.length){history.pushState({n:at,sheet:held+1},'');held++}}catch{}
 }
 /* الصفحة تُحفظ مع خطوتها: موضعها، وما كُشف من قوائمها، ومرشّحاتها، وما فُتح من تفاصيلها. فالرجوع إليها يعيدها كما تُركت */
-const leave=()=>{const t=trail[at];if(t)Object.assign(t,{y:window.scrollY||0,ui:{...ui},L:{...L},B:{...B},pose:pose($('page'))})};
-const restore=t=>{if(!t?.ui)return;for(const k in ui)delete ui[k];Object.assign(ui,t.ui);Object.assign(L,t.L);Object.assign(B,t.B)};
+const leave=()=>{const t=trail[at];if(t)Object.assign(t,{y:window.scrollY||0,ui:{...ui},L:{...L},B:{...B},K:{...K},pose:pose($('page'))})};
+const restore=t=>{if(!t?.ui)return;for(const k in ui)delete ui[k];Object.assign(ui,t.ui);Object.assign(L,t.L);Object.assign(B,t.B);Object.assign(K,t.K)};
 function go(r,o={}){
   if(r===here&&!o.replace){shut();if(o.part)ops.jump(o.part);else window.scrollTo?.(0,0);return}
-  leave();for(const k in ui)if(/^(gal|log|s-)/.test(k))delete ui[k];Object.assign(L,{role:'',p:'',q:''});B.q='';shut();
+  leave();for(const k in ui)if(/^(gal|log|s-|kit)/.test(k))delete ui[k];Object.assign(L,{role:'',p:'',q:''});for(const k in K)K[k]='';B.q='';shut();
   if(!o.replace){trail.length=at+1;at++}
   here=r;trail[at]={r,y:0,name:''};write(held||o.replace?'replaceState':'pushState',{n:at},r);held=0;
   show2(0);deeper();if(o.part)ops.jump(o.part)
@@ -1865,7 +2118,7 @@ window.addEventListener('hashchange',()=>{if(!framed&&hashOf()!==here)go(hashOf(
 
 /* ── الرسم ── */
 let timer;const toast=t=>{const e=$('msg');e.textContent=t;e.hidden=false;clearTimeout(timer);timer=setTimeout(()=>{e.hidden=true},3600)};
-const nav=[['home','اليوم','sheet'],['projects','المشاريع','strips'],['gallery','المعرض','frames'],['backstage','الكواليس','clap']];
+const nav=[['home','اليوم','sheet'],['projects','المشاريع','strips'],['ops','العمليات','pulse'],['gallery','المعرض','frames'],['backstage','الكواليس','clap']];
 function chrome(cur,p){
   const w=broken?0:waiting().length,l=trail[at-1];
   $('nav').innerHTML=String(h`${nav.map(([k,t,g])=>h`<a href="#${k}"${k===cur?new Safe(' aria-current="page"'):''}>${ic(g)}${t}${k==='home'&&w?h`<span class="due">${ar(w)}<span class="vh"> بانتظارك</span></span>`:''}</a>`)}`);
@@ -1883,7 +2136,11 @@ function paint(keepScroll){
   else if(k==='projects'){name='المشاريع';html=projects()}
   else if(k==='gallery'){name='المعرض';readGallery(query);html=gallery()}
   else if(k==='backstage'){name='الكواليس';html=backstage()}
-  else if(Object.hasOwn(pages,k)){cur='backstage';name=pages[k][0];const up=backTo(['backstage','الكواليس']);html=h`<header class="head"><a class="back" href="#${up[0]}" data-back>${ic('back')}${up[1]}</a><h1 tabindex="-1">${name}</h1></header>${pages[k][1]()}`}
+  else if(k==='ops'){name='العمليات';html=opsRoom()}
+  else if(Object.hasOwn(pages,k)){
+    /* صفحة موظف أو مهارة: #staff/ID و#kit/NAME */
+    const own=(k==='kit'||k==='staff')&&path.slice(k.length+1),one=own&&(k==='kit'?skillOf(own)?.title||skillOf(own)?.name:staffRows().some(x=>x.id===own)&&roles[own]);
+    cur=pages[k][3]?'ops':'backstage';name=one||pages[k][0];const up=backTo(own?[k,pages[k][0]]:pages[k][3]?['ops','العمليات']:['backstage','الكواليس']);html=h`<header class="head"><a class="back" href="#${up[0]}" data-back>${ic('back')}${up[1]}</a><h1 class="t" tabindex="-1" dir="auto">${name}</h1></header>${pages[k][1](own)}`}
   else{cur='home';name='';html=home()}
   if(trail[at])trail[at].name=name||'اليوم';
   $('page').innerHTML=String(html);chrome(cur,p);
@@ -1926,17 +2183,19 @@ const ops={
   pin(){const e=$('nx');if(!e.value.trim()){$('copyStatus').textContent='اكتب ملاحظة هذه اللحظة أولاً.';e.focus();return}W.pins.push({t:W.t,text:e.value.trim()});W.text=e.value='';syncNote();e.focus()},
   unpin(i){W.pins.splice(+i,1);syncNote()},
   answer(i,b){if(waiting()[+i])layer('answer',i,()=>answer(+i),b)},order(id,b){if(P.some(x=>x.id===id.split('|')[0]))layer('order',id,()=>order(id),b)},
-  voice(id,b){const p=P.find(x=>x.id===id);if(p)layer('voice',id,()=>voiceDialog(p),b)},links(id,b){const p=P.find(x=>x.id===id);if(p)layer('links',id,()=>sendLinks(p),b)},intake(id,b){layer('intake','',()=>intake(),b)},
+  voice(id,b){const p=P.find(x=>x.id===id);if(p)layer('voice',id,()=>voiceDialog(p),b)},links(id,b){const p=P.find(x=>x.id===id);if(p)layer('links',id,()=>sendLinks(p),b)},raise(id,b){if(queued().length)layer('raise','',()=>raiseJob(),b)},addJob(id,b){if(P.length)layer('addJob','',()=>addJob(),b)},kitAll(){for(const k in K)K[k]='';paint(true);$('kq')?.focus({preventScroll:true})},
+  intake(id,b){layer('intake','',()=>intake(),b)},
   fresh(){if(M){dropLetter(M.id);layers.at(-1)?.draw();$(M.ids[0])?.focus()}},copy(){return copyNow()},take(id,b){return take(id,b)},about(id,b){layer('about','',()=>about(),b)},find(id,b){layer('find','',()=>finder(),b);$('sq')?.focus()},
   grow(id){
     const[k,from,to]=id.split('|');ui[k]=+to;if($('dlg').open&&$('sr'))$('sr').innerHTML=String(searchRows());else paint(true);
-    document.querySelector('[data-list="'+k+'"]')?.querySelectorAll('.shot,.row,summary,.bar1')[+from]?.focus({preventScroll:true})
+    const e=document.querySelector('[data-list="'+k+'"]')?.querySelectorAll('.shot,.row,summary,.bar1,.bar2')[+from];(e?.matches('div,li')?e.querySelector('a,button'):e)?.focus({preventScroll:true})
   },
   door(k){Object.assign(G,{what:'',p:'',lang:'',state:'ready'},k==='pictures'?{what:'pictures'}:k==='ready'?{what:'films'}:{state:k});refilter();window.scrollTo?.(0,0)},
   clear(){Object.assign(G,plain);if($('gq'))$('gq').value='';refilter('gp')},
   set(id){
     const[k,v]=id.split('|');
     if(k==='fam'){B.fam=v;paint(true)}
+    else if(k==='ks'){K.state=K.state===v?'':v;paint(true)}
     else if(k==='nlang'){W.lang=v;const m=span();if(Number.isFinite(m)&&W.t>m)W.t=Math.floor(m);drawNote()}
     else if(k==='theme'){mem.write({...mem.read(),theme:v});theme(v);paint(true)}
     else if(k==='site'||k==='plang'){T[k==='site'?'site':'lang']=v;rebox()}
@@ -1970,7 +2229,7 @@ document.addEventListener('pointercancel',()=>{if(pull&&W){W.t=pull.t;syncNote()
 document.addEventListener('mousedown',ev=>{if(ev.target.closest?.('#rail'))ev.preventDefault()});
 /* والكتابة جارية على الهاتف يُخفى ما لا يلزم ليبقى النص أو النتائج فوق لوحة المفاتيح. يعود بعد مهلة كي لا يتحرك زر تحت الإصبع */
 let rest;
-const typingIn=id=>/^(nx|a-text)$/.test(id)?[$('dlg'),'typing']:/^[bgl]q$/.test(id)?[document.body,'seek']:null;
+const typingIn=id=>/^(nx|a-text)$/.test(id)?[$('dlg'),'typing']:/^[bglk]q$/.test(id)?[document.body,'seek']:null;
 document.addEventListener('focusin',ev=>{const t=typingIn(ev.target.id);if(t){clearTimeout(rest);t[0].classList.add(t[1])}});
 document.addEventListener('focusout',ev=>{const t=typingIn(ev.target.id);if(t)rest=setTimeout(()=>t[0].classList.remove(t[1]),320)});
 let wait;const soon=f=>{clearTimeout(wait);wait=setTimeout(f,110)};
@@ -1979,6 +2238,7 @@ document.addEventListener('input',ev=>{
   if(e.id==='gq'){G.q=v;delete ui.gal;soon(refound)}
   else if(e.id==='bq'){B.q=v;soon(()=>{$('result').innerHTML=String(projectRows())})}
   else if(e.id==='lq'){L.q=v;delete ui.log;soon(()=>{$('result').innerHTML=String(logRows(curP(),only()))})}
+  else if(e.id==='kq'){K.q=v;soon(()=>{$('result').innerHTML=String(kitList())})}
   else if(e.id==='sq'){S=v;for(const k in ui)if(k.startsWith('s-'))delete ui[k];soon(()=>{if($('sr')){$('sr').innerHTML=String(searchRows());$('sn').textContent=tally()}})}
   else if(e.id==='nr'){W.t=+v;syncNote()}
   else if(e.id==='nx'){W.text=v;syncNote()}
@@ -1989,13 +2249,14 @@ document.addEventListener('change',ev=>{
   const e=ev.target,g={gp:'p',gw:'what',gs:'state',gl:'lang'}[e.id];
   if(g){G[g]=e.value;refilter(e.id)}
   else if(e.id==='lr'||e.id==='lp'){L[e.id==='lr'?'role':'p']=e.value;delete ui.log;paint(true);$(e.id)?.focus()}
+  else if(/^k[kfw]$/.test(e.id)){K[{kk:'kind',kf:'src',kw:'who'}[e.id]]=e.value;paint(true);$(e.id)?.focus()}
   else if(e.id==='hopto'&&e.value)go('project/'+e.value)
 });
 document.addEventListener('keydown',ev=>{
   const typing=/INPUT|TEXTAREA|SELECT/.test(ev.target.tagName);
   if($('dlg').open&&!typing&&!$('dnav').hidden&&/^Arrow(Left|Right)$/.test(ev.key)){ev.preventDefault();ops.hop(ev.key==='ArrowLeft'?1:-1)}
   if(ev.key==='/'&&!$('dlg').open&&!typing&&!broken){ev.preventDefault();ops.find()}
-  if(ev.key==='Enter'&&/^[bgls]q$/.test(ev.target.id))ev.target.blur?.()
+  if(ev.key==='Enter'&&/^[bglsk]q$/.test(ev.target.id))ev.target.blur?.()
 });
 let resized;window.addEventListener('resize',()=>{clearTimeout(resized);resized=setTimeout(()=>{if(Math.abs(room()-seenRoom)<3)return;if($('dlg').open)stale=true;else paint(true)},140)});
 $('file').onchange=async ev=>{
@@ -2011,7 +2272,7 @@ $('dlg').addEventListener('pointerdown',ev=>{outer=ev.target===$('dlg')});
 $('dlg').addEventListener('click',ev=>{if(ev.target===$('dlg')&&outer)shut();outer=false});
 
 /* ── الهاتف قد يعيد تحميل صفحة نُسيت مفتوحة ── يعود المالك إلى الصفحة والموضع والنافذة نفسها، في هذه اللسانة وحدها */
-const PLACE='studio-place',deep=/^(film|picture|event|rival|member|pack|note|notePic|noteRun|answer|order|voice|links|intake|about|find)$/;
+const PLACE='studio-place',deep=/^(film|picture|event|rival|member|pack|note|notePic|noteRun|answer|order|voice|links|intake|raise|addJob|about|find)$/;
 function stow(){
   if(framed||broken||!D)return;leave();const l=$('dlg').open?layers:[];if(l.length)l.at(-1).y=$('dtext').scrollTop||0;
   try{sessionStorage.setItem(PLACE,JSON.stringify({d:D.at,s:S,t:trail.slice(0,at+1),l:l.map(x=>[x.op,x.id,x.y||0,arr(x.ids).slice(0,400)])}))}catch{}

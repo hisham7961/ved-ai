@@ -159,12 +159,14 @@ def main(video, cut, name, note='', lang='ar', bleed=''):
     if land:      # بطاقة الفيلم في اللوحة تبقى على نسخته العمودية
         print(f"{name}  ·  {round(float(secs),2)} ث  ·  {sha[:12]}  ·  {res['drive']['id']}"); return 0
     bp = ROOT / 'studio-state' / P / 'board.json'
-    b = json.loads(bp.read_text(encoding='utf-8'))
-    for v in b['videos']:
-        if v['id'] == video:
-            v.update(version=cut, seconds=round(float(secs), 2), filename=name, note=note or v.get('note',''),
-                     next='سُلّمت بالبصمة بعد المشاهدة · النسخ السابقة باقية · الفحص السمعي البشري معلّق')
-    bp.write_text(json.dumps(b, ensure_ascii=False, indent=1), encoding='utf-8')
+    import board
+    with board.locked(f'board-{P}'):
+        b = json.loads(bp.read_text(encoding='utf-8'))
+        for v in b['videos']:
+            if v['id'] == video:
+                v.update(version=cut, seconds=round(float(secs), 2), filename=name, note=note or v.get('note',''),
+                         next='سُلّمت بالبصمة بعد المشاهدة · النسخ السابقة باقية · الفحص السمعي البشري معلّق')
+        board.write(bp, b)
     print(f"{name}  ·  {round(float(secs),2)} ث  ·  {sha[:12]}  ·  {res['drive']['id']}")
     return 0
 

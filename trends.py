@@ -76,7 +76,7 @@ def save(data, state=STATE):
                 r.write_text(text, encoding='utf-8')
             done[pid] = done.get(pid, 0) + len(m['signals'])
     for pid, signals in mine.items():   # مرة واحدة لكل مشروع: ما يخصّ سوقه أولاً، ثم المشترك، بترتيب الملف
-        f = state / pid / 'board.json'; b = json.loads(f.read_text(encoding='utf-8')); b['notes'] = board_notes(b.get('notes') or [], signals, today); f.write_text(json.dumps(b, ensure_ascii=False, indent=2), encoding='utf-8')
+        f = state / pid / 'board.json'; b = json.loads(f.read_text(encoding='utf-8')); b['notes'] = board_notes(b.get('notes') or [], signals, today); t = f.with_name(f'.board.{os.getpid()}.tmp'); t.write_text(json.dumps(b, ensure_ascii=False, indent=2), encoding='utf-8'); t.replace(f)
     return done
 
 

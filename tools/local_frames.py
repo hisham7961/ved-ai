@@ -17,9 +17,8 @@ def frames(work,props):
                 converted[old]=target
             a['file']=converted[old]
     with sync_playwright() as pw:
-        opts={'headless':True,'args':['--font-render-hinting=none','--disable-background-networking']}
-        if os.getenv('STUDIO_CHROME'):opts['executable_path']=os.environ['STUDIO_CHROME']
-        browser=pw.chromium.launch(**opts)
+        from tools.explore import launch          # يجد المتصفّح المثبّت حين يختلف رقمه عن نسخة Playwright
+        browser=launch(pw,extra=('--font-render-hinting=none','--disable-background-networking'))
         try:
             page=browser.new_page(viewport={'width':1080,'height':1920},device_scale_factor=props['width']/1080)
             page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(work.as_uri()+'/') else r.abort())

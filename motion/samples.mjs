@@ -2,6 +2,7 @@
  * مصيّر النماذج — منفصل عن render.mjs الإنتاجي عمداً فلا يلمس مساره ولا قيوده.
  * الاستعمال: node samples.mjs <CompositionId> <out.mp4>
  */
+import {temp} from './temp.mjs';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 import fs from 'node:fs/promises';
@@ -17,7 +18,7 @@ try { os.networkInterfaces(); } catch (error) {
   os.networkInterfaces = () => ({lo: [{address: '127.0.0.1', family: 'IPv4', internal: true}]});
 }
 
-const work = await fs.mkdtemp(path.join(os.tmpdir(), 'samples-'));
+const work = temp('samples-');
 const pub = path.join(work, 'public');
 await fs.mkdir(pub, {recursive: true});
 await fs.copyFile(path.join(project, '../.studio-local/projects/lynomia-chat/library/ibm-plex-sans-arabic-bold.ttf'),

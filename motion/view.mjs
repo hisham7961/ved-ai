@@ -2,6 +2,7 @@
    فما كان كاملاً هناك وتقصّه هنا حافة المسرح (مصباح، لافتة، ظهر بعير) يوسّع نافذة مشهده وحده حتى يكمل، وتصغر رسمته
    بقدر ذلك (٠٫٨٦ في أبعد حدّ، وهي ما زالت أكبر مما في العمودي). وما كان يجري أصلاً إلى خارج الشاشة يبقى يجري.
    node motion/view.mjs plan.json [لحظات لكل مشهد=5]   ← يكتب view في الخطة، ويطبع ما وسّعه */
+import {temp} from './temp.mjs';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import {pathToFileURL} from 'node:url'; import {painter, raster} from './fast.mjs';
 export const STAGE = [-30, 1110], SEEN = [-120, 1200];
 const Q = 4, Y0 = 440, HIGH = 1080, X0 = SEEN[0] - 40, WIDE = SEEN[1] + 40 - X0, GW = WIDE / Q, GH = HIGH / Q, AIR = 14, LEASTAREA = 24, LEASTREACH = 8;
@@ -27,7 +28,7 @@ export function views({mod, svg, font}, plan, per = 5) { const end = plan.frames
     return l === STAGE[0] && r === STAGE[1] ? null : [l < STAGE[0] ? Math.max(SEEN[0], l - AIR) : l, r > STAGE[1] ? Math.min(SEEN[1], r + AIR) : r].map(Math.round); }); }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) { const [, , file, per = 5] = process.argv; if (!file) throw new Error('Use: node motion/view.mjs plan.json [per]');
   const plan = JSON.parse(fs.readFileSync(file, 'utf8')); if (plan.shape !== 'wide') { console.log('خطة عمودية: لا نوافذ لها'); process.exit(0); }
-  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'view-')), kit = await painter(work, process.env.STUDIO_ENTRY || undefined, plan, 1), v = views(kit, plan, +per); fs.rmSync(work, {recursive: true, force: true});
+  const work = temp('view-'), kit = await painter(work, process.env.STUDIO_ENTRY || undefined, plan, 1), v = views(kit, plan, +per); fs.rmSync(work, {recursive: true, force: true});
   // الخطة تُقرأ من جديد قبل حفظها: الرسّام بدّل صورها في الذاكرة بأرقام
   fs.writeFileSync(file, JSON.stringify({...JSON.parse(fs.readFileSync(file, 'utf8')), view: v})); const w = v.map((x, i) => x && `  المشهد ${i} ${plan.beats[i].art}: من ${x[0]} إلى ${x[1]} (مقاس ${Math.min(1, 1140 / (x[1] - x[0])).toFixed(2)})`).filter(Boolean);
   console.log(w.length ? `نوافذ وُسّعت (${w.length} من ${v.length}):\n` + w.join('\n') : `كل المشاهد (${v.length}) تكفيها النافذة المعتادة`); }

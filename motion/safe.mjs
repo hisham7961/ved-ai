@@ -2,9 +2,10 @@
    يحقّ لها أن تصل إلى حافة الشاشة، والكلام والشعار لا يقعان تحت أزرار المنصّة.
    والإطار العريض بلا أزرار فوقه، فحدّه هامش صغير من كل جهة، وركن أسفل اليمين في أول مشهد فارغ: هناك مدة الفيديو في يوتيوب.
    node motion/safe.mjs plan.json [الحد=1580، وفي العريض 1040] [لحظات=24]  ← سطر JSON، والخروج ١ عند خرق */
+import {temp} from './temp.mjs';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import {painter, raster, sizeOf} from './fast.mjs';
 const [, , planFile, asked, count = 24] = process.argv; if (!planFile) throw new Error('Use: node motion/safe.mjs plan.json [limit] [samples]');
-const plan = JSON.parse(fs.readFileSync(planFile, 'utf8')), own = sizeOf(plan), wide = own.w > own.h, limit = asked || (wide ? 1040 : 1580), Z = own.w / 2, BADGE = [1684, 942], work = fs.mkdtempSync(path.join(os.tmpdir(), 'safe-')), {mod, svg, font} = await painter(work, process.env.STUDIO_ENTRY || undefined, plan, Z / own.w), end = plan.frames / plan.fps;
+const plan = JSON.parse(fs.readFileSync(planFile, 'utf8')), own = sizeOf(plan), wide = own.w > own.h, limit = asked || (wide ? 1040 : 1580), Z = own.w / 2, BADGE = [1684, 942], work = temp('safe-'), {mod, svg, font} = await painter(work, process.env.STUDIO_ENTRY || undefined, plan, Z / own.w), end = plan.frames / plan.fps;
 /** يترك النصوص والصور ويحذف الأشكال، ما عدا ما يقصّ به غيره */
 const readable = (s) => { const kept = []; return s.replace(/<(clipPath|mask)\b[\s\S]*?<\/\1>/g, (m) => `\u0001${kept.push(m) - 1}\u0002`).replace(/<(?:path|rect|circle|ellipse|line|polygon|polyline)\b[^>]*?\/>/g, '').replace(/(<text\b[^>]*?) stroke="[^"]*"/g, '$1').replace(/\u0001(\d+)\u0002/g, (_, i) => kept[+i]); };
 let low = {y: -1, at: 0}, high = {y: own.h, at: 0}, edge = own.w, corner = true;

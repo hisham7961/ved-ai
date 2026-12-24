@@ -1,5 +1,6 @@
 /* يصيّر «إبراز سطر من وثيقة» صامتاً. الصوت يُمزج بعده بـffmpeg، كما في مسار Manim.
    node motion/paper.mjs <plan.json> <out.mp4> */
+import {temp} from './temp.mjs';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 import fs from 'node:fs/promises';
@@ -12,7 +13,7 @@ try { os.networkInterfaces(); } catch (e) {
   if (e.syscall !== 'uv_interface_addresses') throw e;
   os.networkInterfaces = () => ({lo: [{address: '127.0.0.1', family: 'IPv4', internal: true}]});
 }
-const work = await fs.mkdtemp(path.join(os.tmpdir(), 'paper-'));
+const work = temp('paper-');
 const {bundle} = await import('@remotion/bundler');
 const {selectComposition, renderMedia} = await import('@remotion/renderer');
 const serveUrl = await bundle({entryPoint: path.join(project, 'src/PaperRoot.tsx'),

@@ -43,7 +43,7 @@ def mark(names, state=None):
     for r in rows:
         if r.get('name') in names:
             r['badges'] = True
-    path.write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding='utf-8')
+    __import__('backup').put(path, rows)
     return len(names)
 
 

@@ -3,6 +3,7 @@
    node motion/words.mjs plan.json [مشاهد مختارة 0,3]
    الخروج ١ حين لا تظهر الكلمة كاملة ثانية واحدة متّصلة في مشهدها. الباقي (سرعة، تباين، صغر) ملاحظة لا رفض:
    لافتة تُغطّى عمداً بعد أن قُرئت، أو عدّاد يجري، ليسا عيباً. العنوان وسطر الكلام يحرسهما reach.mjs. */
+import {temp} from './temp.mjs';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import {pathToFileURL} from 'node:url'; import {painter, raster} from './fast.mjs';
 const PAD = 240, K = .5, STEP = .2, HOLD = 1, IN = .985, SEEN = .88, SMALL = 34, SMALLWIDE = 40;     // العريض يُرى على الجوال أصغر: وحدته خُمس نقطة
 const lin = (v) => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }, lum = (r, g, b) => .2126 * lin(r) + .7152 * lin(g) + .0722 * lin(b);
@@ -51,5 +52,5 @@ export function words(kit, plan, only) {
   return found; }
 export const say = (l) => l.map((x) => `  المشهد ${x.i} ${x.name}: «${x.s}» ${x.why}`).join('\n');
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) { const [, , file, only] = process.argv; if (!file) throw new Error('Use: node motion/words.mjs plan.json [indexes]');
-  const plan = JSON.parse(fs.readFileSync(file, 'utf8')), work = fs.mkdtempSync(path.join(os.tmpdir(), 'words-')), kit = await painter(work, process.env.STUDIO_ENTRY || undefined, plan, K), l = words(kit, plan, only?.split(',')), stop = l.filter((x) => x.stop), note = l.filter((x) => !x.stop); fs.rmSync(work, {recursive: true, force: true});
+  const plan = JSON.parse(fs.readFileSync(file, 'utf8')), work = temp('words-'), kit = await painter(work, process.env.STUDIO_ENTRY || undefined, plan, K), l = words(kit, plan, only?.split(',')), stop = l.filter((x) => x.stop), note = l.filter((x) => !x.stop); fs.rmSync(work, {recursive: true, force: true});
   if (stop.length) console.log('تنبيه · كلمة في الرسمة لا تُقرأ كاملة ثانية واحدة:\n' + say(stop)); if (note.length) console.log('ملاحظة:\n' + say(note)); if (!l.length) console.log(`سليم · كلمات الرسمة في ${only ? only.split(',').length : plan.cues.length} مشهداً`); process.exit(stop.length ? 1 : 0); }

@@ -48,7 +48,7 @@ function boot(data,o={}){
     type(id,v){el(id).value=v;on.input.forEach(f=>f({target:Object.assign(el(id),{id})}));while(timers.length)timers.shift()()},
     pick(id,v){el(id).value=v;on.change.forEach(f=>f({target:Object.assign(el(id),{id})}))},
     open:body=>el('file').onchange({target:{files:[{size:body.length,text:async()=>body}]}}),
-    routes:()=>['home','projects','gallery','gallery?what=pictures','gallery?state=work','gallery?state=past','backstage',...run('Object.keys(pages)'),...run('P.map(p=>p.id)').flatMap(id=>['project/'+id,...run('Object.keys(subs)').map(k=>'project/'+id+'/'+k)])]}
+    routes:()=>['home','projects','gallery','gallery?what=pictures','gallery?state=work','gallery?state=past','ops','backstage',...run('Object.keys(pages)'),...run('P.map(p=>p.id)').flatMap(id=>['project/'+id,...run('Object.keys(subs)').map(k=>'project/'+id+'/'+k)])]}
 }
 /* النص كما يُقرأ: بلا وسوم ولا رسوم */
 const plain=s=>String(s).replace(/<svg[\s\S]*?<\/svg>/g,'').replace(/<[^>]+>/g,' ').replace(/&#39;/g,"'").replace(/&quot;/g,'"').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&').replace(/[\s\u00a0]+/g,' ').trim();
@@ -96,7 +96,7 @@ const packs=(status='ready')=>({schema:1,checked:'2026-12-18',platforms:{instagr
   pages:{platforms:{instagram:{name:'عطور الشام',bio:'عطور توصل لبابك'}},strategy:'الزائر يفهم من أول نظرة.'},
   items:[{item:'umbrella',kind:'video',lang:'ar',asset:{fileId:did('umbrella')},message:'لا تنسَ شيئاً',cover:{title:'نسيت المظلة؟',scene:0},status,problems:[],warnings:[],platforms:{instagram:{format:'reel',caption:'نسيت المظلة عندنا',hashtags:['#عطور','#شام'],alt:'رجل ومظلة'},tiktok:{format:'video',caption:'مين نسي؟',hashtags:['#عطور']}}},
     {item:'late',kind:'video',lang:'ar',asset:{fileId:did('late')},message:'',cover:null,status:'missing',problems:[],warnings:[],platforms:{}}]}]});
-module.exports={boot,plain,count,has,lacks,sound,report,rich,packs,film,base,template,scriptOf,AT};
+module.exports={boot,plain,count,has,lacks,sound,report,rich,room,packs,film,base,template,scriptOf,AT};
 if(require.main===module)main().catch(e=>{console.error(e);process.exitCode=1});
 
 /* ── ١. ملف القالب نفسه ── */
@@ -469,7 +469,7 @@ async function checkFrame(){
 async function checkScreen(){
   let chromium;for(const at of ['playwright',path.join(require('node:child_process').execSync('npm root -g',{encoding:'utf8'}).trim(),'playwright')])try{({chromium}=require(at));break}catch{}
   if(!chromium)return 'لم يُفحص على شاشة: Playwright غير مثبّت';
-  const dir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'board-')),file=path.join(dir,'board.html'),data=Object.assign(rich(),{at:new Date(Date.now()-6e5).toISOString()});
+  const dir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'board-')),file=path.join(dir,'board.html'),data=room(Object.assign(rich(),{at:new Date(Date.now()-6e5).toISOString()}));
   data.projects[0].videos[0].deliveredAt=data.projects[0].videos[1].deliveredAt=data.at;
   data.projects[2].name='اسم طويل جداً لمشروع واحد كي نرى كيف ينكسر على شاشة ضيقة SuperLongLatinNameWithoutAnySpaceInsideIt';
   fs.writeFileSync(file,template.replace('__STUDIO_V2__',()=>JSON.stringify(data).replace(/</g,'\\u003c')));
@@ -483,7 +483,7 @@ async function checkScreen(){
         const out=[],d=document.documentElement;
         /* النقطة على سطر رقمها مهما كان العدد */
         for(const n of [1,2,7,11,31,100,433]){const s=document.querySelector('.say .nb');s.firstElementChild.textContent=many(n,'film');const r=document.createRange();r.setStart(s.lastChild,0);r.setEnd(s.lastChild,1);const a=r.getBoundingClientRect(),b=[...s.firstElementChild.getClientRects()].at(-1);if(Math.abs((a.top+a.bottom)/2-(b.top+b.bottom)/2)>14)out.push(width+': نقطة وحدها بعد '+n)}
-        for(const r of ['home','projects','gallery','gallery?state=work','backstage',...Object.keys(pages),...P.flatMap(p=>['project/'+p.id,...Object.keys(subs).map(k=>'project/'+p.id+'/'+k)])]){go(r);if(d.scrollWidth>d.clientWidth)out.push(width+': سحب جانبي في '+r+' '+d.scrollWidth)}
+        for(const r of ['home','projects','gallery','gallery?state=work','ops','backstage',...Object.keys(pages),'kit/line-motion','kit/map-lines','staff/editor','staff/voice',...P.flatMap(p=>['project/'+p.id,...Object.keys(subs).map(k=>'project/'+p.id+'/'+k)])]){go(r);if(d.scrollWidth>d.clientWidth)out.push(width+': سحب جانبي في '+r+' '+d.scrollWidth)}
         go('home');for(const x of [...FX.values()].slice(0,4)){open(x.id);const t=document.querySelector('.db');if(t.scrollWidth>t.clientWidth)out.push(width+': سحب جانبي في بطاقة '+x.id);ops.note(x.id);if(t.scrollWidth>t.clientWidth)out.push(width+': سحب جانبي في ملاحظة '+x.id)}
         for(const id of PX.keys()){ops.close();ops.picture(id);const t=document.querySelector('.db');if(t.scrollWidth>t.clientWidth)out.push(width+': سحب جانبي في صورة '+id)}
         /* على الهاتف واللوح يصل كل صف في جدار الصور الحافة إلا الأخير، مهما اختلط القائم بالعريض */
@@ -491,7 +491,7 @@ async function checkScreen(){
         /* وعلى الشاشة الواسعة لا تُصغّر لقطةٌ خفيفة واحدة صفّها كله */
         if(width>=960){go('project/sham-scent');const n=rowsOf(Array.from({length:9},(_,i)=>({r:.8,h0:i?212:156,vs:[]})))[0][0].length;if(n>6)out.push(width+': لقطة خفيفة جمعت '+n+' صور في صف واحد')}
         /* ما يُضغط بالإبهام لا يقلّ عن ٤٠ بكسل */
-        ops.close();for(const r of ['home','projects','project/sham-scent']){go(r);for(const e of document.querySelectorAll('.nav a,.tools button,.band,.b,.pill,.toc a,.shot')){const b=e.getBoundingClientRect();if(b.width&&(b.width<40||b.height<40))out.push(width+': هدف صغير في '+r+' '+(e.className||e.textContent)+' '+Math.round(b.width)+'×'+Math.round(b.height))}}
+        ops.close();for(const r of ['home','projects','project/sham-scent','ops','kit','staff','memory']){go(r);for(const e of document.querySelectorAll('.nav a,.tools button,.band,.b,.pill,.toc a,.shot,.hubs a,.tally button,.bar2,a.row,summary')){const b=e.getBoundingClientRect();if(b.width&&(b.width<40||b.height<40))out.push(width+': هدف صغير في '+r+' '+(e.className||e.textContent)+' '+Math.round(b.width)+'×'+Math.round(b.height))}}
         return out
       },width);
       wrong.push(...bad);pages++;await ctx.close()
@@ -524,25 +524,91 @@ async function checkHand(browser,file){
   await ctx.close();return wrong
 }
 
+/* ── غرفة العمليات ── عيّنة مخترعة بكل حقول board_hub.py: مهارة من كل حالة، وموظف ممتحَن وآخر بلا عمل، وعمل متوقف بسببه */
+function room(d=report()){
+  const at=new Date(Date.parse(d.at)-3*36e5).toISOString(),day=d.at.slice(0,10);
+  d.cycle={mode:'cycles',cycles:3,stopped:true,running:null,last:null,stale:null,queue:[{id:'k-1',task:'كاروسيل العطر الجديد',project:'sham-scent',priority:'normal',status:'queued'},{id:'k-2',task:'حكاية المظلة الثانية',project:'micro-mart',priority:'urgent',status:'queued'}]};
+  const bare=(name,state,o={})=>({name,kind:'skill',title:name,does:'وصف قصير',source:'مستودع ثانٍ',state,staff:[],fields:[],projects:[],deps:[],uses:0,last:'',works:[],tests:[],shot:'',...o});
+  d.hub={
+    ops:{at,stopped:true,why:'يرتّب الفريق القواعد أولاً.',doing:[{what:'اختبار حركة العناوين',who:'editor',tool:'line-motion',project:'sham-scent',since:at}],finished:[{what:'ورقة قوالب العطر',who:'designer',project:'sham-scent',at,result:'أربعة قوالب'}],
+      halted:[{what:'تصوير شاشة المتجر',why:'ينتظر حساب عرض',project:'micro-mart'}],next:[{what:'حكاية المظلة الثانية',project:'micro-mart',why:'مناسبة قريبة',urgent:true},{what:'كاروسيل العطر الجديد، حسب studio-state/sham-scent/roles/plan-2026-12-17.md',project:'sham-scent',why:'بانتظار «ابدا العمل»',urgent:false}],waiting:2,closed:5,
+      progress:[{project:'sham-scent',done:3,total:12},{project:'micro-mart',done:12,total:16}]},
+    kit:{at,rows:[
+      {name:'line-motion',kind:'skill',title:'حركة السطر',does:'سطر عربي يظهر كلمة كلمة فوق صورة معتمدة.',how:'تأخذ النص والصورة وتعيد مقطعاً قصيراً.',source:'مستودع المثال',url:'https://github.com/example/line-motion',license:'MIT',version:'2.1.0',value:'عنوان متحرك بلا تصميم جديد.',quality:'الحروف متصلة',cost:'مجانية',runs:'محلياً',overlap:'محرّك المشاهد',result:'ناجحة',reason:'دخلت فيلماً مسلّماً',tested:'سطران ومقاسان',checkedAt:day,updatedAt:day,whyNot:'',state:'production',
+        staff:['editor','designer'],fields:['العناوين'],projects:['sham-scent'],deps:['node'],uses:2,last:at,works:[{project:'sham-scent',item:'umbrella',what:'عنوان الافتتاح',at}],tests:[{at:day,question:'هل تكسر الحروف؟',result:'works',found:'لا كسر في سطرين.',verdict:'adopt',next:'فيلم كامل',use:'عناوين'}],shot:SHOT},
+      bare('paper-cut','lab',{tests:[{at:day,question:'هل تناسبنا؟',result:'partly',found:'بطيئة',verdict:'retry'}]}),bare('map-lines','unused',{does:'خرائط متحركة',whyNot:'لا مشروع يحتاج خريطة الآن.'}),bare('voice-check','setup',{kind:'tool',whyNot:'تنتظر حزمة محلية.'}),bare('scene-lab','blocked',{kind:'engine',whyNot:'يحتاج معالج رسوم.'})]},
+    staff:[{id:'editor',about:'يركّب الفيلم ويضبط إيقاعه. استخدمه فقط عند التفويض.',tools:['Read','Bash'],skills:['line-motion','غير مسجّلة'],duties:['تركيب المشاهد'],limits:['لا يعتمد عمله بنفسه'],count:1,projects:1,last:at,week:1,blocked:[{title:'قصّ النسخة الطويلة',project:'micro-mart',at}],done:[{title:'مونتاج المظلة',project:'sham-scent',at}],decisions:[{text:'المشهد الأول أقصر بثانية',project:'sham-scent',at}],doing:[{what:'اختبار حركة العناوين',project:'sham-scent',since:at,tool:'line-motion'}],
+        exam:{at:day,task:'اكشف خطأً مزروعاً في فيلم قصير',verdict:'ناجح',note:'وجده من أول مرة',score:8,good:['سريع'],bad:['لم يذكر الثانية']}},
+      {id:'voice',about:'يكتب كيف يُقال كل سطر.',tools:[],skills:[],duties:[],limits:[],count:0,projects:0,last:'',week:0,blocked:[],done:[],decisions:[],doing:[],exam:null}],
+    memory:{projects:[{project:'sham-scent',files:12,at,known:30,limits:['لا وعد بمدة ثبات'],decisions:['لا موسيقى في أفلام العطر','جاهز'],font:'Cairo',templates:['الرفّ','النافذة'],colors:['#0b6bd3','red']}],copies:[{name:'الأصوات',at,files:9,bytes:232007810}],restore:{at:day,result:'نجحت',note:'أُعيدت ثلاثة ملفات وطابقت.'}},
+    notes:{total:1,guarded:1,rows:[{words:'لا تقصّوا آخر كلمة',at:day,scope:'كل المشاريع',rule:'ذيل بعد آخر كلمة',guard:'فحص الصوت',times:2}]},
+    rules:[{project:'sham-scent',packs:4,refused:1,clean:3,top:[{why:'رقم بلا مصدر',n:1}]}],
+    roi:[{project:'sham-scent',spent:500,wasted:120,works:2,measured:1,rows:[{item:'umbrella',credits:300,wasted:120,views:1400,clicks:12},{item:'late',credits:200,wasted:0}]},{project:'micro-mart',spent:0,wasted:0,works:1,measured:0,rows:[{item:'w0'}]}],
+    life:[{project:'sham-scent',count:{'مخطَّط':5,'موقوف':1,'جاهز للنشر':2,'منشور':1,'يُحدَّث':1,'مؤرشف':3},refresh:[{title:'umbrella',why:'منشور منذ ٩٠ يوماً: راجع السعر'}]}],
+    health:{at,rows:[{name:'النسخة الاحتياطية',state:'ok',note:'قبل 3 ساعات'},{name:'المساحة',state:'warn',note:'الفاضي 3.2 غ.ب'},{name:'المحرّك',state:'bad',note:'شغّل `python3 fix.py --all` ثم أعد الفحص'}]}};
+  return d
+}
+async function checkRoom(){
+  const b=boot(room(),{now:AT}),page=r=>{const v=b.page(r);return[v,plain(v)]},n=sound(b,[...b.routes(),'kit/line-motion','kit/scene-lab','kit/nothing','staff/editor','staff/voice','staff/nobody']);
+  assert.ok((b.el('nav').innerHTML.match(/<a /g)||[]).length<=5,'الشريط خمسة على الأكثر');
+  /* العمليات: من، وبماذا، ومنذ متى، ولماذا توقف، والتالي بترتيبه، والنسبة من العدد الفعلي */
+  let [v,t]=page('ops');has(b.el('nav').innerHTML,/href="#ops" aria-current="page"/);
+  has(t,/حُدّثت قبل ٣ ساعات/);has(t,/الإنتاج موقوف حتى تقول «ابدا العمل» مهمتان في الطابور/);has(t,/من المونتير بماذا حركة السطر المشروع عطور الشام كوزمتكس منذ متى منذ ٣ ساعات/);has(v,/href="#staff\/editor"/);has(v,/href="#kit\/line-motion"/);
+  has(t,/تصوير شاشة المتجر السبب ينتظر حساب عرض/);assert.ok(t.indexOf('حكاية المظلة الثانية')<t.indexOf('كاروسيل العطر الجديد'));has(t,/عاجلة/);lacks(t,/studio-state|\.md|ملف العمل/);has(t,/ورقة قوالب العطر/);
+  has(t,/خرج ١٥ عملاً من ٢٨ \(٥٤٪\)/);has(t,/مايكرو مارت ١٢ من ١٦ ٧٥٪/);has(v,/width:75%/);has(v,/width:25%/);
+  for(const x of b.run('hubs.flatMap(g=>g[1])'))assert.ok(v.includes('href="#'+x+'"'),'قسم بلا رابط: '+x);
+  /* قديم أكثر من يوم: تنبيه */
+  has(plain(boot(room(),{now:'2026-12-20T20:00:00+03:00',hash:'#ops'}).html()),/مضى على هذه البيانات يومين/);
+  /* التحكم: كل زر ينسخ نصاً حقيقياً، ولا زر يدّعي التنفيذ */
+  has(t,/هذه الصفحة للقراءة ولا تنفّذ شيئاً/);lacks(v,/<button[^>]*>(?:<svg[\s\S]*?<\/svg>)?(?:<span>)?\s*(نفّذ|شغّل|أوقف|استأنف)/);assert.equal(count(t,'المستوى المطلوب:'),3);
+  await b.run("take('ask-go')");has(b.log.copied,/^ابدا العمل\./);has(b.log.copied,/لا نشر ولا شراء/);
+  b.op('raise');has(b.card(),/انسخ الطلب/);b.type('r-job','k-2');await b.run('copyNow()');has(b.log.copied,/أول الطابور: حكاية المظلة الثانية، مشروع مايكرو مارت/);has(b.log.copied,/للفريق: k-2/);b.op('close');
+  b.log.copied=null;b.op('addJob');b.type('j-p','micro-mart');await b.run('copyNow()');assert.equal(b.log.copied,null,'لا يُنسخ طلب فارغ');b.type('j-text','صورة للرفّ');await b.run('copyNow()');has(b.log.copied,/طابور مايكرو مارت:\nصورة للرفّ/);b.op('close');
+  const go=room();go.hub.ops.stopped=go.cycle.stopped=false;const g=boot(go,{now:AT,hash:'#ops'});lacks(plain(g.html()),/الإنتاج موقوف/);await g.run("take('ask-stop')");has(g.log.copied,/أوقفوا العمل الذاتي/);assert.ok(!g.html().includes('ask-go'));
+  /* المهارات: العدّاد مرشّح، والمرشّحات تجتمع، والبحث يبقى حين يعود المالك من صفحة مهارة */
+  [v,t]=page('kit');has(t,/١ مستخدمة إنتاجياً ١ مختبرة تجريبياً ١ لم تُستخدم ١ تحتاج إعداداً ١ تواجه عائقاً تقنياً/);assert.equal(count(v,'href="#kit/'),5);
+  b.op('set','ks|unused');assert.equal(count(b.html(),'href="#kit/'),1);has(b.html(),/data-id="ks\|unused" aria-pressed="true"/);b.op('set','ks|unused');b.pick('kk','engine');assert.equal(count(b.html(),'href="#kit/'),1);b.pick('kk','');b.pick('kw','editor');has(b.html(),/line-motion/);assert.equal(count(b.html(),'href="#kit/'),1);b.pick('kf','مستودع ثانٍ');has(plain(b.html()),/لا مهارة بهذا الاختيار/);b.op('kitAll');
+  b.type('kq','خرائط');assert.equal(count(b.el('result').innerHTML,'href="#kit/'),1);b.page('kit/map-lines');has(plain(b.html()),/لماذا لا تُستعمل في الإنتاج لا مشروع يحتاج خريطة الآن/);has(plain(b.html()),/الترخيص غير متاح/);b.back();assert.equal(b.run('K.q'),'خرائط');b.op('kitAll');
+  [v,t]=page('kit/line-motion');for(const x of ['حركة السطر','كيف تعمل','الترخيص MIT','2.1.0','مجانية','سطران ومقاسان','هل تكسر الحروف؟','اعتُمدت','عنوان الافتتاح','المظلة نسيتها عندكم','المستودع على GitHub','محرّك المشاهد','العناوين','node'])assert.ok(t.includes(x),'صفحة المهارة ينقصها '+x);
+  has(v,/href="https:\/\/github\.com\/example\/line-motion"/);has(v,/class="proof" src="data:image\/webp/);has(v,/href="#staff\/editor"/);lacks(v,/href="#staff\/designer"/,'لا رابط لموظف بلا صفحة');lacks(t,/لماذا لا تُستعمل/);
+  /* الموظفون */
+  [v,t]=page('staff');has(t,/المونتير الآن: اختبار حركة العناوين/);has(t,/لا عمل موثّق بعد/);has(v,/role="img" aria-label="سجل واحد في آخر ١٤ يوماً/);
+  [v,t]=page('staff/editor');for(const x of ['تركيب المشاهد','لا يعتمد عمله بنفسه','غير مسجّلة','الدرجة ٨','الجيد سريع','الناقص لم يذكر الثانية','متوقف عنده','قصّ النسخة الطويلة','المشهد الأول أقصر بثانية','قراءة الملفات'])assert.ok(t.includes(x),'صفحة الموظف ينقصها '+x);has(v,/href="#kit\/line-motion"/);lacks(t,/استخدمه فقط/);
+  has(plain(b.page('staff/voice')),/لم يُسجَّل له امتحان بعد/);has(b.page('work'),/class="rl" href="#staff\/editor"/);b.op('event','0');has(b.card(),/href="#staff\/editor"/);b.op('close');
+  /* الذاكرة والعائد والمراحل والالتزام والصحة. ما لم يُقَس «غير متاح» */
+  t=page('memory')[1];has(t,/الأصوات ٩ ملفات، ٢٣٢ ميغابايت قبل ٣ ساعات/);has(t,/اختبار الاستعادة نجحت أُعيدت ثلاثة ملفات/);has(t,/الخط Cairo القوالب الرفّ، النافذة/);has(t,/لا موسيقى في أفلام العطر/);has(t,/الملاحظة «لا تقصّوا آخر كلمة» القاعدة ذيل بعد آخر كلمة الفحص الذي يحرسها فحص الصوت/);lacks(b.html(),/background:red/);
+  t=page('roi')[1];has(t,/المظلة نسيتها عندكم ٣٠٠ ١٬٤٠٠ ١٢ وين الطلب؟ ٢٠٠ غير متاح غير متاح غير متاح بعد: التحويل/);has(t,/مايكرو مارت غير متاح/);has(t,/حكاية رقم 1 غير متاح بعد: الرصيد، المشاهدات، النقرات، التحويل/);
+  [v,t]=page('life');has(t,/يحتاج تحديثاً ١ المظلة نسيتها عندكم/);has(v,/aria-label="مخطَّط ٥، موقوف ١، جاهز للنشر ٢، منشور ١، يُحدَّث ١، مؤرشف ٣"/);has(v,/--n:5;/);
+  t=page('rules')[1];has(t,/مرفوضة ١|١ مرفوضة/);has(t,/رقم بلا مصدر/);t=page('health')[1];lacks(t,/python3|--all/);assert.ok(t.indexOf('شغّل أمر')<t.indexOf('الفاضي'),'العطل أولاً');has(t,/عمر البيانات/);
+  /* البحث يشمل المهارات والموظفين، والأقسام القديمة تبقى تُفتح */
+  assert.ok(b.run("find('خرائط').some(x=>x.kind==='skill')"));assert.ok(b.run("find('المونتير').some(x=>x.kind==='staff')"));b.op('find');b.type('sq','line');has(b.el('sr').innerHTML,/href="#kit\/line-motion"/);b.type('sq','المونتير');has(b.el('sr').innerHTML,/href="#staff\/editor"/);b.op('close');
+  /* نص خبيث في كل حقل جديد */
+  const bad='"><img src=x onerror="pwn()"><script>pwn()</script>',x=room(),soil=o=>{for(const k in o){const w=o[k];if(w&&typeof w==='object')soil(w);else if(typeof w==='string'&&!['id','project','at','since','state','who','item','last'].includes(k))o[k]=k==='url'?'javascript:pwn()':bad}};soil(x.hub);x.hub.kit.rows[0].name=bad;
+  const e=boot(x,{now:AT});for(const r of [...e.routes(),'kit/'+bad,'staff/editor']){const w=e.page(r);lacks(w,/<img src=x|<script|javascript:/i,r)}
+  return n
+}
+
 /* المنظومة: الوصول والخدمات والمعرفة والتقويم والأدوات والمختبر والجودة والملاحظات والتطوير. كلها اختيارية: الغائب لا يظهر، والمعطوب لا يكسر الصفحة */
 function checkHub(){
   const more=JSON.parse(read('examples/hub-demo.json')),base=()=>{const d=JSON.parse(read('examples/studio-demo.json'));d.projects[0].studio=JSON.parse(read('examples/production-demo.json'));return d};
   const full=base();full.hub=copy(more.hub);full.projects[0].hub=copy(more.project);const b=boot(full);sound(b);
-  const behind=b.page('backstage');for(const x of ['المنظومة','التقويم والحملات','الخدمات والوصول','الأدوات والمهارات','المختبر','مراجعات الجودة','ملاحظاتك وفحوصها','تطوير الاستوديو'])has(behind,new RegExp(x),'الكواليس');
+  const behind=b.page('ops');for(const x of ['أقسام العمليات','التقويم والحملات','الخدمات والوصول','الأدوات والمهارات','المختبر','مراجعات الجودة','ملاحظاتك وفحوصها','تطوير الاستوديو'])has(behind,new RegExp(x),'العمليات');
   has(b.page('calendar'),/بداية العام الدراسي/,'التقويم');has(b.html(),/يفوت قريباً/);has(b.html(),/كل طاولة برمزها/);has(b.html(),/مواعيد متعارضة/);
   has(b.page('services'),/بانتظار بياناتها/,'الخدمات');has(b.html(),/ما نحتاجه منك لربطها/);has(b.html(),/غير محفوظة/);lacks(b.html(),/ACCESS_|Bearer|token/i,'لا سرّ ولا اسم متغيّر');
   has(b.page('tools'),/غير متاحة هنا/,'الأدوات');has(b.html(),/لم تُجرَّب بعد/);has(b.page('labs'),/نجحت جزئياً/,'المختبر');has(b.html(),/أعمال عالمية درسناها/);has(b.html(),/حساء ينسكب/);has(b.html(),/table-qr/);has(b.page('quality'),/يُعاد/,'الجودة');has(b.page('notes'),/بلا موسيقى عالية/,'الملاحظات');has(b.html(),/لا يقيس الذوق/);
   has(b.page('growth'),/ينتظرك/,'التطوير');has(b.page('usage'),/السقف المقترح/,'الاستهلاك');has(b.html(),/اقتراح ينتظر قرارك/);
   has(b.page('project/menu/reach'),/التصوير والاختبار/,'الوصول');has(b.html(),/لا إذن بعد/);has(b.html(),/App Store/);has(b.html(),/الإصدار 1\.3\.0/);has(b.page('project/menu/know'),/طلب من الطاولة/,'المعرفة');has(b.html(),/ما لا نقوله/);has(b.page('project/menu/numbers'),/مشاهدة/,'النتائج');
   /* تقرير قديم بلا المنظومة: لا قسم فارغ ولا عطل */
-  const old=boot(base());sound(old);lacks(old.page('backstage'),/المنظومة/,'تقرير قديم');
+  const old=boot(base());sound(old);lacks(old.page('ops'),/التقويم والحملات|المهارات والمحركات|الموظفون/,'تقرير قديم');has(plain(old.html()),/سجل العمل/);has(plain(old.html()),/هذه الصفحة للقراءة ولا تنفّذ شيئاً/);
   /* بيانات غريبة: لا تكسر صفحة */
-  for(const bad of [null,'x',7,[],{services:'x',lab:7,craft:'x',tools:'x',calendar:[],notes:'x',quality:{},cost:'x',growth:7},{services:[{}],lab:[{}],craft:[{}],tools:{skills:[{}],engines:[{}],reach:[{}]},calendar:{items:[{}],campaigns:[{}]},notes:{rows:[{}]},quality:[{}],cost:{},growth:[{}]}]){const d=base();d.hub=copy(bad);d.projects[0].hub=copy(bad);sound(boot(d))}
+  for(const bad of [null,'x',7,[],{services:'x',lab:7,craft:'x',tools:'x',calendar:[],notes:'x',quality:{},cost:'x',growth:7},{services:[{}],lab:[{}],craft:[{}],tools:{skills:[{}],engines:[{}],reach:[{}]},calendar:{items:[{}],campaigns:[{}]},notes:{rows:[{}]},quality:[{}],cost:{},growth:[{}]},
+    {kit:'x',staff:7,ops:'x',memory:'x',rules:'x',roi:7,life:'x',health:'x'},{kit:{rows:[{},null,{name:7}]},staff:[{},null,{id:'odd'}],ops:{doing:[{}],next:[null],halted:'x',progress:[{}]},memory:{projects:[{}],copies:[{}],restore:null},rules:[{}],roi:[{}],life:[{}],health:{rows:[{}]}},
+    {kit:{rows:[{name:'bare'}]},staff:[{id:'editor'}],ops:{},memory:{projects:[{project:'menu'}]},rules:[{project:'menu',packs:1}],roi:[{project:'menu'}],life:[{project:'menu',count:{}}],health:{}}]){const d=base();d.hub=copy(bad);d.projects[0].hub=copy(bad);sound(boot(d))}
   for(const bad of [{access:{},knowledge:{},performance:{}},{access:{targets:[{}],apps:[{}]},knowledge:{rows:[{}],total:1},performance:{results:[{}]}}]){const d=base();d.projects[0].hub=bad;sound(boot(d))}
 }
 
 async function main(){
-  checkFile();checkHub();const routes=await checkDemo(),b=checkHome();checkVisits();checkPages(b);await checkNote();await checkPacks();checkKit();checkWords();checkLayers();await checkLetters();checkTrends();checkRail();checkCycles();checkHard();checkHostile();await checkFrame();
+  checkFile();checkHub();const routes=await checkDemo(),b=checkHome();checkVisits();checkPages(b);await checkNote();await checkPacks();await checkRoom();checkKit();checkWords();checkLayers();await checkLetters();checkTrends();checkRail();checkCycles();checkHard();checkHostile();await checkFrame();
   const screen=process.argv.includes('--no-screen')?'لم يُفحص على شاشة: --no-screen':await checkScreen();
-  console.log('OK: '+routes+' project and global views of the old report, project isolation, narrator, intake, research, import and rollback; today, visits, chapters, gallery, search, notes, posts, trends, unknown words, empty, old and 200-project reports, hostile text, frame without clipboard.\n    '+screen+'.')
+  console.log('OK: '+routes+' project and global views of the old report, project isolation, narrator, intake, research, import and rollback; today, visits, chapters, gallery, search, notes, posts, trends, operations room, skills, staff, memory, unknown words, empty, old and 200-project reports, hostile text, frame without clipboard.\n    '+screen+'.')
 }
