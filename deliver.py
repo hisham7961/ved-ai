@@ -98,6 +98,14 @@ def main(video, cut, name, note='', lang='ar', bleed=''):
             print(f"توقف: نصّ أو شعار عند {q['lowest']} تحت الحدّ {q['limit']} (الثانية {q['at']})."); return 1
         if land: print(f"المقروء: أدنى نصّ أو شعار {q['lowest']} من {q['limit']} · الهامش الجانبي {q['side']} · سليم")
         else: bleed = f"زخرفة الأرضية وحدها تحت الحدّ: أدنى نصّ أو شعار عند {q['lowest']} من {q['limit']}، قيس في {q['samples']} لحظة من الخطة"
+    if lowest > guard and surface == 'photo' and not land:
+        # المشهد الواقعي يملأ الحافة: الاستثناء رقم مقيس من طبقات الكلام، لا جملة يكتبها من صنع الفيلم
+        from tools import text_low
+        record = spec_file.parent / 'text-low.json'
+        why = text_low.verdict(src, record)
+        if why: print('توقف:', why); return 1
+        m = json.loads(record.read_text(encoding='utf-8'))
+        bleed = f"مشهد واقعي يملأ الإطار، وأدنى كلام فيه عند {m['lowest']:.1%} من الارتفاع والحدّ {text_low.SHARE:.1%}، قيس من {m['layers']} طبقة"
     if lowest > guard:
         # الحارس يمنع أن يقع نصٌّ يجب أن يُقرأ تحت واجهة المنصّة. ولقطةٌ
         # فوتوغرافية تملأ الإطار حتى حافته تخرقه بلا خطر، لأنها بلا نصّ.
