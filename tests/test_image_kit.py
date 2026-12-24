@@ -19,6 +19,11 @@ class Kit(unittest.TestCase):
 
     def test_no_badge_without_an_app(self): self.app(False); self.assertFalse(K.ready('p', 'story', self.f)); self.f.with_suffix('.html').write_text('<svg data-app="PLAY">'); self.no('بلا تطبيق', 'p', 'story', self.f)
 
+    def test_a_page_built_on_a_preview_scene_is_refused(self):
+        self.app(True); page = self.f.with_suffix('.html'); pair = '<svg data-app="APPLE"><svg data-app="PLAY">'
+        for kind in ('pre', 'pbg', 'ptall'): page.write_text(pair + f'<div style="background:url(file:///x/b/car.rb.k5.{kind}.png)">'); self.no('معاينة', 'p', 'story', self.f)
+        page.write_text(pair + '<div style="background:url(file:///x/b/car.rb.k5.tall.png)">'); self.assertTrue(K.ready('p', 'story', self.f))
+
     def test_a_delivered_version_is_never_reused(self):
         rows = [{'name': 'p-x-story-ar-v1.png'}, {'name': 'p-x-story-ar-v3.png'}]; self.assertEqual(K.name_for(rows, 'p', 'x', 'story', 0), 'p-x-story-ar-v4.png'); self.assertEqual(K.name_for(rows, 'p', 'x', 'carousel', 2), 'p-x-carousel-ar-02-v1.png')
 

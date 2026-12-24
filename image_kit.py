@@ -4,7 +4,7 @@
 
 المقاس ٢١٦٠ عرضاً (بوست ٢٧٠٠، وستوري ٣٨٤٠). والشارتان إلزام لمن له تطبيق، ومصدرهما صفحة التركيب HTML بجانب الصورة لا الظنّ.
 النسخة رقم جديد دائماً: ما سُلّم لا يُستبدل. ولا ينشر شيئاً."""
-import argparse, fcntl, hashlib, json, shutil, sys
+import argparse, fcntl, hashlib, json, re, shutil, sys
 from pathlib import Path
 import badges, board
 
@@ -23,6 +23,8 @@ def ready(project, kind, file, last=True):
     with Image.open(file) as im: size = im.size
     need(size == SIZE[kind], f'المقاس {size[0]}×{size[1]}، والمطلوب {SIZE[kind][0]}×{SIZE[kind][1]}')
     page = file.with_suffix('.html'); html = page.read_text(encoding='utf-8') if page.is_file() else ''
+    peek = sorted(set(re.findall(r'[\w.-]+\.(?:pre|pbg|ptall)\.png', html)))
+    need(not peek, f"صفحة التركيب على مشهد معاينة لا نهائي: {'، '.join(peek)}. صيّر النهائي وأعد التركيب")       # شريحة وصلت المراجع هكذا ٢٠٢٦-١٢-٢٤
     pair = 'data-app="APPLE"' in html and 'data-app="PLAY"' in html; app = badges.has_app(project, board.state())
     need(app or 'data-app=' not in html, 'مشروع بلا تطبيق وعلى الصورة شارة متجر')
     need(not app or pair or kind == 'carousel' and not last, 'ناقص شارة App Store أو Google Play في صفحة التركيب')
