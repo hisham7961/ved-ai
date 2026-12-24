@@ -2,7 +2,7 @@
 import json, os, pathlib, subprocess, sys, tempfile, unittest
 from unittest import mock
 ROOT = pathlib.Path(__file__).resolve().parents[1]; sys.path.insert(0, str(ROOT))
-import backup, board, brand_names, check_lang, check_shots, cycle
+import backup, brand_names, check_lang, check_shots, publish
 from tools import draft
 
 
@@ -29,6 +29,14 @@ class Audit(unittest.TestCase):
         (self.root / 'a.txt').write_text('نصّ'); rows = [('a.txt', self.root / 'a.txt')]
         first = backup.build('state', rows, self.root / 'out'); out = next((self.root / 'out').glob('*.zip')); whole = out.read_bytes()
         out.write_bytes(whole[:40]); backup.build('state', rows, self.root / 'out'); self.assertEqual(out.read_bytes(), whole)
+
+    def test_best_shop_is_a_claim_too(self):
+        for s in ('أفضل محل زرع', 'أحسن محل بدمشق', 'المحل الأول في سوريا'): self.assertTrue(publish.promise(s), s)
+        self.assertFalse(publish.promise('أفضل وقت للسقي الصبح'))
+
+    def test_captions_never_burn_with_a_font_that_drops_letters(self):
+        edit = self.root / 'edit'; edit.mkdir(); (edit / 'a.srt').write_text('1\n00:00:00,000 --> 00:00:01,000\nأول سؤال\n', encoding='utf-8'); (edit / 'v.wav').write_bytes(b'x')
+        with self.assertRaisesRegex(ValueError, 'Cairo'): draft.render(self.root, {'voice': 'v.wav', 'captions': 'a.srt', 'font': 'Cairo', 'shots': [{}]}, 'x', False)
 
     def test_two_commands_do_not_lose_a_task(self):
         for f in ROOT.glob('*.py'): (self.root / f.name).write_bytes(f.read_bytes())
