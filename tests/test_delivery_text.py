@@ -437,6 +437,7 @@ class Film(unittest.TestCase):
         with contextlib.chdir(self.r):
             reel.speech('menu', 'latte', 'take-01', None, True)
         self.assertEqual(self.asked, [('Where did they go?\nThey asked… [sighs] No one answered.\nTry the new menu.', V4, {'lang': 'en'})])
+        self.assertEqual([r['narrator'] for r in lab.load('menu')['narrations'].values()], ['Reader'])
 
     @unittest.skipUnless(MEDIA, 'FFmpeg needed')
     def test_dropping_a_scene_keeps_the_direction_of_the_rest(self):

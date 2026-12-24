@@ -131,9 +131,9 @@ def speech(pid,vid,take,hook,approved):
     except Exception:
         if (path/'receipt.json').is_file():
             receipt=board.read(lab.local(path,'receipt.json'),{})
-            enter(d,sig,dict(receipt,video=vid,take=name,narrator=b.get("voiceLabel"),status='check',at=board.now().isoformat()))
+            enter(d,sig,dict(receipt,video=vid,take=name,narrator=label,status='check',at=board.now().isoformat()))
         raise
-    enter(d,sig,dict(video=vid,take=name,narrator=b.get("voiceLabel"),at=board.now().isoformat(),status='ready',provider=voice.PROVIDER,
+    enter(d,sig,dict(video=vid,take=name,narrator=label,at=board.now().isoformat(),status='ready',provider=voice.PROVIDER,
             credits=result['credits'],characters=result['characters'],seconds=result['seconds'],digest=result['digest'],model=model))
     return result
 
