@@ -219,7 +219,7 @@ def ramadan_window(seasons):
 def works(st, today, trouble):
     """كل عمل مكتوب في الخطط، بنافذته إن وُجدت: (المشروع، المعرّف، السطر، المكان، من، إلى، القالب، الترتيب، التسجيل، ما يوقفه، ما يبعد عنه)."""
     plans, out = st.state / 'studio-overview' / 'plans', []
-    row = lambda **k: out.append({**dict.fromkeys(('project', 'id', 'line', 'where', 'from', 'last', 'template', 'seq', 'rec', 'hold', 'apart', 'kind', 'film', 'season')), 'film': False, **k})
+    row = lambda **k: out.append({**dict.fromkeys(('project', 'id', 'line', 'where', 'from', 'last', 'template', 'seq', 'rec', 'made', 'hold', 'apart', 'kind', 'film', 'season')), 'film': False, **k})
     ramadan, same = None, {}                                          # same: عمل في خطة المواسم حُسم أنه هو نفسه عمل في خطة أخرى (sameAs)، فيُعدّ مرة واحدة بنافذة المواسم
     for f in sorted(plans.glob('seasons-*.json')):
         data, why = read_json(f)
@@ -253,7 +253,7 @@ def works(st, today, trouble):
             row(project=txt(x.get('project')), id=key, line=txt(x.get('hook')) or ' '.join(filter(None, (txt(x.get('line1')), txt(x.get('line2'))))),
                 where=f'plans/data/{f.name}' + (' · فيديو' if film else ''), **{'from': own[0], 'last': own[1]}, template=txt(x.get('template')) or None,
                 seq=int(str(x['seq'])) if str(x.get('seq', '')).isdecimal() else None, rec=txt(x.get('rec')).split()[0] if txt(x.get('rec')).strip() else None,
-                hold=txt(x.get('hold')) or None, apart=[a for a in seq(x.get('apart')) if txt(a)], kind='video' if film else txt(x.get('format')), film=film,
+                made=txt(x.get('made')) or None, hold=txt(x.get('hold')) or None, apart=[a for a in seq(x.get('apart')) if txt(a)], kind='video' if film else txt(x.get('format')), film=film,
                 season=not link and any(_SEASONS.search(fold(x.get(k))) for k in ('check', 'fix')))
     return out
 
@@ -300,6 +300,8 @@ def done(st, pid, work):
     if pid not in st.projects(): return None, ''
     live, old = st.delivered(pid), {i for i, _ in st.shelved(pid)}
     names = {i for i, _ in live}
+    if made := txt(work.get('made')):                                  # كُتب في الخطة أيّ مادة نفّذتها: لا يُترك للشبه بين العنوانين، فالعنوان قد يُحسَّن وقت التنفيذ
+        if hit := next((n for n in sorted(names) if n == made or n.startswith(made + '-')), None): return 'delivered', hit
     rec = publish.base_item(work['rec'])[0] if work.get('rec') else ''
     if rec:
         for n in (rec + '-new', rec):

@@ -240,6 +240,13 @@ class Slots(Case):
         self.no('لا سوق معروفاً', call=lambda: L.when(self.st, 'neighbour', 'instagram', now=NOW))
 
 
+class Made(Case):
+    def test_a_work_marked_made_counts_even_when_its_title_changed(self):
+        self.image('rayhan-frost-poster-ar-v1.png', 'image'); w = {'line': 'سطر لا يشبه شيئاً مسلَّماً', 'rec': None}
+        self.assertEqual(L.done(self.st, 'rayhan', w)[0], None); self.assertEqual(L.done(self.st, 'rayhan', {**w, 'made': 'frost'}), ('delivered', 'frost-poster'))
+        self.assertEqual(L.done(self.st, 'rayhan', {**w, 'made': 'fro'})[0], None)      # بداية اسم لا تكفي
+
+
 class Soon(Case):
     def test_no_slot_for_a_product_that_has_not_launched(self):
         self.write('studio-state/rayhan/MEMORY.md', '- الموقع يعرض هذه الخدمة «قريباً» (فُحص 2026-01-01).\n- لا كلمات مطلقة: «دائماً».\n')
