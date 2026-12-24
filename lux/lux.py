@@ -325,11 +325,14 @@ def _runs():
 PEEK = dict(width=432, samples=12)     # قيس ٢٠٢٦-١٢-٢٤: القفل مشغول ٥٩ دقيقة من ٦٠، وتلت وقته للمعاينات
 
 
-def _front(on=True):
+def _front(nice=0):
     """القفل عنق الزجاجة: من يمسكه يُقدَّم على بناء المشاهد وتركيب الصفحات التي تجري معه."""
     for t in os.listdir('/proc/self/task'):
-        try: os.setpriority(os.PRIO_PROCESS, int(t), -8 if on else 0)
+        try: os.setpriority(os.PRIO_PROCESS, int(t), nice)
         except (OSError, ValueError): pass          # خيط انتهى، أو بيئة لا تسمح
+    try:                                            # النواة تقسم الوقت بين الجلسات بالتساوي (autogroup)، فأولوية الخيط لا تتعدّى جلسته: الأولوية للجلسة نفسها
+        with open('/proc/self/autogroup', 'w') as f: f.write(str(nice))
+    except OSError: pass
 
 
 def render(path, preview=True, samples=None, scale=None, threads=4):
@@ -340,10 +343,10 @@ def render(path, preview=True, samples=None, scale=None, threads=4):
     if preview and n > 4 and os.environ.get('LUX_PEEK') != 'big': k, n = min(k, PEEK['width'] / w), min(n, PEEK['samples'])      # خريطة العمق (٤ عيّنات) لا تُقيَّد
     r.resolution_percentage = round(k * 100); s.cycles.samples = n
     s.cycles.adaptive_threshold = .05 if preview else .018; r.threads_mode = 'FIXED'; r.threads = threads; r.filepath = os.path.abspath(path); s.cycles.use_guiding = False
-    t0 = time.time()
-    with open(os.path.join(HERE, 'render.lock'), 'w') as f:
-        fcntl.flock(f, fcntl.LOCK_EX); t1 = time.time(); _front(); so = os.dup(1); null = os.open(os.devnull, os.O_WRONLY); os.dup2(null, 1)
+    t0 = time.time(); light = r.resolution_x * k <= 560 and n <= PEEK['samples']      # ثوانٍ معدودة: مسار ثانٍ، فلا تنتظر دقائق وراء تصيير نهائي (قيس: ١٤٤ إلى ٢٦٧ ث انتظاراً لسبع ثوانٍ)
+    with open(os.path.join(HERE, 'render.peek.lock' if light else 'render.lock'), 'w') as f:
+        fcntl.flock(f, fcntl.LOCK_EX); t1 = time.time(); _front(-4 if light else -8); so = os.dup(1); null = os.open(os.devnull, os.O_WRONLY); os.dup2(null, 1)
         try: bpy.ops.render.render(write_still=True)
-        finally: os.dup2(so, 1); os.close(so); os.close(null); _front(False)
+        finally: os.dup2(so, 1); os.close(so); os.close(null); _front(0)
     if book: book.event('Blender', seconds=time.time() - t1, op='preview' if preview else 'final')
     print(f'{path} · {r.resolution_x * r.resolution_percentage // 100}px · {s.cycles.samples} spp · waited {t1 - t0:.0f}s · rendered {time.time() - t1:.0f}s', flush=True)
