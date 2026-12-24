@@ -494,16 +494,18 @@ def verify_webhook(body, headers, secret, *, window=300, seen=None):
 def projects(): return sorted(p.name for p in board.state().iterdir() if (p / 'integrations.json').is_file())
 
 
-def board_data():
-    """للوحة: وصف الخدمات وآخر نتيجة لكل واحدة، بلا عنوان ولا مفتاح."""
-    out = []
-    for p in projects():
+def board_data(ids=None):
+    """للوحة ولأمر `list`: وصف الخدمات وآخر نتيجة لكل واحدة، بلا عنوان ولا مفتاح ولا اسم متغيّر."""
+    out, have = [], projects()
+    for p in ids or have:
+        if p not in have: continue
         f = journal(p); runs = {}
         for line in f.read_text(encoding='utf-8').splitlines() if f.exists() else []:
-            with contextlib.suppress(ValueError): row = json.loads(line); runs[row.get('service')] = {k: row.get(k) for k in ('at', 'op', 'result', 'status')}
-        for s in registry(p)['services']:
-            out.append(dict(project=p, id=s['id'], service=board.clean(s.get('service')), kind=KINDS[s['kind']], status=s['status'], statusText=STATUS[s['status']],
-                            role=board.clean(s.get('role'), 900), can=s['can'], note=board.clean(s.get('note'), 900), checkedAt=s.get('checkedAt', ''), last=runs.get(s['id'])))
+            with contextlib.suppress(ValueError, AttributeError): row = json.loads(line); runs[row.get('service')] = {k: row.get(k) for k in ('at', 'op', 'result', 'status')}
+        for s in registry(p).get('services') or []:
+            auth = s.get('auth') if isinstance(s.get('auth'), dict) else {}
+            out.append(dict(project=p, id=s.get('id', ''), service=str(s.get('service') or ''), kind=KINDS.get(s.get('kind'), str(s.get('kind') or '')), status=s.get('status', ''), statusText=STATUS.get(s.get('status'), ''),
+                            role=str(s.get('role') or ''), can=s.get('can') or [], needs=s.get('needs') or [], note=str(s.get('note') or ''), checkedAt=s.get('checkedAt', ''), saved=bool(auth.get('saved')), open=auth.get('type', 'none') == 'none', last=runs.get(s.get('id'))))
     return out
 
 

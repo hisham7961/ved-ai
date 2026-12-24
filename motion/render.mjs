@@ -28,5 +28,5 @@ if(engine==='local'){
     chromiumOptions:{gl:'swangle'},logLevel:'error'};
   const composition=await selectComposition({...common,id:'VedReel'});
   await renderMedia({...common,composition,codec:'h264',outputLocation:path.join(work,'silent.mp4'),
-    muted:true,crf:17,pixelFormat:'yuv420p',concurrency:2,scale:plan.width/1080,overwrite:false});
+    muted:true,crf:17,pixelFormat:'yuv420p',concurrency: 1 /* اثنان معاً كرّرا نصف الصورة في بعض اللقطات (المختبر ٢٠٢٦-١٢-٢٤) */,scale:plan.width/1080,overwrite:false});
 }

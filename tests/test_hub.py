@@ -28,6 +28,22 @@ class Hub(unittest.TestCase):
             self.assertEqual(hub.project('one'), {}); hub.hub(['one', 'two']); self.assertEqual(hub.project('two')['knowledge']['total'], 1)
         self.assertTrue(any('knowledge.json' in str(c) for c in said.call_args_list), 'الملف المعطوب يُذكر باسمه')
 
+    def test_a_wrong_shape_empties_its_section_and_the_report_goes_on(self):
+        for n, bad in (('one/access.json', {'targets': [{'id': 'a', 'login': 'x'}], 'grants': 7}), ('one/knowledge.json', []), ('one/calendar.json', []), ('one/integrations.json', []), ('studio-overview/lab/x.json', []), ('studio-overview/quality/x.json', [])): self.put(n, bad)
+        self.put('two/integrations.json', {'project': 'two', 'services': [{'id': 's', 'service': 'خدمة', 'kind': 'api', 'status': 'planned'}]})
+        with mock.patch('builtins.print') as said: self.assertNotIn('knowledge', hub.project('one')); got = hub.hub(['one', 'two'])
+        self.assertEqual([s['project'] for s in got['services']], ['two']); self.assertTrue(said.called)
+
+    def test_a_secret_in_any_text_is_dropped_and_named(self):
+        for t in ('gh' + 'p_' + 'a1' * 18, 'كلمة السر: Zx9' + '!kkP2wq', 'ACCESS_DEMO_SITE_' + 'PASS', 'انسخ الحقل api_' + 'key: من اللوحة'):
+            with mock.patch('builtins.print') as said: self.assertEqual(hub.say(t), '', t[:9]); self.assertTrue(said.called)
+        self.assertEqual(hub.say('لا تُكتب كلمة السر هنا'), 'لا تُكتب كلمة السر هنا')
+
+    def test_owner_words_stay_home_and_a_closed_target_has_no_level(self):
+        self.put('studio-overview/cost.json', {'credits': 5, 'cap': {'credits': 9, 'words': 'كلام المالك'}}); self.assertEqual(hub.money()['cap'], {'credits': 9})
+        self.put('one/access.json', {'targets': [{'id': 'site', 'kind': 'site', 'status': 'off'}, {'id': 'b', 'kind': 'site', 'status': 'open'}]})
+        self.assertEqual([(t['level'], t['levelName']) for t in hub.project('one')['access']['targets']], [(0, 'موقوف'), (2, 'التصوير والاختبار')])
+
     def test_a_cut_line_in_the_change_log_is_skipped(self):
         self.put('one/access.json', {'targets': [{'id': 'site', 'kind': 'site', 'name': 'الموقع', 'url': 'https://one.example.org/', 'status': 'open'}]})
         self.put('one/access/site/changes.jsonl', '{"at": "2026-12-22", "added": ["/a", "/b"], "removed": []}\n{"at": "2026-12-2')

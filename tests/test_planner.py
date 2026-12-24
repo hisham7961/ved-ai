@@ -68,6 +68,15 @@ class Calendar(Case):
         row = next(r for r in self.got()['rows'] if r['type'] == 'slot'); self.assertEqual((str(row['last']), row['title'][-5:]), ('2027-01-06', '00:30')); self.assertIn('2027-01-06T00:30', L.slot_line(s, self.st, 'rayhan'))
         self.edit(lambda d: d['slots'][0].update(state='failed')); later = L.calendar(self.st, None, NOW + dt.timedelta(60)); self.assertTrue(any(r['type'] == 'slot' for r in later['rows']))
 
+    def test_eight_at_once_and_one_wins(self):
+        import concurrent.futures as c
+        L.add_account(self.st, 'rayhan', 'instagram', 'social')
+        def go(n):
+            try: L.add_slot(P.Studio(self.root), 'rayhan', 'which-pot', 'instagram', AT, now=NOW); return 1
+            except L.Refused: return 0
+        with c.ThreadPoolExecutor(8) as x: self.assertEqual(sum(x.map(go, range(8))), 1)
+        self.assertEqual(len(self.cal()['slots']), 1)
+
     def test_two_accounts_on_one_platform_must_be_named(self):
         rows = json.loads(json.dumps(VERIFIED)); a = next(x for x in rows['accounts'] if x['platform'].lower() == 'instagram'); rows['accounts'].append({**a, 'handle': 'rayhan.two', 'url': 'https://www.instagram.com/rayhan.two'})
         self.write('studio-state/rayhan/channels.json', rows)

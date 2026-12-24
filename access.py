@@ -266,6 +266,7 @@ def names(url):
 
 
 def address(url):
+    if not url.startswith(('http://', 'https://')) and re.search(r'\.(?:apk|xapk|apkm|apks|aab|ipa)$', url, re.I): raise ValueError('الملف غير موجود في هذا المسار: ' + url)
     try: team.validate_url(url)
     except ValueError: raise ValueError('رابط غير نظيف: https وحده، بلا اسم دخول ولا رمز أو مفتاح داخله') from None
     host = urlsplit(url).hostname or ''

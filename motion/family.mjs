@@ -36,5 +36,5 @@ const {bundle} = await import('@remotion/bundler'); const {selectComposition, re
 const serveUrl = await bundle({entryPoint: path.join(here, 'src/Family.tsx'), publicDir: pub, outDir: path.join(work, 'bundle'), enableCaching: false});
 const common = {serveUrl, inputProps: {plan}, browserExecutable: process.env.STUDIO_CHROME || null, chromiumOptions: {gl: 'swangle'}, logLevel: 'error'};
 const composition = await selectComposition({...common, id: 'VedFamily'});
-await renderMedia({...common, composition, codec: 'h264', outputLocation: out, muted: true, crf: 17, pixelFormat: 'yuv420p', concurrency: Number(process.env.STUDIO_CONCURRENCY || 4), overwrite: true});
+await renderMedia({...common, composition, codec: 'h264', outputLocation: out, muted: true, crf: 17, pixelFormat: 'yuv420p', concurrency: Number(process.env.STUDIO_CONCURRENCY || 1), overwrite: true});
 console.log('رُسم', out);

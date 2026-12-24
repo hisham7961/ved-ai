@@ -133,6 +133,9 @@ def main(dry=False):
         return fail('قيم لا يعرفها القالب المركّب خلف الرابط الدائم — ستظهر صفحة بيضاء:\n  · '
                     + '\n  · '.join(bad[:12])
                     + (f'\n  (و{len(bad) - 12} غيرها)' if len(bad) > 12 else ''))
+    import backup
+    if backup.leaks(src.read_text(encoding='utf-8'), backup.hidden()):
+        return fail('في التقرير ما يشبه سرّاً. لم يُرفع. افحصه: python3 tools/vault.py scan ' + str(src))
     if dry:
         print('(تجربة) لم يُرفع.'); return 0
 

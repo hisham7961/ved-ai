@@ -5,13 +5,15 @@
 
 يقرأ ملفات الذاكرة الخاصة وحدها، ولا يلمس الشبكة. الملف الغائب قسم فارغ لا خطأ. ولا يمرّ منه سرّ ولا اسم متغيّر دخول:
 بيانات الدخول تظهر «محفوظة» أو «غير محفوظة» فقط، وكل نصّ يمرّ على `board.clean` الذي يرفض ما يشبه مفتاحاً."""
-import json, sys
+import json, re, sys
 from pathlib import Path
 
-LEVELS = {1: 'المشاهدة والاستكشاف', 2: 'التصوير والاختبار', 3: 'تنفيذ العمليات المصرح بها', 4: 'الإدارة المتقدمة بموافقة خاصة'}
 PROOF = {'tried': 'مجرّب', 'seen': 'شوهد', 'documented': 'موثّق', 'owner': 'من المالك', 'guess': 'تقدير'}
 SHOWN = 90                                  # بنود المعرفة المعروضة لكل مشروع. الباقي يُعدّ ولا يُرسل
 FIRST = ('feature', 'strength', 'journey', 'step', 'screen', 'audience', 'issue', 'chance', 'version', 'limit', 'shot', 'idea', 'identity')
+
+
+LOGIN = re.compile(r'ACCESS_\w+_(?:USER|PASS|KEY)|ELEVENLABS_API_KEY|GDRIVE_\w+')
 
 
 def home():
@@ -38,12 +40,21 @@ def lines(path):
 
 
 def say(v, n=240):
-    """نصّ يُعرض: يُقصّ عند كلمة ولا يُرفض لطوله، ويُرفض ما يشبه مفتاحاً."""
-    import board
+    """نصّ يُعرض: يُقصّ عند كلمة. وما يشبه سرّاً أو اسم متغيّر دخول لا يخرج ولا يوقف التقرير: يُحذف ويُذكر."""
+    import backup, board
     t = ' '.join(str(v or '').split())
+    if LOGIN.search(t) or backup.leaks(t) or backup.says_password(t):
+        print('تنبيه: حُذف من التقرير نصّ يشبه سرّاً، وأوله:', t[:12] + '…'); return ''
     if len(t) > n:
         t = t[:n].rsplit(' ', 1)[0] + '…'
-    return board.clean(t, n + 1)
+    try: return board.clean(t, n + 1)
+    except ValueError: print('تنبيه: حُذف من التقرير نصّ يشبه سرّاً، وأوله:', t[:12] + '…'); return ''
+
+
+def part(name, fn, *a):
+    """قسم بياناته بشكل خاطئ يغيب وحده باسمه، ويبقى التقرير."""
+    try: return fn(*a)
+    except Exception as e: print(f'تنبيه: قسم «{name}» غاب من التقرير · {" ".join(map(str, a))[:60]} · {type(e).__name__}: {str(e)[:120]}'); return None
 
 
 def pick(row, **fields):
@@ -59,22 +70,23 @@ def access(pid):
     import board
     root = board.state() / pid
     d = load(root / 'access.json', {})
-    out = []
+    out, names = [], {}
     try:
         import access as gate
+        names = gate.LEVELS
         live = {g.get('id') for g in rows(gate.status(pid).get('grants')) if g.get('state') == 'سارٍ'}
     except (ImportError, AttributeError, ValueError, OSError):
         live = set()
     for t in rows(d.get('targets')):
         grants = [g for g in rows(d.get('grants')) if g.get('target') == t.get('id') and g.get('id') in live]
         open_site = t.get('kind') == 'site' and (t.get('login') or {}).get('method', 'none') == 'none'
-        level = max([g.get('level') or 0 for g in grants] + [2 if open_site else 0])
+        level = 0 if t.get('status') in ('off', 'blocked') else max([g.get('level') or 0 for g in grants] + [2 if open_site else 0])
         folder = root / 'access' / str(t.get('id'))
         maps = sorted(folder.glob('map-*.json')) if folder.is_dir() else []
         last = load(maps[-1], {}) if maps else {}
         change = lines(folder / 'changes.jsonl')[-1:]
         seen = [p for p in rows(last.get('pages')) if p.get('status') == 200]
-        out.append({**pick(t, id=60, kind=20, name=80, url=300, status=20, notes=200), 'level': level, 'levelName': LEVELS.get(level, 'لا إذن بعد'),
+        out.append({**pick(t, id=60, kind=20, name=80, url=300, status=20, notes=200), 'level': level, 'levelName': 'موقوف' if t.get('status') in ('off', 'blocked') else names.get(level, 'لا إذن بعد'),
                     'login': {'none': 'بلا دخول', 'env': 'حساب تجريبي', 'owner-device': 'من جهاز المالك', 'oauth': 'ربط مأذون'}.get((t.get('login') or {}).get('method', 'none'), ''),
                     'seen': dict(at=say(last.get('at'), 40), pages=len(seen), issues=sum(len(p.get('issues') or []) for p in rows(last.get('pages'))) + len(last.get('issues') or [])) if last else None,
                     'change': {k: change[0].get(k) for k in ('at', 'added', 'removed', 'changed') if k in change[0]} if change else None})
@@ -124,19 +136,15 @@ def results(pid):
 
 
 def project(pid):
-    return {k: v for k, v in dict(access=access(pid), knowledge=knowledge(pid), performance=results(pid)).items() if v}
+    return {k: v for k, v in dict(access=part('الوصول', access, pid), knowledge=part('المعرفة', knowledge, pid), performance=part('النتائج', results, pid)).items() if v}
 
 
 # ── الاستوديو كله ──
 def services(pids):
-    import board
-    out = []
-    for pid in ['studio-overview', *pids]:
-        for s in rows(load(board.state() / pid / 'integrations.json', {}).get('services')):
-            auth = s.get('auth') or {}
-            out.append({**pick(s, id=60, service=80, kind=20, status=20, checkedAt=40, note=260, role=200), 'needs': [say(x, 160) for x in s.get('needs') or []][:10], 'project': '' if pid == 'studio-overview' else pid,
-                        'can': [say(x, 20) for x in s.get('can') or []][:12], 'saved': bool(auth.get('saved')), 'open': auth.get('type', 'none') == 'none'})
-    return out
+    """من `integrations.board_data` وحده، ومنه اللوحة وأمر `list` معاً."""
+    import integrations
+    return [{**pick(s, id=60, service=80, kind=20, status=20, checkedAt=40, note=260, role=200), 'needs': [say(x, 160) for x in s['needs']][:10], 'project': '' if s['project'] == 'studio-overview' else s['project'],
+             'can': [say(x, 20) for x in s['can']][:12], 'saved': s['saved'], 'open': s['open']} for p in ['studio-overview', *pids] for s in part('الخدمات', integrations.board_data, [p]) or []]
 
 
 def lab():
@@ -201,6 +209,7 @@ def money():
     c = load(home() / 'cost.json', {})
     if not c:
         return None
+    if isinstance(c.get('cap'), dict): c['cap'] = {k: v for k, v in c['cap'].items() if k != 'words'}      # كلام المالك لا يخرج من الذاكرة
     keep = {k: c[k] for k in ('at', 'credits', 'wasted', 'reusable', 'balance', 'limit', 'cap', 'proposed', 'resets', 'waste', 'missing', 'unknown', 'outside', 'days', 'render', 'models') if k in c}
     return json.loads(json.dumps(keep, ensure_ascii=False)) if len(json.dumps(keep, ensure_ascii=False)) < 20000 else {k: v for k, v in keep.items() if not isinstance(v, (list, dict))}
 
@@ -210,7 +219,7 @@ def growth():
 
 
 def hub(pids):
-    out = dict(services=services(pids), lab=lab(), craft=craft(), tools=tools(), calendar=calendar(pids), notes=notes(), quality=quality(), cost=money(), growth=growth())
+    out = dict(services=part('الخدمات', services, pids), lab=part('المختبر', lab), craft=part('المراجع', craft), tools=part('الأدوات', tools), calendar=part('التقويم', calendar, pids), notes=part('الملاحظات', notes), quality=part('الجودة', quality), cost=part('التكلفة', money), growth=part('التطوير', growth))
     return {k: v for k, v in out.items() if v}
 
 

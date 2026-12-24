@@ -31,5 +31,5 @@ const common = {serveUrl, inputProps, browserExecutable: process.env.STUDIO_CHRO
   chromiumOptions: {gl: 'swangle'}, logLevel: 'error'};
 const composition = await selectComposition({...common, id});
 await renderMedia({...common, composition, codec: 'h264', outputLocation: path.resolve(out),
-  muted: true, crf: 18, pixelFormat: 'yuv420p', concurrency: 2, overwrite: true});
+  muted: true, crf: 18, pixelFormat: 'yuv420p', concurrency: 1 /* اثنان معاً كرّرا نصف الصورة في بعض اللقطات (المختبر ٢٠٢٦-١٢-٢٤) */, overwrite: true});
 console.log('تم', id, '→', out);

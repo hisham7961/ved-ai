@@ -83,14 +83,9 @@ def save(project, data):
     data['updatedAt'] = board.now().isoformat(); board.write(home(project) / 'knowledge.json', data)
 
 
-@contextlib.contextmanager
 def locked(project):
     """كاتب واحد لكل مشروع: فريقان يضيفان معاً لا يمحو أحدهما بنود الآخر."""
-    f = meter.STATE / 'locks' / f'knowledge-{studio.slug(project)}.lock'; f.parent.mkdir(parents=True, exist_ok=True)
-    with f.open('w') as h:
-        with contextlib.suppress(ImportError):
-            import fcntl; fcntl.flock(h, fcntl.LOCK_EX)
-        yield
+    return board.locked('knowledge-' + studio.slug(project))
 
 
 # ───────────────────────── الحارس ─────────────────────────
@@ -529,8 +524,9 @@ def brief(project, role, data=None, bad=()):
     return '\n'.join(head + parts + tail) + '\n'
 
 
-def briefs(project, roles=None):
+def briefs(project, roles=None, quiet=False):
     data, (bad, _) = load(project), check(project); skip = {i for i, _ in bad}; out = {}
+    if not data['entries'] and quiet: return {}, set()
     if not data['entries']: raise ValueError(f'قاعدة {project} فارغة: شغّل import أولاً.')
     for role in roles or ROLES:
         body = brief(project, role, data, skip); f = home(project) / 'briefs' / f'{role}.md'
@@ -585,7 +581,8 @@ def main(argv=None):
                 live, every = counts(p); total += live; print(f'{p}: {sum(every.values())} بنداً، الساري {sum(live.values())} · ' + ' · '.join(f'{k} {live[k]}' for k in KINDS if live[k]))
                 print('  فارغ: ' + ('، '.join(f'{k} ({KINDS[k]})' for k in KINDS if not live[k]) or 'لا شيء'))
             elif a.do == 'briefs':
-                out, skip = briefs(p, [a.role] if a.role else None); fail += bool(skip)
+                out, skip = briefs(p, [a.role] if a.role else None, a.project == 'all'); fail += bool(skip)
+                if not out: print(f'{p}: قاعدته فارغة، شغّل import'); continue
                 print(f'{p}: {len(out)} ملخصاً، من {min(out.values())} إلى {max(out.values())} كلمة' + (f' · تُرك {len(skip)} بنداً مرفوضاً: شغّل check' if skip else ''))
         if a.do == 'search': print('النتائج:', total['n'])
         if a.do == 'gaps' and a.project == 'all': print('المجموع الساري: ' + ' · '.join(f'{k} {total[k]}' for k in KINDS))
