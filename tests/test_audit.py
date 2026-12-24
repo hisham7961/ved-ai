@@ -13,7 +13,7 @@ class Audit(unittest.TestCase):
     def test_moving_real_files_needs_a_clear_word(self):
         """--help كان ينقل ملفات حقيقية."""
         for args in ([], ['--help'], ['--carousels'], ['--dry', '--oops']):
-            r = subprocess.run([sys.executable, 'drive_organise.py', *args], cwd=ROOT, capture_output=True, text=True, env={'PATH': os.environ['PATH'], 'HOME': str(self.root)})
+            r = subprocess.run([sys.executable, 'drive_organise.py', *args], cwd=ROOT, capture_output=True, text=True, env={'PATH': os.environ['PATH'], 'HOME': str(self.root), 'STUDIO_RUN': 'off'})
             self.assertEqual(r.returncode, 1); self.assertIn('--dry للمعاينة', r.stderr)
 
     def test_a_name_that_is_not_there_is_not_a_pass(self):
