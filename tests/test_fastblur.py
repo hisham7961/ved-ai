@@ -29,5 +29,10 @@ class FastBlur(unittest.TestCase):
 
     def test_grey_image(self): self.same(self.x[..., 0], 24)
 
+    def test_a_bright_picture_matches_up_to_its_edges(self):
+        rng = np.random.default_rng(2); y = np.linspace(.35, .95, 961, dtype=np.float32)[:, None, None] * np.ones((1, 541, 3), np.float32)      # مقاس لا يقبل القسمة على عامل التصغير
+        for i in range(24): cv2.rectangle(y, (int(rng.integers(0, 540)), int(rng.integers(0, 960))), (int(rng.integers(0, 540)), int(rng.integers(0, 960))), tuple(float(v) for v in rng.uniform(.1, 1, 3)), 3)
+        for s in (18, 40, 90): self.same(y, s)
+
 
 if __name__ == '__main__': unittest.main()
