@@ -1,6 +1,6 @@
 """يسلّم بوستاً أو ستوري: يفحص الملف، ويرفعه إلى مجلد مشروعه، ويطابق بصمته، ويقيّده في سجل الصور وحزمة نشره.
 
-    python3 image_kit.py PROJECT TOPIC poster|story|carousel FILE.png --title "…" --products a,b [--slide 3] [--folder بوستات] [--dry]
+    python3 image_kit.py PROJECT TOPIC poster|story|carousel FILE.png --title "…" --products a,b [--lang en] [--slide 3 --of 6] [--dry]
 
 المقاس ٢١٦٠ عرضاً (بوست ٢٧٠٠، وستوري ٣٨٤٠). والشارتان إلزام لمن له تطبيق، ومصدرهما صفحة التركيب HTML بجانب الصورة لا الظنّ.
 النسخة رقم جديد دائماً: ما سُلّم لا يُستبدل. ولا ينشر شيئاً."""
@@ -29,8 +29,8 @@ def ready(project, kind, file, last=True):
     return pair
 
 
-def name_for(rows, project, topic, kind, slide):
-    base = f'{project}-{topic}-{kind}-ar' + (f'-{slide:02d}' if slide else ''); used = [int(r['name'].rsplit('-v', 1)[1][:-4]) for r in rows if r['name'].startswith(base + '-v')]
+def name_for(rows, project, topic, kind, slide, lang='ar'):
+    base = f'{project}-{topic}-{kind}-{lang}' + (f'-{slide:02d}' if slide else ''); used = [int(r['name'].rsplit('-v', 1)[1][:-4]) for r in rows if r['name'].startswith(base + '-v')]
     return f'{base}-v{max(used, default=0) + 1}.png'
 
 
@@ -43,22 +43,22 @@ def thumb(file, sha):
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('project'); p.add_argument('topic'); p.add_argument('kind', choices=SIZE); p.add_argument('file', type=Path)
-    p.add_argument('--title', required=True); p.add_argument('--products', default=''); p.add_argument('--slide', type=int, default=0); p.add_argument('--of', type=int, default=0); p.add_argument('--folder', default=''); p.add_argument('--dry', action='store_true'); a = p.parse_args(argv)
+    p.add_argument('--title', required=True); p.add_argument('--products', default=''); p.add_argument('--slide', type=int, default=0); p.add_argument('--of', type=int, default=0); p.add_argument('--lang', choices=('ar', 'en'), default='ar'); p.add_argument('--folder', default=''); p.add_argument('--dry', action='store_true'); a = p.parse_args(argv)
     need(a.kind != 'carousel' or 0 < a.slide <= a.of, 'الكاروسيل يحتاج --slide و--of')
     pair = ready(a.project, a.kind, a.file, a.slide == a.of); reg = board.state() / 'images.json'; rows = badges.load(reg, []); sha = hashlib.sha256(a.file.read_bytes()).hexdigest()
-    need(all(r.get('sha256') != sha for r in rows), 'الملف نفسه مسلَّم من قبل'); name = name_for(rows, a.project, a.topic, a.kind, a.slide)
+    need(all(r.get('sha256') != sha for r in rows), 'الملف نفسه مسلَّم من قبل'); name = name_for(rows, a.project, a.topic, a.kind, a.slide, a.lang)
     if a.dry: print('جاهز:', name); return 0
     import drive_upload as D
     t = D.access_token(); home = json.loads((board.state() / 'drive.json').read_text(encoding='utf-8'))[a.project]
     box = D.ensure_folder(t, D.ensure_folder(t, home, 'كاروسيل'), a.topic) if a.kind == 'carousel' else D.ensure_folder(t, home, a.folder or 'بوستات وستوريات')
     q = D.upload(a.file, box, name, D.kind(a.file)); g = q.get('drive') or q['files'][0]; need(q.get('match'), 'البصمة لم تطابق، ولم يُقيَّد شيء')
-    row = dict(project=a.project, kind=a.kind, topic=a.topic, title=a.title, lang='ar', name=name, fileId=g['id'], sha256=q['localSha256'], match=True, products=[x for x in a.products.split(',') if x], look='realistic-2026-12', badges=pair)
+    row = dict(project=a.project, kind=a.kind, topic=a.topic, title=a.title, lang=a.lang, name=name, fileId=g['id'], sha256=q['localSha256'], match=True, products=[x for x in a.products.split(',') if x], look='realistic-2026-12', badges=pair)
     with open(board.state() / '.images.lock', 'w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX); rows = badges.load(reg, []); rows.append(row); __import__('backup').put(reg, rows)
     keep = ROOT / '.studio-local/images'; keep.mkdir(parents=True, exist_ok=True); shutil.copy(a.file, keep / name)
     thumb(keep / name, row['sha256'])
-    pack = board.state() / a.project / 'posts' / f"{a.topic}{'-' + a.kind if a.kind != 'carousel' else ''}-ar.json"
-    if pack.is_file():
+    pack = board.state() / a.project / 'posts' / f'{a.topic}-{a.kind}-{a.lang}.json'
+    if pack.is_file() and a.slide <= 1:
         d = board.read(pack, {}); d['asset'] = {**(d.get('asset') or {}), 'name': name, 'fileId': g['id'], 'url': f"https://drive.google.com/file/d/{g['id']}/view"}; board.write(pack, d)
     print(f'{name} · {sha[:12]} · {g["id"]}'); return 0
 
