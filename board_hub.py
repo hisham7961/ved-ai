@@ -367,8 +367,13 @@ def growth():
     return [{**pick(p, title=120, state=20, note=260), 'steps': [pick(s, title=160, state=20, note=220, at=20) for s in rows(p.get('steps'))]} for p in rows(load(home() / 'development.json', []))]
 
 
+def learning(pids):
+    from tools import learn
+    return learn.data(pids)
+
+
 def hub(pids):
-    out = dict(services=part('الخدمات', services, pids), bridges=part('الجاهزية', bridges, pids), lab=part('المختبر', lab), craft=part('المراجع', craft), tools=part('الأدوات', tools), calendar=part('التقويم', calendar, pids), notes=part('الملاحظات', notes), quality=part('الجودة', quality), cost=part('التكلفة', money), runs=part('سجل التشغيل', used, pids), health=part('الصحة', health), life=part('دورة الحياة', life, pids), roi=part('العائد', returns, pids), staff=part('الموظفون', staff, pids), ops=part('غرفة العمليات', ops, pids), kit=part('مركز المهارات', kit), memory=part('الذاكرة', memory, pids), rules=part('الالتزام', rules, pids), growth=part('التطوير', growth))
+    out = dict(services=part('الخدمات', services, pids), bridges=part('الجاهزية', bridges, pids), lab=part('المختبر', lab), craft=part('المراجع', craft), tools=part('الأدوات', tools), calendar=part('التقويم', calendar, pids), notes=part('الملاحظات', notes), quality=part('الجودة', quality), cost=part('التكلفة', money), runs=part('سجل التشغيل', used, pids), health=part('الصحة', health), learn=part('التعلّم', learning, pids), life=part('دورة الحياة', life, pids), roi=part('العائد', returns, pids), staff=part('الموظفون', staff, pids), ops=part('غرفة العمليات', ops, pids), kit=part('مركز المهارات', kit), memory=part('الذاكرة', memory, pids), rules=part('الالتزام', rules, pids), growth=part('التطوير', growth))
     return {k: v for k, v in out.items() if v}
 
 

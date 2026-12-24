@@ -509,6 +509,8 @@ def brief(project, role, data=None, bad=()):
     empty, wait = [KINDS[k] for k in kinds if not live[k]], [e['id'] for e in data['entries'] if e['status'] == 'hold' and e['kind'] in kinds and e['id'] not in bad]
     tail = ['- لا بند سارياً في: ' + '، '.join(empty) + '. لا تخترعه، واذكره للمدير إن احتجته.'] * bool(empty) + [f"- معلّق ينتظر دليلاً أو جواباً، فلا يُستعمل ({len(wait)}): " + '، '.join(f'`{i}`' for i in wait[:6]) + ' …' * (len(wait) > 6)] * bool(wait)
     tail = ['', '## ما لا نعرفه بعد', '', *tail] if tail else []
+    from tools import learn                 # ما تعلّمه هذا الدور وهذا المشروع، بلا درس مشروع آخر
+    past = learn.recall('', project, role, 4); tail += ['', '## قبل أن تبدأ: ما تعلّمناه', '', *[f"- {x['text']}" for x in past['lessons']], *[f"- خطأ سابق: {x['what']} ← {x['fix'] or x['cause'] or 'ما زال مفتوحاً'}" for x in past['errors']], *[f'- أُخذ عليك: {x}' for x in past['weak']]] if past['lessons'] or past['errors'] or past['weak'] else []
     count = lambda rows: sum(len(r.split()) for r in rows); left, parts = WORDS - count(head) - count(tail) - 12, []
     full = [k for k in ['limit', *kinds] if live[k]]
     for n, k in enumerate(full):

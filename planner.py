@@ -861,10 +861,16 @@ def title_form(text):
     return None if not t else 'سؤال' if re.search(r'[؟?]', t) else 'رقم' if re.search(r'\d', fold(t)) else 'جملة'
 
 
+def length_of(s):
+    return None if not isinstance(s, (int, float)) or s <= 0 else 'قصير' if s < 30 else 'متوسط' if s < 90 else 'طويل'
+
+
 def posts(st, pid, data):
     """منشوراتنا المقيسة: صفّ لكل منشور ونافذة عمر، بأقرب قراءة عضوية إلى وسطها. بلا رابط أو مشاهدات لا يدخل."""
     zone, slots, best = zone_of(st, pid)[0], {s['id']: s for s in data['slots']}, {}
     titles = {publish.split(stem): txt(obj(pack.get('cover')).get('title')) for stem, pack, _ in st.packs(pid)}
+    film = {v.get('id'): v for v in map(obj, seq(obj(read_json(st.state / pid / 'board.json')[0]).get('videos')))}; made = obj(read_json(st.state / pid / 'production.json')[0])
+    told = {txt(obj(n).get('video')): txt(obj(n).get('narrator')) for n in obj(made.get('narrations')).values()}
     for r in data['results']:
         s = slots.get(r.get('slot'))
         name = next((n for n, (lo, hi) in WINDOWS.items() if lo <= r.get('ageHours', -1) <= hi), None)
@@ -873,12 +879,12 @@ def posts(st, pid, data):
         if (s['id'], name) in best and best[s['id'], name]['far'] <= far: continue
         local = moment(s['at']).astimezone(zoneinfo.ZoneInfo(zone) if zone else board.TZ)
         best[s['id'], name] = dict(far=far, slot=s['id'], item=s['item'], kind=s['kind'], platform=s['platform'], account=s['account'], window=name, views=r['metrics']['views'], url=s['post']['url'], local=local,
-                                   template=template_of(st, pid, s['item']), title=title_form(titles.get((s['item'], s['lang']))), market=zone or 'غير محدّد',
+                                   template=template_of(st, pid, s['item']), voice=told.get(s['item']) or None, length=length_of(obj(film.get(s['item'])).get('seconds')), title=title_form(titles.get((s['item'], s['lang']))), market=zone or 'غير محدّد',
                                    band=next((b for b, (lo, hi) in BANDS.items() if lo <= local.hour < hi), None))
     return list(best.values())
 
 
-FIELDS = {'title': 'صيغة العنوان', 'template': 'القالب', 'kind': 'النوع', 'band': 'وقت النشر'}
+FIELDS = {'title': 'صيغة العنوان', 'template': 'القالب', 'kind': 'النوع', 'band': 'وقت النشر', 'voice': 'الصوت', 'length': 'المدّة'}
 
 
 def effects(rows, field, platform=None, kind=None, now=None):
@@ -919,7 +925,7 @@ def experiment(rows, found):
     else: pick, why = None, 'لا منشورات مقيسة بعد. صيغة العنوان أرخص ما يُبدَّل: الصورة نفسها بسطر آخر.'
     field, a = (pick['field'], pick['value']) if pick else ('title', 'سؤال')
     others = collections.Counter(p[field] for p in rows if p[field] and p[field] != a and (not pick or (p['platform'], p['window'], p['account']) == (pick['platform'], pick['window'], pick['account'])))
-    b = others.most_common(1)[0][0] if others else {'title': 'جملة' if a != 'جملة' else 'سؤال', 'kind': 'نوع آخر', 'template': 'قالب آخر', 'band': 'وقت آخر'}[field]
+    b = others.most_common(1)[0][0] if others else {'title': 'جملة' if a != 'جملة' else 'سؤال', 'kind': 'نوع آخر', 'template': 'قالب آخر', 'band': 'وقت آخر', 'voice': 'صوت آخر', 'length': 'مدّة أخرى'}[field]
     have = collections.Counter(p[field] for p in rows if pick and p in pick['posts']) + collections.Counter({b: others.get(b, 0)})
     return dict(variable=FIELDS[field], a=a, b=b, fixed=[FIELDS[f] for f in FIELDS if f != field] + ['المنصّة', 'الحساب'], need={v: max(0, LEAST - have.get(v, 0)) or 1 for v in (a, b)},
                 window=pick['window'] if pick else '72h', measure='المشاهدات العضوية', why=why)

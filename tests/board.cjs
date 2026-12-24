@@ -609,8 +609,16 @@ function checkHub(){
   for(const bad of [{access:{},knowledge:{},performance:{}},{access:{targets:[{}],apps:[{}]},knowledge:{rows:[{}],total:1},performance:{results:[{}]}}]){const d=base();d.projects[0].hub=bad;sound(boot(d))}
 }
 
+function checkLearn(){
+  const base=()=>JSON.parse(read('examples/studio-demo.json'));
+  const d=base();d.hub=copy(JSON.parse(read('examples/hub-demo.json')).hub);const b=boot(d),p=plain(b.page('learn'));
+  has(p,/أخطاء مكتشفة ٣ مغلقة بدليل ١ مفتوحة ٢ تكرّرت ١/);has(p,/الوقت ١٢ ث قبل، ٧٫٥ ث بعد/);has(p,/من ٣٫٧ إلى ٤٫٧/);has(p,/عيّنة صغيرة/);has(p,/لا فرق/);has(p,/سؤال من ثلاثة بلا جواب/);has(p,/لكل المشاريع/);
+  assert.ok(p.indexOf('سؤال من ثلاثة')<p.indexOf('صفحة فيها كلمة غريبة'),'المفتوح قبل المغلق');
+  for(const bad of [{},{errors:[{}],changes:[{name:'x'}],lessons:'x',rates:[{name:'editor',kind:'staff'}],guards:7,counts:null},{at:'x',errors:[{what:'a',state:'odd',kind:'odd'}]}]){const d=base();d.hub={learn:bad};lacks(plain(boot(d).page('learn')),/undefined|NaN|\[object|\bnull\b/,'learn')}
+}
+
 async function main(){
-  checkFile();checkHub();const routes=await checkDemo(),b=checkHome();checkVisits();checkPages(b);await checkNote();await checkPacks();await checkRoom();checkKit();checkWords();checkLayers();await checkLetters();checkTrends();checkRail();checkCycles();checkHard();checkHostile();await checkFrame();
+  checkFile();checkHub();const routes=await checkDemo(),b=checkHome();checkVisits();checkPages(b);await checkNote();await checkPacks();await checkRoom();checkKit();checkWords();checkLayers();await checkLetters();checkTrends();checkRail();checkCycles();checkLearn();checkHard();checkHostile();await checkFrame();
   const screen=process.argv.includes('--no-screen')?'لم يُفحص على شاشة: --no-screen':await checkScreen();
   console.log('OK: '+routes+' project and global views of the old report, project isolation, narrator, intake, research, import and rollback; today, visits, chapters, gallery, search, notes, posts, trends, operations room, skills, staff, memory, unknown words, empty, old and 200-project reports, hostile text, frame without clipboard.\n    '+screen+'.')
 }

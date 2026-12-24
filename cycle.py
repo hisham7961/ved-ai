@@ -71,8 +71,10 @@ def start(d, a):
                      plannedAt=planned, driftSec=drift, trigger=a.trigger or 'session')
     d['resumeAt'] = None
     save(d)
+    from tools import learn                # ما تعلّمناه من أعمال تشبهه، قبل أول خطوة
     return dict(started=row['id'], project=row['project'], task=row['task'],
-                plannedAt=planned, actualAt=started.isoformat(), driftSec=drift)
+                plannedAt=planned, actualAt=started.isoformat(), driftSec=drift,
+                before=learn.recall(row['task'], row['project']))
 
 def end(d, a):
     need(d['lock'], 'لا دورة شغّالة')
@@ -81,6 +83,10 @@ def end(d, a):
     row = next((x for x in d['queue'] if x['id'] == lock['task']), None)
     need(row, 'المهمة المقفولة غير موجودة')
     need(a.status in ('done', 'blocked'), 'الحالة done أو blocked')
+    if a.status == 'done':                 # لا يعتمد أحد عمله: المراجع يقيّم صانعه أولاً، وعمل ردّه لا يُغلق
+        from tools import learn
+        ok, why = learn.passed(row['project'], row['id'], lock['since'])
+        need(ok, why + f'. lab.py rate ROLE --as staff --work {row["id"]} --project {row["project"]} --by reviewer --score')
     row['status'] = a.status
     ended = now()
     resume = ended + timedelta(minutes=GAP_MIN)

@@ -190,7 +190,9 @@ def main(argv=None):
     f.add_argument('op',choices=('add','again','guard'),nargs='?')
     f.add_argument('id',nargs='?',default='')
     for k in ('words','at','scope','rule','guard','proof','gap'):f.add_argument('--'+k,default='')
+    from tools import learn; learn.add(subs)
     a=ap.parse_args(argv)
+    if a.cmd in ('error','lesson','recall','improve','rate'): return learn.run(a)
     if a.cmd=='used': print(used(a.name,a.project,a.item,a.what,a.at))
     elif a.cmd=='add':
         c=add(json.loads(a.file.read_text(encoding='utf-8-sig')))
