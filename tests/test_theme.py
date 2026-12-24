@@ -207,6 +207,73 @@ class Stills(Case):
         self.assertEqual(got, ['one', 'two', 'three'])
 
 
+REAL = {**THREE, 'look': {'since': '2026-12-22', 'templates': [{'key': 'glass', 'name': 'الزجاج', 'for': ['poster', 'story', 'film'], 'sample': ['first']}, {'key': 'shelf', 'name': 'الرفّ', 'for': ['poster', 'film', 'carousel']},
+        {'key': 'tip', 'name': 'النصيحة', 'for': ['poster', 'film', 'tip']}, {'key': 'offer', 'name': 'البيع', 'for': ['poster', 'sale']}]}}
+PHOTO = {'form': {'surface': 'photo'}}
+
+
+class Look(Case):
+    """مشروع شكله واقعي: تناوب على القوالب، ولا هيئة مرسومة تُقترح له."""
+    def go(self, item, kind='poster', **form):
+        spec = {'form': {'surface': 'photo', **{k: v for k, v in form.items() if k != 'products'}}, 'products': form.get('products', [])}
+        return self.pick(item, spec, kind, REAL)
+
+    def test_templates_rotate_and_the_sale_waits_to_be_asked(self):
+        self.project(REAL, log=[('old', 'film', 'one')])
+        for item, want in [('a', 'glass'), ('b', 'shelf'), ('c', 'tip'), ('d', 'glass')]:
+            self.assertEqual(self.go(item), want); T.record('shop', item, 'poster', want)
+        self.assertEqual(self.go('e', about='sale'), 'offer'); self.assertEqual(self.go('e', about='tip'), 'shelf')
+        self.assertEqual(self.go('e', kind='carousel'), 'shelf')
+
+    def test_no_drawn_skin_is_offered_unless_asked_by_name_with_a_reason(self):
+        self.project(REAL)
+        text = self.refused('a', ident=REAL); self.assertIn('واقعي', text); self.assertIn('glass', text)
+        self.refused('a', {'theme': 'two'}, ident=REAL)
+        self.assertEqual(self.pick('a', {'theme': 'two', 'themeWhy': 'طلبها المالك'}, ident=REAL), 'two')
+        self.assertEqual({t['key'] for t in T.collection(REAL)}, {'one', 'two', 'three'})       # باقية لا تُحذف
+
+    def test_same_template_twice_is_refused_by_key_or_arabic_name(self):
+        self.project(REAL, log=[('a', 'film', 'shelf')])
+        for word in ('shelf', 'الرفّ'):
+            with self.assertRaises(SystemExit) as e: self.go('b', template=word)
+            self.assertIn('متتالياً', str(e.exception)); self.assertIn('الزجاج', str(e.exception))
+        self.assertEqual(self.go('b', template='shelf', templateWhy='جزء ثانٍ'), 'shelf')
+        with self.assertRaises(SystemExit) as e: self.go('b', template='قالب مخترع')
+        self.assertIn('المعتمدة', str(e.exception))
+
+    def test_a_product_does_not_get_its_last_template_again(self):
+        self.project(REAL); T.record('shop', 'a', 'poster', 'glass', ['serum']); T.record('shop', 'b', 'poster', 'shelf', ['oil'])
+        with self.assertRaises(SystemExit) as e: self.go('c', template='glass', products=['serum'])
+        self.assertIn('المنتج نفسه', str(e.exception)); self.assertEqual(self.go('c', template='glass', products=['cream']), 'glass')
+        T.record('shop', 'c', 'poster', 'tip', ['cream']); self.assertEqual(self.go('d', products=['serum']), 'shelf'); self.assertEqual(self.go('d', products=['cream']), 'glass')
+
+    def test_one_work_keeps_its_template_in_every_format(self):
+        self.project(REAL, log=[('a', 'poster', 'shelf'), ('b', 'poster', 'tip')])
+        self.assertEqual([self.go('a', kind='story'), self.go('a-en'), self.go('a-v2', kind='film')], ['shelf'] * 3)
+
+    def test_the_past_comes_from_images_receipts_and_approved_samples(self):
+        self.project(REAL, log=None)
+        self.write('studio-state/images.json', [{'project': 'shop', 'kind': 'poster', 'topic': 'first', 'look': 'r', 'products': ['oil']}, {'project': 'shop', 'kind': 'poster', 'topic': 'x', 'look': 'r', 'template': 'الرفّ'},
+                                                {'project': 'shop', 'kind': 'poster', 'topic': 'gone', 'look': 'r', 'template': 'tip', 'archived': 1}, {'project': 'shop', 'kind': 'poster', 'topic': 'unknown', 'look': 'r'}])
+        self.write('studio-state/shop/receipts/m/r.json', {'video': 'm', 'verifiedAt': '2026-12-23'}); self.write('.studio-local/projects/shop/videos/m/edit/creative.json', {'form': {'surface': 'photo', 'template': 'offer'}})
+        self.assertEqual([(r['item'], r['theme']) for r in T.shot('shop', REAL)], [('first', 'glass'), ('x', 'shelf'), ('m', 'offer')]); self.assertEqual(self.go('n'), 'tip')
+
+    def test_when_only_the_last_template_fits_it_says_so(self):
+        self.project(REAL, log=[('a', 'poster', 'offer')])
+        with self.assertRaises(SystemExit) as e: self.go('b', about='sale')
+        self.assertIn('ضع عملاً بينهما', str(e.exception))
+
+    def test_spec_file_pick_log_show_and_table(self):
+        self.project(REAL); self.project(THREE, 'drawn'); f = self.write('specs/shop-moon-poster-ar.json', {'project': 'shop', 'kind': 'poster', 'surface': 'photo', 'products': ['oil']})
+        self.assertEqual(self.cli('--pick', str(f))[1], 'glass\n'); self.cli('--log', str(f), 'glass')
+        self.assertEqual([(r['theme'], r['products']) for r in T.shot('shop', REAL)], [('glass', ['oil'])])
+        out = self.cli('shop')[1]; self.assertIn('التالي المقترح: shelf', out); self.assertIn('ولا تُقترح', out)
+        out = self.cli('all')[1]; self.assertIn('✓ shop', out); self.assertIn('واقعي: glass', out); self.assertIn('✓ drawn', out)
+
+    def test_a_project_without_templates_is_told(self):
+        self.project(THREE); self.assertIn('لا قوالب واقعية', self.refused('a', PHOTO))
+
+
 class Command(Case):
     def test_show_all_and_drop(self):
         self.project(log=[('a', 'film', 'one'), ('a-en', 'film', 'one')]); self.project({'skin': 'four'}, 'lone')

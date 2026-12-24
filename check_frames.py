@@ -8,6 +8,11 @@
 يخرج سواداً بلا إنذار من أي أداة.
 
     python3 check_frames.py VIDEO.mp4 [--guard 340] [--samples 12]
+    python3 check_frames.py VIDEO.mp4 --photo          المشهد الواقعي
+
+المشهد الواقعي يملأ الإطار حتى حافته (رخام أو حجر أو ماء)، فلا معنى لقياس أدنى بكسل فيه: مكان الكلام يحرسه
+`lux/shot.mjs` عند تصوير لوحه. ويبقى ما له معنى: إطار أسود أو فارغ، ومعه أول إطار وآخر إطار لأن الختام يخبو،
+وعرض لا يقلّ عن ١٤٤٠.
 الخروج ١ عند أي خرق.
 """
 import argparse, json, subprocess, sys, tempfile
@@ -42,30 +47,33 @@ def main():
     p.add_argument('video')
     p.add_argument('--guard', type=int, default=340, help='الهامش السفلي المحجوز، بمقاس ارتفاع ١٩٢٠')
     p.add_argument('--samples', type=int, default=12)
+    p.add_argument('--photo', action='store_true', help='مشهد واقعي يملأ الإطار: الفراغ والدقّة فقط')
+    p.add_argument('--width', type=int, default=1440, help='أقلّ عرض للمشهد الواقعي')
     a = p.parse_args()
 
     duration, w, h = probe(a.video)
     # الهامش مكتوب بمقاس ١٩٢٠، والملف قد يكون ٢٥٦٠: يُضرب بنسبة الارتفاع
-    limit = h - round(a.guard * h / 1920)
+    limit = h if a.photo else h - round(a.guard * h / 1920)
+    times = [duration * (i + .5) / a.samples for i in range(a.samples)] + ([.05, max(0, duration - .25)] if a.photo else [])
     rows, breaches, blanks = [], [], []
     with tempfile.TemporaryDirectory() as t:
-        for i in range(a.samples):
-            at = duration * (i + .5) / a.samples
+        for i, at in enumerate(times):
             f = Path(t) / f'{i}.png'
-            subprocess.run(['ffmpeg', '-v', 'error', '-ss', f'{at:.3f}', '-i', a.video,
+            subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-ss', f'{at:.3f}', '-i', a.video,
                             '-frames:v', '1', str(f), '-y'], check=True)
-            low, spread = lowest_content(f)
+            low, spread = lowest_content(f) if f.is_file() else (-1, 0.0)        # لا إطار عند هذه اللحظة: الصوت أطول من الصورة
             rows.append(dict(at=round(at, 2), lowest=low, spread=round(spread, 1)))
             if low > limit:
                 breaches.append(rows[-1])
-            if spread < 3.0:        # إطار بلا تباين يُذكر: أسود أو أبيض صافٍ
+            if spread < (6.0 if a.photo else 3.0):        # إطار بلا تباين يُذكر: أسود أو أبيض صافٍ
                 blanks.append(rows[-1])
 
+    small = f'العرض {w} والمطلوب {a.width} على الأقل' if a.photo and min(w, h) < a.width else ''
     print(json.dumps(dict(video=a.video, size=f'{w}x{h}', seconds=round(duration, 2),
                           guard=a.guard, limit=limit, frames=rows,
-                          breaches=breaches, blanks=blanks,
-                          ok=not (breaches or blanks)), ensure_ascii=False, indent=1))
-    return 1 if (breaches or blanks) else 0
+                          breaches=breaches, blanks=blanks, small=small,
+                          ok=not (breaches or blanks or small)), ensure_ascii=False, indent=1))
+    return 1 if (breaches or blanks or small) else 0
 
 if __name__ == '__main__':
     sys.exit(main())

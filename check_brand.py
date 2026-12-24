@@ -24,6 +24,12 @@
 للقطات أعطت ٠٫٧٪–٤٫٤٪ خارج اللوحة، وكلّها من بكسل اللقطة نفسها.
 
     python3 check_brand.py FILE.mp4 [--frames 8] [--off 0.006]
+    python3 check_brand.py FILE.mp4 --project P --photo      المشهد الواقعي (ويُعرف وحده من form.surface في خطة الفيلم)
+
+**المشهد الواقعي** ألوانه من خامات وضوء، فلا تُقاس على لوحة. ما نصمّمه فوقه هو الكلام والشعار، فيُقاس حبرهما: بكسل مسطّح
+بين حافتين حادّتين (جرّة حرف) بلون من `look.ink` في family.json. عُوير ٢٠٢٦-١٢-٢٣ على عشرة أفلام مُسلَّمة: حبر المشروع
+يظهر بثلاثة آلاف بكسل فأكثر (على عرض ١٠٨٠) في ثلاثة إطارات من ثمانية على الأقل، وحبر مشروع آخر في لا إطار. الأبيض لا يُعدّ
+دليلاً وحده لأن كل عبوة عليها أبيض، ومن لا حبر له غيره يُقال إن حكمه بالعين.
 """
 import json, pathlib, subprocess, sys, tempfile
 
@@ -153,6 +159,57 @@ def strangers(px, most=3):
                       for k, i in sorted(q.getcolors(), reverse=True)[:most])
 
 
+INK_NEAR, INK_PIXELS, INK_SHARE = 12, 3000, .25      # قرب اللون، وبكسلات الإطار على عرض 1080، ونصيب الإطارات
+
+
+def strokes(a, edge=60, least=4, most=34):
+    """قناع جرّات الحروف: مسطّح، وبين حافتين حادّتين أفقياً لا تبعدان أكثر من عرض جرّة."""
+    import numpy as np
+    c = a.astype(int); h, w = c.shape[:2]
+    gx, gy = np.abs(c[:, 1:] - c[:, :-1]).max(2), np.abs(c[1:] - c[:-1]).max(2)
+    flat, sharp = np.zeros((h, w), bool), np.zeros((h, w), bool)
+    flat[1:-1, 1:-1] = (gx[1:-1, 1:] <= 6) & (gx[1:-1, :-1] <= 6) & (gy[1:, 1:-1] <= 6) & (gy[:-1, 1:-1] <= 6)
+    sharp[:, 1:-2] = np.abs(c[:, 3:] - c[:, :-3]).max(2) > edge
+    at = np.broadcast_to(np.arange(w), (h, w))
+    left = np.maximum.accumulate(np.where(sharp, at, -w), 1)
+    right = np.minimum.accumulate(np.where(sharp, at, 2 * w)[:, ::-1], 1)[:, ::-1]
+    return flat & ~sharp & (right - left >= least) & (right - left <= most)
+
+
+def ink(a, colours):
+    """بكسلات الحروف بألوان الحبر في إطار، منسوبةً إلى عرض 1080."""
+    import numpy as np
+    px = a[strokes(a)].astype(int)
+    hit = np.zeros(len(px), bool)
+    for c in colours:
+        hit |= np.abs(px - np.array(c)).max(1) <= INK_NEAR
+    return int(hit.sum() * (1080 / a.shape[1]) ** 2)
+
+
+def photo(path, look, frames=8):
+    """لون طبقة الكلام والشعار فوق المشهد الواقعي."""
+    import numpy as np
+    every = [tuple(int(h[k:k + 2], 16) for k in (1, 3, 5)) for h in look.get('ink') or []]
+    colours = [c for c in every if min(c) < 232]
+    if not every:
+        print('[رفض] لا حبر مسجّل لكلام هذا المشروع: أضف look.ink في family.json.\nالنتيجة: 1 رفض'); return 1
+    dur = float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', path],
+                               capture_output=True, text=True, check=True).stdout)
+    seen = []
+    for k in range(frames):
+        raw = subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-ss', f'{dur * (k + .5) / frames:.2f}', '-i', path, '-frames:v', '1', '-vf',
+                              'scale=1080:-2:flags=area', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], capture_output=True, check=True).stdout
+        seen.append(ink(np.frombuffer(raw, np.uint8).reshape(-1, 1080, 3), colours or every))
+    good = sum(n >= INK_PIXELS for n in seen); need = max(1, int(np.ceil(frames * INK_SHARE)))
+    print('حبر الكلام في كل إطار: ' + ' · '.join(map(str, seen)) + f' · الكافي في {good} والمطلوب {need}')
+    if good < need:
+        print(f'[رفض] كلام الفيلم ليس بحبر المشروع ({"، ".join(look["ink"])}). لوّن الكلام من look.ink، أو تأكّد أن الفيلم لهذا المشروع.')
+    elif not colours:
+        print('تنبيه: حبر المشروع أبيض، والأبيض على كل عبوة. الحكم هنا بالعين.')
+    print(f'النتيجة: {int(good < need)} رفض')
+    return int(good < need)
+
+
 def main(path, frames=8, off_limit=0.006, accent_limit=0.25):
     import numpy as np
     from PIL import Image
@@ -200,7 +257,7 @@ if __name__ == '__main__':
         if a == '--frames': n = int(sys.argv[i + 1])
         elif a == "--off": lim = float(sys.argv[i + 1])
     if not args: print(__doc__); sys.exit(2)
-    share = 0.25
+    share, real = 0.25, '--photo' in sys.argv
     if '--project' in sys.argv:
         pid = sys.argv[sys.argv.index('--project') + 1]
         args = [x for x in args if x != pid]
@@ -213,8 +270,13 @@ if __name__ == '__main__':
             ACCENT, share = next(iter(PALETTE)), 1.0
         # فيلم فيه عبوات حقيقية: ألوان ملصقاتها ليست لوناً غريباً
         script = pathlib.Path(args[0]).resolve().parent.parent / 'edit' / 'creative.json'
+        real = real or (script.is_file() and (json.loads(script.read_text(encoding='utf-8')).get('form') or {}).get('surface') == 'photo')
+        if real:
+            sys.exit(photo(args[0], (json.loads(own.read_text(encoding='utf-8')) if own.is_file() else {}).get('look') or {}, n))
         if script.is_file():
             home = pathlib.Path(__file__).parent / '.studio-local'
             for pic in (json.loads(script.read_text(encoding='utf-8')).get('familyPics') or {}).values():
                 pack_colours(home / pic)
+    if real:
+        print('اكتب --project: حبر الكلام يُقرأ من هوية المشروع.'); sys.exit(2)
     sys.exit(main(args[0], n, lim, share))

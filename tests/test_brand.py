@@ -1,5 +1,7 @@
-import unittest
+import contextlib, io, json, pathlib, shutil, subprocess, sys, tempfile, unittest
+from unittest import mock
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 import check_brand as cb
 
 
@@ -54,6 +56,52 @@ class Brand(unittest.TestCase):
         finally:
             cb.PALETTE.clear()
             cb.PALETTE.update(kept)
+
+
+class Photo(unittest.TestCase):
+    """المشهد الواقعي: يُقاس حبر الكلام والشعار وحده، لا ألوان المشهد."""
+    GREEN, BROWN = (5, 53, 34), (75, 38, 20)
+
+    def scene(self, ink=None, w=1080, h=1920):
+        import numpy as np
+        rng = np.random.default_rng(3); wall = np.linspace(190, 230, h)[:, None, None] + np.array([10, 0, -20]) + rng.integers(-2, 3, (h, w, 1))
+        a = np.clip(wall, 0, 255).astype("uint8")
+        a[1300:] = (rng.random((h - 1300, w, 1)) * 40 + np.array(self.GREEN)).astype("uint8")      # رخام بلون الحبر نفسه: ليس كلاماً
+        if ink:
+            for x in range(200, 900, 45): a[300:420, x:x + 16] = ink
+        return a
+
+    def test_ink_is_counted_in_letters_and_not_in_the_scene(self):
+        self.assertLess(cb.ink(self.scene(), [self.GREEN]), 200)
+        self.assertGreater(cb.ink(self.scene(self.GREEN), [self.GREEN]), cb.INK_PIXELS)
+        self.assertEqual(cb.ink(self.scene(self.GREEN), [self.BROWN]), 0)
+
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "ffmpeg")
+    def test_a_film_passes_with_its_own_ink_and_not_with_another(self):
+        import check_frames
+        from PIL import Image
+        from tools import check_edges
+        with tempfile.TemporaryDirectory() as tmp:
+            def film(name, *frames):
+                for i, f in enumerate(frames): Image.fromarray(f).save(f"{tmp}/{name}{i}.png")
+                subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-framerate", "2", "-i", f"{tmp}/{name}%d.png", "-r", "8", "-preset", "ultrafast", "-crf", "20", "-pix_fmt", "yuv420p", "-y", f"{tmp}/{name}.mp4"], check=True)
+                return f"{tmp}/{name}.mp4"
+
+            def run(f, *a):
+                with mock.patch.object(sys, "argv", ["x", *a]), contextlib.redirect_stdout(io.StringIO()) as out: code = f()
+                return code, out.getvalue()
+            told = self.scene(self.GREEN)[::2, ::2]; black = told * 0
+            good = film("good", told, told); hollow = film("hollow", told, black)
+            framed = told.copy(); framed[:, :24] = 0; framed = film("framed", framed, framed)
+            green, brown = {"ink": ["#053522", "#FFFFFF"]}, {"ink": ["#4B2614"]}
+            self.assertEqual(run(lambda: cb.photo(good, green, 4))[0], 0)
+            code, out = run(lambda: cb.photo(good, brown, 4)); self.assertEqual(code, 1); self.assertIn("ليس بحبر المشروع", out)
+            self.assertEqual(run(lambda: cb.photo(good, {}, 4))[0], 1)
+            self.assertEqual(run(check_frames.main, good, "--photo", "--width", "540", "--samples", "4")[0], 0)
+            self.assertEqual(run(check_frames.main, good, "--samples", "4")[0], 1)       # بلا النمط: المشهد الممتلئ خرق للهامش كما كان
+            code, out = run(check_frames.main, hollow, "--photo", "--width", "540", "--samples", "4"); self.assertEqual(code, 1); self.assertTrue(json.loads(out)["blanks"])
+            code, out = run(check_frames.main, good, "--photo", "--samples", "4"); self.assertEqual(code, 1); self.assertIn("1440", json.loads(out)["small"])
+            self.assertEqual(check_edges.photo_bars(good, 3), []); self.assertEqual({k for _, k in check_edges.photo_bars(framed, 3)}, {"يسار"})
 
 
 if __name__ == "__main__":

@@ -20,6 +20,11 @@
 تغيّر فعلاً وهو **المشاهد المرسومة**. يُرفض الفيديو إذا أخذ أكثر من نصف مشاهده من
 أحد الثلاثة السابقة في المشروع نفسه.
 
+**والمشهد الواقعي (`photo`)** شكل المالك المعتمد منذ ٢٠٢٦-١٢-٢٢: محرّكه واحد (`lux`) وسطحه واحد، فالتكرار يُقاس
+بـ**القالب** وحده. يلزمه `form.template` من قوالب المشروع في `family.json` (المفتاح أو الاسم)، و`form.evidence`. ولا يتكرّر
+القالب في عملين متتاليين للمشروع أو للمنتج نفسه إلا بسبب في `form.templateWhy`. والفيلم المُسلَّم قبل هذه القاعدة (له إيصال)
+يُنبَّه على ما نقص من خطته ولا يُرفض.
+
     python3 check_form.py PROJECT VIDEO
 """
 import json, pathlib, re, sys
@@ -28,7 +33,7 @@ ROOT = pathlib.Path(__file__).parent
 # `contrast` أُضيف ٢٠٢٦-١٢-٢٠: عمودان متقابلان (في الحساب / على جوال،
 # وكيل الدعم / المدير). كان مُدرَجاً في `atelier.FORMATS` قالباً ولم يكن
 # سطحاً، فرفضه الحارس عند أول استعمال. السطح يُسجَّل حين يُستعمل، لا بعده.
-SURFACES = {'phone', 'paper', 'diagram', 'counter', 'screen', 'stage', 'contrast'}
+SURFACES = {'phone', 'paper', 'diagram', 'counter', 'screen', 'stage', 'contrast', 'photo'}
 
 
 def base_id(v):
@@ -70,12 +75,46 @@ def forms(base, skip):
     return out
 
 
+def delivered(pid, video):
+    """له إيصال رفع مطابق البصمة، فلا يُحاسب على قاعدة جاءت بعده."""
+    return any(json.loads(f.read_text(encoding='utf-8')).get('status') == 'checksum-verified'
+               for f in (ROOT / 'studio-state' / pid / 'receipts' / video).glob('*.json'))
+
+
+def photo(pid, video, spec):
+    """المشهد الواقعي: (الرفض، التنبيه). القالب هو الشكل، وقاعدة تكراره في theme.py وحدها."""
+    from theme import choose_template, load, state, template_key, templates
+    form, ident, bad, note = spec.get('form') or {}, load(state(pid) / 'family.json', {}), [], []
+    names = {t['key']: t.get('name', '') for t in templates(ident)}; have = '، '.join(f'{k} ({n})' for k, n in names.items())
+    if not names:
+        return [f'لا قوالب واقعية مسجّلة لمشروع {pid}: look.templates في family.json.'], note
+    gone = [k for k in ('template', 'evidence') if not form.get(k)]
+    if gone:
+        line = f'ينقص `form` للمشهد الواقعي: {" و".join(gone)}. المتاح من القوالب: {have}'
+        (note if delivered(pid, video) else bad).append(line)
+    if form.get('template'):
+        if form.get('engine') not in (None, 'lux'):
+            bad.append(f'محرّك المشهد الواقعي `lux`، والمكتوب {form["engine"]}.')
+        stop = choose_template(ident, spec, pid, video, 'film')[2]
+        if stop:
+            (note if delivered(pid, video) and template_key(ident, form['template']) else bad).append(stop)
+    return bad, note
+
+
 def main(pid, video):
     base = ROOT / '.studio-local/projects' / pid
     spec = json.loads((base / 'videos' / video / 'edit/creative.json')
                       .read_text(encoding='utf-8'))
     form = spec.get('form') or {}
     bad = []
+
+    if form.get('surface') == 'photo':
+        bad, note = photo(pid, video, spec)
+        for level, lines in (('رفض', bad), ('تنبيه', note)):
+            for x in lines:
+                print(f'[{level}] {x}')
+        print(f"\nالمشهد الواقعي · القالب {form.get('template') or 'غير مكتوب'}\nالنتيجة: {len(bad)} رفض")
+        return 1 if bad else 0
 
     engine = form.get('engine') or spec.get('engine')
     surface = form.get('surface')
@@ -111,7 +150,7 @@ def main(pid, video):
         if last2 == {(engine, surface)}:
             bad.append('[رفض] ثلاثة متتالية بالشكل نفسه.')
 
-    if fam:      # ثيم متقاعد أو مكرّر يُرفض قبل رصيد الصوت
+    if fam:      # ثيم متقاعد أو مكرّر، أو رسم لمشروع شكله واقعي، يُرفض قبل رصيد الصوت
         from theme import trouble
         bad += [f'[رفض] {x}' for x in trouble(pid, video, spec)]
 

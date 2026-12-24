@@ -1,0 +1,65 @@
+"""فحص التصوير lux/shot.mjs: صفحة سليمة تمرّ، وكل عطب مزروع يُرفض بسببه. صفحة مصنوعة هنا، بلا شبكة ولا مشهد حقيقي."""
+import json, os, re, shutil, subprocess, sys, tempfile, unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+BADGE = '<svg data-app="{}" width="200" height="84"><rect width="200" height="84"/></svg>'
+PAGE = ('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><style>*{{margin:0}}body{{width:1080px;height:1350px;position:relative;'
+        'background:linear-gradient(#EEE9E0,#D8CFC0);color:#123524;font-family:sans-serif}}div{{position:absolute;right:80px}}</style><body>{}</body></html>')
+TITLE = '<div data-t style="top:80px;font-size:90px;font-weight:700">سطر أول واضح</div>'
+LINE = '<div data-t style="top:240px;font-size:42px">سطر الشرح تحته</div>'
+BOTH = '<div style="bottom:50px;display:flex;gap:24px">' + BADGE.format('APPLE') + BADGE.format('PLAY') + '</div>'
+GOOD = TITLE + LINE + BOTH
+
+BROKEN = {                                              # العطب: (الصفحة، ما يجب أن يقوله الرفض)
+    'خارج الإطار': (TITLE + LINE.replace('right:80px', '').replace('top:240px', 'right:-60px;top:240px') + BOTH, 'يخرج عن الإطار من اليمين'),
+    'حرف صغير': (TITLE + LINE.replace('42px', '30px') + BOTH, 'حرف صغير 30.0'),
+    'تباين ضعيف': (TITLE + LINE.replace('top:', 'color:#B9AE9A;top:') + BOTH, 'تباين ضعيف'),
+    'حرف جر معلّق': (TITLE + '<div data-t style="top:240px;font-size:42px">كل طلب من<br>متجرك بمكانه</div>' + BOTH, 'سطر آخره «من»'),
+    'صورة ناقصة': (GOOD + '<img src="nothing-here.png" width="10" height="10">', 'لم يُحمَّل'),
+    'شارة بلا أختها': (TITLE + LINE + '<div style="bottom:50px">' + BADGE.format('APPLE') + '</div>', 'شارة Google Play ناقصة'),
+    'لا شارات لمشروع له تطبيق': (TITLE + LINE, 'شارتا App Store وGoogle Play ناقصتان'),
+    'كلام تمنعه القواعد': (TITLE + LINE.replace('سطر الشرح تحته', 'رقم · ٥ مكرّر') + BOTH, 'رفض'),
+}
+
+
+READY = shutil.which('node') and subprocess.run(['node', '-e', "require('playwright')"], cwd=ROOT, capture_output=True).returncode == 0
+
+
+@unittest.skipUnless(READY, 'يلزمه node وPlaywright')
+class Shot(unittest.TestCase):
+    """متصفّح لكل حالة، فالحالات في صفحات متوازية قليلة."""
+    @classmethod
+    def setUpClass(cls):
+        from concurrent.futures import ThreadPoolExecutor
+        cls.tmp = tempfile.TemporaryDirectory(); cls.addClassCleanup(cls.tmp.cleanup); cls.home = Path(cls.tmp.name)
+        for f in [*ROOT.glob('*.py'), *ROOT.glob('*.json'), ROOT / 'tools', ROOT / 'node_modules']:       # مستودع مصغّر بمشروع مصنوع
+            if f.exists(): os.symlink(f, cls.home / f.name)
+        for name, ident in {'demo': {'app': {'ar': 'التطبيق'}}, 'noapp': {}}.items():
+            (cls.home / 'studio-state' / name).mkdir(parents=True); (cls.home / 'studio-state' / name / 'family.json').write_text(json.dumps(ident), encoding='utf-8')
+        jobs = {**{k: (v[0], ['--project', 'demo']) for k, v in BROKEN.items()}, 'سليم': (GOOD, ['--project', 'demo']), 'شريحة': (TITLE + LINE, ['--project', 'demo', '--kind', 'slide']),
+                'بلا تطبيق': (GOOD, ['--project', 'noapp']), 'بلا فحص': (BROKEN['حرف صغير'][0], ['--no-check']), 'خامة': ('<p>بلا كلام معلّم</p>', [])}
+        cls.said = dict(zip(jobs, ThreadPoolExecutor(3).map(lambda j: cls.shoot(*j), [(i, *j) for i, j in enumerate(jobs.values())])))
+
+    @classmethod
+    def shoot(cls, i, body, more):
+        page = cls.home / f'{i}.html'; page.write_text(PAGE.format(body), encoding='utf-8')
+        r = subprocess.run(['node', str(ROOT / 'lux/shot.mjs'), str(page), str(cls.home / f'{i}.png'), *more], capture_output=True, text=True, env={**os.environ, 'STUDIO_ROOT': str(cls.home)}, timeout=120)
+        return r.returncode, r.stdout + r.stderr, (cls.home / f'{i}.png').is_file()
+
+    def test_a_sound_page_passes(self):
+        for k in ('سليم', 'شريحة', 'بلا فحص', 'خامة'):
+            with self.subTest(k): self.assertEqual((self.said[k][0], 'رفض' in self.said[k][1], self.said[k][2]), (0, False, True), self.said[k][1])
+
+    def test_each_fault_is_refused_for_its_own_reason_only(self):
+        for k, (_, word) in BROKEN.items():
+            with self.subTest(k):
+                code, text, wrote = self.said[k]; self.assertEqual((code, wrote), (1, True), text); self.assertIn(word, text)
+                self.assertLessEqual(len(re.findall(r'^رفض:', text, re.M)), 1, text)
+
+    def test_a_project_without_an_app_takes_no_badges(self):
+        self.assertIn('مشروع بلا تطبيق', self.said['بلا تطبيق'][1])
+
+
+if __name__ == '__main__':
+    unittest.main()
