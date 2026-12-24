@@ -21,3 +21,18 @@ class Kit(unittest.TestCase):
 
     def test_a_delivered_version_is_never_reused(self):
         rows = [{'name': 'p-x-story-ar-v1.png'}, {'name': 'p-x-story-ar-v3.png'}]; self.assertEqual(K.name_for(rows, 'p', 'x', 'story', 0), 'p-x-story-ar-v4.png'); self.assertEqual(K.name_for(rows, 'p', 'x', 'carousel', 2), 'p-x-carousel-ar-02-v1.png')
+
+    def test_a_delivered_picture_has_its_board_thumb_at_once(self):
+        import board_media as M
+        from tools import meter
+        with patch.object(meter, 'STATE', self.f.parent): self.assertTrue(K.thumb(self.f, 'a' * 64).is_file()); self.assertTrue(M.Shelf(0).kept('picture', 'a' * 64))
+
+
+class Build(unittest.TestCase):
+    def test_the_board_is_built_again_when_a_thumb_is_missing(self):
+        import publish_board as B
+        from types import SimpleNamespace as N
+        ran = []
+        def run(cmd, **k): ran.append(cmd[1]); return N(returncode=0, stderr='', stdout='بقي 7 بلا لقطة' if len(ran) == 1 else 'تم')
+        with patch.object(B.subprocess, 'run', run): B.build()
+        self.assertEqual(ran, ['board.py', 'board_media.py', 'board.py'])

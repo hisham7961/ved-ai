@@ -123,9 +123,18 @@ def look():
     return None
 
 
+def build():
+    """يبني اللوحة ولا يرضى بعمل بلا لقطته: ما ضاق عنه الوقت يُكمَّل ثم تُبنى ثانية."""
+    r = subprocess.run(['python3', 'board.py', 'build'], capture_output=True, text=True, cwd=ROOT)
+    if r.returncode == 0 and 'بلا لقطة' in r.stdout:
+        subprocess.run(['python3', 'board_media.py', '--seconds', '90'], capture_output=True, text=True, cwd=ROOT)
+        r = subprocess.run(['python3', 'board.py', 'build'], capture_output=True, text=True, cwd=ROOT)
+        if 'بلا لقطة' in r.stdout: print('تنبيه: ' + next(l for l in r.stdout.splitlines() if 'بلا لقطة' in l))
+    return r
+
+
 def main(dry=False):
-    r = subprocess.run(['python3', 'board.py', 'build'], capture_output=True,
-                       text=True, cwd=ROOT)
+    r = build()
     if r.returncode:
         return fail('board.py build: ' + (r.stderr or r.stdout)[-300:])
     files = sorted(EXPORT.glob('studio-*.json'), key=lambda p: p.stat().st_mtime)

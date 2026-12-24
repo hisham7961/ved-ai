@@ -34,6 +34,12 @@ def name_for(rows, project, topic, kind, slide):
     return f'{base}-v{max(used, default=0) + 1}.png'
 
 
+def thumb(file, sha):
+    """لقطة اللوحة تُصنع عند التسليم: بناء اللوحة وقته محدود، والجديد كان يصل المالك مربعاً ملوّناً (٢٠٢٦-١٢-٢٤)."""
+    import board_media
+    return board_media.Shelf(60).get('picture', sha, file, board_media.picture)
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('project'); p.add_argument('topic'); p.add_argument('kind', choices=SIZE); p.add_argument('file', type=Path)
@@ -50,6 +56,7 @@ def main(argv=None):
     with open(board.state() / '.images.lock', 'w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX); rows = badges.load(reg, []); rows.append(row); __import__('backup').put(reg, rows)
     keep = ROOT / '.studio-local/images'; keep.mkdir(parents=True, exist_ok=True); shutil.copy(a.file, keep / name)
+    thumb(keep / name, row['sha256'])
     pack = board.state() / a.project / 'posts' / f"{a.topic}{'-' + a.kind if a.kind != 'carousel' else ''}-ar.json"
     if pack.is_file():
         d = board.read(pack, {}); d['asset'] = {**(d.get('asset') or {}), 'name': name, 'fileId': g['id'], 'url': f"https://drive.google.com/file/d/{g['id']}/view"}; board.write(pack, d)
