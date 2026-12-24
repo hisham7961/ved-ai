@@ -39,7 +39,7 @@ def main(dry=False):
         src = ex.get((video, d['run']))
         if not src:
             print(f'[تخطٍّ] {d["name"]} — لا ملف محلي'); skipped += 1; continue
-        out = src.with_name(f'{src.stem}-lufs.mp4')
+        out = src.with_name(f'{src.stem}-lufs{"-dry" if dry else ""}.mp4')      # التجربة تكتب باسمها هي، فلا تمحو نسخة موجودة
         r = subprocess.run(['python3', 'normalise.py', str(src), str(out), '--limiter'],
                            capture_output=True, text=True, cwd=ROOT)
         print(f'— {d["name"]}\n  {r.stdout.strip().splitlines()[0] if r.stdout.strip() else r.stderr[-160:]}')

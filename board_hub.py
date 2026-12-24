@@ -247,9 +247,9 @@ def returns(pids):
     st, out = publish.Studio(), []
     for p in pids:
         if p not in st.projects(): continue
-        got = planner.roi(st, p)
+        got = planner.roi(st, p); names = {v.get('id'): v.get('title') for v in rows(load(st.root / 'studio-state' / p / 'board.json', {}).get('videos'))}
         if got: out.append({'project': p, 'spent': sum(r['credits'] or 0 for r in got), 'wasted': sum(r['wasted'] or 0 for r in got), 'works': len(got), 'measured': sum(r['views'] is not None for r in got),
-                            'rows': [{k: (say(v, 80) if k == 'item' else v) for k, v in r.items() if v is not None} for r in got[:12]]})
+                            'rows': [{**{k: (say(v, 80) if k == 'item' else v) for k, v in r.items() if v is not None}, **({'title': say(names[r['item']], 120)} if names.get(r['item']) else {})} for r in got[:12]]})
     return out
 
 
@@ -305,7 +305,7 @@ def kit():
     for x in rows(d.get('rows')):
         u = sorted(used.get(x.get('name'), []), key=lambda r: str(r.get('at')), reverse=True); t = sorted(cards.get(x.get('name'), []), key=lambda r: str(r.get('at')), reverse=True)
         state = x.get('state') or ('production' if u else 'lab' if t or x.get('result') else 'unused')
-        out.append({**pick(x, name=80, kind=20, title=120, does=400, how=500, source=120, url=300, license=80, version=60, value=300, quality=240, cost=160, runs=20, overlap=300, result=40, reason=300, tested=500, checkedAt=20, updatedAt=20, whyNot=300), 'state': state, 'staff': [say(s, 30) for s in x.get('staff') or []][:14], 'fields': [say(s, 60) for s in x.get('fields') or []][:8],
+        out.append({**pick(x, name=80, kind=20, title=120, does=400, how=500, source=120, url=300, license=80, version=60, value=300, quality=240, cost=160, runs=20, overlap=300, result=40, reason=300, tested=500, checkedAt=20, updatedAt=20, whyNot=300, safety=60), 'state': state, 'staff': [say(s, 30) for s in x.get('staff') or []][:14], 'fields': [say(s, 60) for s in x.get('fields') or []][:8],
                     'projects': [say(s, 60) for s in x.get('projects') or []][:22], 'deps': [say(s, 80) for s in x.get('deps') or []][:10], 'uses': len(u), 'last': say(u[0].get('at'), 40) if u else '', 'works': [pick(r, project=60, item=100, what=200, at=40) for r in u[:12]],
                     'tests': [pick(c, at=20, question=240, result=20, found=420, verdict=20, next=240, use=300) for c in t[:4]], 'shot': x['shot'] if str(x.get('shot') or '').startswith('data:image/') and len(x['shot']) < 60000 else ''})
     return {'at': say(d.get('at'), 40), 'rows': out} if out else None
@@ -322,7 +322,8 @@ def memory(pids):
         d = board.state() / p; mem = (d / 'MEMORY.md').read_text(encoding='utf-8') if (d / 'MEMORY.md').is_file() else ''; k = load(d / 'knowledge.json', {}); fam = load(d / 'family.json', {})
         files = [f for f in d.rglob('*') if f.is_file()] if d.is_dir() else []; look = fam.get('look') if isinstance(fam.get('look'), dict) else {}
         said = [say(m, 220) for m in re.findall(r'«([^»]{8,200})»', mem)]
-        out.append({'project': p, 'files': len(files), 'at': dt.datetime.fromtimestamp(max((f.stat().st_mtime for f in files), default=0), dt.timezone.utc).isoformat(), 'known': sum(e.get('status') == 'live' for e in rows(k.get('entries'))), 'limits': [say(e.get('title'), 120) for e in rows(k.get('entries')) if e.get('kind') == 'limit' and e.get('status') == 'live'][:8],
+        out.append({'project': p, 'files': len(files), 'at': say(max((str(e.get('at', '')) for e in (load(f, {}) for f in (d / 'work').glob('*.json')) if isinstance(e, dict)), default='') if (d / 'work').is_dir() else '', 40)      # آخر حدث مسجّل، لا وقت الملف: الاستعادة تجدّد أوقات الملفات كلها
+                    , 'known': sum(e.get('status') == 'live' for e in rows(k.get('entries'))), 'limits': [say(e.get('title'), 120) for e in rows(k.get('entries')) if e.get('kind') == 'limit' and e.get('status') == 'live'][:8],
                     'decisions': list(dict.fromkeys(s for s in said if s))[:10], 'font': say((look.get('font') or {}).get('ar'), 60), 'templates': [say(t.get('name'), 60) for t in rows(look.get('templates'))], 'colors': [c for c in (fam.get('palette') or {}).values() if re.fullmatch(r'#[0-9A-Fa-f]{6}', str(c))][:8]})
     return {'projects': out, 'copies': [{'name': names.get(k, k), 'at': say(r.get('at'), 40), 'files': r.get('files'), 'bytes': r.get('bytes')} for k, r in last.items() if k in names], 'restore': pick(load(home() / 'restore.json', {}), at=40, result=30, note=500)}
 

@@ -10,8 +10,11 @@
 """
 import json, math, pathlib, sys
 
-P = 'lynomia-chat'
-ROOT = pathlib.Path(__file__).parent.parent
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from project import P
+
+from brand_names import brand
 
 
 def main(video, take, beats_file, lang='ar'):
@@ -24,7 +27,7 @@ def main(video, take, beats_file, lang='ar'):
     fps = 60
     frames = math.ceil((max(t['duration'], cues[-1]['end']) + 1.0) * fps)
     plan = dict(fps=fps, frames=frames, cues=cues, lang=lang,
-                title=spec['title'], source=spec['source'], seen=spec['seen'],
+                brand=brand(P, lang), title=spec['title'], source=spec['source'], seen=spec['seen'],
                 beats=spec['beats'])
     out = V / 'paper-plan.json'
     out.write_text(json.dumps(plan, ensure_ascii=False, indent=1), encoding='utf-8')

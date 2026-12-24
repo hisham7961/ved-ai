@@ -17,6 +17,15 @@ def names(root=ROOT):
     return sorted(out, key=lambda n: (-len(n), n))
 
 
+def brand(project, lang='ar', root=ROOT):
+    """اسم العلامة كما يُكتب على الشاشة. مشروع بلا اسم يوقف العمل: أسوأ من التوقف أن يحمل فيلمه اسم غيره."""
+    f = pathlib.Path(root) / 'studio-state' / project / 'family.json'
+    got = ((json.loads(f.read_text(encoding='utf-8')).get('brand') if f.is_file() else None) or {}).get(lang)
+    if not got and project == 'lynomia-chat': got = {'ar': 'لنوميا شات', 'en': 'Lynomia Chat'}[lang]
+    if not got: raise ValueError(f'لا اسم علامة لـ{project} باللغة {lang} في family.json')
+    return got
+
+
 def _find(name, gap):
     # قبله حرف عطف أو جرّ متّصل بالكلمة («بلنوميا شات»)، وليس جزءاً من كلمة أطول
     return re.compile(r'(?<!\w)[وفبلك]{0,2}' + gap.join(map(re.escape, name.split(' '))) + r'(?!\w)', re.I)

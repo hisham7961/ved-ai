@@ -55,7 +55,7 @@ LABEL = {'title': 'العنوان', 'caption': 'الكابشن', 'description': 
          'handleIdeas': 'اقتراح المعرّف', 'highlights': 'الهايلايت', 'pinned': 'المثبّت', 'grid': 'الشبكة',
          'playlists': 'قوائم التشغيل', 'banner': 'نصّ الغلاف', 'trailer': 'الفيديو التعريفي', 'category': 'الفئة',
          'button': 'الزر', 'strategy': 'الخطة', 'reviewedBy': 'المراجع', 'file': 'ملف الحزمة', 'limits': 'حدود المنصّات'}
-PLANNING = ('campaign', 'account', 'when', 'slot', 'send', 'results', 'learn', 'lifecycle', 'roi')              # أوامر planner.py
+PLANNING = ('campaign', 'account', 'when', 'slot', 'send', 'results', 'learn', 'lifecycle', 'roi', 'link')              # أوامر planner.py
 SLUG = re.compile(r'[a-z0-9][a-z0-9_-]{0,63}')
 SAFE_ID = re.compile(r'[\w-]{5,200}')
 Finding = namedtuple('Finding', 'level path why text', defaults=('',))

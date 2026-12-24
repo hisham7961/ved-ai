@@ -64,6 +64,7 @@ def main(pid, video=None):
     base = ROOT / '.studio-local/projects' / pid / 'videos'
     if video:
         dirs = [base / video]
+        if not (dirs[0] / 'edit').is_dir(): print(f'[توقف] لا فيديو بهذا الاسم في {pid}: {video}'); return 2
     else:
         dirs = sorted(d for d in base.iterdir() if d.is_dir() and d.name.endswith('-en'))
     bad = 0

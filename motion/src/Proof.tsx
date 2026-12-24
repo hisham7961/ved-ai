@@ -23,7 +23,7 @@ export type Beat =
   | {kind: 'rows'; head: string; items: Item[]}
   | {kind: 'vs'; top: {label: string; t: string}; bottom: {label: string; t: string; chip?: string}};
 export type ProofPlan = {
-  fps: number; frames: number; lang?: string;
+  fps: number; frames: number; lang?: string; brand?: string;
   cues: {start: number; end: number}[];
   captions?: string[];
   beats: Beat[];
@@ -267,7 +267,7 @@ export const Proof: React.FC<{plan: ProofPlan}> = ({plan}) => {
         display: 'flex', justifyContent: 'space-between', alignItems: 'baseline',
         color: MUTE, fontSize: 32, fontWeight: 700,
       }}>
-        <span>{en ? 'Lynomia Chat' : 'لنوميا شات'}</span>
+        <span>{plan.brand ?? (en ? 'Lynomia Chat' : 'لنوميا شات')}</span>
         {/* **فخّ ثنائي الاتجاه:** الرقم العربي-الهندي صنفُه AN، والمحايد بين
             رقمين يأخذ حكم R، فتنعكس «٠١ / ٠٨» إلى «٠٨ / ٠١» ولو كان الاتجاه
             ltr. العزل على الحاوية وحدها لا يكفي — كل جزء يُعزل بنفسه. */}

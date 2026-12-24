@@ -165,6 +165,18 @@ def check():
     warn+=[f"{r['id']}: قالها {r['times']} مرات ولا فحص يحرسها" for r in rows if bare(r) and r.get('times',0)>1]
     return bad,warn
 
+def used(name,project,item,what,at=''):
+    """استعمال حقيقي في عمل مسلَّم، لا تجربة. السطر نفسه مرتين يُكتب مرة."""
+    f=board.state()/'studio-overview'/'uses.json'
+    if not (board.state()/studio.slug(project)).is_dir(): raise ValueError(f'مشروع غير معروف: {project}')
+    if not name.strip() or not item.strip() or not what.strip(): raise ValueError('الاسم والعمل وما أدّته واجبة')
+    with board.locked('uses'):
+        rows=json.loads(f.read_text(encoding='utf-8')) if f.is_file() else []
+        if any((r['name'],r['project'],r['item'])==(name,project,item) for r in rows): return f'مسجّل من قبل: {name} · {item}'
+        rows.append(dict(name=name,project=project,item=item,what=board.clean(what,200),at=at or board.now().isoformat())); board.write(f,rows)
+    return f'سُجّل: {name} · {project} · {item}'
+
+
 def main(argv=None):
     ap=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter)
     subs=ap.add_subparsers(dest='cmd',required=True)
@@ -173,12 +185,14 @@ def main(argv=None):
     subs.add_parser('show').add_argument('id',type=studio.slug)
     subs.add_parser('check')
     subs.add_parser('skills').add_argument('state',choices=STATES,nargs='?')
+    u=subs.add_parser('used',help='يسجّل أن مهارة أو محرّكاً دخل عملاً مسلَّماً، ليظهر في صفحته في اللوحة'); u.add_argument('name'); u.add_argument('--project',required=True); u.add_argument('--item',required=True); u.add_argument('--what',required=True); u.add_argument('--at',default='')
     f=subs.add_parser('feedback')
     f.add_argument('op',choices=('add','again','guard'),nargs='?')
     f.add_argument('id',nargs='?',default='')
     for k in ('words','at','scope','rule','guard','proof','gap'):f.add_argument('--'+k,default='')
     a=ap.parse_args(argv)
-    if a.cmd=='add':
+    if a.cmd=='used': print(used(a.name,a.project,a.item,a.what,a.at))
+    elif a.cmd=='add':
         c=add(json.loads(a.file.read_text(encoding='utf-8-sig')))
         print(f"حُفظت: {c['id']} · {RESULTS[c['result']]} · {VERDICTS[c['verdict']]}")
     elif a.cmd=='list':

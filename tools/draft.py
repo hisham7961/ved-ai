@@ -33,7 +33,8 @@ def render(folder,plan,name,full):
     voice=asset(edit,plan["voice"],{".mp3",".m4a",".wav"})
     srt=asset(edit,plan["captions"],{".srt"})
     text=srt.read_text(encoding="utf-8-sig")
-    font=plan.get("font","Cairo")
+    font=plan.get("font","IBM Plex Sans Arabic")          # Cairo مع libass يُسقط الأحرف المنفردة: أ و ل ع (٢٠٢٦-١٢-٢٤)
+    if font=="Cairo" and re.search("[؀-ۿ]",text): raise ValueError("Cairo drops lone Arabic letters in burned captions. Use IBM Plex Sans Arabic")
     if not re.fullmatch(r"[A-Za-z0-9 -]{1,50}",font): raise ValueError("Use a locally installed font family")
     if not plan.get("shots") or len(plan["shots"])>60: raise ValueError("Select 1 to 60 clean shots")
     info=probe(voice)
@@ -81,7 +82,8 @@ def render(folder,plan,name,full):
         filters.append(f"[{i}:v]fps={fps},trim=end_frame={count},setpts=PTS-STARTPTS,scale={464*scale}:{628*scale}:force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1,pad={w}:{h}:(ow-iw)/2:{46*scale}:color=0x102831,format=yuv420p[v{i}]")
         inputs.append(f"[v{i}]")
     cmd+=["-i",str(voice)]
-    subs="subtitles=filename=cues.srt:force_style='FontName="+font+",FontSize=16,Bold=1,PrimaryColour=&H00FFFFFF,OutlineColour=&H00102028,Outline=1,Shadow=0,MarginV=50,MarginL=10,MarginR=10,Alignment=2'"
+    fonts=Path(__file__).resolve().parents[1]/"motion/fonts"
+    subs="subtitles=filename=cues.srt:"+(f"fontsdir={fonts}:" if any(fonts.glob("*.ttf")) and re.fullmatch(r"[\w./-]+",str(fonts)) else "")+"force_style='FontName="+font+",FontSize=16,Bold=1,PrimaryColour=&H00FFFFFF,OutlineColour=&H00102028,Outline=1,Shadow=0,MarginV=50,MarginL=10,MarginR=10,Alignment=2'"
     filters.append("".join(inputs)+f"concat=n={len(inputs)}:v=1:a=0,{subs}[out]")
     filters.append(f"[{len(inputs)}:a]aresample=48000,apad,atrim=duration={total}[sound]")
     cmd+=["-filter_complex",";".join(filters),"-map","[out]","-map","[sound]","-map_metadata","-1","-fps_mode","cfr","-r",str(fps),

@@ -278,6 +278,14 @@ class Life(Case):
         self.write('studio-state/rayhan/knowledge.json', {'entries': [{'id': 'feature-card', 'status': 'old'}]}); self.pack(status='reviewed', reviewedBy='مراجع', claims=[{'text': 'البطاقة', 'evidence': 'feature-card'}])
         self.assertEqual(at()['which-pot'][0], 'يُحدَّث'); self.assertIn('feature-card', at()['which-pot'][1])
 
+    def test_one_link_name_per_piece_and_platform(self):
+        self.write('studio-state/rayhan/family.json', {'url': 'rayhan.example.org/pots?x=1'})
+        got = L.link(self.st, 'rayhan', 'which-pot', 'instagram', 'ramadan-27')
+        self.assertEqual(got, 'https://rayhan.example.org/pots?x=1&utm_source=instagram&utm_medium=organic&utm_campaign=ramadan-27&utm_content=which-pot')
+        self.assertEqual(P.address(got), P.address('rayhan.example.org/pots?x=1'))
+        for bad in (('Which-Pot', 'instagram'), ('which-pot', 'Insta'), ('which pot', 'instagram')):
+            with self.assertRaises(ValueError): L.link(self.st, 'rayhan', *bad)
+
     def test_old_posts_are_looked_at_again(self):
         s, _ = self.slot(); L.published(self.st, 'rayhan', s['id'], 'https://www.instagram.com/reel/abc/', now=NOW + dt.timedelta(90))
         self.assertIn('يوماً', next(r for r in L.lifecycle(self.st, 'rayhan', NOW + dt.timedelta(400)) if r['item'] == 'which-pot')['why'])

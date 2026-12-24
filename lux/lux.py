@@ -12,7 +12,9 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HDR = glob.glob(os.path.join(os.path.dirname(bpy.__file__), '5.*', 'datafiles', 'studiolights', 'world'))
-HDR = HDR[0] if HDR else glob.glob(os.path.join(HERE, 'env/lib/python3*/site-packages/bpy/5.*/datafiles/studiolights/world'))[0]
+HDR = HDR or [p for root in (os.path.join(HERE, 'env'), sys.prefix) for p in glob.glob(os.path.join(root, 'lib/python3*/site-packages/bpy/5.*/datafiles/studiolights/world'))]
+if not HDR: raise SystemExit('خرائط الضوء غير موجودة: شغّل المشهد ببايثون البيئة التي فيها bpy (lux/env/bin/python)')
+HDR = HDR[0]
 sin, cos, pi, rad = math.sin, math.cos, math.pi, math.radians
 
 

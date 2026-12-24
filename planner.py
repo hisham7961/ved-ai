@@ -972,6 +972,17 @@ def roi(st, pid, bill=None):
     return sorted(rows, key=lambda r: (r['views'] is None, -(r['views'] or 0), -(r['credits'] or 0)))
 
 
+def link(st, pid, item, platform, campaign=''):
+    """رابط باسم ثابت لكل مادة ومنصّة: به يُعرف من أين جاء الطلب حين تُربط التحليلات. الوجهة نفسها، و`publish` يتجاهل الوسوم عند المطابقة."""
+    need(platform in st.limits, f'منصّة غير معروفة: {platform}. المعروف: {"، ".join(st.limits)}.')
+    for x in (item, campaign):
+        if x and not re.fullmatch(r'[a-z0-9][a-z0-9-]{0,79}', x): raise ValueError(f'الاسم حروف إنجليزية صغيرة وأرقام وشرطة فقط: {x!r}. اسم واحد بحرفين مختلفين يصير مصدرين في التقرير')
+    f = st.root / 'studio-state' / pid / 'family.json'; url = txt(json.loads(f.read_text(encoding='utf-8')).get('url')) if f.is_file() else ''
+    if not url: raise ValueError(f'لا رابط رسمياً لـ{pid} في family.json')
+    url = url if '://' in url else 'https://' + url; at, _, tail = url.partition('#'); at += '/' * (at.count('/') == 2 and '?' not in at)
+    return at + ('&' if '?' in at else '?') + f'utm_source={platform}&utm_medium=organic&utm_campaign={campaign or "always"}&utm_content={item}' + (f'#{tail}' if tail else '')
+
+
 def show_life(st, pids, out=print):
     for p in pids:
         rows = lifecycle(st, p); n = collections.Counter(r['stage'] for r in rows)
@@ -1014,6 +1025,7 @@ def parser():
     how.add_argument('--organic', dest='organic', action='store_true'); how.add_argument('--paid', dest='organic', action='store_false')
     r.add_parser('show')
     top.add_parser('learn'); top.add_parser('lifecycle'); top.add_parser('roi')
+    x = top.add_parser('link'); x.add_argument('item'); x.add_argument('platform'); x.add_argument('--campaign', default='')
     return ap
 
 
@@ -1071,6 +1083,7 @@ def run(st, pid, a):
         if not rows: print('لا قراءات بعد.')
     elif a.cmd == 'lifecycle': show_life(st, [pid])
     elif a.cmd == 'roi': show_roi(st, [pid])
+    elif a.cmd == 'link': print(link(st, pid, a.item, a.platform, a.campaign))
     elif a.cmd == 'learn':
         got = learn(st, pid)
         print(f"{got['readings']} قراءة، منها {got['posts']} منشوراً صالحاً للمقارنة.")

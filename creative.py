@@ -121,7 +121,7 @@ def silent_cut(folder,spec,report,version):
         wav.setparams((1,2,48000,0,'NONE','not compressed'))
         wav.writeframes(b'\0\0'*round(48000*report['screenSeconds']))
     (dest/'captions.srt').write_text('\n\n'.join(subs)+'\n',encoding='utf8')
-    cut=dict(voice=version+'/silence.wav',captions=version+'/captions.srt',font=spec.get('font','Cairo'),tail=0,shots=shots)
+    cut=dict(voice=version+'/silence.wav',captions=version+'/captions.srt',font=spec.get('font','IBM Plex Sans Arabic'),tail=0,shots=shots)
     (dest/'cut.json').write_text(json.dumps(cut,ensure_ascii=False,indent=2),encoding="utf8")
     return dest/'cut.json'
 

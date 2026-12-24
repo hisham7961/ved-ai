@@ -162,7 +162,9 @@ if __name__=="__main__":
     ap.add_argument("project",type=studio.slug)
     ap.add_argument("--record",type=Path)
     a=ap.parse_args()
-    if a.record: print(record(a.project,a.record))
+    if a.record:
+        try: print(record(a.project,a.record))
+        except (ValueError,OSError) as e: raise SystemExit(f'توقف: {e}')
     else:
         board.init(a.project)
         d=board.project_data(a.project)

@@ -11,7 +11,7 @@
 النسخة العريضة (docs/Wide.md) تُعرف من مقاسها: اسمها فيه ‎-wide-، وتنزل في مجلد فيلمها نفسه على Drive، وإيصالها في
 receipts-wide فلا تحلّ محلّ العمودية في اللوحة ولا في حزم النشر.
 """
-import datetime, hashlib, json, math, pathlib, re, shutil, subprocess, sys
+import datetime, hashlib, json, math, pathlib, re, shutil, subprocess, sys, tempfile
 
 from project import P, parent
 PARENT = parent()
@@ -120,13 +120,14 @@ def main(video, cut, name, note='', lang='ar', bleed=''):
         ['ffprobe','-v','error','-show_entries','format=duration','-of','json',str(src)],
         capture_output=True, text=True).stdout)['format']['duration']
 
-    tmp = pathlib.Path('/tmp/claude-0/s/674975012569/scratchpad') / name
+    tmp = pathlib.Path(tempfile.mkdtemp(prefix='deliver-')) / name
     shutil.copy(src, tmp)
     r = subprocess.run(['python3','drive_upload.py',str(tmp),'--parent',PARENT,
                         # اللاحقة تُسقط: النسختان في مجلد الفيديو الواحد
                         '--subfolder', video[:-3] if video.endswith('-en') else video,
                         '--expect-sha256',sha],
                        capture_output=True, text=True, cwd=ROOT)
+    shutil.rmtree(tmp.parent, ignore_errors=True)
     out = r.stdout[r.stdout.find('{'):]
     try: res = json.loads(out)
     except Exception: print('فشل الرفع:', r.stdout[-300:], r.stderr[-300:]); return 1

@@ -22,6 +22,7 @@
 import base64, json, os, pathlib, subprocess, sys, re
 
 from brand_names import GLUE, glue, names
+from brand_names import brand
 from project import P
 ROOT = pathlib.Path(__file__).parent
 SIGN = 2.0   # ثواني بطاقة الختام بعد آخر كلمة: الشعار كبيراً والرابط والفعل المطلوب
@@ -225,6 +226,7 @@ def main(video, take, cut, wide=False):
         'captions': [s['caption'] for s in spec['scenes']],
         'beats': spec[key],
     }
+    if key != 'familyBeats': plan['brand'] = brand(P, plan['lang'])      # لا يحمل فيلم اسم علامة غيره
     # ورقةُ الاقتباس تحمل عنواناً ومصدراً وتاريخ رصدٍ على مستوى الخطة،
     # وكل مقطعٍ يرثها ما لم يَنُصّ على غيرها — فنسبةُ قولٍ إلى غير قائله
     # تبدأ من مصدرٍ واحدٍ يُترك على حاله حين يتغيّر المقتطف.

@@ -122,6 +122,7 @@ def main(pid, video, limit=0.5):
         print('      غيّر موضع التمرير أو حالة الشاشة، أو احذف إحدى اللقطتين.')
     print(f'\nالنتيجة: {len(bad)} زوج متداخل · {len(rows)} لقطة مفحوصة · '
           f'{len(blind)} بلا بصمة')
+    if blind and len(blind) >= len(rows): print('[توقف] لا لقطة لها بصمة موضع: لم يُفحص شيء، فلا يُقرأ هذا نجاحاً.'); return 2
     return 1 if bad else 0
 
 if __name__ == '__main__':

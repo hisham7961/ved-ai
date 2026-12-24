@@ -102,7 +102,7 @@ def main(video, take, cut):
     if code: print('فشل الفحص:', err[-400:]); return 1
     d = json.loads(out)
     print(f"التزامن {d['sync']['verdict']} · الحركة {d['motion']['spread']} · "
-          f"التطابق {d['spoken']['coverage']} · الجهارة {d['loudness']['meanDb']}")
+          f"التطابق {d['spoken'].get('coverage', 'غير متاح')} · الجهارة {d['loudness']['meanDb']}")
     print(f"الحكم الآلي: {d['verdict']}  |  الأعلام: {d['flags']}")
     print(f"\nورقة التواصل: {exp}/{cut}-sheet.jpg")
     print('** الفحص الآلي لا يعني الصلاحية. شاهد الإطارات. **')

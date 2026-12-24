@@ -27,7 +27,7 @@ export type Beat = {
   dir?: 'rtl' | 'ltr';
 };
 export type PaperPlan = {
-  fps: number; frames: number; lang?: string;
+  fps: number; frames: number; lang?: string; brand?: string;
   cues: {start: number; end: number}[];
   title: string; source: string; seen: string; beats: Beat[];
 };
@@ -146,7 +146,7 @@ export const Paper: React.FC<{plan: PaperPlan}> = ({plan}) => {
       <div style={{position: 'absolute', top: 104, left: 86, right: 86, direction: EN(plan) ? 'ltr' : 'rtl',
                    display: 'flex', justifyContent: 'space-between', alignItems: 'baseline',
                    color: MUTE, fontSize: 32, fontWeight: 600}}>
-        <span>{EN(plan) ? 'Lynomia Chat' : 'لنوميا شات'}</span>
+        <span>{plan.brand ?? (EN(plan) ? 'Lynomia Chat' : 'لنوميا شات')}</span>
         {/* **فخّ ثنائي الاتجاه مرصود ٢٠٢٦-١٢-٢١ في `Proof.tsx` ومنه هنا:**
             الرقم العربي-الهندي صنفُه AN، والمحايد بين رقمين يأخذ حكم R، فتُعرض
             «٠١ / ٠٦» مقلوبةً «٠٦ / ٠١» ولو كان الاتجاه ltr. والعزل على الحاوية

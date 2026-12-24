@@ -21,7 +21,7 @@ try { os.networkInterfaces(); } catch (error) {
 const work = temp('samples-');
 const pub = path.join(work, 'public');
 await fs.mkdir(pub, {recursive: true});
-await fs.copyFile(path.join(project, '../.studio-local/projects/lynomia-chat/library/ibm-plex-sans-arabic-bold.ttf'),
+await fs.copyFile(path.join(project, 'fonts/IBMPlexSansArabic-Bold.ttf'),
                   path.join(pub, 'font.ttf'));
 
 const {bundle} = await import('@remotion/bundler');
