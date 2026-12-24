@@ -2,7 +2,7 @@
    يصوّر الصفحة بمقاس 1080×1350 على ضعفي الدقّة (2160×2700)، ثم يفحصها ويخرج بـ ١ مع سبب كل رفض. الصورة تُكتب في الحالتين لتُرى.
 
    ما يُرفض: كلام معلّم بـ data-t يخرج عن الإطار، أو أصغر من الحدّ، أو تباينه ضعيف على خلفيته الفعلية، أو سطر آخره حرف جر وحيد،
-   أو صورة لم تُحمَّل، أو شارة متجر بلا أختها، أو كلام تمنعه product_rules.py وlint_copy.py.
+   أو صورة لم تُحمَّل، أو شارة متجر بلا أختها، أو شعار على لوحة، أو كلام تمنعه product_rules.py وlint_copy.py.
 
      --project P        مشروع العمل: تُطبَّق قواعد كلامه، وتلزم الشارتان إن كان له app في family.json (أو <html data-project="P">)
      --kind K           slide شريحة وسط كاروسيل، وcover غلاف، وlayer لوح كلام فوق فيلم: لا تلزمها الشارتان (أو <html data-kind="slide">)
@@ -47,7 +47,11 @@ const read = () => {
   }
   const pics = [...document.querySelectorAll('img')].map((i) => i.getBoundingClientRect()).map((r) => ({l: r.left, r: r.right, top: r.top, b: r.bottom}));
   const apps = [...document.querySelectorAll('[data-app]')].map((a) => { const r = a.getBoundingClientRect(); return {id: a.dataset.app, h: r.height, l: r.left, r: r.right, top: r.top, b: r.bottom}; });
-  return {lines, pics, apps, ...document.documentElement.dataset};
+  /* لوحة خلف الشعار: لون أو تدرّج مستقيم أصغر من الصفحة تحت مركزه. الهالة الشعاعية الناعمة ليست لوحة */
+  const plates = [...document.querySelectorAll('img')].filter((i) => /logo|\/library\//i.test(i.src)).flatMap((i) => { const r = i.getBoundingClientRect();
+    return document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2).filter((e) => { const s = getComputedStyle(e), q = e.getBoundingClientRect();
+      return e !== i && q.width < innerWidth * .8 && q.height < innerHeight * .5 && (s.backgroundColor !== 'rgba(0, 0, 0, 0)' || /^(linear-gradient|url)/.test(s.backgroundImage)); }).map(() => i.src.split('/').at(-1)); });
+  return {lines, pics, apps, plates, ...document.documentElement.dataset};
 };
 
 /* التباين من بكسلات الصورة نفسها: صورة بالكلام، وصورة بلاه (وظلّه باقٍ لأنه من الخلفية)، وقناع الحروف وحدها */
@@ -97,6 +101,7 @@ function words(lines, project, products) {
 
 async function check() {
   const no = [], note = [], k = 1080 / Math.min(+w, +h), page = await p.evaluate(read), {lines, apps} = page, project = opt.project || page.project || '', kind = opt.kind || page.kind || '';
+  if (page.plates.length) no.push(`الشعار على لوحة (${[...new Set(page.plates)].join('، ')}): قاعدة المالك أن الشعار مفرّغ دائماً. احذف اللوحة وهدّئ المشهد خلفه، أو ضعه على منطقة تناسب لونه.`);
   if (!lines.length && !apps.length) return {no, note};                    // خامة أو لوح بلا كلام معلّم
   const say = (x) => `«${x.text.slice(0, 40)}»`, link = (x) => /^\S+\.[a-z]{2,}(\/\S*)?$/i.test(x.text), row = (x) => new Set(lines.filter((y) => Math.abs(y.px - x.px) < .5 && !y.tag && !link(y)).map((y) => y.el)).size >= 3;
   lines.forEach((x, i) => {

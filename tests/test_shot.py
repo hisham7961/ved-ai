@@ -19,6 +19,7 @@ BROKEN = {                                              # العطب: (الصف�
     'صورة ناقصة': (GOOD + '<img src="nothing-here.png" width="10" height="10">', 'لم يُحمَّل'),
     'شارة بلا أختها': (TITLE + LINE + '<div style="bottom:50px">' + BADGE.format('APPLE') + '</div>', 'شارة Google Play ناقصة'),
     'لا شارات لمشروع له تطبيق': (TITLE + LINE, 'شارتا App Store وGoogle Play ناقصتان'),
+    'شعار على لوحة': (GOOD + '<div style="top:420px;padding:20px;border-radius:24px;background:#9ABBE0"><img src="logo.png" width="200" height="80"></div>', 'الشعار على لوحة (logo.png)'),
     'كلام تمنعه القواعد': (TITLE + LINE.replace('سطر الشرح تحته', 'رقم · ٥ مكرّر') + BOTH, 'رفض'),
 }
 
@@ -37,7 +38,9 @@ class Shot(unittest.TestCase):
             if f.exists(): os.symlink(f, cls.home / f.name)
         for name, ident in {'demo': {'app': {'ar': 'التطبيق'}}, 'noapp': {}}.items():
             (cls.home / 'studio-state' / name).mkdir(parents=True); (cls.home / 'studio-state' / name / 'family.json').write_text(json.dumps(ident), encoding='utf-8')
+        from PIL import Image; Image.new('RGBA', (200, 80), (20, 60, 120, 255)).save(cls.home / 'logo.png')
         jobs = {**{k: (v[0], ['--project', 'demo']) for k, v in BROKEN.items()}, 'سليم': (GOOD, ['--project', 'demo']), 'شريحة': (TITLE + LINE, ['--project', 'demo', '--kind', 'slide']),
+                'شعار بهالة': (GOOD + '<div style="top:420px;padding:60px;background:radial-gradient(closest-side,rgba(5,36,20,.5),transparent)"><img src="logo.png" width="200" height="80"></div>', ['--project', 'demo']),
                 'بلا تطبيق': (GOOD, ['--project', 'noapp']), 'بلا فحص': (BROKEN['حرف صغير'][0], ['--no-check']), 'خامة': ('<p>بلا كلام معلّم</p>', []),
                 'ستوري': ('<p data-t style="position:absolute;top:60px;right:80px;font-size:60px;color:#111">سطر تحت الاسم</p><p data-t style="position:absolute;top:900px;right:80px;font-size:60px;color:#111">سطر في النصف</p>', ['1080', '1920', '--project', 'noapp'])}
         cls.said = dict(zip(jobs, ThreadPoolExecutor(3).map(lambda j: cls.shoot(*j), [(i, *j) for i, j in enumerate(jobs.values())])))
@@ -49,7 +52,7 @@ class Shot(unittest.TestCase):
         return r.returncode, r.stdout + r.stderr, (cls.home / f'{i}.png').is_file()
 
     def test_a_sound_page_passes(self):
-        for k in ('سليم', 'شريحة', 'بلا فحص', 'خامة'):
+        for k in ('سليم', 'شريحة', 'شعار بهالة', 'بلا فحص', 'خامة'):
             with self.subTest(k): self.assertEqual((self.said[k][0], 'رفض' in self.said[k][1], self.said[k][2]), (0, False, True), self.said[k][1])
 
     def test_each_fault_is_refused_for_its_own_reason_only(self):
