@@ -83,6 +83,21 @@ class Base(unittest.TestCase):
         d = self.file(); d['grants'][-1].update(k); (self.s / 'demo/access.json').write_text(json.dumps(d), encoding='utf-8')
 
 
+class Closed(Base):
+    def test_unknown_state_is_no(self):
+        for bad in ('Off', 'paused', 'stopped', None):
+            d = self.file(); d['targets'][0]['status'] = bad; (self.s / 'demo/access.json').write_text(json.dumps(d), encoding='utf-8'); self.no(access.allowed('demo', d['targets'][0]['id'], 'open'))
+
+    def test_switch_and_password_in_words(self):
+        access.switch('demo', 'admin', False); self.no(access.allowed('demo', 'admin', 'open'), 'موقوف'); self.assertEqual(access.switch('demo', 'admin', True), 'needs-login')
+        with self.assertRaisesRegex(ValueError, 'كلمة سر'): access.grant('demo', 'admin', 2, 'أذنت لك، وكلمة المرور Zx9' + '!kkP2wq')
+
+    def test_grant_numbers_never_repeat(self):
+        a, b = (access.grant('demo', 'admin', 2, f'أذنت لك بالتصوير {n}') for n in (1, 2)); d = self.file(); d['grants'].pop(0); (self.s / 'demo/access.json').write_text(json.dumps(d), encoding='utf-8')
+        self.assertEqual(access.grant('demo', 'admin', 2, 'أذنت لك بالتصوير ثالثاً')['id'], 'g3')
+        d = self.file(); d['grants'].append(dict(d['grants'][0])); (self.s / 'demo/access.json').write_text(json.dumps(d), encoding='utf-8'); self.no(access.allowed('demo', 'admin', 'shot'), 'مكرّر')
+
+
 class Rights(Base):
     def test_public_site_is_open_to_level_two_without_login(self):
         for a in ('open', 'map', 'shot', 'record', 'click'): self.assertTrue(access.allowed('demo', 'site', a).ok)
@@ -337,7 +352,7 @@ class Shell(Base):
         c, t = self.run_('status', 'demo'); self.assertEqual(c, 0); self.assertIn('سُحب', t); self.assertNotIn(SAID, t)
 
     def test_doctor_opens_a_shared_site_once_and_marks_what_it_saw(self):
-        with mock.patch.object(access, 'browser', return_value=(True, 'x')), mock.patch.object(access, 'fetch', side_effect=lambda u, n: (403 if 'demo' in u else 200, '')) as got: rows = access.doctor(delay=0)
+        with mock.patch.object(access, 'browser', return_value=(True, 'x')), mock.patch.object(access, 'fetch', side_effect=lambda u, n, h=None: (403 if 'demo' in u else 200, '')) as got: rows = access.doctor(delay=0)
         self.assertEqual(got.call_count, 2); self.assertEqual([r[:2] for r in rows if '/' in r[0]], [('demo/site', False), ('other/site', True), ('third/site', True)]); self.assertEqual(self.file()['targets'][0]['status'], 'blocked')
         with mock.patch.object(access, 'browser', return_value=(True, 'x')), mock.patch.object(access, 'fetch', return_value=(200, '')): access.doctor(delay=0)
         self.assertEqual(self.file()['targets'][0]['status'], 'open')

@@ -24,11 +24,13 @@ def place(name): return board.state()/HOME/name
 
 def budget(**change):
     """يقرأ ملف السقف والرصيد، ويكتب ما يُعطى فوقه. None يحذف الحقل."""
-    data=board.read(place('voice-budget.json'),{'version':1})
-    for k,v in change.items():
-        if v is None:data.pop(k,None)
-        else:data[k]=v
-    if change:board.write(place('voice-budget.json'),data)
+    if not change:return board.read(place('voice-budget.json'),{'version':1})
+    with board.locked('voice-budget'):
+        data=board.read(place('voice-budget.json'),{'version':1})
+        for k,v in change.items():
+            if v is None:data.pop(k,None)
+            else:data[k]=v
+        board.write(place('voice-budget.json'),data)
     return data
 
 def remember(report):
@@ -81,6 +83,8 @@ def judge(rows):
                     if r['state']!='used':r['state']='unknown'
         paid=[r for r in group if not r['trimmed']]
         if cuts and len(paid)==1:paid[0]['state']='used'
+        if cuts and not any(r['state']=='used' for r in group):
+            for r in group:r['state']='unknown'      # إحداها دخلت الفيلم حتماً، ولا دليل أيّها
         if not cuts:group[-1]['state']='waiting'
         taken=[r for r in group if r['next'] and r['next'] in done]
         if taken:taken[-1]['state']='used'      # الاسم نفسه قد تحمله محاولة سابقة كُتب فوقها، والباقية هي الأخيرة

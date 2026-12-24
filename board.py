@@ -24,10 +24,20 @@ def write(path,data):
     else: text=json.dumps(data,ensure_ascii=False,indent=2,allow_nan=False)+"\n"
     path.parent.mkdir(parents=True,exist_ok=True)
     if path.absolute()!=path.resolve(): raise ValueError("Linked destination refused")
-    tmp=path.with_suffix(path.suffix+".tmp")
-    if tmp.is_symlink(): raise ValueError("Linked temporary file")
-    tmp.write_text(text,encoding="utf-8")
-    tmp.replace(path)
+    import tempfile      # اسم مؤقت لكل كاتب: كاتبان معاً لا يخلطان نصّيهما
+    fd,name=tempfile.mkstemp(prefix="."+path.name+".",suffix=".tmp",dir=path.parent); tmp=Path(name)
+    try:
+        with open(fd,"w",encoding="utf-8") as h: h.write(text)
+        tmp.chmod(path.stat().st_mode&0o777 if path.exists() else 0o644)
+        tmp.replace(path)
+    finally: tmp.unlink(missing_ok=True)
+import contextlib
+@contextlib.contextmanager
+def locked(name):
+    """كاتب واحد لملف مشترك في كل لحظة: القراءة والتعديل والكتابة داخل القفل."""
+    import fcntl
+    f=meter.STATE/"locks"/f"{studio.slug(name)}.lock"; f.parent.mkdir(parents=True,exist_ok=True)
+    with f.open("w") as h: fcntl.flock(h,fcntl.LOCK_EX); yield
 def clean(v,n=200):
     if v is None: return ""
     if not isinstance(v,str): raise ValueError("Expected short text, got "+type(v).__name__)

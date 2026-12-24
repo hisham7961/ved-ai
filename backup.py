@@ -25,15 +25,32 @@ TOYS = {'studio-demo', 'studio-test'}
 SECRET = re.compile(r'(?i)(Bearer\s+[A-Za-z0-9._-]{12,}|private[_ -]?key\s*[:=]\s*\S{8,}|api[_ -]?key["\']?\s*[:=]\s*["\']?[A-Za-z0-9_-]{12,}|'
                     r'(?:access|refresh)[_ -]?token["\']?\s*[:=]\s*["\']?[A-Za-z0-9._/-]{12,}|-----BEGIN |https?://\S+\?\S*(?:signature|token|auth|key)=\S{8,})')
 
+KINDS = [('مفتاح age', re.compile(r'(?i)AGE-SECRET-KEY-(?:PQ-)?1[0-9A-Z]{20,}')),
+         ('رمز JWT', re.compile(r'\beyJ[\w-]{8,}\.eyJ[\w-]{8,}\.[\w-]{8,}')),
+         ('كوكي', re.compile(r'(?i)\b(?:set-)?cookie["\']?\s*[:=]\s*["\']?[\w.-]{1,80}=[^\s;"\'<>{}$]{8,}')),
+         ('كوكيز محفوظة', re.compile(r'"cookies"\s*:\s*\[\s*\{|"httpOnly"\s*:\s*(?:true|false)|^\S+\t(?:TRUE|FALSE)\t/\S*\t(?:TRUE|FALSE)\t\d+\t\S+\t\S+', re.M)),
+         ('حالة متصفّح محفوظة', re.compile(r'"localStorage"\s*:\s*\[\s*\{')),
+         ('مفتاح خدمة معروفة', re.compile(r'\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_\w{30,}|sk-[\w-]{20,}|sk_[A-Za-z0-9_]{24,}|AIza[\w-]{35}|ya29\.[\w-]{20,}|1//0[\w-]{20,}|GOCSPX-[\w-]{20,}|(?:AKIA|ASIA)[A-Z0-9]{16}|xox[abprs]-[\w-]{10,})')),
+         ('كلمة سرّ دخول', re.compile(r'\bACCESS_[A-Z0-9_]+_PASS["\']?\s*[:=]\s*["\']?[^\s"\'<>{}]{4,}')),
+         ('كلمة سرّ داخل رابط', re.compile(r'https?://[^/\s:@"\'<>{}$]+:[^/\s:@"\'<>{}$]{4,}@'))]
+RISKY = re.compile(r'(?i)(?:^|/)(?:storage[_-]?state[^/]*\.json|cookies?(?:[._-][^/]*)?\.(?:json|txt|sqlite)|[^/]+\.(?:age|pem|p12|pfx|key)|\.env(?:\.(?!example|sample)[^/]+)?|\.auth/.+|id_(?:rsa|ed25519|ecdsa))$')
+PASSWORD = re.compile(r'(?i)(?:كلم[ةه]\s*(?:ال)?(?:سر|مرور)|باسوورد|باسورد|رمز\s*الدخول|\bpass(?:word|code)?|\bpwd)\b[^\S\n]*(?:هي|هو|is)?\s*[:=«"\'\-]*\s*(?=[^\s]*[0-9!@#$%^&*])[!-~]{4,}')
+
+
+def says_password(text):
+    """كلام منقول كُتبت فيه كلمة سرّ سهواً. للكلام وحده: الوثائق تذكر العبارة كثيراً بلا قيمة."""
+    return bool(PASSWORD.search(text))
+
 
 def hidden(env=os.environ):
     """قيم الأسرار الموجودة في البيئة، للبحث عنها لا لطباعتها."""
     named = lambda k: re.fullmatch(r'ACCESS_\w+_PASS', k) or re.search(r'(?i)key|secret|token|passw|credential', k) and not re.search(r'(?i)path|file|dir|url|host', k)
-    return [v for k, v in env.items() if len(v) >= 8 and named(k)]
+    found = [v for k, v in env.items() if named(k) and len(v) >= (6 if k.startswith('ACCESS_') and k.endswith('_PASS') else 8)]
+    return list(dict.fromkeys(x for v in found for x in (v, json.dumps(v)[1:-1], json.dumps(v, ensure_ascii=False)[1:-1])))      # وكما تُكتب داخل JSON
 
 
 def leaks(body, values=()):
-    return bool(SECRET.search(body)) or any(v in body for v in values)
+    return bool(SECRET.search(body)) or any(p.search(body) for _, p in KINDS) or any(v in body for v in values)
 
 
 def files(root, keep):
@@ -72,7 +89,7 @@ def build(name, rows, folder, values=()):
     with zipfile.ZipFile(body, 'w') as z:
         for inner, p in rows:
             raw = p.read_bytes()
-            if p.suffix in TEXT and leaks(raw.decode('utf-8', 'replace'), values):
+            if RISKY.search(inner) or raw.startswith((b'age-encryption.org/', b'-----' + b'BEGIN AGE ')) or b'\0' not in raw[:8192] and leaks(raw.decode('utf-8', 'replace'), values):
                 skipped.append(inner); continue
             z.writestr(zipfile.ZipInfo(inner, (2026, 1, 1, 0, 0, 0)), raw, zipfile.ZIP_DEFLATED if p.suffix in TEXT else zipfile.ZIP_STORED)
     raw = body.getvalue(); sha = hashlib.sha256(raw).hexdigest(); folder.mkdir(parents=True, exist_ok=True)

@@ -87,6 +87,7 @@ class Studio(unittest.TestCase):
         with self.assertRaises(ValueError): capture.package("org.demo;bad")
     def test_android_stub(self):
         class A:
+            project="demo"
             action="shot"
             serial="emulator-5554"
         class R:
@@ -97,7 +98,9 @@ class Studio(unittest.TestCase):
             if "window" in args: return R(b"mCurrentFocus=Window{ 0 org.example.test/.Main }")
             return R(b"\x89PNG\r\n\x1a\nTEST")
         testfolder=Path(self.tmp.name)
-        with patch.object(capture.subprocess,"run",side_effect=fake):
+        with patch.object(capture,"ask",side_effect=ValueError("لا إذن")),patch.object(capture.subprocess,"run",side_effect=AssertionError("لا أمر قبل الإذن")):
+            with self.assertRaisesRegex(ValueError,"لا إذن"): capture.android(A(),testfolder,dict(package="org.example.test"))
+        with patch.object(capture,"ask"),patch.object(capture.subprocess,"run",side_effect=fake):
             self.assertEqual(capture.android(A(),testfolder,dict(package="org.example.test"))["version"],"2.0")
             with self.assertRaises(ValueError): capture.android(A(),testfolder,dict(package="org.another.app"))
     def test_timing(self):

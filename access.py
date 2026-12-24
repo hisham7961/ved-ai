@@ -6,6 +6,7 @@
     python3 access.py status [demo]                     الأهداف والأذون وآخر خريطة
     python3 access.py grant demo admin 3 --do draft,schedule --words "كلام المالك حرفياً" --for 7d
     python3 access.py revoke demo g1
+    python3 access.py off demo admin                    يوقف هدفاً، وon يعيده
     python3 access.py use demo admin publish            قبل التنفيذ مباشرة: يسأل الصلاحية ويستهلك موافقة المستوى ٤
     python3 access.py explore demo site                 يمسح الموقع ويحفظ خريطته ويقارنها بالسابقة
     python3 access.py changes demo [site]
@@ -102,6 +103,8 @@ def judge(project, target, action, at):
     if action in NEVER: return no(f'«{action}» محظور دائماً بقرار المالك، ولا يفتحه إذن')
     if action not in NEEDS: return no('فعل غير معروف. المعروف: ' + '، '.join(NEEDS))
     data = load(project); t = find(data, target)
+    if t.get('status') not in STATUS: return no(f'حال الهدف «{target}» غير معروف، والشكّ رفض')
+    if len({g.get('id') for g in data.get('grants', [])}) != len(data.get('grants', [])): return no('رقم إذن مكرّر في الملف: صحّحه أولاً')
     if t.get('status') == 'off': return no(f'الهدف «{target}» موقوف')
     if t.get('status') == 'blocked' and action not in ('open', 'status'): return no(f'الموقع ردّ على «{target}» بالمنع، فيُترك كما هو')
     if t['kind'] == 'site' and t['login']['method'] == 'none' and NEEDS[action] <= 2 and action not in ('login', 'install'):
@@ -156,11 +159,11 @@ def use(project, target, action):
 
 def grant(project, target, level, words, actions=(), until=None):
     words = board.clean(words, 600)
-    if backup.leaks(words, backup.hidden()): raise ValueError('في كلام المالك ما يشبه مفتاحاً أو كلمة سر. احذف القيمة واكتب الباقي')
+    if backup.leaks(words, backup.hidden()) or backup.says_password(words): raise ValueError('في كلام المالك ما يشبه مفتاحاً أو كلمة سر. احذف القيمة واكتب الباقي')
     now = board.now()
     with edit(project) as d:
         find(d, target)
-        g = dict(id=f'g{len(d["grants"]) + 1}', target=target, level=level, actions=list(dict.fromkeys(actions)), words=words, at=now.isoformat(),
+        g = dict(id=f'g{1 + max([int(m[1]) for x in d["grants"] if (m := re.fullmatch(r"g([0-9]+)", str(x.get("id"))))], default=0)}', target=target, level=level, actions=list(dict.fromkeys(actions)), words=words, at=now.isoformat(),
                  until=board.iso(until) if until else (now + (DAY if level == 4 else 30 * DAY)).isoformat())
         hit = [a for a in g['actions'] if a in NEVER]
         if hit: raise ValueError(f'محظور دائماً بقرار المالك: {"، ".join(hit)}. لا يُكتب في إذن')
@@ -171,6 +174,13 @@ def grant(project, target, level, words, actions=(), until=None):
             raise ValueError('هذه الموافقة سُجّلت من قبل بالكلام نفسه، والمستوى ٤ لمرة واحدة. تلزم موافقة جديدة من المالك')
         d['grants'].append(g)
     return g
+
+
+def switch(project, target, on):
+    """يوقف هدفاً أو يعيده. لا يفتح ما يحتاج دخولاً: يعود إلى «يحتاج دخولاً»."""
+    with edit(project) as d:
+        t = find(d, target); t['status'] = 'off' if not on else 'open' if t['login']['method'] == 'none' else 'needs-login'
+    return t['status']
 
 
 def revoke(project, gid):
@@ -546,10 +556,11 @@ def app(file):
 
 # ---- المتجر والبيئة
 
-def fetch(url, limit=6_000_000):
-    """GET واحد بلا كوكيز. (الرد، النص). المنع والغياب يرجعان برقمهما، والرقم صفر يعني بلا رد."""
+def fetch(url, limit=6_000_000, hosts=None):
+    """GET واحد بلا كوكيز. (الرد، النص). المنع والغياب يرجعان برقمهما، والرقم صفر يعني بلا رد، أو ردّ من مضيف خارج hosts."""
     try:
         with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0', 'Accept-Language': 'en'}), timeout=25) as r:
+            if hosts is not None and (urlsplit(r.url).hostname or '').removeprefix('www.') not in {h.removeprefix('www.') for h in hosts}: return 0, 'يحوّل إلى مضيف آخر'
             return r.status, r.read(limit).decode('utf-8', 'replace')
     except urllib.error.HTTPError as e: return e.code, ''
     except (OSError, ValueError) as e: return 0, str(e)[:120]
@@ -640,7 +651,7 @@ def doctor(net=True, delay=1.0):
             if t['kind'] != 'site' or t['login']['method'] != 'none' or t['status'] == 'off' or not allowed(p, t['id'], 'open').ok: continue
             if t['url'] not in seen:
                 if seen: time.sleep(delay)
-                seen[t['url']] = fetch(t['url'], 200_000)
+                seen[t['url']] = fetch(t['url'], 200_000, t['hosts'])
             code, _ = seen[t['url']]; mark(p, t['id'], code)
             out.append((f'{p}/{t["id"]}', 200 <= code < 300, f'{t["url"]} رد {code or "لا رد"}'))
     return out
@@ -697,6 +708,7 @@ def run(o):
     elif o.do == 'grant':
         g = grant(o.project, o.target, o.level, o.words, [a.strip() for a in o.actions.split(',') if a.strip()], span(o.span) if o.span else None)
         print(f'إذن {g["id"]} · {o.project}/{g["target"]} · {LEVELS[g["level"]]} · حتى {g["until"]}')
+    elif o.do in ('off', 'on'): print(f'{o.target}: {switch(o.project, o.target, o.do == "on")}')
     elif o.do == 'revoke': print(f'سُحب {revoke(o.project, o.grant)["id"]}')
     elif o.do == 'use':
         d = use(o.project, o.target, o.action); print(('مسموح: ' if d.ok else 'مرفوض: ') + d.why); return 0 if d.ok else 1
@@ -731,7 +743,7 @@ def main(args=None):
     c.add_argument('--from', dest='source', default='')
     cmd('which', 'thing'); cmd('seed').add_argument('projects', nargs='*'); cmd('status').add_argument('project', nargs='?')
     c = cmd('grant', 'project', 'target'); c.add_argument('level', type=int); c.add_argument('--words', default=''); c.add_argument('--do', dest='actions', default=''); c.add_argument('--for', dest='span', default='')
-    cmd('revoke', 'project', 'grant'); cmd('use', 'project', 'target', 'action')
+    cmd('off', 'project', 'target'); cmd('on', 'project', 'target'); cmd('revoke', 'project', 'grant'); cmd('use', 'project', 'target', 'action')
     c = cmd('explore', 'project', 'target'); c.add_argument('--pages', type=int, default=40); c.add_argument('--depth', type=int, default=3); c.add_argument('--viewport', choices=('mobile', 'desktop'), default='mobile')
     cmd('changes', 'project').add_argument('target', nargs='?', default='')
     c = cmd('app', 'thing'); c.add_argument('--play', action='store_true'); c.add_argument('--apple', action='store_true'); c.add_argument('--why', default=''); c.add_argument('--project', default='')

@@ -18,7 +18,7 @@ channels.json المؤكّد لهذا المشروع وحده. والإرسال 
 """
 import argparse, collections, contextlib, csv, datetime as dt, fcntl, hashlib, json, math, os, pathlib, re, statistics, sys, zoneinfo
 
-import board, creative, publish, studio as ids, team, theme
+import backup, board, creative, publish, studio as ids, team, theme
 from publish import KINDS, LANGS, fold, obj, read_json, seq, txt
 
 STATES = {'planned': 'مخطَّط', 'approved': 'معتمد', 'scheduled': 'مجدوَل', 'published': 'منشور', 'failed': 'تعثّر', 'cancelled': 'ملغى'}
@@ -110,25 +110,30 @@ def slot_id(pid, platform, account, marks):
 
 
 def registered(st, pid):
-    """{المنصّة: (المعرّف، حالته)} من channels.json، وهو المرجع الوحيد لما أكّده المالك."""
+    """{المنصّة: [(المعرّف، حالته)]} من channels.json، وهو المرجع الوحيد لما أكّده المالك. وقد يكون لكل سوق حساب."""
     rows = map(obj, seq(obj(read_json(st.state / pid / 'channels.json')[0]).get('accounts')))
-    return {txt(a.get('platform')).lower(): (publish.handle(a), txt(a.get('status'))) for a in rows if publish.handle(a)}
+    out = collections.defaultdict(list)
+    for a in rows:
+        if publish.handle(a): out[txt(a.get('platform')).lower()].append((publish.handle(a), txt(a.get('status'))))
+    return dict(out)
 
 
 def account_faults(st, pid, platform, name):
     """لماذا لا يُستعمل هذا الحساب لهذا المشروع. فارغة: مؤكّد وله وحده."""
-    mine, state = registered(st, pid).get(platform, ('', ''))
     out, same = [], lambda x: x.lower() == name.lower()
+    mine, state = next((r for r in registered(st, pid).get(platform, []) if same(r[0])), ('', ''))
     if not name or not same(mine): out.append(f'الحساب {name or "غير مكتوب"} ليس حساب {pid} على {platform} في channels.json.')
     elif state != 'verified': out.append(f'حساب {name} على {platform} حالته «{state}»: يؤكّده المالك أولاً، وتُكتب verified في channels.json.')
-    others = [p for p in st.projects() if p != pid and name and same(registered(st, p).get(platform, ('', ''))[0])]
+    others = [p for p in st.projects() if p != pid and name and any(same(r[0]) for r in registered(st, p).get(platform, []))]
     if others: out.append(f'حساب {name} مسجَّل أيضاً لمشروع آخر: {"، ".join(others)}. يُحسم صاحبه قبل أي موعد.')
     return out
 
 
-def add_account(st, pid, platform, service=''):
+def add_account(st, pid, platform, service='', name=''):
     need(platform in st.limits, f'منصّة غير معروفة: {platform}. المعروف: {"، ".join(st.limits)}.')
-    name = registered(st, pid).get(platform, ('', ''))[0]
+    ours = [r[0] for r in registered(st, pid).get(platform, [])]
+    need(name or len(ours) < 2, f'للمشروع أكثر من حساب على {platform}: {"، ".join(ours)}. سمّه بـ --handle.')
+    name = name.lstrip('@') or (ours[0] if ours else '')
     faults = account_faults(st, pid, platform, name)
     if faults: raise Refused(*faults)
     with editing(st, pid) as data:
@@ -165,7 +170,8 @@ def spans(text, today):
     if got: return got[0], (got[1] if len(got) > 1 and re.search(r'\d\s*(?:الي|و|-)\s*20', t) else got[0])
     if m := re.search(rf'(\d{{1,2}})(?:\s+{_M})?{_Y}\s*(?:الي|حتي|لين|و|-)\s*(\d{{1,2}})\s+{_M}{_Y}', t):
         b = _on(m[4], _MONTHS[m[5]], m[6], today)
-        a = _on(m[1], _MONTHS[m[2] or m[5]], m[3] or m[6], today)
+        a = _on(m[1], _MONTHS[m[2] or m[5]], m[3] or (m[6] if not m[2] or _MONTHS[m[2]] <= _MONTHS[m[5]] else None), today)
+        if a and b and a > b and not m[3]: a = _on(m[1], a.month, b.year - (a.month > b.month), today)      # نافذة تعبر رأس السنة
         if a and b: return a, b
     if m := re.search(rf'(\d{{1,2}})\s+{_M}{_Y}', t):
         d = _on(m[1], _MONTHS[m[2]], m[3], today)
@@ -326,9 +332,13 @@ def template_of(st, pid, item):
 def same_work(pid, a, b): return theme.topic({}, a, pid) == theme.topic({}, b, pid)
 
 
-def local_day(st, pid, at):
+def local(st, pid, at):
+    """الوقت بمنطقة سوق المشروع: منه اليوم والساعة معاً، فلا يفترقان."""
     zone = zone_of(st, pid)[0]
-    return moment(at).astimezone(zoneinfo.ZoneInfo(zone) if zone else board.TZ).date()
+    return moment(at).astimezone(zoneinfo.ZoneInfo(zone) if zone else board.TZ)
+
+
+def local_day(st, pid, at): return local(st, pid, at).date()
 
 
 # ——— التقويم والتعارض ———
@@ -405,12 +415,13 @@ def calendar(st=None, pid=None, now=None):
         for s in data['slots']:
             if s.get('state') in ('planned', 'approved', 'scheduled', 'failed'):
                 day = local_day(st, p, s['at'])
-                rows.append({'type': 'slot', 'title': f"{s['item']} · {s['platform']} · {s['at'][11:16]}", 'from': day, 'last': day, 'where': 'calendar.json', 'projects': [p], 'state': s['state'], 'id': s['id'], 'rough': False})
+                rows.append({'type': 'slot', 'title': f"{s['item']} · {s['platform']} · {local(st, p, s['at']):%H:%M}", 'from': day, 'last': day, 'where': 'calendar.json', 'projects': [p], 'state': s['state'], 'id': s['id'], 'rough': False})
         for c in data['campaigns']:
             if c.get('status') in ('planned', 'running'):
                 rows.append({'type': 'campaign', 'title': txt(c.get('title')), 'from': _date(c.get('from')), 'last': _date(c.get('to')), 'where': 'calendar.json', 'projects': [p], 'state': c['status'], 'id': c['id'], 'rough': False})
     rows.sort(key=lambda r: (r['last'] or dt.date.max, r['from'] or dt.date.max, r['type'] != 'work', r['projects']))
-    gone = [r for r in rows if r['last'] and r['last'] < today]
+    stuck = lambda r: r['type'] == 'slot' and r['state'] in ('failed', 'approved')      # تعثّر أو اعتُمد ولم يُرسل: يبقى ظاهراً حتى يُحسم
+    gone = [r for r in rows if r['last'] and r['last'] < today and not stuck(r)]
     return dict(today=today, rows=[r for r in rows if r not in gone], late=gone, clashes=clashes(st, pids, plan, books), trouble=trouble,
                 works=dict(all=len(mine), dated=sum(1 for w in mine if w['from'] or w['last']), hold=sum(1 for w in mine if w['hold'])), undated=undated,
                 apart=sorted({tuple(sorted((w['id'], a))) for w in mine for a in w['apart'] or ()}))
@@ -426,7 +437,7 @@ def show_calendar(got, days, out=print):
     for r in shown:
         left = (r['last'] - today).days if r['last'] else None
         state = status_line(r)
-        out(' · '.join(filter(None, (f"{'بلا آخر يوم' if left is None else f'باقي {left} يوم'}", f"{name(r['from'])}←{name(r['last'])}" if r['from'] != r['last'] else name(r['last']), TYPES[r['type']],
+        out(' · '.join(filter(None, ('بلا آخر يوم' if left is None else f'فات قبل {-left} يوم ويحتاج حسماً' if left < 0 else f'باقي {left} يوم', f"{name(r['from'])}←{name(r['last'])}" if r['from'] != r['last'] else name(r['last']), TYPES[r['type']],
                                      '، '.join(r['projects']), r.get('id') if r['type'] == 'work' else '', publish.excerpt(r['title'], 70), 'تقريبي' if r['rough'] else '', state,
                                      f"ينتظر: {publish.excerpt(r['hold'], 60)}" if r.get('hold') else ''))))
     w = got['works']
@@ -451,7 +462,7 @@ def board_data(pids=None, st=None, now=None):
     kind = lambda r: {'moment': 'trend' if r['where'].startswith('رصد') else 'season', 'work': 'film' if r.get('kind') == 'video' else 'work'}.get(r['type'], r['type'])
     items = [dict(title=r['title'], project=next((p for p in r['projects'] if p in keep), ''), kind=kind(r), start=day(r['from']), end=day(r['last']), state=txt(r.get('state')), item=txt(r.get('file')) or txt(r.get('id')),
                   why='، '.join(filter(None, (status_line(r), f"ينتظر: {r['hold']}" if r.get('hold') else '', 'تاريخ تقريبي' if r['rough'] else ''))),
-                  late=bool(r['type'] == 'work' and r['last'] and r.get('state') != 'delivered' and r['last'] - got['today'] <= dt.timedelta(14)))
+                  late=bool(r['type'] == 'slot' and r['last'] and r['last'] < got['today'] or r['type'] == 'work' and r['last'] and r.get('state') != 'delivered' and r['last'] - got['today'] <= dt.timedelta(14)))
              for r in got['rows'] if r['type'] not in ('signal', 'campaign') and mine(r)]
     camps = [dict(id=c['id'], title=c['title'], project=p, message=c['message'], goal=txt(c.get('goal')), start=c['from'], end=c['to'], status=c['status'], steps=[{**s, 'title': s['item']} for s in c['steps']])
              for p in sorted(keep & set(st.projects())) for c in _campaigns(st, p) if c.get('status') != 'cancelled']
@@ -545,7 +556,7 @@ def when(st, pid, platform, kind='', now=None):
     data, (hour, minute), basis = load(st, pid), START_HOUR, 'rule'
     why = 'المساء بعد الدوام والعشاء، حين يفرغ الناس لجوالاتهم. اختيار تحريري نبدأ به، وليس رقماً مقيساً ولا من مصدر.'
     limits = [f'يحتاج {LEAST} منشورات منشورة على الأقل في كل من فترتين من اليوم ليصير من نتائجنا.', 'في رمضان والأعياد يتغيّر يوم الناس: راجعه بعينك.']
-    best = [r for r in effects(posts(st, pid, data), 'band', platform, kind or None, clock(now)) if r['enough']]
+    best = [r for r in effects(posts(st, pid, data), 'band', platform, kind or None, clock(now)) if r['enough'] and r['multiple'] > 1]
     if best:
         top = max(best, key=lambda r: r['multiple'])
         lo, hi = BANDS[top['value']]
@@ -611,8 +622,16 @@ def approve(st, pid, sid, words, checked=False, now=None):
         s = find_slot(data, sid)
         need(s['state'] in ('planned', 'failed'), f'الموعد {STATES[s["state"]]}: لا يُعتمد من هذه الحال.')
         need(s['state'] != 'failed' or checked, 'تعثّر إرساله وقد يكون نزل. افتح الحساب والخدمة، وإن لم تجده فأعد الأمر مع --checked.')
-        s.update(state='approved', approval={'words': board.clean(words, 300), 'at': clock(now).isoformat()})
+        need(not backup.says_password(words), 'في الكلام ما يشبه كلمة سر. احذف القيمة واكتب الباقي.')
+        s.update(state='approved', approval={'words': board.clean(words, 300), 'at': clock(now).isoformat(), 'seal': seal(st, pid, s)})
     return s
+
+
+def seal(st, pid, slot):
+    """بصمة ما رآه المالك كله: النصّ والعنوان والتعليق والوسائط والوقت. وبلا حزمة فارغة، فلا يُرسل بها شيء."""
+    pack, _, asset = pack_of(st, pid, slot)
+    if not pack or not asset or slot['platform'] not in obj(pack.get('platforms')): return ''
+    return hashlib.sha256(json.dumps(parcel(st, pid, slot), ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:24]
 
 
 def cancel(st, pid, sid, checked=False):
@@ -637,7 +656,12 @@ def published(st, pid, sid, url, at=None, now=None):
         host = re.sub(r'^https://([^/?#]+).*', r'\1', url).lower()
         need(any(host == h or host.endswith('.' + h) for h in HOSTS.get(s['platform'], '').split()), f'الرابط ليس على {s["platform"]}: {host}.')
         need(s['state'] in ('planned', 'approved', 'scheduled', 'failed'), f'الموعد {STATES[s["state"]]}.')
-        need(all(obj(x.get('post')).get('url') != url for x in data['slots']), 'الرابط مقيَّد لموعد آخر.')
+        path = [x for x in re.sub(r'^https://[^/?#]+', '', url).split('?')[0].split('#')[0].split('/') if x]
+        need(path or 'v=' in url, 'هذا رابط المنصّة لا رابط منشور.')
+        who = path[0].lstrip('@') if path and (path[0].startswith('@') or len(path) > 2 and path[1] in ('reel', 'p', 'tv', 'video', 'videos', 'posts', 'status', 'reels')) else ''
+        need(not who or who.lower() == s['account'].lower(), f'الرابط لحساب {who} لا لحساب الموعد {s["account"]}.')
+        form = lambda u: re.sub(r'^https://(?:www\.|m\.)?', '', txt(u)).split('#')[0].rstrip('/').replace('/?', '?')
+        need(all(form(obj(x.get('post')).get('url')) != form(url) for x in data['slots'] if obj(x.get('post')).get('url')), 'الرابط مقيَّد لموعد آخر.')
         time_ = moment(at, 'وقت النشر') if at else moment(s['at'])
         need(time_ <= clock(now), 'وقت النشر الفعلي في المستقبل: اكتبه في --at.')
         s.update(state='published', at=time_.isoformat(), post={'id': obj(s.get('post')).get('id', ''), 'url': url, 'checkedAt': clock(now).isoformat()})
@@ -668,6 +692,7 @@ def barriers(st, pid, data, slot, now=None):
     else:
         if state not in ('reviewed', 'ready'): out.append('حزمة النشر مسوّدة: تُراجَع وتُفحص أولاً.')
         if platform not in obj(pack.get('platforms')): out.append(f'الحزمة بلا نصّ لمنصّة {platform}.')
+    if slot['state'] == 'approved' and pack and asset and (obj(slot.get('approval')).get('seal') or '-') != seal(st, pid, slot): out.append('تغيّر النصّ أو الموعد بعد الاعتماد: اعرضه على المالك من جديد.')
     if not asset: out.append('المادة لم تعد بين المسلَّم.')
     elif slot_id(pid, platform, slot['account'], fingerprint(st, pid, asset)) != slot['id']: out.append('الملف تغيّر بعد حجز الموعد: ألغِ الموعد واحجز للنسخة الجديدة.')
     row = next((a for a in data['accounts'] if a.get('platform') == platform), {})
@@ -737,7 +762,9 @@ def metric(name, v):
     """رقم أو null. الفراغ «غير متاح» لا صفر، والكسر لمتوسط المشاهدة وحده."""
     if v is None or isinstance(v, str) and v.strip().lower() in BLANK: return None
     if isinstance(v, str):
-        try: v = float(v.replace(',', '').replace('٬', '').strip())
+        t = v.strip().replace('٬', ',')
+        if not re.fullmatch(r'\d+(?:\.\d+)?|\d{1,3}(?:,\d{3})+(?:\.\d+)?', t) or name != 'avgWatch' and '.' in t and not re.search(r'\.0{1,2}$', t): raise Refused(f'{name}: «{v}» ليس رقماً يُقرأ بيقين. اكتبه أرقاماً بلا فواصل، أو اتركه فارغاً.')
+        try: v = float(t.replace(',', ''))
         except ValueError: raise Refused(f'{name}: «{v}» ليس رقماً. اتركه فارغاً إن لم يكن متاحاً.')
     need(type(v) in (int, float) and math.isfinite(v) and 0 <= v <= 1e12, f'{name}: رقم غير صالح ({v}).')
     if name == 'avgWatch': return round(float(v), 2)
@@ -775,20 +802,22 @@ def reading(st, pid, data, raw, source, now=None):
     return {'slot': slot['id'] if slot else '', 'item': item, 'platform': platform, 'at': at.isoformat(), 'ageHours': round(age, 1), 'organic': flag, 'source': source, 'metrics': values}
 
 
-def add_results(st, pid, rows, source='', now=None):
+def add_results(st, pid, rows, source='', now=None, replace=False):
     """يحفظ الدفعة كلها أو لا شيء. القراءة المكرّرة تُعدّ ولا تُكتب مرتين. يعيد (المضاف، المكرّر)."""
     with editing(st, pid) as data:
-        key = lambda r: (r['slot'], r['item'], r['platform'], r['at'])
-        have, bad, new, twice = {key(r) for r in data['results']}, [], [], 0
+        key = lambda r: (r['slot'], r['item'], r['platform'], r['at'], r['organic'])
+        have, bad, new, twice = {key(r): r for r in data['results']}, [], [], 0
         need(rows, 'الملف بلا قراءات.')
         for i, raw in enumerate(rows, 1):
             try: r = reading(st, pid, data, raw, source, now)
             except ValueError as e:
                 bad.append(f'السطر {i}: {e}')
                 continue
-            if key(r) in have: twice += 1
-            else: new.append(r)
-            have.add(key(r))
+            old = have.get(key(r))
+            if old and old['metrics'] == r['metrics']: twice += 1
+            elif old and not replace: bad.append(f'السطر {i}: قراءة محفوظة بالوقت نفسه وأرقام أخرى (المحفوظ {old["metrics"]}). للتصحيح أعد الأمر مع --replace.')
+            elif old: old['metrics'] = r['metrics']; twice += 1
+            else: new.append(r); have[key(r)] = r
         if bad: raise Refused(*bad)
         data['results'] += new
     return len(new), twice
@@ -906,7 +935,7 @@ def parser():
     c.add_parser('check').add_argument('id', nargs='?')
     c.add_parser('cancel').add_argument('id')
     a = top.add_parser('account').add_subparsers(dest='op', required=True)
-    x = a.add_parser('add'); x.add_argument('platform'); x.add_argument('--service', default='')
+    x = a.add_parser('add'); x.add_argument('platform'); x.add_argument('--service', default=''); x.add_argument('--handle', default='')
     a.add_parser('show')
     x = top.add_parser('when'); x.add_argument('platform'); x.add_argument('kind', nargs='?', default='', choices=('', *KINDS))
     s = top.add_parser('slot').add_subparsers(dest='op', required=True)
@@ -917,7 +946,7 @@ def parser():
     x = s.add_parser('published'); x.add_argument('id'); x.add_argument('--url', required=True); x.add_argument('--at')
     x = top.add_parser('send'); x.add_argument('id'); x.add_argument('--live', action='store_true')
     r = top.add_parser('results').add_subparsers(dest='op', required=True)
-    r.add_parser('add').add_argument('file')
+    x = r.add_parser('add'); x.add_argument('file'); x.add_argument('--replace', action='store_true')
     x = r.add_parser('pull'); x.add_argument('id'); how = x.add_mutually_exclusive_group(required=True)
     how.add_argument('--organic', dest='organic', action='store_true'); how.add_argument('--paid', dest='organic', action='store_false')
     r.add_parser('show')
@@ -925,10 +954,11 @@ def parser():
     return ap
 
 
-def slot_line(s): return f"{s['id']} · {s['at'][:16]} · {s['platform']} @{s['account']} · {s['item']} ({s['lang']}) · {STATES.get(s['state'], s['state'])}" + (f" · {s['campaign']}/{s['step']}" if s.get('campaign') else '') + (f" · {s['post']['url']}" if obj(s.get('post')).get('url') else '')
+def slot_line(s, st, pid): return f"{s['id']} · {local(st, pid, s['at']):%Y-%m-%dT%H:%M} ({(zone_of(st, pid)[0] or 'Asia/Riyadh').split('/')[-1]}) · {s['platform']} @{s['account']} · {s['item']} ({s['lang']}) · {STATES.get(s['state'], s['state'])}" + (f" · {s['campaign']}/{s['step']}" if s.get('campaign') else '') + (f" · {s['post']['url']}" if obj(s.get('post')).get('url') else '')
 
 
 def run(st, pid, a):
+    line = lambda s: slot_line(s, st, pid)
     act = (a.cmd, getattr(a, 'op', None))
     if act == ('campaign', 'new'):
         data, why = read_json(pathlib.Path(a.file))
@@ -949,11 +979,11 @@ def run(st, pid, a):
                 bad += bool(faults)
                 print('\n'.join('  رفض: ' + f for f in faults) or '  سليمة.')
         return 1 if bad else 0
-    elif act == ('account', 'add'): print('سُجّل: {platform} @{handle}'.format(**add_account(st, pid, a.platform, a.service)))
+    elif act == ('account', 'add'): print('سُجّل: {platform} @{handle}'.format(**add_account(st, pid, a.platform, a.service, a.handle)))
     elif a.cmd == 'account':
         rows = load(st, pid)['accounts']
         for r in rows: print(f"{r['platform']} @{r['handle']} · {'مؤكّد' if not account_faults(st, pid, r['platform'], txt(r['handle'])) else 'لم يعد مؤكّداً'} · الخدمة: {r.get('service') or 'لا يوجد'}")
-        for p, (name, state) in registered(st, pid).items():
+        for p, name, state in ((p, *r) for p, l in registered(st, pid).items() for r in l):
             if all(r['platform'] != p for r in rows): print(f'{p} @{name} · {state} في channels.json، وليس في التقويم')
         if not rows: print('لا حساب في تقويم المشروع بعد.')
     elif a.cmd == 'when':
@@ -961,16 +991,16 @@ def run(st, pid, a):
         print(f"{w['at']} ({w['zone']}، من {w['zoneFrom']})\nالسبب: {w['why']}\nحدوده: " + ' '.join(w['limits']))
     elif act == ('slot', 'add'):
         s, notes = add_slot(st, pid, a.item, a.platform, a.at, a.lang, a.campaign, a.step)
-        print('حُجز: ' + slot_line(s))
+        print('حُجز: ' + line(s))
         for n in notes: print('  إنذار: ' + n)
-    elif act == ('slot', 'show'): print('\n'.join(map(slot_line, sorted(load(st, pid)['slots'], key=lambda s: s['at']))) or 'لا مواعيد بعد.')
-    elif act == ('slot', 'approve'): print('اعتُمد: ' + slot_line(approve(st, pid, a.id, a.words, a.checked)))
-    elif act == ('slot', 'cancel'): print('أُلغي: ' + slot_line(cancel(st, pid, a.id, a.checked)))
-    elif act == ('slot', 'published'): print('قُيّد: ' + slot_line(published(st, pid, a.id, a.url, a.at)))
+    elif act == ('slot', 'show'): print('\n'.join(map(line, sorted(load(st, pid)['slots'], key=lambda s: s['at']))) or 'لا مواعيد بعد.')
+    elif act == ('slot', 'approve'): print('اعتُمد: ' + line(approve(st, pid, a.id, a.words, a.checked)))
+    elif act == ('slot', 'cancel'): print('أُلغي: ' + line(cancel(st, pid, a.id, a.checked)))
+    elif act == ('slot', 'published'): print('قُيّد: ' + line(published(st, pid, a.id, a.url, a.at)))
     elif a.cmd == 'send':
         got = send(st, pid, a.id, a.live)
         print(json.dumps(got, ensure_ascii=False, indent=1, default=str) if got['dry'] else f"وصل إلى الخدمة: {got['post']}")
-    elif act == ('results', 'add'): print('أُضيف {}، ومكرّر {}.'.format(*add_results(st, pid, *read_results(a.file))))
+    elif act == ('results', 'add'): print('أُضيف {}، ومكرّر {}.'.format(*add_results(st, pid, *read_results(a.file), replace=a.replace)))
     elif act == ('results', 'pull'): print('أُضيف {}، ومكرّر {}.'.format(*pull(st, pid, a.id, a.organic)))
     elif a.cmd == 'results':
         rows = load(st, pid)['results']

@@ -36,6 +36,10 @@ class Site(BaseHTTPRequestHandler):
         if p == '/about': return self.page('', NAV + f'<p>{Site.about}. lorem ipsum. {WORDS}</p><div style="width:620px;white-space:nowrap">{"سطر طويل يخرج " * 9}</div><img src="/no.png" width="80" height="80"><script>throw new Error("عطل مقصود")</script>')
         if p == '/en': return self.page('Home', '<h1>Welcome</h1><p>Plain English words that are long enough to tell the language of this page without its tag.</p>', 'en', 'ltr')
         if p == '/wide': return self.page('عريضة', '<h1>عريضة</h1><div style="width:560px;height:50px"></div><div style="position:absolute;right:0;top:0;width:40px;height:40px;background:#f00"></div>')
+        if p == '/leave': return self.page('مغادرة', f'''<h1>مغادرة</h1><p>{WORDS}</p><a id="go" href="/quiet" ping="/ping">اذهب</a><script>addEventListener('pagehide',()=>{{navigator.sendBeacon('/hide-beacon','x');fetch('/hide-alive',{{method:'POST',body:'x',keepalive:true}});fetch(new Request('/hide-req',{{method:'POST',body:'x',keepalive:true}}))}})</script>''')
+        if p == '/split': return self.page('مقسّم', f'''<h1>رقم</h1><p>{WORDS}</p><p id="s"><span>+966</span> <span>50</span> <span>123</span> <span>4567</span></p><div id="h"></div><iframe srcdoc="<p id=f>0507654321</p>"></iframe><script>document.getElementById('h').attachShadow({{mode:'open'}}).innerHTML='<b>0509998887</b>'</script>''')
+        if p == '/inner': return self.page('داخلي', f'<h1>داخلي</h1><p>{WORDS}</p><iframe src="http://127.0.0.2:{self.server.server_port}/secret"></iframe>')
+        if p == '/away': return self.answer(302, '', Location=f'http://localhost:{self.server.server_port}/quiet')
         if p == '/login': return self.page('دخول', '<h1>دخول</h1><form method="post"><input name="u"><input type="password" name="p"><button>دخول</button></form>')
         if p == '/members': return self.answer(302, '', Location='/login')
         if p.startswith('/p/') or p in ('/quiet', '/hidden', '/AbC12'): return self.page('صفحة ' + p, f'<h1>{p}</h1><p>{WORDS}</p><div style="height:1800px"></div><p id="end">آخر الصفحة</p>')
@@ -123,6 +127,24 @@ class Journey(Local):
         r = self.go([{'fill': {'on': '[name=email]', 'value': 'demo@example.org'}}, {'shot': 'filled'}, {'click': '#js'}, {'click': 'text=إرسال'}, {'shot': 'never'}], '/contact')
         self.assertEqual([s['ok'] for s in r['steps']], [True, True, True, False, None]); self.assertIn('يرسل نموذجاً', r['stopped']); self.assertTrue((self.dir / 'fail-04.png').exists()); self.assertFalse((self.dir / 'never.png').exists())
         self.assertIn({'method': 'POST', 'host': '127.0.0.1'}, r['blocked']); self.assertNotIn('POST', {m for m, _ in Site.hits})
+    def test_leaving_a_page_sends_nothing(self):
+        r = self.go([{'click': '#go'}, {'expect': {'path': '/quiet'}}, {'goto': '/leave'}, {'goto': '/quiet'}], start='/leave'); self.assertTrue(r['ok'], r)
+        self.assertEqual([h for h in Site.hits if h[0] != 'GET'], [])
+
+    def test_a_start_that_leaves_the_site_is_never_shot(self):
+        r = self.go([{'shot': 'home'}], start='/away'); self.assertFalse(r['ok']); self.assertIn('خارج الموقع', r['stopped']); self.assertEqual(list(self.dir.glob('*.png')), [])
+
+    def test_no_frame_into_this_machine(self):
+        self.go([{'see': 'h1'}], start='/inner'); self.assertNotIn(('GET', '/secret'), Site.hits)
+
+    def test_numbers_in_pieces_frames_and_shadow(self):
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as pw:
+            b = explore.launch(pw); page = b.new_page(); page.goto(self.base + '/split')
+            for f in page.frames: f.evaluate(explore.HIDE_JS, [explore.PHONE, explore.MAIL, explore.WHO])
+            self.assertEqual(page.locator('#s').inner_text(), '[هاتف]'); self.assertEqual(page.evaluate("document.getElementById('h').shadowRoot.textContent"), '[هاتف]')
+            self.assertEqual(page.frames[1].locator('#f').inner_text(), '[هاتف]'); self.assertIn(WORDS[:30], page.inner_text('body')); b.close()
+
     def test_wall(self):
         r = self.go([{'see': 'h1'}, {'goto': '/members'}, {'shot': 'inside'}])
         self.assertEqual(r['stopped'], 'يحتاج المالك: شاشة دخول'); self.assertFalse(list(self.dir.glob('*.png')))

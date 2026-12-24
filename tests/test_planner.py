@@ -59,6 +59,27 @@ class Calendar(Case):
         self.assertTrue(got['rows'][-1]['rough'])
         self.assertEqual(got['trouble'], [])
 
+    def test_a_window_across_new_year_read_in_january(self):
+        t = 'تُنشر بين ٢٨ كانون الأول و٣ كانون الثاني'; D = dt.date
+        for today in (D(2026, 12, 23), D(2027, 1, 2)): self.assertEqual(L.spans(t, today), (D(2026, 12, 28), D(2027, 1, 3)))
+
+    def test_day_and_hour_come_from_the_same_zone_and_a_stuck_slot_stays(self):
+        self.write('studio-state/rayhan/board.json', {'name': 'مشتل', 'market': 'الإمارات'}); s, _ = self.slot(at='2027-01-06T00:30:00+04:00')
+        row = next(r for r in self.got()['rows'] if r['type'] == 'slot'); self.assertEqual((str(row['last']), row['title'][-5:]), ('2027-01-06', '00:30')); self.assertIn('2027-01-06T00:30', L.slot_line(s, self.st, 'rayhan'))
+        self.edit(lambda d: d['slots'][0].update(state='failed')); later = L.calendar(self.st, None, NOW + dt.timedelta(60)); self.assertTrue(any(r['type'] == 'slot' for r in later['rows']))
+
+    def test_two_accounts_on_one_platform_must_be_named(self):
+        rows = json.loads(json.dumps(VERIFIED)); a = next(x for x in rows['accounts'] if x['platform'].lower() == 'instagram'); rows['accounts'].append({**a, 'handle': 'rayhan.two', 'url': 'https://www.instagram.com/rayhan.two'})
+        self.write('studio-state/rayhan/channels.json', rows)
+        with self.assertRaisesRegex(L.Refused, 'أكثر من حساب'): L.add_account(self.st, 'rayhan', 'instagram')
+        self.assertEqual(L.add_account(self.st, 'rayhan', 'instagram', name='rayhan.two')['handle'], 'rayhan.two')
+
+    def test_a_post_on_another_account_is_not_ours(self):
+        s, _ = self.slot(); go = lambda u: L.published(self.st, 'rayhan', s['id'], u, now=NOW + dt.timedelta(90))
+        for u in ('https://www.instagram.com/', 'https://www.instagram.com/neighbour.shop/reel/abc/'):
+            with self.assertRaises(L.Refused): go(u)
+        self.assertEqual(go('https://www.instagram.com/reel/abc/')['state'], 'published')
+
     def test_window_is_read_only_beside_a_publishing_word(self):
         today, D = NOW.date(), dt.date
         for text, want in (('موعدها ٢١ آذار، عيد الأم.', (D(2027, 3, 21),) * 2), ('موسمه قبل رمضان: من 8 إلى 18 كانون الثاني، وآخر يوم 25، حسب الخطة.', (D(2027, 1, 8), D(2027, 1, 25))),
@@ -316,6 +337,11 @@ class Sending(Case):
         self.no('مجدوَل', call=lambda: L.send(self.st, 'rayhan', sid, True))                                             # لا إرسال ثانياً
         self.assertEqual(len(self.box.posts), 1)
 
+    def test_words_changed_after_the_owner_agreed_are_not_sent(self):
+        sid, _ = self.world(); self.permit('schedule'); f = next((self.root / 'studio-state/rayhan/posts').glob('*.json')); d = json.loads(f.read_text(encoding='utf-8'))
+        d['platforms']['instagram']['caption'] = 'نصّ آخر لم يره المالك. ' + d['platforms']['instagram']['caption']; f.write_text(json.dumps(d, ensure_ascii=False), encoding='utf-8')
+        self.no('بعد الاعتماد', call=lambda: L.send(self.st, 'rayhan', sid, True)); self.assertEqual(self.box.posts, [])
+
     def test_unclear_answer_locks_the_slot(self):
         sid, _ = self.world()
         self.permit('schedule')
@@ -353,6 +379,11 @@ class Results(Case):
         self.assertEqual((r['ageHours'], r['source'], r['item'], r['platform']), (72.0, 'csv', 'which-pot', 'instagram'))
         self.assertEqual((r['metrics']['views'], r['metrics']['likes'], r['metrics']['saves'], r['metrics']['avgWatch'], r['metrics']['clicks']), (1200, None, None, 4.25, None))
         self.assertEqual(self.add(*L.read_results(f)), (0, 1))
+
+    def test_numbers_that_could_be_read_two_ways_are_refused(self):
+        for name, v in (('views', '12.000'), ('views', '1,5'), ('avgWatch', '7,5')):
+            with self.assertRaises(L.Refused): L.metric(name, v)
+        self.assertEqual([L.metric('views', x) for x in ('12,000', '٬'.join(('1', '200')), '40', '40.0')], [12000, 1200, 40, 40]); self.assertEqual(L.metric('avgWatch', '7.5'), 7.5)
 
     def test_bad_rows_refuse_the_whole_batch(self):
         sid, ok = self.live(), {'at': '2027-01-08T20:30:00+03:00', 'organic': True, 'views': 5}

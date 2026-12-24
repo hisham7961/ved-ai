@@ -125,12 +125,16 @@ def fault(row):
         lost=guarded(row['guard'],row.get('proof') or '')
         if lost:return 'فحصها غير موجود: '+'، '.join(lost)
 
-def note(op,key,words='',at='',scope='',rule='',guard='',proof='',gap=''):
+def note(op,key,*rest,**more):
+    with board.locked('feedback'):return _note(op,key,*rest,**more)
+
+def _note(op,key,words='',at='',scope='',rule='',guard='',proof='',gap=''):
     data=notes()
     row=next((r for r in data['rows'] if r['id']==key),None)
     need((row is None)==(op=='add'),'معرّف مستعمل. لتكرار الملاحظة: feedback again' if row else 'لا ملاحظة بهذا المعرّف')
     if op!='guard':
         words,at=board.clean(words,400),board.day(at)
+        need(not backup.says_password(words),'في كلامه ما يشبه كلمة سر. احذف القيمة واكتب الباقي')
         need(words and at,'اكتب كلامه حرفياً في --words وتاريخه في --at')
     if op=='add':
         row=dict(id=studio.slug(key),scope=board.clean(scope,120),rule=board.clean(rule,400),said=[],guard=EYE,proof='')

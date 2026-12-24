@@ -117,6 +117,22 @@ class Guard(Base):
             self.assertIn('غير مقروء', str(err.exception))
         self.assertEqual(self.asked, [])
 
+    def test_a_file_cut_in_half_stops_the_spending(self):
+        self.cap(1); f = cost.place('voice-budget.json'); f.write_text(f.read_text(encoding='utf-8')[:30], encoding='utf-8')
+        with self.assertRaisesRegex(voice.Held, 'ولا يُقرأ'): self.speak()
+        self.assertEqual(self.asked, [])
+
+    def test_a_request_without_a_receipt_is_not_paid_twice(self):
+        with patch.object(voice, 'api', side_effect=TimeoutError):
+            with self.assertRaises(Exception): self.speak('take-01')
+        with self.assertRaisesRegex(voice.Held, 'لم يرجع إيصاله'): self.speak('take-02')
+        self.assertEqual(self.asked, [])
+
+    def test_two_writers_lose_nothing(self):
+        import threading
+        t = [threading.Thread(target=cost.budget, kwargs={f'k{i}': i}) for i in range(12)]; [x.start() for x in t]; [x.join() for x in t]
+        self.assertEqual({k: v for k, v in cost.budget().items() if k.startswith('k')}, {f'k{i}': i for i in range(12)})
+
     def test_the_balance_reading_minus_what_was_spent_after_it(self):
         reset = int((board.now() + dt.timedelta(days=9)).timestamp())
         cost.remember(dict(character_count=990, character_limit=1000, next_character_count_reset_unix=reset))

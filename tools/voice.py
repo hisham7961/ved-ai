@@ -366,7 +366,12 @@ def estimate(characters,model,rows):
 def budget():
     """السقف وقراءة الرصيد كما كتبهما cost.py في الذاكرة الخاصة."""
     from tools import meter
-    return read(meter.ROOT/'studio-state/studio-overview/voice-budget.json')
+    path=meter.ROOT/'studio-state/studio-overview/voice-budget.json'
+    if path.exists():
+        try:
+            if not isinstance(json.loads(path.read_text(encoding='utf-8-sig')),dict):raise ValueError
+        except (OSError,ValueError):raise Held('توقف قبل الإرسال: ملف السقف والرصيد موجود ولا يُقرأ، ولا يُعامل كأنه لا سقف. أصلحه أو استعده: '+path.name) from None
+    return read(path)
 
 def spent(since,rows):
     """ما صُرف منذ هذا الوقت، ومعه تقدير كل طلب أُرسل ولم يرجع إيصاله بعد (أربعة أصوات قد تُسجَّل معاً)."""
@@ -393,6 +398,9 @@ def guard(sig,model,characters):
     if old:
         where=old['file'] or f"{old['project']}/{old['video']}/{old['take']} وملفه غير موجود هنا، فاستعده من النسخة الاحتياطية"
         raise Held('توقف قبل الإرسال: هذا النصّ مسجّل سابقاً بالراوي والمحرّك والتوجيه نفسها. أعد استعماله بلا رصيد: '+where)
+    for folder,*_ in takes():
+        if not (folder/'receipt.json').exists() and read(folder/'request.json').get('fingerprint')==sig:
+            raise Held(f'توقف قبل الإرسال: طلب سابق للنصّ نفسه لم يرجع إيصاله ({folder.name})، وقد يكون خُصم ثمنه. افحص الاستهلاك أولاً، ثم احذف مجلده إن لم يُخصم')
     cost,known=estimate(characters,model,rows)
     note=f"الكلفة المقدّرة {cost} من الرصيد لـ{characters} حرفاً"+('' if known else ' (لا قياس لهذا المحرّك، فحُسب الحرف برصيد)')
     cap=budget().get('cap') or {}

@@ -12,7 +12,7 @@
 أيّده بحث مستقل ولم تُفتح الصفحة، و«أضعف مما قيل» صُحّح نصّه، والاثنان لا يعلوان فوق «إشارة». وما «تعذّر الفتح» بلا
 تأييد لا يصل إلى اللوحة، وما «لا يثبت» لا يُحفظ. لا يكتب أفكاراً كأعمال منفّذة ولا يلمس غير ملاحظات الترند.
 """
-import json, re, sys
+import contextlib, fcntl, json, os, re, sys
 from datetime import date
 from pathlib import Path
 
@@ -110,7 +110,14 @@ def craft(state=STATE):
 
 def craft_save(rows, state=STATE):
     f = state / 'studio-overview' / 'craft.json'; f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding='utf-8'); return rows
+    t = f.with_name(f'.craft.{os.getpid()}.tmp'); t.write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding='utf-8'); t.replace(f); return rows
+
+
+@contextlib.contextmanager
+def one_writer(state=STATE):
+    d = state / 'studio-overview'; d.mkdir(parents=True, exist_ok=True); fd = os.open(d, os.O_RDONLY)
+    try: fcntl.flock(fd, fcntl.LOCK_EX); yield
+    finally: os.close(fd)
 
 
 def due(today, state=STATE):
@@ -129,6 +136,7 @@ if __name__ == '__main__':
         a, b = due(sys.argv[2] if len(sys.argv) > 2 else date.today().isoformat()); print('يُعاد فحصه الآن:', len(a)); [print(' ', *x, sep=' · ') for x in a]; print('سارٍ:', len(b)); [print(' ', *x, sep=' · ') for x in b]
     elif len(sys.argv) >= 3 and sys.argv[1] == 'craft':
         try:
+          with one_writer():
             old, do, rest = craft(), sys.argv[2], sys.argv[3:]
             if do == 'add' and rest: new = json.loads(Path(rest[0]).read_text(encoding='utf-8')); new = craft_check(new if isinstance(new, list) else [new], old); craft_save(new + old); print('أضيف', len(new), '· المجموع', len(new) + len(old))
             elif do == 'used' and len(rest) == 2:

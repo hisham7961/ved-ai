@@ -93,5 +93,23 @@ class Backup(unittest.TestCase):
             backup.fetch(['work'], self.d / 'back', drive([new.name], body))
 
 
+class Same(unittest.TestCase):
+    """حارس واحد قبل الذاكرة وDrive وGitHub. القيم مختلقة وتُركَّب هنا."""
+    def test_known_service_keys_and_sessions(self):
+        for t in ('gh' + 'p_' + 'a1' * 18, 's' + 'k_' + 'b2' * 14, 'ey' + 'J' + 'a' * 10 + '.ey' + 'J' + 'b' * 10 + '.' + 'c' * 12, 'https://u' + ':pass1234@x.example', '{"coo' + 'kies": [{'): self.assertTrue(backup.leaks(t), t[:12])
+
+    def test_password_inside_spoken_words(self):
+        for t in ('ادخل بكلمة السر Zx9' + '!kkP2wq', 'pass' + 'word: Zx9' + '!kkP2wq', 'كلمة المرور هي ab12' + 'cd34'): self.assertTrue(backup.says_password(t), t)
+        for t in ('خليه عام، وكلمة السر أعطيك ياها بعدين', 'لا كلمة سر في المحادثة', 'اضغط password ثم Enter'): self.assertFalse(backup.says_password(t), t)
+
+    def test_any_text_file_is_checked_whatever_its_name(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d); (d / '.env').write_text('X=1'); (d / 'c.yaml').write_text('api_' + 'key: ' + 'a1b2' * 5); (d / 'ok.yaml').write_text('a: 1'); (d / 'f.ttf').write_bytes(b'\0\1' * 40)
+            _, n, skipped = backup.build('t', [('a/' + p.name, p) for p in sorted(d.iterdir())], d / 'out'); self.assertEqual((n, sorted(skipped)), (2, ['a/.env', 'a/c.yaml']))
+
+    def test_value_as_json_writes_it(self):
+        v = 'q"w' + chr(92) + 'e12'; self.assertTrue(backup.leaks('{"a": "' + v.replace(chr(92), chr(92) * 2).replace('"', chr(92) + '"') + '"}', backup.hidden({'ACCESS_DEMO_X_PASS': v})))
+
+
 if __name__ == '__main__':
     unittest.main()

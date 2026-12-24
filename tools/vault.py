@@ -201,16 +201,8 @@ def status(project, target=None):
 
 # ---------------------------------------------------------------- ماسح الأسرار
 
-KINDS = [('مفتاح age', re.compile(r'(?i)AGE-SECRET-KEY-(?:PQ-)?1[0-9A-Z]{20,}')),
-         ('رمز JWT', re.compile(r'\beyJ[\w-]{8,}\.eyJ[\w-]{8,}\.[\w-]{8,}')),
-         ('كوكي', re.compile(r'(?i)\b(?:set-)?cookie["\']?\s*[:=]\s*["\']?[\w.-]{1,80}=[^\s;"\'<>{}$]{8,}')),
-         ('كوكيز محفوظة', re.compile(r'"cookies"\s*:\s*\[\s*\{|"httpOnly"\s*:\s*(?:true|false)|^\S+\t(?:TRUE|FALSE)\t/\S*\t(?:TRUE|FALSE)\t\d+\t\S+\t\S+', re.M)),
-         ('حالة متصفّح محفوظة', re.compile(r'"localStorage"\s*:\s*\[\s*\{')),
-         ('مفتاح خدمة معروفة', re.compile(r'\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_\w{30,}|sk-[\w-]{20,}|sk_[A-Za-z0-9_]{24,}|AIza[\w-]{35}|ya29\.[\w-]{20,}|1//0[\w-]{20,}|GOCSPX-[\w-]{20,}|(?:AKIA|ASIA)[A-Z0-9]{16}|xox[abprs]-[\w-]{10,})')),
-         ('كلمة سرّ دخول', re.compile(r'\bACCESS_[A-Z0-9_]+_PASS["\']?\s*[:=]\s*["\']?[^\s"\'<>{}]{4,}')),
-         ('كلمة سرّ داخل رابط', re.compile(r'https?://[^/\s:@"\'<>{}$]+:[^/\s:@"\'<>{}$]{4,}@'))]
+KINDS, RISKY = backup.KINDS, backup.RISKY            # الأنماط في backup.py، فيقف الحارس نفسه قبل الذاكرة وDrive وGitHub
 LEAK = (('bearer', 'رمز Bearer'), ('-----', 'رأس ملف مفتاح'), ('http', 'رابط موقّع'), ('private', 'مفتاح خاص'), ('api', 'مفتاح API'), ('', 'رمز وصول'))
-RISKY = re.compile(r'(?i)(?:^|/)(?:storage[_-]?state[^/]*\.json|cookies?(?:[._-][^/]*)?\.(?:json|txt|sqlite)|[^/]+\.(?:age|pem|p12|pfx|key)|\.env(?:\.(?!example|sample)[^/]+)?|\.auth/.+|id_(?:rsa|ed25519|ecdsa))$')
 
 
 def values():

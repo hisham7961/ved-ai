@@ -97,13 +97,28 @@ def point(box,viewport):
     if not (0<=x<x+w<=a and 0<=y<y+h<=b):raise ValueError("Focus outside screen")
     return [round(i,6) for i in (x/a,y/b,w/a,h/b)]
 
+def ask(project,acts,*,host="",package=""):
+    """الإذن لأمرَي web وandroid: الهدف المسجَّل صاحب هذا المضيف أو هذه الحزمة، ثم allowed لكل فعل. بلا هدف مسجَّل لا تصوير."""
+    from access import allowed, load
+    same=lambda h:h.lower().removeprefix("www.")
+    rows=[t for t in load(project)["targets"] if (package and t.get("package")==package) or (host and t["kind"] in ("site","dashboard") and same(host) in map(same,t["hosts"]))]
+    if not rows: raise ValueError("لا هدف مسجَّل لهذا "+("التطبيق" if package else "الموقع")+" في المشروع. سجّله أولاً: python3 access.py add")
+    why=""
+    for t in rows:
+        got=[allowed(project,t["id"],act) for act in acts]
+        if all(d.ok for d in got): return t
+        why=why or next(d.why for d in got if not d.ok)
+    raise ValueError(why)
+
 def web(a,p,brand):
     plan=json.loads(Path(a.plan).read_text(encoding="utf-8-sig"))
     host=safe_plan(plan,brand)
+    ops={next(iter(s)) for s in plan["steps"]}
+    ask(a.project,["open","shot"]+["record"]*bool(a.clip)+["click"]*("click" in ops)+["login"]*bool(a.login),host=host)
     if any("click" in s for s in plan["steps"]) and not a.tour:
         raise ValueError("Review each click on the demo account, then pass --tour.")
     from playwright.sync_api import sync_playwright
-    from tools.explore import launch
+    from tools.explore import guard, hostset, launch
     opts=dict(SCREENS["mobile"],locale=plan.get("locale","ar-KW"),accept_downloads=False,service_workers="block")
     def same(url):
         u=urlsplit(url)
@@ -119,11 +134,7 @@ def web(a,p,brand):
             opts["storage_state"]=auth.storage_state()
             auth.close()
         ctx=browser.new_context(**opts)
-        def guard(route):
-            req=route.request
-            if req.is_navigation_request() and not same(req.url): route.abort()
-            else: route.continue_()
-        ctx.route("**/*",guard)
+        blocked=[]; guard(ctx,hostset([host]),blocked)
         page=ctx.new_page()
         page.set_default_timeout(12000)
         film=None
@@ -156,7 +167,7 @@ def web(a,p,brand):
             if film: film.stop()
             ctx.close()
             browser.close()
-    return dict(source="mobile-web",origin=host,version=brand.get("version"),recorded=bool(a.clip))
+    return dict(source="mobile-web",origin=host,version=brand.get("version"),recorded=bool(a.clip),blocked=blocked)
 
 OPS={"goto":"open","see":"open","expect":"open","hold":"open","scroll":"open","back":"open","focus":"open","shot":"shot","click":"click","press":"click","fill":"fill"}
 KEYS=("Tab","Shift+Tab","Enter","Escape","Space","ArrowUp","ArrowDown","ArrowLeft","ArrowRight","PageDown","PageUp","Home","End","Backspace")
@@ -269,6 +280,7 @@ def journey(plan,p,hosts,*,record=False,state=None,log=print):
             guard(ctx,known,out["blocked"]); page=ctx.new_page(); page.set_default_timeout(WAIT)
             try: r=page.goto(start,wait_until="domcontentloaded",timeout=25000); settle(page)
             except Exception as e: out["stopped"]="لم تفتح صفحة البداية: "+type(e).__name__; return out
+            if not inside(page.url,known): out["stopped"]="صفحة البداية تحوّل خارج الموقع المأذون"; return out
             out["stopped"]=f"ردّ {r.status} من صفحة البداية" if r and r.status>=400 else "يحتاج المالك: "+wall(page) if wall(page) else ""
             if out["stopped"]: return out
             if record: film=Film(page,p/"journey.mp4",screen)
@@ -279,6 +291,7 @@ def journey(plan,p,hosts,*,record=False,state=None,log=print):
                 row["at"]=film.now() if film else round(t-begun,2)
                 try:
                     if t-begun>LONGEST: raise ValueError("تجاوزت الرحلة أطول وقت")
+                    if not inside(page.url,known): raise ValueError("خرج من الموقع المأذون")
                     if op=="shot": still(page,p/(v+".png")); row["shot"]=v+".png"
                     else:
                         at=do(page,op,v,start,known)
@@ -336,6 +349,7 @@ def package(s):
 def android(a,p,brand):
     pkg=package(brand.get("package"))
     if not re.fullmatch("[a-zA-Z0-9._:-]+",a.serial): raise ValueError("Invalid serial")
+    ask(a.project,{"store":["install"],"shot":["shot"],"clip":["record"]}[a.action],package=pkg)
     def adb(*args,t=20):
         result=subprocess.run(["adb","-s",a.serial,*args],capture_output=True,timeout=t)
         if result.returncode: raise ValueError("ADB failed. Check the device, authorization and command.")

@@ -7,7 +7,7 @@
 المستكشف بلا صلاحية من نفسه: access.py يفحص الإذن ثم يناديه.
 GET وHEAD وحدهما. كل طلب آخر يُمنع ويُسجَّل مضيفه، ولا زرّ يُضغط إلا مبدّل اللغة.
 الهاتف والبريد واسم صاحب التعليق تُستبدل في الصفحة نفسها قبل قراءتها وتصويرها، فلا تصل إلى النصّ ولا الصورة."""
-import glob, hashlib, html, json, os, re, shutil, sys, time
+import glob, hashlib, html, ipaddress, json, os, re, shutil, sys, time
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit, urlunsplit
@@ -40,10 +40,12 @@ MAIL = r'[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+'
 WHO = ('[itemprop="author"],[rel="author"],[class*="reviewer" i],[class*="review-author" i],[class*="testimonial" i] [class*="name" i],[class*="author-name" i],'
        '[class*="customer-name" i],[class*="user-name" i],[class*="username" i]:not(input),[data-user-name]')
 
-HIDE_JS = r'''([phone,mail,who])=>{const P=new RegExp(phone,'g'),M=new RegExp(mail,'g'),fix=s=>s.replace(M,'[بريد]').replace(P,'[هاتف]');
+HIDE_JS = r'''([phone,mail,who])=>{if(!document.body)return;const P=new RegExp(phone,'g'),M=new RegExp(mail,'g'),fix=s=>s.replace(M,'[بريد]').replace(P,'[هاتف]');
+const roots=[document.body];for(let i=0;i<roots.length;i++)for(const e of roots[i].querySelectorAll('*'))if(e.shadowRoot)roots.push(e.shadowRoot);
 for(const e of document.querySelectorAll(who)){if(e.textContent.trim()&&e.textContent.trim().length<60&&!e.querySelector('img,input'))e.textContent='[اسم]'}
-const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),all=[];while(w.nextNode())all.push(w.currentNode);
+const all=[];for(const r of roots){const w=document.createTreeWalker(r,NodeFilter.SHOW_TEXT);while(w.nextNode())all.push(w.currentNode)}
 for(const n of all){if(/^(SCRIPT|STYLE)$/.test(n.parentElement?.tagName))continue;const s=fix(n.data);if(s!==n.data)n.data=s}
+for(const r of roots)for(const e of [...r.querySelectorAll('*')].reverse()){if(!e.children.length||/^(SCRIPT|STYLE)$/.test(e.tagName))continue;const s=e.textContent.replace(/\s+/g,' ').trim();if(s.length<60&&fix(s)!==s)e.textContent=fix(s)}      // رقم موزّع على عدة عناصر
 for(const a of document.querySelectorAll('a[href^="tel:"],a[href*="wa.me/"],a[href^="mailto:"]'))if(!a.children.length&&/[0-9٠-٩]{3}|@/.test(a.textContent))a.textContent=a.href.startsWith('mailto:')?'[بريد]':'[هاتف]';
 for(const i of document.querySelectorAll('input,textarea')){if(i.value)i.value=fix(i.value);if(i.placeholder)i.placeholder=fix(i.placeholder)}}'''
 
@@ -115,6 +117,22 @@ def inside(url, hosts):
     return u.scheme in ('http', 'https') if u.hostname in LOCAL else u.scheme == 'https' and port in (None, 443)
 
 
+# ما يُرسل عند مغادرة الصفحة (sendBeacon وkeepalive وping) لا يمرّ على اعتراض الطلبات، فيُعطَّل من داخل الصفحة قبل أي كود لها
+QUIET_JS = """(()=>{try{Object.defineProperty(Navigator.prototype,'sendBeacon',{value:()=>true,writable:false,configurable:false})}catch{}
+let gone=false;for(const n of ['pagehide','unload'])addEventListener(n,()=>{gone=true},true);const safe=m=>/^(GET|HEAD)$/i.test(m||'GET');
+const X=XMLHttpRequest.prototype,O=X.open,S=X.send;X.open=function(m){this.__m=m;return O.apply(this,arguments)};X.send=function(){if(gone&&!safe(this.__m))return;return S.apply(this,arguments)};
+const F=window.fetch;window.fetch=function(a,o){if(gone&&!safe(o&&o.method||a instanceof Request&&a.method))return Promise.reject(new TypeError('blocked'));if(o&&o.keepalive)o={...o,keepalive:false};if(a instanceof Request&&a.keepalive)a=new Request(a,{keepalive:false});return F.call(this,a,o)};
+addEventListener('click',e=>{for(const n of e.composedPath())if(n.removeAttribute&&n.tagName==='A')n.removeAttribute('ping')},true)})()"""
+
+
+def private(host):
+    """عنوان على الجهاز نفسه أو شبكته الداخلية."""
+    if host == 'localhost' or host.endswith('.localhost'): return True
+    try: ip = ipaddress.ip_address(host.strip('[]'))
+    except ValueError: return False
+    return not ip.is_global
+
+
 def guard(ctx, hosts, blocked):
     """يمنع كل ما ليس GET أو HEAD، وكل انتقال للصفحة خارج المضيفات. الممنوع يُسجَّل بطريقته ومضيفه وحدهما."""
     def note(method, url):
@@ -124,8 +142,10 @@ def guard(ctx, hosts, blocked):
         r = route.request
         if r.method not in ('GET', 'HEAD'): note(r.method, r.url); return route.abort('blockedbyclient')
         if r.is_navigation_request() and r.frame.parent_frame is None and not inside(r.url, hosts): note('GET خارج الموقع', r.url); return route.abort('blockedbyclient')
+        host = urlsplit(r.url).hostname or ''
+        if private(host) and host not in hosts: note('GET داخلي', r.url); return route.abort('blockedbyclient')
         route.continue_()
-    ctx.route('**/*', rule)
+    ctx.add_init_script(QUIET_JS); ctx.route('**/*', rule)
     ctx.route_web_socket(re.compile('.*'), lambda ws: note('WS', ws.url))          # لا يُوصل بالخادم
 
 
@@ -310,7 +330,8 @@ def crawl(start, hosts, *, pages=40, depth=3, shots=None, viewport='mobile', sta
                     walk.known.add(end); row['url'] = show(page.url, page.url)
                 page.evaluate('''async(ms)=>{const H=document.documentElement.scrollHeight,go=y=>{scrollTo({top:y,behavior:'instant'});return new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(r,ms))))};
 for(let y=0,i=0;y<H&&i<14;y+=innerHeight*.9,i++)await go(y);await go(0)}''', CALM // 2)                # صور كسولة وأقسام تظهر عند الوصول إليها
-                try: page.evaluate(HIDE_JS, [PHONE, MAIL, WHO])
+                try:
+                    for f in page.frames: f.evaluate(HIDE_JS, [PHONE, MAIL, WHO])
                 except Exception: walk.skip(url, 'تعذّر إخفاء الأرقام، فلم تُحفظ'); return None
                 d = page.evaluate(READ_JS); text = mask(d['text']); row['ms'] = round((time.time() - t) * 1000)
                 nav, seen = [], set()

@@ -231,7 +231,7 @@ def transport_urllib(req, timeout):
 def wait_for(headers, n):
     """Retry-After بالثواني أو بتاريخ، وإلا ١ ثم ٢ ثم ٤."""
     raw = next((v for k, v in headers.items() if k.lower() == 'retry-after'), '').strip()
-    if raw.isdigit(): return int(raw)
+    if re.fullmatch(r'[0-9]{1,9}', raw): return int(raw)
     if raw:
         with contextlib.suppress(ValueError, TypeError): return max(0, email.utils.parsedate_to_datetime(raw).timestamp() - time.time())
     return 2 ** n
@@ -316,7 +316,7 @@ def call(project, service_id, op, data=None, *, dry=True, transport=None):
     if 'journey' in spec: return journey(project, svc, spec, data)
     local = c.get('local') is True
     reach(project, svc, svc['base'], local)
-    if act == 'schedule': moment(data)
+    if act == 'schedule': moment(data); data['at'] = board.iso(data['at'])      # لحظة واحدة بصيغة واحدة: فرق توقيت مكتوب آخر لا يصير منشوراً ثانياً
     url, body = build(svc['base'], spec, data)
     write, auth = spec['method'] != 'GET', (svc.get('auth') or {}).get('type')
     need(auth not in ('session', 'env'), 'auth', 'خدمة بجلسة متصفّح أو بمفتاح في البيئة لا تُستدعى من هنا: لها أداتها')
