@@ -8,7 +8,9 @@ _held = []      # الملف المفتوح هو الحجز نفسه، ويسق�
 
 def take(folder, argv=None, seats=None, wait=1.0, say=True):
     argv = sys.argv if argv is None else argv
-    lane = 'pack' if os.path.basename(argv[0] if argv else '').startswith('pk') else 'peek'
+    name = os.path.basename(argv[0] if argv else '')
+    if name.endswith('fin.py'): return None      # الإنهاء يفتح صورة لا مشهداً، وعامل الطابور ينتظره: وقف ربع ساعة على مقعد (٢٥ ديسمبر)
+    lane = 'pack' if name.startswith('pk') else 'peek'
     n = int(os.environ.get('LUX_SEATS', 1 if lane == 'pack' else 3)) if seats is None else seats
     if n < 1 or 'final' in argv or _held: return None
     told = False

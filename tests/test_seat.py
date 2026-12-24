@@ -25,7 +25,7 @@ class Seats(unittest.TestCase):
         self.assertTrue(select.select([c.stdout], [], [], 10)[0]); self.assertEqual(c.stdout.readline().strip(), '0')      # مقعد المقتول فرغ وحده
 
     def test_finals_and_a_zero_limit_never_wait(self):
-        for argv, seats in ((['b/x.py', 'final'], 2), (['b/x.py'], 0)):
+        for argv, seats in ((['b/x.py', 'final'], 2), (['b/x.py'], 0), (['b/fin.py', 'scene:.1'], 2), (['b/sfin.py', 'scene'], 2)):      # والإنهاء ليس معاينة
             self.assertIsNone(fresh().take(self.box.name, argv=argv, seats=seats))
         self.assertEqual(list(Path(self.box.name).iterdir()), [])
 
