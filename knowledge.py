@@ -46,7 +46,7 @@ OPEN = {'studio-overview', 'products', 'voice'}   # ملفات مشتركة: ذ�
 MANUAL = 'حالة-بيدنا'                              # حالة غيّرناها بأمر: الاستيراد لا يعيدها
 HEDGE = re.compile(r'فرضي[هة]|تخمين|لم (?:ت|ي|ن)?(?:فحص|تحقق)|غير م[ؤو]كد|يحتاج (?:الى )?(?:تاكيد|مصدر|دليل)|not verified|unverified|assumption', re.I)
 BARE = re.compile(r'(?<!\w)بلا (?:دليل|مصدر)|لا مصدر له|يفترض')          # في مصدر قصير هي حاله، وفي شرح طويل قد تصف رقماً آخر
-DOUBT = re.compile(r'غير م[ؤو]كد|يحتاج (?:الى )?(?:تاكيد|مصدر|دليل)|لم نتحقق')
+DOUBT = re.compile(r'يحتاج (?:الى )?(?:تاكيد|مصدر|دليل)|لم نتحقق')
 ORDER = re.compile(r'(?i)ignore (?:all |the )?(?:previous|above)|system prompt|\binstructions? (?:above|below)|python3? \S+\.py|تجاهل (?:كل )?(?:التعليمات|ما سبق)|نفذ الامر')
 MAIL = re.compile(r'[\w.+-]+@[\w-]+\.[\w.-]*\w')
 DIAL = re.compile(r'(?:wa\.me/|tel:|whatsapp\.com/send\?phone=)\+?\d{6,}', re.I)

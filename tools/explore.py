@@ -52,6 +52,7 @@ for(const i of document.querySelectorAll('input,textarea')){if(i.value)i.value=f
 READ_JS = r'''()=>{const t=e=>(e.innerText||e.textContent||'').replace(/\s+/g,' ').trim(),q=(s,r=document)=>[...r.querySelectorAll(s)];
 const seen=e=>{const r=e.getBoundingClientRect(),c=getComputedStyle(e);return r.width>1&&r.height>1&&c.visibility!=='hidden'&&+c.opacity>.05};
 const W=document.documentElement.clientWidth,L=-scrollX,name=e=>t(e)||e.getAttribute('aria-label')||e.title||q('img',e)[0]?.alt||'';
+for(const e of q('body *')){if(!/fixed|sticky/.test(getComputedStyle(e).position))continue;const s=e.innerText||'';if(s.length<700&&/cookie|كوكيز|ملفات تعريف الارتباط/i.test(s))e.remove()}   // شريط الكوكيز يظهر مرة ويغيب مرة
 const links=q('a[href]').map(a=>({href:a.getAttribute('href'),text:name(a).slice(0,60),nav:!!a.closest('nav,header,footer,[role=navigation]')}));
 const label=f=>(f.labels&&f.labels[0]&&t(f.labels[0]))||f.getAttribute('aria-label')||f.placeholder||f.name||'';
 const field=f=>({label:label(f).slice(0,60),type:f.type||f.tagName.toLowerCase(),required:!!f.required});
@@ -487,7 +488,10 @@ def compare(old, new):
     for u in a:
         if u not in b: continue
         what = [w for w in ('text', 'shape', 'title', 'actions', 'forms', 'status') if view[w](a[u]) != view[w](b[u])]
-        if not what: out['same'] += 1; continue
+        if what in ([], ['shape']):                 # النصّ والأزرار نفسها: هيكل تبدّله أدوات الصفحة وحدها يُذكر ولا يُعدّ تغييراً
+            out['same'] += 1
+            if what: out.setdefault('look', []).append(u)
+            continue
         out['changed'].append({'url': u, 'what': what, 'before': brief(a[u], b[u], what), 'after': brief(b[u], a[u], what)})
     return out
 

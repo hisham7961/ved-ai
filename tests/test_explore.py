@@ -39,6 +39,7 @@ class Site(BaseHTTPRequestHandler):
         if p == '/leave': return self.page('مغادرة', f'''<h1>مغادرة</h1><p>{WORDS}</p><a id="go" href="/quiet" ping="/ping">اذهب</a><script>addEventListener('pagehide',()=>{{navigator.sendBeacon('/hide-beacon','x');fetch('/hide-alive',{{method:'POST',body:'x',keepalive:true}});fetch(new Request('/hide-req',{{method:'POST',body:'x',keepalive:true}}))}})</script>''')
         if p == '/split': return self.page('مقسّم', f'''<h1>رقم</h1><p>{WORDS}</p><p id="s"><span>+966</span> <span>50</span> <span>123</span> <span>4567</span></p><div id="h"></div><iframe srcdoc="<p id=f>0507654321</p>"></iframe><script>document.getElementById('h').attachShadow({{mode:'open'}}).innerHTML='<b>0509998887</b>'</script>''')
         if p == '/inner': return self.page('داخلي', f'<h1>داخلي</h1><p>{WORDS}</p><iframe src="http://127.0.0.2:{self.server.server_port}/secret"></iframe>')
+        if p == '/banner': return self.page('شريط', f'<h1>شريط</h1><p>{WORDS}</p>' + (f'<div style="position:fixed;bottom:0">We use cookies <button>Got it</button></div>' if Site.slow == 'banner' else '<div><i></i></div>'))
         if p == '/away': return self.answer(302, '', Location=f'http://localhost:{self.server.server_port}/quiet')
         if p == '/login': return self.page('دخول', '<h1>دخول</h1><form method="post"><input name="u"><input type="password" name="p"><button>دخول</button></form>')
         if p == '/members': return self.answer(302, '', Location='/login')
@@ -86,6 +87,11 @@ class Crawl(Local):
         self.assertEqual((d['added'], d['removed'], [c['url'] for c in d['changed']], d['changed'][0]['what'], d['same']), ([], [], [self.base + '/about'], ['text'], 0))
         self.assertIn('الأولى', d['changed'][0]['before']['text']); self.assertIn('الثانية', d['changed'][0]['after']['text'])
         self.assertEqual(explore.compare(old, old), {'added': [], 'removed': [], 'changed': [], 'same': 1})
+
+    def test_a_cookie_bar_is_not_a_change(self):
+        go = lambda: explore.crawl(self.base + '/banner', ['127.0.0.1'], pages=1, delay=0, log=lambda *_: 0)
+        self.addCleanup(setattr, Site, 'slow', False); Site.slow = 'banner'; old = go(); Site.slow = False; d = explore.compare(old, go())
+        self.assertEqual((d['changed'], d['same'], d['look']), ([], 1, [self.base + '/banner']))
 
     def test_refusals(self):
         for start, hosts in (('http://example.org/', ['example.org']), ('https://example.org.evil.test/', ['example.org']), ('https://u:p@example.org/', ['example.org']), ('https://example.org/', ['*'])):

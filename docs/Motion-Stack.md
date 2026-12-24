@@ -11,9 +11,9 @@
 | **صفحة Chromium فوق المشهد** | **نشط** | `lux/shot.mjs` يصوّر ويفحص | كل كلام وشعار وشارة فوق الصورة |
 | **ffmpeg** | **نشط** | النظام | تجميع الفيلم والصوت والقياس |
 | **ElevenLabs** | **نشط** · الصوت الوحيد | `tools/voice.py` | بعد البحث عن تسجيل سابق للنصّ نفسه |
-| Remotion و«البوستر المتحرّك» (`Family.tsx`) | متوقّف ومتاح | `motion/`، والتصيير السريع `motion/fast.mjs`، والصور `motion/still.mjs` | رسم يطلبه المالك باسمه (`theme` و`themeWhy`) |
-| Manim | متوقّف ومتاح | `skills/manim-arabic/` و`.venv-manim` | مخطط أو عدّ لا يحمله مشهد |
-| المحرّك المحلي (React داخل هاتف) | متوقّف ومتاح | `tools/reel.py` | تسجيل شاشة حقيقي وحده |
+| Remotion و«البوستر المتحرّك» (`Family.tsx`) | متاح | `motion/`، والتصيير السريع `motion/fast.mjs`، والصور `motion/still.mjs` | رسم يطلبه المالك باسمه (`theme` و`themeWhy`) |
+| Manim | متاح | `skills/manim-arabic/` و`.venv-manim` | مخطط أو عدّ لا يحمله مشهد |
+| المحرّك المحلي (React داخل هاتف) | متاح | `tools/reel.py` | تسجيل شاشة حقيقي وحده |
 | `@remotion/three` و`@remotion/lottie` | متاحان، بلا استعمال في الشكل الحالي | `motion/` | تجربة في المختبر أولاً |
 | Higgsfield | عند الحاجة، وبكلفة تُعرض قبله | خدمة خارجية | لقطة يطلبها المالك |
 
