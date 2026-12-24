@@ -51,13 +51,24 @@ def add(d, a):
     d['queue'].sort(key=lambda x: (x['priority'] != 'urgent', x['seq']))
     return save(d)
 
+def shape(key):
+    """صيغة المهمة من معرّفها: صور، كاروسيل، فيلم، ستوري، حملة."""
+    return next((k for k in ('img', 'car', 'film', 'sty', 'camp', 'motion') if f'-{k}-' in key), 'other')
+
+def turn(d):
+    """من دوره؟ العاجل أولاً، ثم المشروع الأقل إنتاجاً، ثم عائلة غير الأخيرة، ثم صيغة لم تُعمل آخر مرتين، ثم ترتيب الوصول (المالك ٢٠٢٦-١٢-٢٤: «متنوعًا ومتوازنًا لجميع مشاريعي»)."""
+    import collections
+    past = d.get('served', []); n = collections.Counter(p for p, _ in past); near = [s for _, s in past[-2:]]; mine = collections.Counter(past_ for past_ in map(tuple, past))
+    wait = [x for x in d['queue'] if x['status'] == 'queued']
+    return min(wait, key=lambda x: (x['priority'] != 'urgent', n[x['project']], bool(past) and x['project'].startswith('lynomia') == past[-1][0].startswith('lynomia'), shape(x['id']) in near, mine[x['project'], shape(x['id'])], x.get('seq', 0)), default=None)
+
 def start(d, a):
     need(not d['stopped'], 'الاستوديو موقوف بطلب المالك. استعمل resume أولاً.')
     if d['lock']:
         raise ValueError('دورة شغّالة منذ ' + d['lock']['since'] + ' على ' + d['lock']['task'] +
                          '. لا تشغّل نسخة ثانية.')
     row = next((x for x in d['queue'] if x['id'] == a.id), None) if a.id else \
-          next((x for x in d['queue'] if x['status'] == 'queued'), None)
+          turn(d)
     need(row, 'لا مهمة في الطابور' if not a.id else 'لا مهمة بهذا المعرّف')
     need(row['status'] == 'queued', 'المهمة ليست في الانتظار: ' + row['status'])
     row['status'] = 'running'
@@ -82,12 +93,14 @@ def end(d, a):
     lock = d['lock']
     row = next((x for x in d['queue'] if x['id'] == lock['task']), None)
     need(row, 'المهمة المقفولة غير موجودة')
-    need(a.status in ('done', 'blocked'), 'الحالة done أو blocked')
-    if a.status == 'done':                 # لا يعتمد أحد عمله: المراجع يقيّم صانعه أولاً، وعمل ردّه لا يُغلق
+    need(a.status in ('done', 'part', 'blocked'), 'الحالة done أو part أو blocked')
+    if a.status != 'blocked':               # لا يعتمد أحد عمله: المراجع يقيّم صانعه أولاً، وعمل ردّه لا يُغلق
         from tools import learn
         ok, why = learn.passed(row['project'], row['id'], a.maker, lock['since'])
         need(ok, why + f'. lab.py rate ROLE --as staff --work {row["id"]} --project {row["project"]} --by reviewer --score')
-    row['status'] = a.status
+    row['status'] = 'queued' if a.status == 'part' else a.status      # الدفعة الكبيرة تُنجز على أجزاء، وتعود إلى الدور بما أُنجز منها
+    if a.status != 'blocked': d.setdefault('served', []).append([row['project'], shape(row['id'])]); d['served'] = d['served'][-400:]
+    if a.status == 'part': row.setdefault('parts', []).append(dict(at=now().isoformat(), result=board.clean(a.result, 300)))
     ended = now()
     resume = ended + timedelta(minutes=GAP_MIN)
     d['lastCycle'] = dict(id=lock['task'], project=lock['project'], startedAt=lock['since'],
@@ -226,7 +239,7 @@ def main():
     s.add_argument('--trigger', default='', help='scheduled أو session — من شغّل الدورة')
     e = sub.add_parser('end')
     e.add_argument('--result', required=True)
-    e.add_argument('--status', default='done', choices=('done', 'blocked'))
+    e.add_argument('--status', default='done', choices=('done', 'part', 'blocked'))
     e.add_argument('--maker', default='', help='من صنع العمل، وبينها فاصلة إن تعدّدوا')
     e.add_argument('--next-project', default='')
     e.add_argument('--reason', default='')

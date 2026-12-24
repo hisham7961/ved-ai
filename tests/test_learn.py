@@ -107,6 +107,14 @@ class Improve(Base):
     def test_time_is_measured_not_typed(self): self.start(); self.no('جودة', self.go, 'before', cmd=f'{sys.executable} -c 1'); r = self.go('before', cmd=f'{sys.executable} -c 1', quality=5, measure='م'); self.assertGreater(r['before']['seconds'], 0); self.no('سقط', self.go, 'after', cmd=f'{sys.executable} -c 1/0')
 
 
+class Turns(Base):
+    def test_every_project_gets_a_turn_and_the_shape_changes(self):
+        row = lambda i, k: dict(id=i, project=i.split('-')[0], task='x', priority=k, status='queued', seq=int(i[-1])); d = {**cycle.blank(), 'queue': [row('a-img-1', 'normal'), row('a-film-2', 'normal'), row('b-img-3', 'normal'), row('b-film-4', 'normal')]}
+        got = []
+        for _ in range(4): x = cycle.turn(d); got.append(x['id']); d.setdefault('served', []).append([x['project'], cycle.shape(x['id'])]); x['status'] = 'done'
+        self.assertEqual(got, ['a-img-1', 'b-film-4', 'a-film-2', 'b-img-3']); self.assertIsNone(cycle.turn(d)); d['queue'].append(row('b-car-5', 'urgent')); d['queue'].append(row('a-sty-6', 'normal')); self.assertEqual(cycle.turn(d)['id'], 'b-car-5')
+
+
 class Rates(Base):
     def rate(self, score=5, work='w1', by='reviewer', name='designer', **k): return learn.rate(name, 'staff', work, score, by, project='demo', **k)
 
