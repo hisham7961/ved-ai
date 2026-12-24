@@ -5,6 +5,7 @@ Units: 1 unit = 10 cm. The camera looks along +Y: things nearer the viewer have 
     new(1080, 1350); world('interior', .25); ...; camera((0,-14,3), (0,0,2), lens=85, focus=(0,0,1), f=4); render('out.png', preview=True)
 Everything returns the Blender object, so anything bpy can do is still available.
 """
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import seat; seat.take(os.path.dirname(os.path.abspath(__file__)))      # قبل Blender لا بعده
 import bpy, bmesh, fcntl, glob, json, math, os, random, sys, time
 import numpy as np
 from mathutils import Vector, Matrix, noise as mnoise

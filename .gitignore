@@ -56,5 +56,5 @@ test-results/
 media/
 skills/vendor/*/skills/**/*.gif
 lux/env/
-lux/render.lock
+lux/render.*
 lux/__pycache__/
