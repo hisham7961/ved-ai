@@ -237,4 +237,5 @@ def main():
     return out
 
 if __name__ == '__main__':
+    from tools import runs; runs.start(__file__)
     print(json.dumps(main(), ensure_ascii=False, indent=2))

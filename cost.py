@@ -10,7 +10,7 @@
 المصادر: narrations في production.json، وإيصالات tools/voice.py، ومصروف studio.py expense. وما غاب يُكتب «غير متاح».
 قراءة الرصيد: python3 check_voice.py --balance. والحارس الذي يوقف الصرف في tools/voice.py.
 """
-import argparse, collections, contextlib, datetime as dt, json, math, re, statistics, sys
+import argparse, collections, contextlib, datetime as dt, difflib, json, math, re, statistics, sys
 from pathlib import Path
 import board, studio
 from tools import meter, voice
@@ -218,6 +218,61 @@ def propose(rows):
          f"ومعها هامش إعادة {round(extra*100)}% كما حدث في أفلامنا، فالسقف {credits} مقرَّباً لأعلى."+(f' والباقي في الحساب نحو {rest}، فيبقى بعده {rest-credits}.' if rest is not None else ' والباقي في الحساب غير متاح.')]
     return dict(credits=credits,base=base,margin=round(extra,3),items=len(work),why=why,at=board.now().isoformat(),status='مقترح · القرار للمالك')
 
+# ——— إعادة الاستعمال والمراقبة ———
+def plain(text):
+    """الكلمات بلا تشكيل ولا ترقيم وبهمزة واحدة: نصّان يُسمعان واحداً لا يفرّقهما الرسم."""
+    text=re.sub('[\u064b-\u0652\u0670\u0640]','',text or '').lower()
+    return re.sub('[^\\w ]+',' ',text.translate(str.maketrans('أإآٱىة','اااايه'))).split()
+
+def spoken():
+    """[(مجلد التسجيل، المشروع، الفيلم، الكلمات)] لكل تسجيل فيلم محفوظ هنا."""
+    for folder,pid,name,kind in voice.takes():
+        words=[w for c in voice.read(folder/'timings.json').get('cues') or [] for w in plain(c.get('text'))]
+        if kind=='film' and words and (folder/'voice.mp3').is_file():yield folder,pid,name,words
+
+def alike(text,floor=.55,only=None):
+    """أقرب التسجيلات المحفوظة إلى نصّ: قبل أي صرف. النسبة من تطابق الكلمات وترتيبها، لا حكم على المعنى."""
+    want=plain(text)
+    if not want:return []
+    out=[]
+    for folder,pid,name,words in spoken():
+        if only and pid!=only:continue
+        m=difflib.SequenceMatcher(None,want,words,autojunk=False)
+        if m.real_quick_ratio()<floor and len(want)*2>len(words):continue
+        blocks=[b.size for b in m.get_matching_blocks()]
+        whole,inside=2*sum(blocks)/(len(want)+len(words)),sum(b for b in blocks if b>=3)/len(want)          # كلمات متفرّقة ليست جملة. inside: نصّ قصير موجود كاملاً داخل تسجيل أطول
+        if max(whole,inside if len(want)>=4 else 0)>=floor:out.append(dict(project=pid,video=name,take=folder.name,match=round(max(whole,inside),2),whole=round(whole,2),file=str(folder/'voice.mp3')))
+    return sorted(out,key=lambda x:(-x['match'],-x['whole']))[:8]
+
+def watch(rows,now=None):
+    """مراقبة الاستهلاك من القياس وحده: سرعة الصرف، ومتى ينفد، وهل تكفي الخطة، وما وفّرته الإعادة. تنبّه ولا توقف: التوقف للسقف النافذ والرصيد في الحارس."""
+    now=now or board.now(); saved=budget(); seen=saved.get('balance') or {}; rest=voice.left(rows); ends=voice.moment(seen.get('resets')); plan=(saved.get('proposed') or {}).get('credits')
+    dated=[(voice.moment(r['at']),r) for r in rows if voice.moment(r['at']) and r['credits'] and not r['trimmed']]
+    span=lambda d:sum(r['credits'] for t,r in dated if t>now-dt.timedelta(days=d))
+    week,days=span(7),max(1,(ends-now).days) if ends else None; pace=round(week/7)
+    out=dict(at=now.isoformat(),today=sum(r['credits'] for t,r in dated if t.astimezone(board.TZ).date()==now.astimezone(board.TZ).date()),week=week,pace=pace,left=rest,daysToReset=days,
+        lasts=None if rest is None or not pace else round(rest/pace),need=(saved.get('proposed') or {}).get('base'),
+        reused=dict(takes=sum(bool(r.get('next')) for r in rows),credits=sum(r['credits'] or 0 for r in rows if r.get('next'))),alerts=[])
+    say=lambda level,text:out['alerts'].append(dict(level=level,text=text)); age=(now-voice.moment(seen['at'])).total_seconds()/3600 if voice.moment(seen.get('at')) else None
+    if rest is None:say('warn','الرصيد الباقي غير معروف: حدّث القراءة python3 check_voice.py --balance')
+    else:
+        limit=seen.get('limit') or 0
+        if limit and rest<limit*.1:say('bad',f'باقي أقل من عُشر الرصيد: {rest} من {limit}')
+        elif limit and rest<limit*.25:say('warn',f'باقي أقل من ربع الرصيد: {rest} من {limit}')
+        if plan and rest<plan:say('bad',f'الباقي {rest} لا يكفي الخطة وهامشها ({plan})')
+        if days and out['lasts'] is not None and out['lasts']<days:
+            text=f"لو استمرّت سرعة آخر أسبوع ({pace} في اليوم) ينفد بعد {out['lasts']} يوماً، والتجدّد بعد {days}"
+            if out['need'] and out['need']*1.2<=rest:out['forecast']=text+f". والخطة الباقية كلها تحتاج {out['need']} فقط"          # معلومة لا إنذار: الخطة أقل من الرصيد بكثير
+            else:say('warn',text)
+    if age and age>72:say('warn',f'قراءة الرصيد عمرها {round(age/24)} أيام')
+    cap=saved.get('cap')
+    if cap and type(cap.get('credits')) is int and cap['credits']:
+        used=voice.spent(voice.moment(cap['from']),rows)/cap['credits']
+        if used>=.8:say('bad' if used>=1 else 'warn',f'صُرف {used:.0%} من السقف النافذ {cap["credits"]}')
+    if not cap:out['noCap']='لا سقف نافذ. المقترح لا يوقف شيئاً حتى يقرّره المالك، والحارس يوقف عند الرصيد الباقي'
+    out['state']='bad' if any(a['level']=='bad' for a in out['alerts']) else 'warn' if out['alerts'] else 'ok'
+    return out
+
 # ——— المخرجات ———
 def build():
     rows=judge(voice.history())
@@ -230,8 +285,9 @@ def build():
     cap=dict(saved['cap'],used=voice.spent(voice.moment(saved['cap']['from']),rows)) if saved.get('cap') else None
     left=ready(rows)
     seen=saved.get('balance') or {}
+    look=watch(rows)
     # أول سطرين ما تعرضه اللوحة، والباقي تفصيله
-    return dict(version=1,at=board.now().isoformat(),credits=total['credits'],takes=total['takes'],wasted=lost['credits'],reusable=len(left),balance=voice.left(rows),limit=seen.get('limit'),
+    return dict(version=1,watch=look,at=board.now().isoformat(),credits=total['credits'],takes=total['takes'],wasted=lost['credits'],reusable=len(left),balance=voice.left(rows),limit=seen.get('limit'),
         resets=seen.get('resets'),cap=cap,proposed=saved.get('proposed'),render=dict(seconds=sum(e['value'] for e in drawn),count=len(drawn)) if drawn else None,
         days=[dict(day=k or NA,**tally(v)) for k,v in sorted(grouped(rows,day).items())],models=rates(rows),
         waste=dict(lost,share=ratio(lost['credits'])),unknown=dict(open_,share=ratio(open_['credits'])),samples=tally([r for r in rows if r['state']=='sample']),outside=outside(rows),
@@ -268,7 +324,8 @@ def main(argv=None):
     subs=ap.add_subparsers(dest='cmd')
     subs.add_parser('show').add_argument('project',type=studio.slug)
     subs.add_parser('ready').add_argument('project',type=studio.slug,nargs='?')
-    subs.add_parser('propose')
+    subs.add_parser('propose');subs.add_parser('watch')
+    f=subs.add_parser('find');f.add_argument('text');f.add_argument('--project',type=studio.slug)
     c=subs.add_parser('cap')
     c.add_argument('credits',type=int,nargs='?')
     c.add_argument('--words',default='')
@@ -285,13 +342,24 @@ def main(argv=None):
             if a.credits is None or a.credits<0 or not words:raise ValueError('السقف قرار المالك: اكتب الرقم وكلامه حرفياً. cost.py cap 3000 --words "..."')
             budget(cap=dict(credits=a.credits,words=words,**{'from':board.now().isoformat()}))
         print('لا سقف نافذ.' if a.end else f'السقف النافذ {a.credits}، ويبدأ عدّه الآن.')
+    if a.cmd=='find':
+        got=alike(a.text,only=a.project)
+        for x in got:print(f"{x['match']:.0%} · {x['project']}/{x['video']}/{x['take']} · {x['file']}")
+        return print('' if got else 'لا تسجيل قريباً محفوظاً هنا.')
     d=build()
     board.write(place('cost.json'),d)
     if a.cmd=='ready':
         for x in ready(judge(voice.history())):
             if a.project in (None,x['project']):print(f"{x['project']}/{x['video']}/{x['take']} · {str(x['seconds'])+' ث' if x['seconds'] else 'المدّة '+NA} · {x['lang']}"+(' · في الخطة' if x['planned'] else ''))
+    elif a.cmd=='watch':
+        w=d['watch'];print(f"اليوم {w['today']} · آخر أسبوع {w['week']} · الباقي {w['left'] if w['left'] is not None else NA} · التجدّد بعد {w['daysToReset'] or NA} يوماً · الخطة تحتاج {w['need'] or NA}")
+        print(f"أُعيد استعمال {w['reused']['takes']} تسجيلاً كانت كلفتها {w['reused']['credits']}")
+        for x in w['alerts']:print('تنبيه:',x['text'])
+        if w.get('forecast'):print(w['forecast'])
+        if w.get('noCap'):print(w['noCap'])
     elif a.cmd in (None,'show'):show(d,getattr(a,'project',None))
 
 if __name__=='__main__':
+    from tools import runs; runs.start(__file__)
     try:main()
     except (ValueError,OSError,argparse.ArgumentTypeError,meter.sqlite3.Error) as e:sys.exit('توقف: '+str(e))

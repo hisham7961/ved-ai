@@ -129,6 +129,7 @@ def due(today, state=STATE):
 
 
 if __name__ == '__main__':
+    from tools import runs; runs.start(__file__)
     if len(sys.argv) == 3 and sys.argv[1] == 'save':
         try: print('حُفظ:', '، '.join(f'{k} {v}' for k, v in save(json.loads(Path(sys.argv[2]).read_text(encoding='utf-8'))).items()))
         except ValueError as e: sys.exit('توقف: ' + str(e))

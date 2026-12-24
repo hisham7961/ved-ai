@@ -347,8 +347,9 @@ def negated(text, at, reach):
     return any(w in _NOT or w.lstrip('وف') in _NOT or w.endswith("n't") for w in before)
 
 
-def promise(text, rows=PROMISE):
-    """(العبارة، السبب) لأول وعد أو تفوّق غير منفي، أو None. و`rows=DOUBT` لما يُراجَع ولا يُرفض."""
+@functools.lru_cache(8192)                                               # والوعد يُسأل عنه مرتين: للنصّ وللسطر الأول
+def _promise(text, sure):
+    rows = PROMISE if sure else DOUBT
     bare = plain(text).translate(_DIGITS)
     fine = [m.span() for m in NOT_A_PROMISE.finditer(bare)]
     for rx, reach, why in rows:
@@ -359,6 +360,11 @@ def promise(text, rows=PROMISE):
     if m and not negated(bare, m.start(), 1) and not (m[1].startswith(('الا', 'الأ')) and SECOND.search(bare)):
         return m[0].strip(), _SUPERIOR
     return None
+
+
+def promise(text, rows=PROMISE):
+    """(العبارة، السبب) لأول وعد أو تفوّق غير منفي، أو None. و`rows=DOUBT` لما يُراجَع ولا يُرفض."""
+    return _promise(text, rows is PROMISE)
 
 
 def money(text):
@@ -1647,6 +1653,7 @@ def main(argv=None):
 
 
 if __name__ == '__main__':
+    from tools import runs; runs.start(__file__)
     try:
         code = main()
         sys.stdout.flush()

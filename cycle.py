@@ -103,17 +103,25 @@ def end(d, a):
     return dict(ended=lock['task'], endedAt=ended.isoformat(), resumeAt=resume.isoformat(),
                 nextChoice=d['nextChoice'])
 
+def close(d, a):
+    """يُغلق مهمة منتظرة تمّت خارج دورة، بسببها. لا يحذفها: تبقى في الطابور بحالها وتاريخها."""
+    row = next((x for x in d['queue'] if x['id'] == a.id), None); need(row, 'لا مهمة بهذا المعرّف'); need(row['status'] == 'queued', 'المهمة ليست في الانتظار: ' + row['status']); need(a.why.strip(), 'اكتب كيف تمّت')
+    row.update(status='done', result=board.clean(a.why, 300), closedAt=now().isoformat()); save(d); return dict(closed=row['id'])
+
 def health():
     """[(البند، ok أو warn أو bad، التفصيل)]: صحة النظام بفحص الآن لا من ذاكرة. بلا شبكة ولا رصيد."""
     import shutil, subprocess
-    out, day = [], now()
+    out, day, seen = [], now(), []; f = board.state() / 'studio-overview/health.json'; old = json.loads(f.read_text(encoding='utf-8')) if f.is_file() else {}
     say = lambda name, state, note: out.append(dict(name=name, state=state, note=note))
     def tried(name, fn):
         try: fn()
         except Exception as e: say(name, 'bad', f'{type(e).__name__}: {str(e)[:140]}')
     def disk():
-        d = shutil.disk_usage('.'); free = d.free / 2**30
-        say('المساحة', 'ok' if free > 5 else 'warn' if free > 2 else 'bad', f'الفاضي {free:.1f} غ.ب')
+        from tools import runs
+        free = runs.free(); shut = sorted(n for n, g in runs.NEED.items() if runs.room(n, g)); heavy = max(runs.NEED.values()) + runs.FLOOR
+        past = [(__import__('datetime').datetime.fromisoformat(x['at']), x['free']) for x in old.get('disk', [])]; seen.extend([dict(at=day.isoformat(), free=round(free, 2))]); before = [x for x in past if (day - x[0]).total_seconds() > 43200]
+        rate = (before[0][1] - free) / ((day - before[0][0]).total_seconds() / 86400) if before else 0
+        say('المساحة', 'bad' if shut else 'warn' if free < heavy + 2 else 'ok', f'الفاضي {free:.1f} غ.ب' + (f'، ولا تبدأ {len(shut)} عمليات ثقيلة حتى يتّسع: ' + '، '.join(shut[:4]) if shut else f'، ويكفي كل عملية (أثقلها {heavy:.1f})') + (f'، وتنقص {rate:.1f} في اليوم فتضيق بعد نحو {max(0, (free - heavy) / rate):.0f} أيام' if rate > .2 else '') + '. لا يُحذف شيء تلقائياً')
     def memory():
         bad, n = [], 0
         for f in board.state().rglob('*.json'):
@@ -149,9 +157,21 @@ def health():
         import knowledge
         bad = sum(len(knowledge.check(p)[0]) for p in knowledge.projects())
         say('معرفة المشاريع', 'warn' if bad else 'ok', f'{bad} بنداً مرفوضاً' if bad else 'بلا بند مرفوض')
-    for name, fn in (('المساحة', disk), ('ملفات الذاكرة', memory), ('النسخة الاحتياطية', saved), ('الطابور', queue), ('رصد الترندات', trend), ('المحرّكات', engines), ('محرّك المشاهد', look), ('معرفة المشاريع', know), ('الكود', code)): tried(name, fn)
-    f = board.state() / 'studio-overview/health.json'; old = json.loads(f.read_text(encoding='utf-8')) if f.is_file() else {}
-    board.write(f, {**old, 'at': day.isoformat(), 'rows': out}); return out
+    def credit():
+        import cost
+        from tools import voice
+        w = cost.watch(cost.judge(voice.history())); say('رصيد الصوت', w['state'], f"الباقي {w['left'] if w['left'] is not None else 'غير متاح'}، والخطة تحتاج {w['need'] or 'غير متاح'}" + ''.join('. ' + a['text'] for a in w['alerts'][:2]))
+    def shown():
+        p = board.state() / 'studio-overview/published.json'
+        if not p.is_file(): return say('اللوحة', 'warn', 'لا رفع مسجّل من هذه الحاوية بعد')
+        r = json.loads(p.read_text(encoding='utf-8')); age = (day - __import__('datetime').datetime.fromisoformat(r['at'])).total_seconds() / 3600
+        say('اللوحة', 'bad' if not r['ok'] else 'ok' if age < 26 else 'warn', f"فشل آخر رفع: {r.get('why')}" if not r['ok'] else f'رُفعت قبل {age:.0f} ساعة وقُرئت بعد الرفع')
+    def ran():
+        from tools import runs
+        near = [r for r in runs.rows(2) if (day - __import__('datetime').datetime.fromisoformat(r['at'])).total_seconds() < 86400]; bad = [r for r in near if r['result'] in ('failed', 'killed', 'space')]
+        say('التشغيلات', 'warn' if bad else 'ok', f'{len(near)} تشغيلاً في يوم' + (f'، تعثّر منها {len(bad)}: ' + '، '.join(dict.fromkeys(r['name'] for r in bad[-6:])) if bad else ' بلا تعثّر'))
+    for name, fn in (('رصيد الصوت', credit), ('اللوحة', shown), ('التشغيلات', ran), ('المساحة', disk), ('ملفات الذاكرة', memory), ('النسخة الاحتياطية', saved), ('الطابور', queue), ('رصد الترندات', trend), ('المحرّكات', engines), ('محرّك المشاهد', look), ('معرفة المشاريع', know), ('الكود', code)): tried(name, fn)
+    board.write(f, {**old, 'disk': (old.get('disk', []) + seen)[-200:], 'at': day.isoformat(), 'rows': out}); return out
 
 def doing(a):
     """ما يعمل عليه الفريق الآن، للوحة: يبدأ بـ--what و--who، ويُغلق بـ--done رقم، ويُوقف بـ--halt رقم مع --why."""
@@ -164,6 +184,8 @@ def doing(a):
             if num:
                 row = next((x for x in d['doing'] if x['id'] == num), None); need(row, 'لا عمل بهذا الرقم'); need(to != 'halted' or a.why, 'اكتب سبب التوقف --why')
                 d['doing'].remove(row); d[to].append({**row, 'at': now().isoformat(), 'result': board.clean(a.result, 240), 'why': board.clean(a.why, 240)}); d[to] = d[to][-60:]
+                from tools import runs; began = __import__('datetime').datetime.fromisoformat(row['since'])
+                runs.event('studio-' + (row['who'] or 'producer'), 'ok' if to == 'finished' else 'refused', (now() - began).total_seconds(), kind='staff', who=row['who'], project=row['project'], item=row['what'][:80])          # عمل الموظف في السجل نفسه
         d['at'] = now().isoformat(); board.write(f, d)
     return dict(doing=[(x['id'], x['what']) for x in d['doing']])
 
@@ -180,6 +202,7 @@ def main():
     t = sub.add_parser('retry', help='يعيد مهمة محجوبة إلى الانتظار بعد زوال سببها')
     t.add_argument('--id', required=True)
     t.add_argument('--why', required=True, help='ما الذي تغيّر')
+    t = sub.add_parser('close', help='مهمة منتظرة تمّت خارج دورة'); t.add_argument('--id', required=True); t.add_argument('--why', required=True)
     q = sub.add_parser('add')
     q.add_argument('--project', required=True)
     q.add_argument('--task', required=True)
@@ -214,6 +237,7 @@ def main():
         d['stopped'] = False
         save(d)
         return dict(stopped=False)
+    if a.op == 'close': return close(d, a)
     if a.op == 'add':
         add(d, a)
         return dict(queued=len([x for x in d['queue'] if x['status'] == 'queued']))
@@ -231,6 +255,7 @@ def main():
         return end(d, a)
 
 if __name__ == '__main__':
+    from tools import runs; runs.start(__file__)
     try:
         with board.locked('cycle'):                       # أمران معاً: لا تبدأ دورتان ولا تضيع مهمة
             print(json.dumps(main(), ensure_ascii=False, indent=2))

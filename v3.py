@@ -61,6 +61,7 @@ def main():
     return r
 
 if __name__=='__main__':
+    from tools import runs; runs.start(__file__)
     try:print(json.dumps(main(),ensure_ascii=False,indent=2))
     except (KeyError,TypeError,ValueError,IndexError,ImportError,OSError,AttributeError,argparse.ArgumentTypeError,subprocess.SubprocessError) as e:
         # الرسالة وحدها لا تقول أين وقع العطب، فضاعت محاولات على «Use a nonempty

@@ -131,6 +131,7 @@ def main(pid, video, take, video_file=None, offset=0.0, merge_last=1):
 
 
 if __name__ == '__main__':
+    from tools import runs; runs.start(__file__)
     a = sys.argv[1:]
     vf, off, ml = None, None, None
     for flag, name in (('--video-file', 'vf'), ('--offset', 'off'),

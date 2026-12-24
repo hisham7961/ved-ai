@@ -80,4 +80,6 @@ def main(argv):
     return 1 if bad else 0
 
 
-if __name__ == '__main__': sys.exit(main(sys.argv[1:]))
+if __name__ == '__main__':
+    from tools import runs; runs.start(__file__)
+    sys.exit(main(sys.argv[1:]))

@@ -18,4 +18,5 @@ def main(video, take, lang='ar'):
     print(f'{video} · {len(cues)} مشهد · {round(cues[-1]["end"],2)}ث · {lang}')
     return 0
 if __name__=='__main__':
+    from tools import runs; runs.start(__file__)
     sys.exit(main(*sys.argv[1:]))

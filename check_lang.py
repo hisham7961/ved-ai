@@ -85,6 +85,7 @@ def main(pid, video=None):
 
 
 if __name__ == '__main__':
+    from tools import runs; runs.start(__file__)
     a = sys.argv[1:]
     if not a:
         sys.exit(__doc__)

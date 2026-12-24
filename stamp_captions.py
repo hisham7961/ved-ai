@@ -50,6 +50,7 @@ def main(pid, video, check=False):
 
 
 if __name__ == '__main__':
+    from tools import runs; runs.start(__file__)
     a = [x for x in sys.argv[1:] if not x.startswith('--')]
     if len(a) < 2: print(__doc__); sys.exit(2)
     sys.exit(main(a[0], a[1], '--check' in sys.argv))

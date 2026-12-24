@@ -251,6 +251,7 @@ def main(path, frames=8, off_limit=0.006, accent_limit=0.25):
 
 
 if __name__ == '__main__':
+    from tools import runs; runs.start(__file__)
     args = [a for a in sys.argv[1:] if not a.startswith('--')]
     n, lim = 8, 0.006
     for i, a in enumerate(sys.argv):

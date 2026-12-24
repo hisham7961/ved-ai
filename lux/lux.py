@@ -312,9 +312,20 @@ def logo3d(png, width, thick=.4, mats=None, colors=None, loc=(0, 0, 0), rot=(90,
     return r
 
 
+def _runs():
+    """سجل التشغيل وحارس المساحة من المستودع (tools/runs.py)، أو None حين يعمل المحرّك وحده."""
+    import importlib.util
+    for root in (os.environ.get('STUDIO_ROOT'), os.path.dirname(HERE), '/home/user/ved-ai'):
+        f = root and os.path.join(root, 'tools/runs.py')
+        if f and os.path.isfile(f):
+            s = importlib.util.spec_from_file_location('studio_runs', f); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); return m
+
+
 # ── render ────────────────────────────────────────────────────────────
 def render(path, preview=True, samples=None, scale=None, threads=4):
     """preview: small and quick (a few seconds). Final: 1440 wide (the page is composed at 2160 over it). Renders queue one after another across all artists, so keep them few."""
+    book = _runs(); why = book and book.room('Blender')
+    if why: book.event('Blender', 'space', op='render'); raise SystemExit(why)
     s = bpy.context.scene; r = s.render; w = r.resolution_x; r.resolution_percentage = round((scale or ((540 / w) if preview else (1440 / w))) * 100); s.cycles.samples = samples or (32 if preview else 52)
     s.cycles.adaptive_threshold = .05 if preview else .018; r.threads_mode = 'FIXED'; r.threads = threads; r.filepath = os.path.abspath(path); s.cycles.use_guiding = False
     t0 = time.time()
@@ -322,4 +333,5 @@ def render(path, preview=True, samples=None, scale=None, threads=4):
         fcntl.flock(f, fcntl.LOCK_EX); t1 = time.time(); so = os.dup(1); null = os.open(os.devnull, os.O_WRONLY); os.dup2(null, 1)
         try: bpy.ops.render.render(write_still=True)
         finally: os.dup2(so, 1); os.close(so); os.close(null)
+    if book: book.event('Blender', seconds=time.time() - t1, op='preview' if preview else 'final')
     print(f'{path} · {r.resolution_x * r.resolution_percentage // 100}px · {s.cycles.samples} spp · waited {t1 - t0:.0f}s · rendered {time.time() - t1:.0f}s', flush=True)

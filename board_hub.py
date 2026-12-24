@@ -157,6 +157,12 @@ def services(pids):
              'can': [say(x, 20) for x in s['can']][:12], 'saved': s['saved'], 'open': s['open']} for p in ['studio-overview', *pids] for s in part('الخدمات', integrations.board_data, [p]) or []]
 
 
+def bridges(pids):
+    """جاهزية الربط القادم، من `integrations.bridges` نفسه الذي يطبعه `ready`."""
+    import integrations
+    return [{**pick(b, id=20, name=80, state=20), 'done': [say(x, 200) for x in b['done']][:6], 'need': [say(x, 200) for x in b['need']][:6]} for b in integrations.bridges(pids)]
+
+
 def lab():
     d = home() / 'lab'
     cards = [load(p, {}) for p in sorted(d.glob('*.json'))] if d.is_dir() else []
@@ -215,12 +221,25 @@ def quality():
     return out
 
 
+def used(pids):
+    """سجل التشغيل الفعلي (tools/runs.py): أعداد كل نوع، وآخر أربعة عشر يوماً، وأحدث التشغيلات. الأعداد من الملف كله لا من المعروض."""
+    import collections, datetime as dt
+    from tools import runs
+    data = runs.rows()
+    if not data: return None
+    today = dt.datetime.now(runs.TZ).date(); span = [(today - dt.timedelta(i)).isoformat() for i in range(13, -1, -1)]; by = collections.Counter((r['at'][:10], r.get('mode')) for r in data)
+    count = lambda k: collections.Counter(r.get(k) for r in data if r.get(k)); names = {**{p: p for p in pids}}
+    return {'at': data[-1]['at'], 'since': data[0]['at'], 'total': len(data), 'modes': {m: count('mode').get(m, 0) for m in runs.MODES}, 'bad': sum(r.get('result') in ('failed', 'killed', 'space') for r in data), 'credits': sum(r.get('credits') or 0 for r in data), 'seconds': round(sum(r.get('seconds') or 0 for r in data)),
+            'days': [{'day': d, **{m: by[d, m] for m in runs.MODES}} for d in span], 'projects': [{'project': p, 'n': n} for p, n in count('project').most_common(22) if p in names],
+            'rows': [{**pick(r, at=40, name=60, op=20, who=20, mode=12, result=12, engine=40, kind=10, item=80), 'project': r.get('project') if r.get('project') in names else '', 'assumed': bool(r.get('byDefault')), 'seconds': r.get('seconds'), 'credits': r.get('credits')} for r in reversed(data[-150:])]}
+
+
 def money():
     c = load(home() / 'cost.json', {})
     if not c:
         return None
     if isinstance(c.get('cap'), dict): c['cap'] = {k: v for k, v in c['cap'].items() if k != 'words'}      # كلام المالك لا يخرج من الذاكرة
-    keep = {k: c[k] for k in ('at', 'credits', 'wasted', 'reusable', 'balance', 'limit', 'cap', 'proposed', 'resets', 'waste', 'missing', 'unknown', 'outside', 'days', 'render', 'models') if k in c}
+    keep = {k: c[k] for k in ('at', 'credits', 'wasted', 'reusable', 'balance', 'limit', 'cap', 'proposed', 'resets', 'waste', 'missing', 'unknown', 'outside', 'days', 'render', 'models', 'watch') if k in c}
     return json.loads(json.dumps(keep, ensure_ascii=False)) if len(json.dumps(keep, ensure_ascii=False)) < 20000 else {k: v for k, v in keep.items() if not isinstance(v, (list, dict))}
 
 
@@ -298,14 +317,15 @@ STATE_OF = {'production': 'مستخدمة إنتاجياً', 'lab': 'مختبر�
 def kit():
     """صفحة لكل مهارة ومحرك وأداة، من kit.json (نتائج الفحص المستقل) وبطاقات المختبر وسجل الاستعمال uses.json."""
     import lab as book
-    d, used, cards = load(home() / 'kit.json', {}), {}, {}
+    from tools import runs
+    d, used, cards, ran = load(home() / 'kit.json', {}), {}, {}, runs.tally(runs.rows())
     for u in rows(load(home() / 'uses.json', [])): used.setdefault(u.get('name'), []).append(u)
     for c in book.cards(): cards.setdefault(c.get('name'), []).append(c)
     out = []
     for x in rows(d.get('rows')):
         u = sorted(used.get(x.get('name'), []), key=lambda r: str(r.get('at')), reverse=True); t = sorted(cards.get(x.get('name'), []), key=lambda r: str(r.get('at')), reverse=True)
-        state = x.get('state') or ('production' if u else 'lab' if t or x.get('result') else 'unused')
-        out.append({**pick(x, name=80, kind=20, title=120, does=400, how=500, source=120, url=300, license=80, version=60, value=300, quality=240, cost=160, runs=20, overlap=300, result=40, reason=300, tested=500, checkedAt=20, updatedAt=20, whyNot=300, safety=60), 'state': state, 'staff': [say(s, 30) for s in x.get('staff') or []][:14], 'fields': [say(s, 60) for s in x.get('fields') or []][:8],
+        r = ran.get(x.get('name')) or ran.get('lux/' + str(x.get('name'))); state = 'production' if r and r['production'] else x.get('state') or ('production' if u else 'lab' if t or x.get('result') else 'unused')
+        out.append({**pick(x, name=80, kind=20, title=120, does=400, how=500, source=120, url=300, license=80, version=60, value=300, quality=240, cost=160, runs=20, overlap=300, result=40, reason=300, tested=500, checkedAt=20, updatedAt=20, whyNot=300, safety=60, limit=300, opens=200), 'state': state, 'runs': r and {**{k: r[k] for k in ('production', 'test', 'upkeep', 'bad', 'credits', 'last')}, 'seconds': round(r['seconds'])}, 'staff': [say(s, 30) for s in x.get('staff') or []][:14], 'fields': [say(s, 60) for s in x.get('fields') or []][:8],
                     'projects': [say(s, 60) for s in x.get('projects') or []][:22], 'deps': [say(s, 80) for s in x.get('deps') or []][:10], 'uses': len(u), 'last': say(u[0].get('at'), 40) if u else '', 'works': [pick(r, project=60, item=100, what=200, at=40) for r in u[:12]],
                     'tests': [pick(c, at=20, question=240, result=20, found=420, verdict=20, next=240, use=300) for c in t[:4]], 'shot': x['shot'] if str(x.get('shot') or '').startswith('data:image/') and len(x['shot']) < 60000 else ''})
     return {'at': say(d.get('at'), 40), 'rows': out} if out else None
@@ -348,7 +368,7 @@ def growth():
 
 
 def hub(pids):
-    out = dict(services=part('الخدمات', services, pids), lab=part('المختبر', lab), craft=part('المراجع', craft), tools=part('الأدوات', tools), calendar=part('التقويم', calendar, pids), notes=part('الملاحظات', notes), quality=part('الجودة', quality), cost=part('التكلفة', money), health=part('الصحة', health), life=part('دورة الحياة', life, pids), roi=part('العائد', returns, pids), staff=part('الموظفون', staff, pids), ops=part('غرفة العمليات', ops, pids), kit=part('مركز المهارات', kit), memory=part('الذاكرة', memory, pids), rules=part('الالتزام', rules, pids), growth=part('التطوير', growth))
+    out = dict(services=part('الخدمات', services, pids), bridges=part('الجاهزية', bridges, pids), lab=part('المختبر', lab), craft=part('المراجع', craft), tools=part('الأدوات', tools), calendar=part('التقويم', calendar, pids), notes=part('الملاحظات', notes), quality=part('الجودة', quality), cost=part('التكلفة', money), runs=part('سجل التشغيل', used, pids), health=part('الصحة', health), life=part('دورة الحياة', life, pids), roi=part('العائد', returns, pids), staff=part('الموظفون', staff, pids), ops=part('غرفة العمليات', ops, pids), kit=part('مركز المهارات', kit), memory=part('الذاكرة', memory, pids), rules=part('الالتزام', rules, pids), growth=part('التطوير', growth))
     return {k: v for k, v in out.items() if v}
 
 
@@ -365,4 +385,5 @@ def main():
 
 
 if __name__ == '__main__':
+    from tools import runs; runs.start(__file__)
     main()

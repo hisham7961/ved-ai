@@ -57,6 +57,7 @@ def test(engine,font,eligible,full,mode):
             audio='generated test tone',fps=r['fps'],width=r['width'],height=r['height'],video='generated test chart')
 
 if __name__=='__main__':
+    import pathlib as _p, sys as _s; _s.path.insert(0, str(_p.Path(__file__).resolve().parents[1])); from tools import runs; runs.start(__file__)
     parser=argparse.ArgumentParser()
     parser.add_argument('--engine',choices=['local','remotion'],default='local')
     parser.add_argument('--free-license-confirmed',action='store_true')

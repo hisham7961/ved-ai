@@ -35,6 +35,7 @@ def main():
     print(json.dumps(report,ensure_ascii=False,indent=2))
 
 if __name__=='__main__':
+    from tools import runs; runs.start(__file__)
     try:main()
     except (ValueError,OSError) as e:sys.exit(str(e))
     except Exception as e:sys.exit('ElevenLabs check stopped: '+type(e).__name__)

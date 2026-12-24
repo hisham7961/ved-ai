@@ -2,6 +2,7 @@
    والرابط أو على حافتها. قياس على الإطار النهائي نفسه، فيصلح لكل هيئة علامة بلا أرقام خاصة بها.
    والهيئة العريضة أصغر على الجوال، فتُرفض فيها أيضاً رسمة أقرب من ٤٠ وحدة إلى حرف، وكلام أصغر ممّا يُقرأ.
    node motion/reach.mjs plan.json [لحظات لكل مشهد=4] [مشاهد مختارة 0,3]  ← سطر لكل مشهد مخالف، والخروج ١ عند خرق */
+import './log.mjs';
 import {temp} from './temp.mjs';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import {pathToFileURL} from 'node:url'; import {painter, raster, sizeOf} from './fast.mjs'; import {texts} from './words.mjs';
 const EDGE = 2, FEW = 14, CLOSE = 24;     // CLOSE بوحدات ١٠٨٠: الأفلام المعتمدة لا تنزل عن ٣٣

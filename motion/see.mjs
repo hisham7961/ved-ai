@@ -2,6 +2,7 @@
    node motion/see.mjs plan.json out.png s0+1.2,s3+2,end [عرض الإطار=360] [--module ملف:اسم]
    s3+2 ثانيتان من بداية المشهد ٣، والرقم وحده ثانية من بداية الفيلم، وend بطاقة الختام في ثلاث لحظات.
    و--module يعاين وحدة مشاهد لم تُربط بعد (لا يمسّ index.ts). */
+import './log.mjs';
 import {temp} from './temp.mjs';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import {fileURLToPath} from 'node:url';
 import {Resvg} from '@resvg/resvg-js'; import {createCanvas, loadImage} from '@napi-rs/canvas'; import {painter, sizeOf} from './fast.mjs';

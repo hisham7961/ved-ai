@@ -35,6 +35,7 @@ def combine(folder,source,take,version):
         json.dump(result,handle,indent=2)
     return out
 if __name__=='__main__':
+    from tools import runs; runs.start(__file__)
     p=argparse.ArgumentParser()
     for key in ['project','video','source','take','version']: p.add_argument(key,type=slug)
     p.add_argument('--timing-reviewed',action='store_true',required=True)

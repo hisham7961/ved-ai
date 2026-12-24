@@ -151,6 +151,7 @@ def say(was, now=None):
 
 
 if __name__ == '__main__':
+    from tools import runs; runs.start(__file__)
     args = sys.argv[1:]
     if not args or args[0].startswith('-'):
         print(__doc__); sys.exit(2)

@@ -1,6 +1,7 @@
 /* أسماء المشاهد المربوطة بالمحرّك: يعدّها، ويخرج بخطأ إن تكرّر اسم في وحدتين (المتأخّر يمحو المتقدّم بصمت).
    node motion/scenes.mjs            العدد والمكرر
    node motion/scenes.mjs --list     كل وحدة ومشاهدها */
+import './log.mjs';
 import {temp} from './temp.mjs';
 import {build} from 'esbuild'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import {fileURLToPath, pathToFileURL} from 'node:url';
 const dir = fileURLToPath(new URL('./src/family/', import.meta.url)), work = temp('scenes-'), seen = new Map(), twice = [];

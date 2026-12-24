@@ -97,6 +97,7 @@ def render(folder,plan,name,full):
     return out,verdict
 
 if __name__=="__main__":
+    import pathlib as _p, sys as _s; _s.path.insert(0, str(_p.Path(__file__).resolve().parents[1])); from tools import runs; runs.start(__file__)
     p=argparse.ArgumentParser()
     p.add_argument("project",type=slug)
     p.add_argument("video",type=slug)

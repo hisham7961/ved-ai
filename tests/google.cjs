@@ -26,6 +26,13 @@ const html=render();
 assert.ok(html.includes('id="payload"'));
 assert.ok(!html.includes('<img src="evil">'));
 assert.deepEqual(JSON.parse(html.split('<script id="payload" type="application/json">')[1].split('</script>')[0]),newer);
+/* الشكل من المجلد نفسه: الأحدث حين يطابق اسمه بصمته، والمركّب حين لا */
+{const crypto=require('node:crypto'),put=(time,text,o={})=>({...flags,getName:()=>'template-'+crypto.createHash('sha256').update(o.sum||text).digest('hex').slice(0,12)+'.html',getLastUpdated:()=>new Date(time),getSize:()=>text.length,isTrashed:()=>false,getBlob:()=>({getDataAsString:()=>text}),...o});
+ ctx.Utilities={DigestAlgorithm:{SHA_256:'sha256'},Charset:{UTF_8:'utf8'},computeDigest:(a,t)=>[...crypto.createHash('sha256').update(t).digest()].map(b=>b>127?b-256:b)};
+ const fresh='<b>شكل جديد</b>__STUDIO_V2__',older='<b>أقدم</b>__STUDIO_V2__',data=file(2,one);
+ files=[data,put(1,older),put(3,fresh)];assert.match(render(),/^<b>شكل جديد<\/b>\{"schema":2/);
+ for(const bad of [put(3,fresh,{sum:'غيره'}),put(3,fresh,{getViewers:()=>[1]}),put(3,fresh,{getSharingAccess:()=>'PUBLIC'}),put(3,'<b>بلا موضع</b>'),put(3,fresh,{getSize:()=>4e6}),put(3,fresh,{isTrashed:()=>true})]){files=[data,bad];assert.ok(render().includes('id="payload"'))}
+ files=[data]}
 privateFolder=false;
 assert.match(render(),/المجلد غير/);privateFolder=true;
 files.push(file(6,{...one,demo:true}));

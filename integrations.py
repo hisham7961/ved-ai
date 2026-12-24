@@ -2,6 +2,7 @@
 """مركز التكاملات: كل خدمة خارجية مسجّلة في مشروعها، وكل طلب إليها من باب واحد.
 
     python3 integrations.py list [PROJECT]                     الخدمات وحالها وما ينقصها
+    python3 integrations.py ready [PROJECT]                    جاهزية الربط القادم: لنوميا سوشال، والمواقع، واللوحات، والتطبيقات
     python3 integrations.py check                              يفحص السجلات وملفات connectors. يخرج بـ1 عند خطأ
     python3 integrations.py PROJECT add SERVICE.json           يضيف خدمة أو يحدّثها من ملف وصفها
     python3 integrations.py PROJECT call SERVICE OP [--data F.json] [--send]
@@ -526,12 +527,38 @@ def check():
     return bad
 
 
+def bridges(projects=None):
+    """جاهزية كل ربط قادم من السجلات نفسها: ما تمّ، وما ينقص، ومن عنده النقص. قراءة فقط: لا يفتح عنواناً ولا يربط شيئاً."""
+    from tools import meter
+    import shutil
+    root = meter.ROOT / 'studio-state'; read = lambda f: json.loads(f.read_text(encoding='utf-8')) if f.is_file() else {}
+    pids = projects or sorted(p.parent.name for p in root.glob('*/access.json')); site, app, panel, packs, verified = [], [], [], [], []
+    for p in pids:
+        acc = read(root / p / 'access.json'); targets = acc.get('targets') or []; seen = {k: [t for t in targets if t.get('kind') == k] for k in ('site', 'dashboard', 'app')}
+        site += [p] if seen['site'] else []; app += [p] if seen['app'] else []; panel += [p] if seen['dashboard'] else []
+        packs += [p] if any((root / p / 'posts').glob('*.json')) else []; verified += [p] if any(a.get('status') == 'verified' for a in read(root / p / 'channels.json').get('accounts') or []) else []
+    social = [f for f in (meter.ROOT / 'connectors').glob('*lynomia*.json')]
+    services = [s for p in pids for s in read(root / p / 'integrations.json').get('services') or [] if 'schedule' in (s.get('can') or []) and s.get('status') in ('testing', 'ready')]
+    n, of = len(pids), lambda l: f'{len(l)} من {len(pids)}'
+    row = lambda id, name, done, need: dict(id=id, name=name, done=done, need=need, state='connected' if not need else 'ready')
+    return [
+        row('social', 'النشر عبر لنوميا سوشال', [f'نصوص نشر محضّرة لكل منصّة في {of(packs)}', 'الجدولة والإلغاء ومنع التكرار وقراءة النتائج مجرّبة على خادم محلي'],
+            ([] if social else ['توثيق واجهة لنوميا سوشال للمطوّرين: العناوين والحقول']) + ([] if services else ['حساب تجربة، ومفتاحه تضيفه أنت في إعدادات البيئة']) + ([] if len(verified) == n else [f'تأكيد حسابات الصفحات: مؤكَّد {of(verified)}']) + ['إذن مكتوب لكل فعل: مسوّدة، ثم جدولة، ثم نشر']),
+        row('site', 'المواقع', [f'مسجّلة في {of(site)}، وتُستكشف وتُصوَّر ويُلاحظ ما تغيّر فيها', 'بلا دخول: الصفحات المفتوحة للزائر وحدها'], [] if len(site) == n else [f'رابط الموقع لـ{n - len(site)} مشاريع']),
+        row('dashboard', 'لوحات التحكم من الداخل', ['الدخول وحفظ الجلسة مشفّرة لكل مشروع وحده مجرّبان على موقع تجريبي'] + ([f'مسجّلة في {of(panel)}'] if panel else []), ['رابط اللوحة وحساب عرض ببيانات وهمية لكل مشروع تريد تصويره من الداخل']),
+        row('app', 'التطبيقات وملفات APK', [f'صفحة المتجر معروفة في {of(app)}', 'قراءة ملف APK وبصمته ونسبته إلى مشروعه مجرّبة بلا تثبيت'], ['ملف APK من عندك'] + ([] if shutil.which('adb') else ['هاتف أندرويد للتصوير، أو تسجيل شاشة منك: لا محاكي في بيئة العمل'])),
+    ]
+
+
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     show = lambda x: print(json.dumps(x, ensure_ascii=False, indent=1))
     if argv[:1] == ['list']:
         for s in board_data():
             if len(argv) < 2 or s['project'] == argv[1]: print(f'{s["project"]:<16} {s["id"]:<18} {s["kind"]:<16} {s["statusText"]:<16} {s["service"]}')
+        return
+    if argv[:1] == ['ready']:
+        for b in bridges(argv[1:2] or None): print(b['name']); [print('  ✓', x) for x in b['done']]; [print('  ينتظر:', x) for x in b['need']]
         return
     if argv[:1] == ['check']:
         bad = check(); print('\n'.join(bad) or 'سليم'); return sys.exit(1) if bad else None
@@ -555,5 +582,6 @@ def main(argv=None):
 
 
 if __name__ == '__main__':
+    from tools import runs; runs.start(__file__)
     try: main()
     except (ValueError, OSError) as e: sys.exit('توقف: ' + str(e))

@@ -315,6 +315,7 @@ def main(video, take, cut, wide=False):
 
 
 if __name__ == '__main__':
+    from tools import runs; runs.start(__file__)
     args = [a for a in sys.argv[1:] if a != '--wide']
     if len(args) != 3:
         print(__doc__); sys.exit(2)

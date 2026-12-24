@@ -2,6 +2,7 @@
    يحقّ لها أن تصل إلى حافة الشاشة، والكلام والشعار لا يقعان تحت أزرار المنصّة.
    والإطار العريض بلا أزرار فوقه، فحدّه هامش صغير من كل جهة، وركن أسفل اليمين في أول مشهد فارغ: هناك مدة الفيديو في يوتيوب.
    node motion/safe.mjs plan.json [الحد=1580، وفي العريض 1040] [لحظات=24]  ← سطر JSON، والخروج ١ عند خرق */
+import './log.mjs';
 import {temp} from './temp.mjs';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import {painter, raster, sizeOf} from './fast.mjs';
 const [, , planFile, asked, count = 24] = process.argv; if (!planFile) throw new Error('Use: node motion/safe.mjs plan.json [limit] [samples]');

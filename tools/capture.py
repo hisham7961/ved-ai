@@ -423,6 +423,7 @@ def main():
     print("RAW / local review required:",p)
     if not result.get("ok",True): raise ValueError("توقّفت الرحلة. "+result["stopped"]+" · التقرير: "+str(p/"capture.json"))
 if __name__=="__main__":
+    import pathlib as _p, sys as _s; _s.path.insert(0, str(_p.Path(__file__).resolve().parents[1])); from tools import runs; runs.start(__file__)
     try: main()
     except (ValueError,FileNotFoundError,ModuleNotFoundError,KeyError,argparse.ArgumentTypeError) as err:
         sys.exit(str(err))

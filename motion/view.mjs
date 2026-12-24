@@ -2,6 +2,7 @@
    فما كان كاملاً هناك وتقصّه هنا حافة المسرح (مصباح، لافتة، ظهر بعير) يوسّع نافذة مشهده وحده حتى يكمل، وتصغر رسمته
    بقدر ذلك (٠٫٨٦ في أبعد حدّ، وهي ما زالت أكبر مما في العمودي). وما كان يجري أصلاً إلى خارج الشاشة يبقى يجري.
    node motion/view.mjs plan.json [لحظات لكل مشهد=5]   ← يكتب view في الخطة، ويطبع ما وسّعه */
+import './log.mjs';
 import {temp} from './temp.mjs';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import {pathToFileURL} from 'node:url'; import {painter, raster} from './fast.mjs';
 export const STAGE = [-30, 1110], SEEN = [-120, 1200];

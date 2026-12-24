@@ -14,7 +14,7 @@
     python3 publish_board.py --installed   # بعد أن ينسخ المالك القالب الجديد إلى مشروعه
     python3 publish_board.py --installed --code   # ونسخ معه ملف Code الجديد: يتّسع التقرير لما يقبله
 """
-import datetime, hashlib, json, pathlib, re, subprocess, sys, urllib.request
+import contextlib, datetime, hashlib, io, json, pathlib, re, subprocess, sys, urllib.request
 
 ROOT = pathlib.Path(__file__).parent
 REPORTS = '1uqxH-MrilD9EpfrB5lIBYbj72ekgNLcI'   # مجلد التقارير الخاص بالمالك
@@ -24,7 +24,16 @@ DEPLOYED = ROOT / 'google-app' / 'deployed.json'
 DICTS = ('roles', 'stat', 'mode', 'stage')
 
 
+def told(**row):
+    """حال آخر رفع في الذاكرة: تقوله صفحة الصحة، فلا يمرّ فشل ولا تأخر صامتاً."""
+    try:
+        import board
+        board.write(ROOT / 'studio-state/studio-overview/published.json', dict(at=board.now().isoformat(), **row))
+    except (OSError, ValueError) as e: print('  لم تُكتب حال الرفع:', e)
+
+
 def fail(msg):
+    told(ok=False, why=msg.splitlines()[0][:200])
     print('\n✗ فشل تحديث اللوحة: ' + msg)
     print('  الرابط الدائم سيظل يعرض التقرير السابق بلا أي إشارة إلى ذلك.')
     return 1
@@ -52,6 +61,7 @@ def installed(code=False):
     """المالك نسخ القالب الحالي إلى مشروعه: من الآن يُقبل كل ما يعرفه. code: ونسخ معه ملف Code بسعته."""
     row = json.loads(DEPLOYED.read_text(encoding='utf-8')) if DEPLOYED.is_file() else {}
     if code:
+        row['drive'] = True          # ملف Code الجديد يقرأ الشكل من المجلد نفسه: لا نسخ يدوي بعد اليوم
         row['limit'] = int(re.search(r'getSize\(\)>(\d+)', (ROOT / 'google-app' / 'Code.gs').read_text(encoding='utf-8')).group(1))
     html = (ROOT / 'google-app' / 'Dashboard.html').read_text(encoding='utf-8')
     row.update(since=str(datetime.date.today()), sha256=hashlib.sha256(html.encode()).hexdigest(),
@@ -97,6 +107,22 @@ def check_vocab(d):
     return bad
 
 
+def look():
+    """الشكل الجديد إلى المجلد نفسه، فيظهر على الرابط الدائم بلا نسخ يدوي. لا يُرفع قبل أن يركّب المالك ملف Code الذي يقرؤه."""
+    row = json.loads(DEPLOYED.read_text(encoding='utf-8')) if DEPLOYED.is_file() else {}
+    page = ROOT / 'google-app' / 'Dashboard.html'; sha = hashlib.sha256(page.read_bytes()).hexdigest()
+    if not row.get('drive') or row.get('sha256') == sha:
+        return None
+    up = subprocess.run(['python3', 'drive_upload.py', str(page), '--parent', REPORTS, '--name', f'template-{sha[:12]}.html', '--mime', 'text/html'], capture_output=True, text=True, cwd=ROOT)
+    try: ok = up.returncode == 0 and json.loads(up.stdout).get('match') is True
+    except ValueError: ok = False
+    if not ok:
+        return 'رفع الشكل الجديد: ' + (up.stderr or up.stdout)[-200:]
+    with contextlib.redirect_stdout(io.StringIO()): installed(True)
+    print('✓ الشكل الجديد في المجلد، والرابط نفسه يأخذه عند أول فتح')
+    return None
+
+
 def main(dry=False):
     r = subprocess.run(['python3', 'board.py', 'build'], capture_output=True,
                        text=True, cwd=ROOT)
@@ -128,6 +154,9 @@ def main(dry=False):
     if not linked:
         return fail('لا رابط Drive في أي فيديو — راجع الإيصالات')
 
+    why = None if dry else look()          # الشكل قبل البيانات: تقرير فيه قيم جديدة لا يسبق القالب الذي يعرفها
+    if why:
+        return fail(why)
     bad = check_vocab(d)
     if bad:
         return fail('قيم لا يعرفها القالب المركّب خلف الرابط الدائم — ستظهر صفحة بيضاء:\n  · '
@@ -171,6 +200,7 @@ def main(dry=False):
         back = resp.read()
     if hashlib.sha256(back).hexdigest() != hashlib.sha256(src.read_bytes()).hexdigest():
         return fail('الملف على Drive لا يطابق المبنيّ محلياً')
+    told(ok=True, name=src.name, data=d.get('at'))
     print(f'✓ اللوحة محدَّثة · {src.name} · {fid}')
     print(f'  الوقت الذي يظهر للمالك: {d.get("at")}')
     # اللوحة لا تتوقّف على صورة، لكن الناقص يُذكر باسمه في آخر كل دورة (المالك ٢٠٢٦-١٢-٢٣)
@@ -181,4 +211,5 @@ def main(dry=False):
 
 
 if __name__ == '__main__':
+    from tools import runs; runs.start(__file__)
     sys.exit(installed('--code' in sys.argv) if '--installed' in sys.argv else main('--dry' in sys.argv))

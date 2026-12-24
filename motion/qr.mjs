@@ -2,6 +2,7 @@
    ويُمسك الرمز الزينة: ثلاث زوايا تشبه الرمز ولا قارئ يقرأها. المشاهد سيجرّبه، ومنتجنا يصنع هذه الرموز.
    node motion/qr.mjs plan.json [مشاهد 0,3] | node motion/qr.mjs image.png …
    الخروج ١ حين يبقى شكل رمز ثانية فأكثر بحجم يُمسح ولا يُقرأ مرة واحدة في مشهده. */
+import './log.mjs';
 import {temp} from './temp.mjs';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import {pathToFileURL} from 'node:url';
 import {createCanvas, loadImage} from '@napi-rs/canvas'; import jsqr from 'jsqr'; import {painter, raster, sizeOf} from './fast.mjs';

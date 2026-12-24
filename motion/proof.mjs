@@ -1,5 +1,6 @@
 /* يصيّر «إبراز سطر من وثيقة» صامتاً. الصوت يُمزج بعده بـffmpeg، كما في مسار Manim.
    node motion/proof.mjs <plan.json> <out.mp4> */
+import './log.mjs';
 import {temp} from './temp.mjs';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';

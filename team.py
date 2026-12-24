@@ -157,6 +157,7 @@ def report(p):
     return "\n".join(lines)+"\n"
 
 if __name__=="__main__":
+    from tools import runs; runs.start(__file__)
     import board
     ap=argparse.ArgumentParser()
     ap.add_argument("project",type=studio.slug)

@@ -70,6 +70,7 @@ def restore(project,path):
         tmp.rename(base)
     return base
 if __name__=="__main__":
+    from tools import runs; runs.start(__file__)
     ap=argparse.ArgumentParser()
     ap.add_argument("action",choices=['pack','inspect','restore'])
     ap.add_argument("project",type=studio.slug)

@@ -112,6 +112,7 @@ def main(dry=False):
     return 0
 
 if __name__ == '__main__':
+    from tools import runs; runs.start(__file__)
     extra = [a for a in sys.argv[1:] if a not in ('--carousels', '--dry', '--go')]
     if extra or not {'--dry', '--go'} & set(sys.argv): sys.exit(f'{__doc__ or ""}\nينقل ملفات حقيقية على Drive: --dry للمعاينة و--go للتنفيذ، ومعهما --carousels للكاروسيل.')
     if '--carousels' in sys.argv: carousels('--dry' in sys.argv)

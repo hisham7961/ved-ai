@@ -1,6 +1,7 @@
 /* ورقة معاينة بثوانٍ وبلا متصفّح: عدّة لحظات من كل مشهد من خطة العائلة نفسها.
    node motion/sheet.mjs plan.json out.png [لحظات لكل مشهد=4] [عرض الإطار=240] [أعمدة=8] [مشاهد مختارة 0,3]
    STUDIO_ENTRY=ملف.ts يستبدل مدخل الرسم، لمعاينة وحدة مشاهد لم تُربط بعد. */
+import './log.mjs';
 import {temp} from './temp.mjs';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import {Resvg} from '@resvg/resvg-js'; import {createCanvas, loadImage} from '@napi-rs/canvas'; import {painter, sizeOf} from './fast.mjs';

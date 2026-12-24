@@ -126,6 +126,7 @@ def main(pid, video, limit=0.5):
     return 1 if bad else 0
 
 if __name__ == '__main__':
+    from tools import runs; runs.start(__file__)
     args = [a for a in sys.argv[1:] if not a.startswith('--')]
     lim = 0.5
     for n, a in enumerate(sys.argv):

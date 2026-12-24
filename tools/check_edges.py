@@ -58,6 +58,7 @@ def photo_bars(video, samples=10):
 
 
 if __name__=='__main__':
+    import pathlib as _p, sys as _s; _s.path.insert(0, str(_p.Path(__file__).resolve().parents[1])); from tools import runs; runs.start(__file__)
     if '--photo' in sys.argv:
         found = {v: photo_bars(v) for v in sys.argv[1:] if v != '--photo'}
         for v, hit in found.items():

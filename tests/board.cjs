@@ -544,6 +544,8 @@ function room(d=report()){
     notes:{total:1,guarded:1,rows:[{words:'لا تقصّوا آخر كلمة',at:day,scope:'كل المشاريع',rule:'ذيل بعد آخر كلمة',guard:'فحص الصوت',times:2}]},
     rules:[{project:'sham-scent',packs:4,refused:1,clean:3,top:[{why:'رقم بلا مصدر',n:1}]}],
     roi:[{project:'sham-scent',spent:500,wasted:120,works:2,measured:1,rows:[{item:'umbrella',credits:300,wasted:120,views:1400,clicks:12},{item:'late',credits:200,wasted:0}]},{project:'micro-mart',spent:0,wasted:0,works:1,measured:0,rows:[{item:'w0'}]}],
+    bridges:[{id:'social',name:'النشر عبر خدمة المثال',state:'ready',done:['مجرّب محلياً'],need:['توثيق الواجهة']}],services:[{id:'s',service:'خدمة المثال',kind:'api',status:'planned',can:['draft'],needs:[],project:''}],
+    runs:{at,since:at,total:9,modes:{production:2,test:6,upkeep:1},bad:1,credits:120,seconds:400,days:[{day,production:2,test:6,upkeep:1}],projects:[{project:'sham-scent',n:3}],rows:[{at,name:'line-motion',op:'render',who:'editor',mode:'production',result:'ok',project:'sham-scent',assumed:false,seconds:75,credits:120},{at,name:'مجهولة',who:'voice',mode:'test',result:'failed',project:'',assumed:true,seconds:.2,credits:null}]},
     life:[{project:'sham-scent',count:{'مخطَّط':5,'موقوف':1,'جاهز للنشر':2,'منشور':1,'يُحدَّث':1,'مؤرشف':3},refresh:[{title:'umbrella',why:'منشور منذ ٩٠ يوماً: راجع السعر'}]}],
     health:{at,rows:[{name:'النسخة الاحتياطية',state:'ok',note:'قبل 3 ساعات'},{name:'المساحة',state:'warn',note:'الفاضي 3.2 غ.ب'},{name:'المحرّك',state:'bad',note:'شغّل `python3 fix.py --all` ثم أعد الفحص'}]}};
   return d
@@ -579,7 +581,7 @@ async function checkRoom(){
   t=page('memory')[1];has(t,/الأصوات ٩ ملفات، ٢٣٢ ميغابايت قبل ٣ ساعات/);has(t,/اختبار الاستعادة نجحت أُعيدت ثلاثة ملفات/);has(t,/الخط Cairo القوالب الرفّ، النافذة/);has(t,/لا موسيقى في أفلام العطر/);has(t,/الملاحظة «لا تقصّوا آخر كلمة» القاعدة ذيل بعد آخر كلمة الفحص الذي يحرسها فحص الصوت/);lacks(b.html(),/background:red/);
   t=page('roi')[1];has(t,/المظلة نسيتها عندكم ٣٠٠ ١٬٤٠٠ ١٢ وين الطلب؟ ٢٠٠ غير متاح غير متاح غير متاح بعد: التحويل/);has(t,/مايكرو مارت غير متاح/);has(t,/حكاية رقم 1 غير متاح بعد: الرصيد، المشاهدات، النقرات، التحويل/);
   [v,t]=page('life');has(t,/يحتاج تحديثاً ١ المظلة نسيتها عندكم/);has(v,/aria-label="مخطَّط ٥، موقوف ١، جاهز للنشر ٢، منشور ١، يُحدَّث ١، مؤرشف ٣"/);has(v,/--n:5;/);
-  t=page('rules')[1];has(t,/مرفوضة ١|١ مرفوضة/);has(t,/رقم بلا مصدر/);t=page('health')[1];lacks(t,/python3|--all/);assert.ok(t.indexOf('شغّل أمر')<t.indexOf('الفاضي'),'العطل أولاً');has(t,/عمر البيانات/);
+  t=page('rules')[1];has(t,/مرفوضة ١|١ مرفوضة/);{let r=page('runs')[1];has(r,/٢ إنتاج ٦ تجربة ١ صيانة/);has(r,/حركة السطر render المونتير ?، عطور الشام كوزمتكس ?، ٧٥ ثانية، ١٢٠ من الرصيد/);has(r,/انهار/);has(r,/\(صاحب الأداة\)/);b.op('set','um|production');lacks(plain(b.html()),/مجهولة/);b.op('set','um|production');r=page('services')[1];has(r,/جاهزية الربط القادم النشر عبر خدمة المثال جاهز عندنا مجرّب محلياً ينتظر منك توثيق الواجهة/)};has(t,/رقم بلا مصدر/);t=page('health')[1];lacks(t,/python3|--all/);assert.ok(t.indexOf('شغّل أمر')<t.indexOf('الفاضي'),'العطل أولاً');has(t,/عمر البيانات/);
   /* البحث يشمل المهارات والموظفين، والأقسام القديمة تبقى تُفتح */
   assert.ok(b.run("find('خرائط').some(x=>x.kind==='skill')"));assert.ok(b.run("find('المونتير').some(x=>x.kind==='staff')"));b.op('find');b.type('sq','line');has(b.el('sr').innerHTML,/href="#kit\/line-motion"/);b.type('sq','المونتير');has(b.el('sr').innerHTML,/href="#staff\/editor"/);b.op('close');
   /* نص خبيث في كل حقل جديد */

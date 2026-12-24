@@ -332,6 +332,7 @@ def main():
         write(state()/"account.json",d)
         print("Snapshot saved. Run board.py build")
 if __name__=="__main__":
+    from tools import runs; runs.start(__file__)
     try:main()
     except (KeyError,TypeError,ValueError,AttributeError,OSError,argparse.ArgumentTypeError) as ex:
         sys.exit("Check V2 inputs: "+str(ex))

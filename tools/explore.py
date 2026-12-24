@@ -517,5 +517,6 @@ def main():
 
 
 if __name__ == '__main__':
+    import pathlib as _p, sys as _s; _s.path.insert(0, str(_p.Path(__file__).resolve().parents[1])); from tools import runs; runs.start(__file__)
     try: main()
     except (ValueError, OSError, KeyError) as e: sys.exit('رُفض: ' + str(e))

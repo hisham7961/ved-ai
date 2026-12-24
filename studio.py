@@ -107,6 +107,7 @@ def main():
                 raise ValueError("Expense reference already exists. Nothing added.")
         print("Saved.")
 if __name__=="__main__":
+    from tools import runs; runs.start(__file__)
     if hasattr(sys.stdout,"reconfigure"): sys.stdout.reconfigure(encoding="utf-8")
     try: sys.exit(main())
     except (ValueError,OSError,meter.sqlite3.Error) as ex: sys.exit(str(ex))

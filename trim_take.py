@@ -176,6 +176,7 @@ def main(pid,vid,take,new,which='',dry=False,pad=''):
     return dict(seconds=duration,cuts=cuts)
 
 if __name__=='__main__':
+    from tools import runs; runs.start(__file__)
     ap=argparse.ArgumentParser(usage=__doc__)
     for k in ('project','video','take','newtake'):ap.add_argument(k)
     ap.add_argument('--drop',default='')

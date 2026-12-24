@@ -196,6 +196,7 @@ def main():
     print(json.dumps(save(info,remote,a.folder),indent=2))
 
 if __name__=="__main__":
+    from tools import runs; runs.start(__file__)
     try: main()
     except (ValueError,argparse.ArgumentTypeError) as e: sys.exit(str(e))
     except Exception as e:

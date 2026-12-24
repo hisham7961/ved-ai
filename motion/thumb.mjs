@@ -1,6 +1,7 @@
 /* غلاف يوتيوب 16:9 (٢٥٦٠×١٤٤٠) من خطة الفيلم نفسها: مشهد ولحظة وثلاث إلى خمس كلمات. يستدعيه film_kit.py --wide.
    node motion/thumb.mjs plan.json out.png المشهد الثانية "العنوان" [x,y,k]   ← x,y مركز الرسمة بإحداثيات المشهد، وk تكبيرها
    قواعد المالك (rules.json) تُقرأ من مشروع STUDIO_PROJECT، كما تُقرأ لبقية الصور. */
+import './log.mjs';
 import {temp} from './temp.mjs';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import {fileURLToPath} from 'node:url'; import {painter, raster} from './fast.mjs'; import {texts} from './words.mjs'; import {broken} from './rules.mjs';
 /** أصغر حرف يُقرأ حين يُعرض الغلاف بعرض ١٦٠ بكسل: ١٤ بكسل هناك. */

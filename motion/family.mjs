@@ -1,6 +1,7 @@
 /* عائلة لنوميا. يصيّر فيديو صامتاً، أو ورقة معاينة سريعة بلا Remotion.
    node motion/family.mjs plan.json out.mp4
    node motion/family.mjs plan.json sheet.png --at 0.5,2,4 [--cols 6]   */
+import './log.mjs';
 import {temp} from './temp.mjs';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';

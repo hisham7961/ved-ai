@@ -273,6 +273,7 @@ def main(argv=None):
 
 
 if __name__ == '__main__':
+    from tools import runs; runs.start(__file__)
     try:
         sys.exit(main())
     except (ValueError, KeyError, TypeError, OSError, argparse.ArgumentTypeError, subprocess.SubprocessError) as exc:

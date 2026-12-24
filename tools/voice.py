@@ -421,6 +421,13 @@ def guard(sig,model,characters):
     if rest is not None and cost>rest:raise Held(f'توقف قبل الإرسال: {note}، والباقي في الحساب نحو {rest}. لا شراء رصيد. حدّث القراءة: python3 check_voice.py --balance')
     return cost
 
+def near(text):
+    """تسجيل قريب جداً محفوظ عندنا يُذكر قبل الصرف: تغيّرت كلمة أو علامة فلم تمسكه البصمة. يُنبّه ولا يوقف، فإعادة الأداء مقصودة أحياناً."""
+    try:
+        import cost
+        for x in cost.alike(text,floor=.85)[:3]:print(f"تنبيه قبل الصرف: تسجيل يشبهه {x['match']:.0%} جاهز بلا رصيد · {x['project']}/{x['video']}/{x['take']}",file=sys.stderr)
+    except (ImportError,OSError,ValueError,KeyError,TypeError) as e:print('لم يُفحص التشابه:',type(e).__name__,file=sys.stderr)
+
 def settle(folder,lines,align,fps):
     """المدّة من الملف نفسه، ثم timings.json وcaptions.srt من المحاذاة."""
     media=str(folder/'voice.mp3')
@@ -456,6 +463,7 @@ def generate(folder,lines,vid,model,approved=False,fps=60,say=None,settings=None
     secret()
     if not all(shutil.which(k) for k in ('ffmpeg','ffprobe')):raise ValueError('Install ffmpeg and ffprobe before synthesis')
     if folder.exists():raise FileExistsError('Take already exists. Reuse it or inspect before trying another take.')
+    near(text)
     with turn():                                     # الحكم وكتابة الطلب معاً: أصوات متزامنة لا تتجاوز السقف معاً
         guard(sig,model,len(text))
         folder.mkdir(parents=True)
@@ -473,6 +481,8 @@ def generate(folder,lines,vid,model,approved=False,fps=60,say=None,settings=None
     media.write_bytes(audio)
     meta.update(credits=cost,digest=hashlib.sha256(audio).hexdigest(),at=dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds'))
     write_json(folder/'receipt.json',meta)
+    from tools import runs
+    runs.note(credits=cost)                          # الكلفة في سطر هذا التشغيل من السجل
     if said:
         write_json(folder/'raw-timing.said.json',align)
         try:align=realign(lines,align,said)
@@ -485,4 +495,5 @@ def generate(folder,lines,vid,model,approved=False,fps=60,say=None,settings=None
     return dict(meta,sent=True,seconds=duration,cues=len(cues),file=str(media))
 
 if __name__=='__main__':
+    import pathlib as _p, sys as _s; _s.path.insert(0, str(_p.Path(__file__).resolve().parents[1])); from tools import runs; runs.start(__file__)
     sys.exit('Use v3.py PROJECT speak VIDEO TAKE. Select a narrator for that project first.')

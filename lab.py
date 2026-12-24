@@ -223,5 +223,6 @@ def main(argv=None):
         return 1 if bad else 0
 
 if __name__=='__main__':
+    from tools import runs; runs.start(__file__)
     try:sys.exit(main())
     except (ValueError,OSError,argparse.ArgumentTypeError) as e:sys.exit('توقف: '+str(e))

@@ -2,6 +2,7 @@
  * مصيّر النماذج — منفصل عن render.mjs الإنتاجي عمداً فلا يلمس مساره ولا قيوده.
  * الاستعمال: node samples.mjs <CompositionId> <out.mp4>
  */
+import './log.mjs';
 import {temp} from './temp.mjs';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';

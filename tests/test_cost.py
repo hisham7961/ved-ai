@@ -135,6 +135,25 @@ class Guard(Base):
         with patch.dict(os.environ, {'STUDIO_OWNER_SAID': 'بدي هالصوت'}): self.speak()
         self.assertEqual(len(self.asked), 1)
 
+    def test_a_near_twin_is_named_before_paying_and_never_blocks(self):
+        import contextlib, io
+        out = self.edit('demo', 'old') / 'take-01'; self.take('demo', 'old', 'take-01', 100, 100, 8.0); (out / 'voice.mp3').write_bytes(b'x')
+        board.write(out / 'timings.json', {'duration': 8.0, 'cues': [{'text': 'نبتتِك عطشانة، ولّا غرقانة؟'}, {'text': 'حطّي إصبعِك بالتراب وشوفي'}]})
+        self.assertEqual(cost.alike('نبتتك عطشانة ولا غرقانة؟ حطي إصبعك بالتراب وشوفي')[0]['match'], 1)
+        self.assertEqual(cost.alike('عطشانة إصبعك وشوفي شي تاني كليا ما اله علاقة'), [])
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err): self.speak(lines=['نبتتك عطشانة ولا غرقانة؟', 'حطي إصبعك بالتراب وشوفي هلق'])
+        self.assertIn('demo/old/take-01', err.getvalue()); self.assertEqual(len(self.asked), 1)
+
+    def test_the_watch_warns_by_measure_and_never_sets_a_cap(self):
+        now = board.now(); balance = lambda left: cost.budget(balance={'limit': 1000, 'used': 1000 - left, 'left': left, 'at': now.isoformat(), 'resets': (now + dt.timedelta(20)).isoformat()})
+        balance(900); w = cost.watch([], now); self.assertEqual((w['state'], w['alerts']), ('ok', [])); self.assertIn('لا سقف نافذ', w['noCap']); self.assertNotIn('cap', cost.budget())
+        balance(200); self.assertEqual(cost.watch([], now)['state'], 'warn'); balance(90); self.assertEqual(cost.watch([], now)['state'], 'bad')
+        balance(900); cost.budget(proposed={'credits': 950, 'base': 800}); self.assertIn('لا يكفي الخطة', cost.watch([], now)['alerts'][0]['text']); cost.budget(proposed=None)
+        row = lambda n, d: dict(at=(now - dt.timedelta(d)).isoformat(), credits=n, trimmed=None, characters=n, model=V3)
+        busy = [row(700, 1)]; w = cost.watch(busy, now); self.assertEqual((w['week'], w['pace'], w['lasts']), (700, 100, 9)); self.assertEqual(w['state'], 'warn')
+        cost.budget(proposed={'credits': 300, 'base': 250}); w = cost.watch(busy, now); self.assertEqual(w['state'], 'ok'); self.assertIn('250 فقط', w['forecast'])
+
     def test_two_writers_lose_nothing(self):
         import threading
         t = [threading.Thread(target=cost.budget, kwargs={f'k{i}': i}) for i in range(12)]; [x.start() for x in t]; [x.join() for x in t]

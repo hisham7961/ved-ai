@@ -3,6 +3,7 @@
       node motion/still.mjs spec.json out.png [spec2.json out2.png ...]
    ٢) إطارات ساكنة من تركيب Remotion للمعاينة قبل التصيير الكامل:
       node motion/still.mjs <Root.tsx> <compId> <plan.json> <outDir> <sec,sec,...> */
+import './log.mjs';
 import {temp} from './temp.mjs';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';

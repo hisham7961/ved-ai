@@ -3,6 +3,7 @@
    والزمن ثُمن زمن Remotion تقريباً. العمّال يتقاسمون مقاطع متساوية ثم تُوصل بلا إعادة ترميز.
    الرسم متجهيّ فيُصيَّر بأي عرض: STUDIO_WIDTH (الافتراضي ١٤٤٠، أي ١٤٤٠×٢٥٦٠، وللهيئة العريضة ٢٥٦٠×١٤٤٠).
    node motion/fast.mjs plan.json out.mp4                     */
+import './log.mjs';
 import {temp} from './temp.mjs';
 import {spawn, spawnSync} from 'node:child_process'; import {fileURLToPath, pathToFileURL} from 'node:url'; import {once} from 'node:events';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';

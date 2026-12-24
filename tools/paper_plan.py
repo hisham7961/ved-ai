@@ -36,6 +36,7 @@ def main(video, take, beats_file, lang='ar'):
 
 
 if __name__ == '__main__':
+    import pathlib as _p, sys as _s; _s.path.insert(0, str(_p.Path(__file__).resolve().parents[1])); from tools import runs; runs.start(__file__)
     a = [x for x in sys.argv[1:] if not x.startswith('--')]
     lang = 'en' if '--lang' in sys.argv and sys.argv[sys.argv.index('--lang') + 1] == 'en' else 'ar'
     if len(a) < 3: print(__doc__); sys.exit(2)

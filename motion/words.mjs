@@ -3,6 +3,7 @@
    node motion/words.mjs plan.json [مشاهد مختارة 0,3]
    الخروج ١ حين لا تظهر الكلمة كاملة ثانية واحدة متّصلة في مشهدها. الباقي (سرعة، تباين، صغر) ملاحظة لا رفض:
    لافتة تُغطّى عمداً بعد أن قُرئت، أو عدّاد يجري، ليسا عيباً. العنوان وسطر الكلام يحرسهما reach.mjs. */
+import './log.mjs';
 import {temp} from './temp.mjs';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import {pathToFileURL} from 'node:url'; import {painter, raster} from './fast.mjs';
 const PAD = 240, K = .5, STEP = .2, HOLD = 1, IN = .985, SEEN = .88, SMALL = 34, SMALLWIDE = 40;     // العريض يُرى على الجوال أصغر: وحدته خُمس نقطة

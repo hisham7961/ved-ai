@@ -45,6 +45,7 @@ def main(project, ids, why):
 
 
 if __name__ == '__main__':
+    from tools import runs; runs.start(__file__)
     a = sys.argv[1:]
     why = ''
     if '--why' in a:

@@ -31,6 +31,7 @@ def main(project):
     return 1 if (missing or mismatch) else 0
 
 if __name__ == '__main__':
+    from tools import runs; runs.start(__file__)
     if len(sys.argv) != 2:
         print('usage: verify_shots.py PROJECT'); sys.exit(2)
     sys.exit(main(sys.argv[1]))

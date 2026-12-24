@@ -686,6 +686,7 @@ def main(argv=None):
 
 
 if __name__ == '__main__':
+    from tools import runs; runs.start(__file__)
     try:
         main()
     except (ValueError, OSError, KeyError, subprocess.SubprocessError) as exc:

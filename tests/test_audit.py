@@ -1,5 +1,5 @@
 """ما كشفه اختبار كل أداة لوحدها ٢٠٢٦-١٢-٢٤: كل عيب هنا أُعيد إنتاجه ثم أُصلح."""
-import json, os, pathlib, subprocess, sys, tempfile, unittest
+import contextlib, io, json, os, pathlib, subprocess, sys, tempfile, unittest
 from unittest import mock
 ROOT = pathlib.Path(__file__).resolve().parents[1]; sys.path.insert(0, str(ROOT))
 import backup, brand_names, check_lang, check_shots, publish
@@ -45,6 +45,26 @@ class Audit(unittest.TestCase):
         errs = [p.communicate()[1] for p in ps]; got = json.loads(subprocess.run([sys.executable, 'cycle.py', 'show'], cwd=self.root, capture_output=True, text=True).stdout)
         self.assertEqual(len(got['queue']), 6, errs)
         self.assertTrue(got['stopped'])          # طابور جديد يبدأ موقوفاً
+
+
+    def test_a_restored_folder_goes_home_without_touching_what_is_there(self):
+        src, home = self.root / 'src', self.root / 'home'
+        for d, name, text in ((src, 'studio-state/rayhan/new.json', '1'), (src, 'studio-state/rayhan/same.json', '2'), (src, 'studio-state/rayhan/both.json', 'قديم'), (src, '.studio-local/studio/cycle.json', '{}'), (home, 'studio-state/rayhan/same.json', '2'), (home, 'studio-state/rayhan/both.json', 'أحدث')):
+            f = d / name; f.parent.mkdir(parents=True, exist_ok=True); f.write_text(text, encoding='utf-8')
+        with contextlib.redirect_stdout(io.StringIO()): got = backup.place(src, home)
+        self.assertEqual(got, (2, 1, ['studio-state/rayhan/both.json'])); self.assertEqual((home / 'studio-state/rayhan/both.json').read_text(encoding='utf-8'), 'أحدث')
+        with self.assertRaises(SystemExit): backup.place(self.root / 'nothing', home)
+
+    def test_a_fetched_copy_knows_it_is_a_copy(self):
+        """بلا سجل نسخ قالت الصحة في جلسة جديدة إنه لا نسخة."""
+        (self.root / 'a.json').write_text('{}'); out, *_ = backup.build('state', [('studio-state/a.json', self.root / 'a.json')], self.root / 'zip'); row = {'id': 'f1', 'name': out.name, 'size': '1', 'createdTime': '2026-12-24T08:00:00Z'}
+        get = lambda url: io.BytesIO(out.read_bytes() if 'alt=media' in url else json.dumps({'files': [row]}).encode())
+        with contextlib.redirect_stdout(io.StringIO()): backup.fetch(['state'], self.root / 'into', get)
+        reg = json.loads((self.root / 'into/studio-state/backups.json').read_text(encoding='utf-8')); self.assertEqual((reg[0]['part'], reg[0]['fileId'], reg[0]['at']), ('state', 'f1', '2026-12-24T08:00:00+00:00'))
+
+    def test_private_memory_is_never_tracked(self):
+        got = subprocess.run(['git', 'ls-files', 'studio-state'], cwd=ROOT, capture_output=True, text=True).stdout.split()
+        self.assertEqual([f for f in got if not f.startswith(('studio-state/studio-demo/', 'studio-state/studio-test/', 'studio-state/studio-overview/receipts/'))], [])
 
 
 if __name__ == '__main__': unittest.main()

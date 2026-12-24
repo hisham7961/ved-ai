@@ -605,6 +605,7 @@ def finish(data,seconds=9):
     return shelf.left
 
 if __name__=="__main__":
+    from tools import runs; runs.start(__file__)
     ap=argparse.ArgumentParser(description="لقطات لوحة الاستوديو المصغّرة")
     ap.add_argument("--seconds",type=float,default=30)
     d=board.collect(ap.parse_args().seconds)

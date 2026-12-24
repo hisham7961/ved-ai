@@ -152,5 +152,6 @@ def main():
     print(json.dumps(res,ensure_ascii=False,indent=2))
 
 if __name__=="__main__":
+    from tools import runs; runs.start(__file__)
     try:main()
     except (KeyError,TypeError,ValueError,OSError,AttributeError,argparse.ArgumentTypeError) as e:sys.exit("Review inputs: "+str(e))

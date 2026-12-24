@@ -299,4 +299,5 @@ def main(argv=None):
 
 
 if __name__ == '__main__':
+    from tools import runs; runs.start(__file__)
     sys.exit(main())

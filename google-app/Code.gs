@@ -15,11 +15,13 @@ function doGet() {
     if (folder.getSharingAccess()!==DriveApp.Access.PRIVATE || folder.getEditors().length || folder.getViewers().length) {
       return info_('المجلد غير مخصّص للمالك وحده. اختَر مجلداً خاصاً غير مشترك.');
     }
-    const files=folder.getFiles(), list=[];
+    const files=folder.getFiles(), list=[], looks=[];
     while(files.hasNext()) {
       const f=files.next();
       if (/^studio-[0-9]{8}-[0-9a-f]{8}\.json$/.test(f.getName()) && !f.isTrashed())
         list.push({f:f,modified:f.getLastUpdated().getTime()});
+      else if (/^template-[0-9a-f]{12}\.html$/.test(f.getName()) && !f.isTrashed())
+        looks.push({f:f,modified:f.getLastUpdated().getTime()});
     }
     if (!list.length) return info_('لم يصل تقرير بعد. اطلب من مدير الاستوديو إنشاء تقرير V2 ورفع ملف JSON الأصلي إلى مجلد التقارير.');
     list.sort((a,b)=>b.modified-a.modified);
@@ -31,7 +33,15 @@ function doGet() {
     const d=JSON.parse(file.getBlob().getDataAsString('UTF-8'));
     if (d.schema!==2 || d.demo!==false || !Array.isArray(d.projects) || !Number.isFinite(Date.parse(d.at)) || d.projects.length>500)
       return info_('آخر ملف لا يتطابق مع تقرير V2 الفعلي. تحقّق من نوع الملف ومصدره.');
-    const template=HtmlService.createHtmlOutputFromFile('Dashboard').getContent();
+    // The newest design the studio put in this same private folder, when its name matches its own SHA-256. Otherwise the copy installed here.
+    let template=HtmlService.createHtmlOutputFromFile('Dashboard').getContent();
+    looks.sort((a,b)=>b.modified-a.modified);
+    if(looks.length) {
+      const f=looks[0].f, own=f.getSharingAccess()===DriveApp.Access.PRIVATE && !f.getEditors().length && !f.getViewers().length && f.getSize()<3000000;
+      const text=own?f.getBlob().getDataAsString('UTF-8'):'';
+      const sum=text&&Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,text,Utilities.Charset.UTF_8).map(b=>('0'+(b&255).toString(16)).slice(-2)).join('').slice(0,12);
+      if(sum && f.getName()==='template-'+sum+'.html' && text.split('__STUDIO_V2__').length===2) template=text;
+    }
     if(template.split('__STUDIO_V2__').length!==2) return info_('راجع قالب Dashboard الأصلي في مجلد google-app.');
     const raw=JSON.stringify(d).replace(/</g,'\\u003c').replace(/>/g,'\\u003e').replace(/&/g,'\\u0026');
     return reply_(template.replace('__STUDIO_V2__',()=>raw));

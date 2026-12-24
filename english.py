@@ -64,5 +64,6 @@ def main(video, trans_file):
     return 0
 
 if __name__ == '__main__':
+    from tools import runs; runs.start(__file__)
     if len(sys.argv) != 3: print(__doc__); sys.exit(2)
     sys.exit(main(sys.argv[1], sys.argv[2]))

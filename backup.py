@@ -132,7 +132,7 @@ def from_drive(url):
 
 def fetch(names, into, get=from_drive):
     """من Drive نفسه لا من الجهاز: أحدث أرشيف لكل جزء، ببصمته المكتوبة في اسمه."""
-    into = Path(into); vacant(into); api = 'https://www.googleapis.com/drive/v3/files'; count = {}
+    into = Path(into); vacant(into); api = 'https://www.googleapis.com/drive/v3/files'; count = {}; log = []
     for name in names:
         ask = {'q': f"name contains 'studio-{name}-' and trashed=false", 'orderBy': 'createdTime desc', 'pageSize': 50, 'fields': 'files(id,name,size,createdTime)'}
         rows = [f for f in json.loads(get(api + '?' + urllib.parse.urlencode(ask)).read())['files'] if re.fullmatch(rf'studio-{re.escape(name)}-[0-9a-f]{{12}}\.zip', f['name'])]
@@ -146,16 +146,36 @@ def fetch(names, into, get=from_drive):
             if sha.hexdigest()[:12] != rows[0]['name'][-16:-4]:
                 sys.exit('بصمة ما نزل لا تطابق اسمه: ' + rows[0]['name'] + '. أعد المحاولة.')
             count[name] = spread(file, into)
+            log.append({'part': name, 'name': rows[0]['name'], 'files': count[name], 'bytes': file.stat().st_size, 'sha256': sha.hexdigest(), 'fileId': rows[0]['id'], 'at': rows[0]['createdTime'].replace('Z', '+00:00')})
         print(f"{name}: {count[name]} ملفاً من {rows[0]['name']} ({rows[0]['createdTime'][:16]}) وبصمته مطابقة", flush=True)
+    reg = into / 'studio-state' / REGISTER          # سجل النسخ ليس داخل النسخة: يُكتب هنا بما نزل، وإلا قالت الصحة إنه لا نسخة
+    if not reg.exists(): reg.parent.mkdir(parents=True, exist_ok=True); put(reg, log)
     return count
+
+
+def place(src, root=R):
+    """ينقل المستعاد إلى مكانه: الغائب يُنسخ، والمتطابق يُترك، والمختلف لا يُمسّ ويُذكر باسمه. لا حذف ولا استبدال."""
+    import shutil
+    src = Path(src); tops = [d for d in ('studio-state', '.studio-local') if (src / d).is_dir()]
+    if not tops: sys.exit(f'ليس مجلد استعادة: {src}')
+    new, same, clash = 0, 0, []
+    for f in (f for d in tops for f in (src / d).rglob('*') if f.is_file() and not f.is_symlink()):
+        to = root / f.relative_to(src)
+        if not to.exists(): to.parent.mkdir(parents=True, exist_ok=True); shutil.copy2(f, to); new += 1
+        elif to.read_bytes() == f.read_bytes(): same += 1
+        else: clash.append(str(f.relative_to(src)))
+    print(f'نُقل {new} · متطابق {same} · مختلف تُرك كما هو {len(clash)}'); [print('  مختلف:', c) for c in clash[:20]]
+    return new, same, clash
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--dry', action='store_true'); ap.add_argument('--also', action='append', default=[]); ap.add_argument('--whole', action='append', default=[]); ap.add_argument('--only'); ap.add_argument('--open', nargs=2, metavar=('FILE', 'DIR')); ap.add_argument('--fetch', nargs=2, metavar=('PARTS', 'DIR'))
+    ap.add_argument('--dry', action='store_true'); ap.add_argument('--also', action='append', default=[]); ap.add_argument('--whole', action='append', default=[]); ap.add_argument('--only'); ap.add_argument('--place', metavar='DIR'); ap.add_argument('--open', nargs=2, metavar=('FILE', 'DIR')); ap.add_argument('--fetch', nargs=2, metavar=('PARTS', 'DIR'))
     a = ap.parse_args()
     if a.open:
         return print('ملفات مفكوكة:', unpack(*a.open))
+    if a.place:
+        return place(a.place)
     if a.fetch:
         return print('المجموع:', sum(fetch(a.fetch[0].split(','), a.fetch[1]).values()))
     also, whole = ([tuple(x.split('=', 1)) for x in v] for v in (a.also, a.whole)); register = STATE / REGISTER
@@ -186,4 +206,5 @@ def main():
 
 
 if __name__ == '__main__':
+    from tools import runs; runs.start(__file__)
     main()

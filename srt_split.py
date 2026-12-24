@@ -96,6 +96,7 @@ def main(pid, video, take, max_chars=84, max_secs=6.0):
 
 
 if __name__ == '__main__':
+    from tools import runs; runs.start(__file__)
     a = [x for x in sys.argv[1:] if not x.startswith('--')]
     mc, ms = 84, 6.0
     for i, x in enumerate(sys.argv):

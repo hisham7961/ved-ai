@@ -190,6 +190,7 @@ def loud(src, dst, target, limiter, sound):
 
 
 if __name__ == '__main__':
+    from tools import runs; runs.start(__file__)
     # قيمة `--target` سالبة دائماً، و«لا يبدأ بـ--» كانت تُمرّرها ملفَ خَرْج:
     # `--target -15` جعل الاسم «-15» فانهار ffmpeg على خيار مجهول (٢٠٢٦-١٢-٢١).
     raw, args, skip = sys.argv[1:], [], False
