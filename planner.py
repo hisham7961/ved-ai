@@ -877,9 +877,10 @@ def posts(st, pid, data):
         if not s or not name or r.get('organic') is not True or obj(r.get('metrics')).get('views') is None or not obj(s.get('post')).get('url'): continue
         far = abs(r['ageHours'] - sum(WINDOWS[name]) / 2)
         if (s['id'], name) in best and best[s['id'], name]['far'] <= far: continue
+        own = s['item'] + ('-en' if s['lang'] == 'en' else '')
         local = moment(s['at']).astimezone(zoneinfo.ZoneInfo(zone) if zone else board.TZ)
         best[s['id'], name] = dict(far=far, slot=s['id'], item=s['item'], kind=s['kind'], platform=s['platform'], account=s['account'], window=name, views=r['metrics']['views'], url=s['post']['url'], local=local,
-                                   template=template_of(st, pid, s['item']), voice=told.get(s['item']) or None, length=length_of(obj(film.get(s['item'])).get('seconds')), title=title_form(titles.get((s['item'], s['lang']))), market=zone or 'غير محدّد',
+                                   template=template_of(st, pid, s['item']), voice=told.get(own) or None, length=length_of(obj(film.get(own)).get('seconds')), title=title_form(titles.get((s['item'], s['lang']))), market=zone or 'غير محدّد',
                                    band=next((b for b, (lo, hi) in BANDS.items() if lo <= local.hour < hi), None))
     return list(best.values())
 

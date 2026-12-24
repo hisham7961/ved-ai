@@ -85,7 +85,7 @@ def end(d, a):
     need(a.status in ('done', 'blocked'), 'الحالة done أو blocked')
     if a.status == 'done':                 # لا يعتمد أحد عمله: المراجع يقيّم صانعه أولاً، وعمل ردّه لا يُغلق
         from tools import learn
-        ok, why = learn.passed(row['project'], row['id'], lock['since'])
+        ok, why = learn.passed(row['project'], row['id'], a.maker, lock['since'])
         need(ok, why + f'. lab.py rate ROLE --as staff --work {row["id"]} --project {row["project"]} --by reviewer --score')
     row['status'] = a.status
     ended = now()
@@ -176,7 +176,13 @@ def health():
         from tools import runs
         near = [r for r in runs.rows(2) if (day - __import__('datetime').datetime.fromisoformat(r['at'])).total_seconds() < 86400]; bad = [r for r in near if r['result'] in ('failed', 'killed', 'space')]
         say('التشغيلات', 'warn' if bad else 'ok', f'{len(near)} تشغيلاً في يوم' + (f'، تعثّر منها {len(bad)}: ' + '، '.join(dict.fromkeys(r['name'] for r in bad[-6:])) if bad else ' بلا تعثّر'))
-    for name, fn in (('رصيد الصوت', credit), ('اللوحة', shown), ('التشغيلات', ran), ('المساحة', disk), ('ملفات الذاكرة', memory), ('النسخة الاحتياطية', saved), ('الطابور', queue), ('رصد الترندات', trend), ('المحرّكات', engines), ('محرّك المشاهد', look), ('معرفة المشاريع', know), ('الكود', code)): tried(name, fn)
+    def learnt():
+        from tools import learn, runs
+        import collections
+        errors = [r for p in ['', *learn.projects()] for r in learn.load(p)['errors']]; live = [r for r in errors if r['state'] != 'closed']; known = {r['where'] for r in errors}
+        fell = collections.Counter(r['name'] for r in runs.rows(2) if r['result'] in ('failed', 'killed')); lost = [n for n, k in fell.items() if k > 1 and n not in known]
+        say('التعلّم', 'warn' if live or lost else 'ok', f'{len(errors)} خطأ مسجّل، مفتوح منها {len(live)}' + (f"، وتعثّر مرتين فأكثر بلا سجل: {'، '.join(lost[:5])}" if lost else ''))
+    for name, fn in (('التعلّم', learnt), ('رصيد الصوت', credit), ('اللوحة', shown), ('التشغيلات', ran), ('المساحة', disk), ('ملفات الذاكرة', memory), ('النسخة الاحتياطية', saved), ('الطابور', queue), ('رصد الترندات', trend), ('المحرّكات', engines), ('محرّك المشاهد', look), ('معرفة المشاريع', know), ('الكود', code)): tried(name, fn)
     board.write(f, {**old, 'disk': (old.get('disk', []) + seen)[-200:], 'at': day.isoformat(), 'rows': out}); return out
 
 def doing(a):
@@ -221,6 +227,7 @@ def main():
     e = sub.add_parser('end')
     e.add_argument('--result', required=True)
     e.add_argument('--status', default='done', choices=('done', 'blocked'))
+    e.add_argument('--maker', default='', help='من صنع العمل، وبينها فاصلة إن تعدّدوا')
     e.add_argument('--next-project', default='')
     e.add_argument('--reason', default='')
     e.add_argument('--chosen-by', default='')

@@ -297,13 +297,13 @@ def staff(pids):
     return out
 
 
-def ops(pids):
+def ops(pids, stages=None):
     """ماذا يجري، ومن، وبماذا، وما التالي، ولماذا توقف. من now.json (يكتبه `cycle.py doing`) والطابور ومراحل الأعمال، لا من تقدير."""
     import cycle, board
     d = load(home() / 'now.json', {}); q = cycle.load(); wait = [x for x in q['queue'] if x['status'] == 'queued']
     order = sorted(wait, key=lambda x: (x['priority'] != 'urgent', x.get('seq', 0)))
     done = {}; total = {}
-    for r in life(pids) or []:
+    for r in stages or life(pids) or []:
         n = r['count']; total[r['project']] = sum(v for k, v in n.items() if k != 'مؤرشف'); done[r['project']] = total[r['project']] - n.get('مخطَّط', 0) - n.get('موقوف', 0)
     return {'at': say(d.get('at'), 40), 'stopped': bool(q['stopped']), 'why': say(d.get('why'), 240), 'doing': [pick(x, what=200, who=30, tool=100, project=60, since=40) for x in rows(d.get('doing'))][:20], 'finished': [pick(x, what=200, who=30, project=60, at=40, result=240) for x in rows(d.get('finished'))][-20:][::-1],
             'halted': [pick(x, what=200, why=260, project=60) for x in rows(d.get('halted'))][:20] + [{'what': say(x['task'], 200), 'why': say(x.get('why') or 'محجوبة', 260), 'project': x['project']} for x in q['queue'] if x['status'] == 'blocked'][:10],
@@ -358,7 +358,7 @@ def rules(pids):
         for _, _, _, found in st.judged(p):
             total += 1
             n['refused' if any(f.level == publish.NO for f in found) else 'clean'] += 1
-            for kind in {re.split('[«:(]', f.why)[0].strip()[:60] for f in found}: why[kind] += 1
+            for kind in sorted({re.split('[«:(]', f.why)[0].strip()[:60] for f in found}): why[kind] += 1
         if total: out.append({'project': p, 'packs': total, 'refused': n['refused'], 'clean': n['clean'], 'top': [{'why': say(k, 80), 'n': v} for k, v in why.most_common(5)]})
     return out
 
@@ -373,7 +373,8 @@ def learning(pids):
 
 
 def hub(pids):
-    out = dict(services=part('الخدمات', services, pids), bridges=part('الجاهزية', bridges, pids), lab=part('المختبر', lab), craft=part('المراجع', craft), tools=part('الأدوات', tools), calendar=part('التقويم', calendar, pids), notes=part('الملاحظات', notes), quality=part('الجودة', quality), cost=part('التكلفة', money), runs=part('سجل التشغيل', used, pids), health=part('الصحة', health), learn=part('التعلّم', learning, pids), life=part('دورة الحياة', life, pids), roi=part('العائد', returns, pids), staff=part('الموظفون', staff, pids), ops=part('غرفة العمليات', ops, pids), kit=part('مركز المهارات', kit), memory=part('الذاكرة', memory, pids), rules=part('الالتزام', rules, pids), growth=part('التطوير', growth))
+    once = part('دورة الحياة', life, pids)      # تحتاجها صفحتان، وتُحسب مرة
+    out = dict(services=part('الخدمات', services, pids), bridges=part('الجاهزية', bridges, pids), lab=part('المختبر', lab), craft=part('المراجع', craft), tools=part('الأدوات', tools), calendar=part('التقويم', calendar, pids), notes=part('الملاحظات', notes), quality=part('الجودة', quality), cost=part('التكلفة', money), runs=part('سجل التشغيل', used, pids), health=part('الصحة', health), learn=part('التعلّم', learning, pids), life=once, roi=part('العائد', returns, pids), staff=part('الموظفون', staff, pids), ops=part('غرفة العمليات', ops, pids, once), kit=part('مركز المهارات', kit), memory=part('الذاكرة', memory, pids), rules=part('الالتزام', rules, pids), growth=part('التطوير', growth))
     return {k: v for k, v in out.items() if v}
 
 

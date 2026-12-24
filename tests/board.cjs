@@ -612,7 +612,7 @@ function checkHub(){
 function checkLearn(){
   const base=()=>JSON.parse(read('examples/studio-demo.json'));
   const d=base();d.hub=copy(JSON.parse(read('examples/hub-demo.json')).hub);const b=boot(d),p=plain(b.page('learn'));
-  has(p,/أخطاء مكتشفة ٣ مغلقة بدليل ١ مفتوحة ٢ تكرّرت ١/);has(p,/الوقت ١٢ ث قبل، ٧٫٥ ث بعد/);has(p,/من ٣٫٧ إلى ٤٫٧/);has(p,/عيّنة صغيرة/);has(p,/لا فرق/);has(p,/سؤال من ثلاثة بلا جواب/);has(p,/لكل المشاريع/);
+  has(p,/أخطاء مكتشفة ٣ مغلقة بدليل ١ مفتوحة ٢ تكرّر منها ١/);has(p,/الوقت ١٢ ث قبل، ٧٫٥ ث بعد/);has(p,/من ٣٫٧ إلى ٤٫٧/);has(p,/عيّنة صغيرة/);has(p,/لا فرق/);has(p,/سؤال من ثلاثة بلا جواب/);has(p,/لكل المشاريع/);
   assert.ok(p.indexOf('سؤال من ثلاثة')<p.indexOf('صفحة فيها كلمة غريبة'),'المفتوح قبل المغلق');
   for(const bad of [{},{errors:[{}],changes:[{name:'x'}],lessons:'x',rates:[{name:'editor',kind:'staff'}],guards:7,counts:null},{at:'x',errors:[{what:'a',state:'odd',kind:'odd'}]}]){const d=base();d.hub={learn:bad};lacks(plain(boot(d).page('learn')),/undefined|NaN|\[object|\bnull\b/,'learn')}
 }

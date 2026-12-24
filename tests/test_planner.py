@@ -473,6 +473,12 @@ class Learning(Case):
         code, out = self.run_cli('rayhan', 'learn')
         self.assertEqual(code, 0); self.assertIn('لا يكفي', out)
 
+    def test_voice_and_length_are_compared_too(self):
+        self.feed(5, 5); names = [f'film-{i}' for i in range(10)]
+        self.write('studio-state/rayhan/board.json', {'name': 'مشتل', 'market': 'سوريا', 'videos': [{'id': n, 'seconds': 20 if i < 5 else 95} for i, n in enumerate(names)]}); self.write('studio-state/rayhan/production.json', {'narrations': {n: {'video': n, 'narrator': 'سلمى' if i < 5 else 'كرم'} for i, n in enumerate(names)}})
+        got = {(r['field'], r['value']): r['multiple'] for r in self.learn()['findings']}
+        self.assertGreater(got['voice', 'سلمى'], 1); self.assertGreater(got['length', 'قصير'], 1); self.assertLess(got['length', 'طويل'], 1)
+
     def test_paid_and_odd_ages_do_not_enter(self):
         self.feed(5, 5, organic=False); self.assertEqual(self.learn()['posts'], 0)
         self.feed(5, 5, age=50); self.assertEqual(self.learn()['posts'], 0)

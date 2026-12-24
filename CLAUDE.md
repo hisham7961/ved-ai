@@ -54,6 +54,7 @@
 | موعد أو حملة أو نتائج منشور | `publish.py calendar` و`campaign` و`results` و`learn` | `docs/Publishing.md` |
 | قبل كل دفعة صوت | `check_voice.py --balance` ثم `cost.py` | `docs/Meter.md` |
 | تجربة، أو ملاحظة جديدة من المالك | `lab.py add`، و`lab.py feedback add` أو `again` | `docs/Lab.md` |
+| قبل كل عمل وبعده، وعند كل خطأ أو تحسين (توجيه المالك ٢٠٢٦-١٢-٢٤) | `lab.py recall` قبله، و`error` و`lesson` و`rate` و`improve` بعده، و`error retest` آخر كل دورة | `docs/Lab.md` |
 | قبل كل commit | `tools/vault.py scan --staged`، وكل تنبيه يُراجَع بالعين | `docs/Secrets.md` |
 
 ## التشغيل الذاتي · تفويض دائم

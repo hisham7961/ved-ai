@@ -105,7 +105,9 @@ def _plain(t): return t.translate(_PLAIN).lower()
 def _folded(t): return _plain(t).translate(_FOLD)
 def plain(text): return _plain(txt(text))
 def fold(text): return _folded(txt(text))
-def words(text): return _WORD.findall(re.sub(r"['’]s\b", '', fold(text)).replace('_', ' '))
+@functools.lru_cache(8192)
+def _words(t): return tuple(_WORD.findall(re.sub(r"['’]s\b", '', t).replace('_', ' ')))
+def words(text): return list(_words(fold(text)))
 
 
 def count(text, unit='chars', rule=None):
