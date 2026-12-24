@@ -593,6 +593,7 @@ def add_slot(st, pid, item, platform, at, lang='ar', campaign='', step=0, now=No
         name = txt(row.get('handle'))
         why = account_faults(st, pid, platform, name) + ([] if row.get('verified') is True else ['الحساب غير مؤكّد في calendar.json.'])
         if time_ <= soon: why.append(f'الموعد في الماضي: {at}.')
+        if st.context(pid).soon: why.append('المنتج «قريباً»: لا موعد قبل إطلاقه.')
         sid = slot_id(pid, platform, name, fingerprint(st, pid, asset))
         for s in data['slots']:
             if s.get('state') not in HELD: continue

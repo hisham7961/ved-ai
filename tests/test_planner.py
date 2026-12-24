@@ -240,6 +240,12 @@ class Slots(Case):
         self.no('لا سوق معروفاً', call=lambda: L.when(self.st, 'neighbour', 'instagram', now=NOW))
 
 
+class Soon(Case):
+    def test_no_slot_for_a_product_that_has_not_launched(self):
+        self.write('studio-state/rayhan/MEMORY.md', '- الموقع يعرض هذه الخدمة «قريباً» (فُحص 2026-01-01).\n- لا كلمات مطلقة: «دائماً».\n')
+        self.no('«قريباً»', call=lambda: self.slot())
+
+
 class Campaigns(Case):
     def setUp(self):
         super().setUp()

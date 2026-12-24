@@ -965,6 +965,16 @@ class Export(Case):
         self.run_cli('rayhan', 'export')
         self.assertIn('الغلاف: «لكل أصيص يومه» من', (self.out / 'which-pot-ar/youtube.txt').read_text(encoding='utf-8'))
 
+    def test_what_to_mind_before_publishing_travels_with_the_text(self):
+        """شرط النشر يصل مع النصّ نفسه: ملاحظة الحزمة، والمنتج الذي لم يُطلق."""
+        read = lambda pid: (self.root / f'.studio-local/publish/{pid}/which-pot-ar/facebook.txt').read_text(encoding='utf-8')
+        self.pack(status='ready', reviewedBy='مراجع'); self.run_cli('rayhan', 'export'); self.assertNotIn('قبل النشر:', read('rayhan'))
+        self.pack({'notes': 'لا يُنشر في أسبوع «الدور» نفسه.'}); self.run_cli('rayhan', 'export')
+        text = read('rayhan'); self.assertLess(text.index('قبل النشر: لا يُنشر في أسبوع «الدور» نفسه.'), text.index('الملف: '))
+        studio = P.Studio(self.root); ctx = studio.context('rayhan'); ctx.soon = True
+        self.assertEqual(P.before(ctx, {'notes': 'تأكّد من التوفّر.'}), 'المنتج «قريباً»: يُنشر مع إطلاقه لا قبله. تأكّد من التوفّر.')
+        self.assertIn('لا يُنشر في أسبوع', next(x for p in P.board_data(self.root)['projects'] for x in p['items'] if x['item'] == 'which-pot')['before'])
+
     def test_chapters_are_pasted_in_the_description(self):
         """الفصول تُلصق داخل الوصف."""
         self.deliver('rayhan-which-pot-ar-v1.mp4', seconds=200.0)

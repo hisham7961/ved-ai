@@ -854,7 +854,7 @@ class Studio:
                 kind = pack['kind'] if txt(pack.get('kind')) in KINDS else (asset or {}).get('kind', 'video')
                 items.append(dict(item=item, kind=kind, lang=lang or txt(pack.get('lang')),
                                   asset={**{k: file.get(k) for k in ('name', 'fileId', 'url', 'seconds')}, 'ratio': txt(mine.get('ratio')) or None, **extras(file)},
-                                  message=txt(pack.get('message')), cover=obj(pack.get('cover')) or None, platforms=obj(pack.get('platforms')),
+                                  message=txt(pack.get('message')), before=before(ctx, pack), cover=obj(pack.get('cover')) or None, platforms=obj(pack.get('platforms')),
                                   status=standing(pack, found), problems=self.lines(found, NO), warnings=self.lines(found, WARN)))
             have = {(x['item'], x['lang']) for x in items}
             items += [dict(item=item, kind=a['kind'], lang=lang, asset={**{k: a[k] for k in ('name', 'fileId', 'url', 'seconds')}, 'ratio': None, **extras(a)},
@@ -1527,13 +1527,18 @@ def cmd_new(studio, pid, item, lang):
     return 0
 
 
+def before(ctx, pack):
+    """ما يُنتبه له قبل النشر: المنتج الذي لم يُطلق، ثم ملاحظة الحزمة نفسها."""
+    return ' '.join(filter(None, ('المنتج «قريباً»: يُنشر مع إطلاقه لا قبله.' if ctx.soon else '', txt(pack.get('notes')).strip())))
+
+
 def sheet(studio, ctx, pack, asset, p):
     """ورقة منصّة واحدة: ما يُلصق أولاً ثم ما بعده، وآخرها خطوات الناشر."""
     spec, post, files = obj(studio.limits.get(p)), pack['platforms'][p], studio.files(p, pack, asset)
     shape = txt(obj(obj(spec.get('formats')).get(post.get('format'))).get('name')) or txt(post.get('format'))
     note = {'ready': 'جاهزة. راجعها ' + txt(pack.get('reviewedBy')), 'reviewed': f'راجعها {txt(pack.get("reviewedBy"))} ولم تُعتمد جاهزة بعد'}
     out = [f'{ctx.name} · {pack["item"]} · {LANGS[pack["lang"]]} · {txt(spec.get("name")) or p} ({shape})',
-           f'الحالة: {note.get(pack["status"], "مسوّدة لم يراجعها عضو آخر. لا تُنشر")}.',
+           f'الحالة: {note.get(pack["status"], "مسوّدة لم يراجعها عضو آخر. لا تُنشر")}.', *([f'قبل النشر: {before(ctx, pack)}'] if before(ctx, pack) else []),
            *([f'الشرائح {len(files)}، ترفعها بهذا الترتيب:'] + [f'{i}. {x["name"]}  {x["url"]}' for i, x in enumerate(files, 1)] if asset.get('slides') else
              [f'الملف: {files[0]["name"]}' + (f' · {asset["seconds"]:g} ث' if asset['seconds'] else '') + (' · نسخة 9:16 من التصميم نفسه' if files[0] is asset.get('tall') else ''), files[0]['url']])]
     if asset.get('coverFile'): out.append(f'صورة الغلاف جاهزة: {asset["coverFile"]["name"]}  {asset["coverFile"]["url"]}')

@@ -1532,7 +1532,7 @@ function packBox(packs,key){
   packed={packs,key};
   const x=packs.find(k=>k.lang===T.lang)||packs[0],sites=Object.keys(x.platforms).filter(k=>sections(k,x.platforms[k]).length);if(!sites.length)return '';
   const site=sites.includes(T.site)?T.site:sites[0],l=sections(site,x.platforms[site]);
-  return h`<section class="posts" id="packs"><div class="ph"><h3>نص المنشور</h3>${tag(word(packStates,x.status),x.status==='ready')}</div><p class="fine">${word(packNote,x.status)}</p>${packs.length>1?seg('plang',packs.map(k=>[k.lang,k.lang==='en'?'الإنجليزي':'العربي']),x.lang):''}${seg('site',sites.map(k=>[k,siteName(k)]),site)}<div class="flds${x.lang==='en'?' en':''}">${l.map(f=>fieldBox('c-'+site+'-'+f.k,f.label,f.text))}</div></section>`
+  return h`<section class="posts" id="packs"><div class="ph"><h3>نص المنشور</h3>${tag(word(packStates,x.status),x.status==='ready')}</div><p class="fine">${word(packNote,x.status)}</p>${x.before?h`<p class="fine"><b>قبل النشر:</b> ${x.before}</p>`:''}${packs.length>1?seg('plang',packs.map(k=>[k.lang,k.lang==='en'?'الإنجليزي':'العربي']),x.lang):''}${seg('site',sites.map(k=>[k,siteName(k)]),site)}<div class="flds${x.lang==='en'?' en':''}">${l.map(f=>fieldBox('c-'+site+'-'+f.k,f.label,f.text))}</div></section>`
 }
 const packsOf=x=>x.vs.map(v=>packOf(x.p,x.sort==='pic'?{drive:v.drive,pair:x.id.split('/')[1],lang:v.lang}:v)).filter(Boolean);
 const holder=(p,k)=>{const id=gid(k.asset?.fileId);return[...p.ready,...p.pics,...p.past].find(x=>x.vs.some(v=>id&&v.drive===id))||p.ready.find(x=>x.pair===k.item&&k.kind==='video')};

@@ -274,6 +274,8 @@ async function checkPacks(){
   const id=c.match(/data-op="take" data-id="([^"]+)"/)[1];assert.ok(id);await ready.run('take('+JSON.stringify(id)+')');assert.equal(ready.log.copied,'نسيت المظلة عندنا\n\n#عطور #شام');has(ready.el('msg').textContent,/نُسخ النص/);
   ready.op('set','site|tiktok');sound(ready);
   const wait=boot(report({publish:packs('draft')}));lacks(plain(wait.html()),/لتنسخه/,'المسودة لا تُعرض كأنها جاهزة');
+  /* شرط النشر بجانب نصّه، ولا أثر له حين لا يكون */
+  lacks(plain(c),/قبل النشر/);const held=packs();held.projects[0].items[0].before='يُنشر مع الإطلاق <b onclick=x>لا قبله</b>.';const h=boot(report({publish:held}));h.op('film','sham-scent/ready/umbrella');has(plain(h.card()),/قبل النشر: يُنشر مع الإطلاق/);lacks(h.card(),/<b onclick/);
   const none=boot(report());lacks(none.page('project/sham-scent'),/data-chapter="posts"/);none.op('film','sham-scent/ready/umbrella');lacks(none.card(),/data-op="take"/);
   for(const x of [ready,wait,none])for(const r of x.routes())lacks(plain(x.page(r)),/(^| )(انشر|جدوِل)( |$)/,r)
 }
