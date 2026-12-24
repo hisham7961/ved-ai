@@ -26,7 +26,8 @@ from project import P
 ROOT = pathlib.Path(__file__).parent
 SIGN = 2.0   # ثواني بطاقة الختام بعد آخر كلمة: الشعار كبيراً والرابط والفعل المطلوب
 WIDE_SIGN = 7.0   # ختام العريض: عناصر شاشة يوتيوب الختامية لا تقصر عن ٥ ثوانٍ، وقبلها ثانية تُبنى فيها البطاقة
-CHROME = os.environ.get('STUDIO_CHROME', '/opt/pw-browsers/chromium')
+# الخفيف أولاً: الكامل كسر ٤٨ لقطة من ٧٥ بمقاس التسليم، والخفيف ولا واحدة وأسرع (المختبر ٢٠٢٦-١٢-٢٤)
+CHROME = os.environ.get('STUDIO_CHROME') or next(iter(sorted(map(str, pathlib.Path('/opt/pw-browsers').glob('chromium_headless_shell*/*/chrome-headless-shell')), reverse=True)), '/opt/pw-browsers/chromium')
 
 
 def run(cmd, cwd=None):

@@ -46,7 +46,7 @@ const read = () => {
     own.forEach((x, i) => lines.push({el: n, text: x.words.map((y) => y.t).join(' '), l: x.l, r: x.r, top: x.top, b: x.b, px: Math.min(...x.words.map((y) => y.px)), fat: x.words.every((y) => y.fat), tag: x.tag, end: i === own.length - 1}));
   }
   const pics = [...document.querySelectorAll('img')].map((i) => i.getBoundingClientRect()).map((r) => ({l: r.left, r: r.right, top: r.top, b: r.bottom}));
-  const apps = [...document.querySelectorAll('[data-app]')].map((a) => ({id: a.dataset.app, h: a.getBoundingClientRect().height}));
+  const apps = [...document.querySelectorAll('[data-app]')].map((a) => { const r = a.getBoundingClientRect(); return {id: a.dataset.app, h: r.height, l: r.left, r: r.right, top: r.top, b: r.bottom}; });
   return {lines, pics, apps, ...document.documentElement.dataset};
 };
 
@@ -106,6 +106,14 @@ async function check() {
     const next = lines[i + 1], leads = x.end && (page.pics.some(under) || (next?.el !== x.el && under(next) && next.px > 1.15 * x.px));   // تمهيد صغير يكمله شعار أو سطر أكبر تحته: قصد لا كسرة
     if (HANG.has(word) && x.text !== word && !leads) no.push(`سطر آخره «${word}» وحيدة: ${say(x)}. انقلها إلى أول السطر التالي بمسافة ثابتة (&nbsp;).`);
   });
+  /* 9:16: واجهة المنصّة فوق صورتنا. لوح الفيلم: ٣٤٠ تحت وعمود الأزرار. والستوري: ٢٥٠ فوق وتحت. تنبيه يُنظر إليه لا رفض: الخلفية تملأ الإطار، والكلام وحده يُحمى */
+  if (+h / +w > 1.7) {
+    const layer = kind === 'layer', low = h - (layer ? 340 : 250) / k, high = 250 / k, all = [...lines.map((x) => ({...x, what: say(x)})), ...apps.map((x) => ({...x, what: 'شارة ' + (x.id === 'PLAY' ? 'Google Play' : 'App Store')}))];
+    for (const x of all) {
+      const side = x.b > low ? 'أسفل' : !layer && x.top < high ? 'أعلى' : layer && x.r > w - 130 / k && x.b > h * .5 ? 'عمود الأزرار على يمين' : '';
+      if (side) note.push(`قد تغطيه واجهة المنصّة (${side} الشاشة): ${x.what}.`);
+    }
+  }
   const ratio = await contrast(lines);
   lines.forEach((x, i) => {
     const px = x.px * k, big = px >= LARGE || (x.fat && px >= BOLD), need = big ? RATIO_LARGE : RATIO, least = ratio[i]?.light ? LIGHT : need;

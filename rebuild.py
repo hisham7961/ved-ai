@@ -9,6 +9,7 @@
 import json, pathlib, subprocess, sys
 
 from project import P
+from remotion_build import CHROME
 ROOT = pathlib.Path(__file__).parent
 
 def run(cmd, **kw):
@@ -88,7 +89,7 @@ def main(video, take, cut):
     # ٤ · التصيير
     code, out, err = run(f'python3 v3.py {P} plan {video} {cut} --full --take {take}')
     if code: print('فشل التخطيط:', err[-400:]); return 1
-    code, out, err = run(f'STUDIO_CHROME=/opt/pw-browsers/chromium python3 v3.py {P} render {cut}')
+    code, out, err = run(f'STUDIO_CHROME={CHROME} python3 v3.py {P} render {cut}')
     if code: print('فشل التصيير:', err[-400:]); return 1
     print('التصيير: تم')
 

@@ -13,6 +13,7 @@
 المشهد الواقعي يملأ الإطار حتى حافته (رخام أو حجر أو ماء)، فلا معنى لقياس أدنى بكسل فيه: مكان الكلام يحرسه
 `lux/shot.mjs` عند تصوير لوحه. ويبقى ما له معنى: إطار أسود أو فارغ، ومعه أول إطار وآخر إطار لأن الختام يخبو،
 وعرض لا يقلّ عن ١٤٤٠.
+وفي الحالين تُقرأ كل اللقطات، وتُرفض اللقطة الشاذّة التي تكسر الحركة ثم تختفي (`glitches`).
 الخروج ١ عند أي خرق.
 """
 import argparse, json, subprocess, sys, tempfile
@@ -42,6 +43,25 @@ def lowest_content(img, tolerance=55, min_pixels=6):
     rows = np.where((np.abs(a - bg) > tolerance).sum(axis=1) > min_pixels)[0]
     return (int(rows.max()) if len(rows) else -1), float(a.std())
 
+def glitches(path, wide=36, high=64, jump=9.0, back=.45, reach=8):
+    """لقطة شاذّة: تختلف عمّا قبلها كثيراً، ثم يعود الفيلم خلال ربع ثانية إلى ما كان عليه.
+
+    المتصفّح الكامل كرّر شريحة من الصورة في ٤٨ لقطة من ٧٥ بمقاس التسليم (المختبر ٢٠٢٦-١٢-٢٤)،
+    والعيّنات الاثنتا عشرة لا تمرّ بها. فتُقرأ كل اللقطات مصغّرة، والقطع الحقيقي لا يعود فلا يُحسب.
+    """
+    import numpy as np
+    raw = subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-i', str(path), '-map', '0:v:0', '-vf', f'scale={wide}:{high}:flags=area,format=gray',
+                          '-f', 'rawvideo', '-'], capture_output=True).stdout
+    f = np.frombuffer(raw, np.uint8)[:len(raw) // (wide * high) * wide * high].reshape(-1, wide * high).astype(np.int16)
+    gap = lambda i, j: float(np.abs(f[i] - f[j]).mean())
+    out, i = [], 1
+    while i < len(f) - 1:
+        d = gap(i, i - 1)
+        k = next((k for k in range(i + 1, min(len(f), i + 1 + reach)) if gap(k, i - 1) < d * back), None) if d > jump else None
+        if k: out += range(i, k); i = k
+        i += 1
+    return out, len(f)
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument('video')
@@ -68,12 +88,13 @@ def main():
             if spread < (6.0 if a.photo else 3.0):        # إطار بلا تباين يُذكر: أسود أو أبيض صافٍ
                 blanks.append(rows[-1])
 
+    odd, count = glitches(a.video)
     small = f'العرض {w} والمطلوب {a.width} على الأقل' if a.photo and min(w, h) < a.width else ''
     print(json.dumps(dict(video=a.video, size=f'{w}x{h}', seconds=round(duration, 2),
                           guard=a.guard, limit=limit, frames=rows,
-                          breaches=breaches, blanks=blanks, small=small,
-                          ok=not (breaches or blanks or small)), ensure_ascii=False, indent=1))
-    return 1 if (breaches or blanks or small) else 0
+                          breaches=breaches, blanks=blanks, small=small, glitches=odd[:40], counted=count,
+                          ok=not (breaches or blanks or small or odd)), ensure_ascii=False, indent=1))
+    return 1 if (breaches or blanks or small or odd) else 0
 
 if __name__ == '__main__':
     sys.exit(main())

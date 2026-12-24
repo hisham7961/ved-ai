@@ -76,6 +76,16 @@ class Photo(unittest.TestCase):
         self.assertGreater(cb.ink(self.scene(self.GREEN), [self.GREEN]), cb.INK_PIXELS)
         self.assertEqual(cb.ink(self.scene(self.GREEN), [self.BROWN]), 0)
 
+    @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg")
+    def test_a_lone_broken_frame_is_caught_and_a_cut_is_not(self):
+        import check_frames, numpy as np
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as tmp:
+            y, x = np.mgrid[0:320, 0:180]; one = ((x + y) % 97 * 2).astype("uint8"); two = (250 - (x // 9) * 9).astype("uint8"); bad = np.repeat(one[:1], 320, 0)
+            for i in range(40): Image.fromarray(bad if i in (11, 12, 27) else one if i < 22 else two).save(f"{tmp}/{i:02d}.png")
+            subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-framerate", "30", "-i", f"{tmp}/%02d.png", "-pix_fmt", "yuv420p", "-crf", "14", f"{tmp}/a.mp4"], check=True)
+            self.assertEqual(check_frames.glitches(f"{tmp}/a.mp4"), ([11, 12, 27], 40))
+
     @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "ffmpeg")
     def test_a_film_passes_with_its_own_ink_and_not_with_another(self):
         import check_frames

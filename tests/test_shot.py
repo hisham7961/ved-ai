@@ -38,7 +38,8 @@ class Shot(unittest.TestCase):
         for name, ident in {'demo': {'app': {'ar': 'التطبيق'}}, 'noapp': {}}.items():
             (cls.home / 'studio-state' / name).mkdir(parents=True); (cls.home / 'studio-state' / name / 'family.json').write_text(json.dumps(ident), encoding='utf-8')
         jobs = {**{k: (v[0], ['--project', 'demo']) for k, v in BROKEN.items()}, 'سليم': (GOOD, ['--project', 'demo']), 'شريحة': (TITLE + LINE, ['--project', 'demo', '--kind', 'slide']),
-                'بلا تطبيق': (GOOD, ['--project', 'noapp']), 'بلا فحص': (BROKEN['حرف صغير'][0], ['--no-check']), 'خامة': ('<p>بلا كلام معلّم</p>', [])}
+                'بلا تطبيق': (GOOD, ['--project', 'noapp']), 'بلا فحص': (BROKEN['حرف صغير'][0], ['--no-check']), 'خامة': ('<p>بلا كلام معلّم</p>', []),
+                'ستوري': ('<p data-t style="position:absolute;top:60px;right:80px;font-size:60px;color:#111">سطر تحت الاسم</p><p data-t style="position:absolute;top:900px;right:80px;font-size:60px;color:#111">سطر في النصف</p>', ['1080', '1920', '--project', 'noapp'])}
         cls.said = dict(zip(jobs, ThreadPoolExecutor(3).map(lambda j: cls.shoot(*j), [(i, *j) for i, j in enumerate(jobs.values())])))
 
     @classmethod
@@ -56,6 +57,9 @@ class Shot(unittest.TestCase):
             with self.subTest(k):
                 code, text, wrote = self.said[k]; self.assertEqual((code, wrote), (1, True), text); self.assertIn(word, text)
                 self.assertLessEqual(len(re.findall(r'^رفض:', text, re.M)), 1, text)
+
+    def test_what_the_platform_covers_is_named_not_refused(self):
+        code, text, _ = self.said['ستوري']; self.assertEqual(code, 0, text); self.assertIn('أعلى الشاشة): «سطر تحت الاسم»', text); self.assertEqual(text.count('واجهة المنصّة'), 1)
 
     def test_a_project_without_an_app_takes_no_badges(self):
         self.assertIn('مشروع بلا تطبيق', self.said['بلا تطبيق'][1])
