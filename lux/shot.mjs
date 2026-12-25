@@ -1,7 +1,7 @@
 /* node shot.mjs page.html out.png [w h] [خيارات]
    يصوّر الصفحة بمقاس 1080×1350 على ضعفي الدقّة (2160×2700)، ثم يفحصها ويخرج بـ ١ مع سبب كل رفض. الصورة تُكتب في الحالتين لتُرى.
 
-   ما يُرفض: كلام معلّم بـ data-t يخرج عن الإطار، أو أصغر من الحدّ، أو تباينه ضعيف على خلفيته الفعلية، أو سطر آخره حرف جر وحيد،
+   ما يُرفض: كلام معلّم بـ data-t يخرج عن الإطار، أو سطر تلمس نقاطه السطر تحته، أو أصغر من الحدّ، أو تباينه ضعيف على خلفيته الفعلية، أو سطر آخره حرف جر وحيد،
    أو صورة لم تُحمَّل، أو شارة متجر بلا أختها، أو شعار على لوحة، أو كلام تمنعه product_rules.py وlint_copy.py.
 
      --project P        مشروع العمل: تُطبَّق قواعد كلامه، وتلزم الشارتان إن كان له app في family.json (أو <html data-project="P">)
@@ -18,8 +18,9 @@ const [html, out, w = 1080, h = 1350] = rest, b = await chromium.launch(), p = a
 
 /* الحدود على عرض 1080، معايَرة على كل البوستات والشرائح المعتمدة ٢٠٢٦-١٢-٢٣: الهدف ٣٨، وأصغر ما اعتُمد من كل نوع هو الحدّ.
    والتباين 4.5 و3 للكبير على الكلام الغامق بلا استثناء. الكلام الفاتح على لون مشبع (برتقالي، أزرق) اعتُمد حتى 2.14، فما تحت
-   4.5 و3 منه تنبيه، والرفض تحت 2.1. وأضعف عُشر الحروف لا ينزل عن 1.7 (أقلّ المعتمد 1.81). */
-const SIZE = {text: 36, latin: 32, list: 30, tag: 28}, LARGE = 66, BOLD = 52, RATIO = 4.5, RATIO_LARGE = 3, LIGHT = 2.1, FAINT = 1.7;
+   4.5 و3 منه تنبيه، والرفض تحت 2.1. وأضعف عُشر الحروف لا ينزل عن 1.7 (أقلّ المعتمد 1.81).
+   والمسافة بين سطرين حبراً لحبر: أقلّ ما اعتُمد 11.5، فالرفض تحت 6 والتنبيه تحت 11 (٢٠٢٦-١٢-٢٥). */
+const SIZE = {text: 36, latin: 32, list: 30, tag: 28}, LARGE = 66, BOLD = 52, RATIO = 4.5, RATIO_LARGE = 3, LIGHT = 2.1, FAINT = 1.7, GAP = 6, CLOSE = 11;
 const HANG = new Set('من في على عن إلى الى مع حتى بلا ب بـ ل لـ و'.split(' '));
 
 /* الخلفية في CSS لا ينتظرها goto: تُحمَّل وتُفكّ قبل التصوير، وإلا خرجت الصورة بلا مشهد حين يزدحم الجهاز */
@@ -72,6 +73,35 @@ async function contrast(lines) {
       r.sort((m, n) => m - n); return {mid: r[r.length >> 1], low: r[Math.floor(r.length * .1)], light: light > 0};   // وسيط الحروف، وأضعف عُشرها: الكلمة التي تقع على عرق رخام أو بقعة ضوء
     });
   }, {shots, lines, w: +w}); await page.close(); return got;
+}
+
+/* المسافة بين سطر وسطر حبراً لحبر، بالنقاط والتشكيل: نقطة ياء لمست السطر تحتها ردّت خمسة أعمال، والمستطيلات لا تراها.
+   كل سطر بلون من ثلاثة على أسود، والجار بلون غير لون جاره، فتُقاس المسافة من صورة واحدة. تعيد [السطر، السطر، المسافة على عرض 1080] */
+async function touching(k) {
+  const pairs = await p.evaluate((near) => {
+    const L = []; for (const e of document.querySelectorAll('[data-t]')) {
+      if (e.parentElement.closest('[data-t]')) continue; const own = [], walk = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); let t;
+      while ((t = walk.nextNode())) for (const m of t.data.matchAll(/\S+/g)) { const g = document.createRange(); g.setStart(t, m.index); g.setEnd(t, m.index + m[0].length); const r = g.getBoundingClientRect(); if (!r.width) continue;
+        const last = own.at(-1); if (last && r.top + r.bottom > 2 * last.top && r.top + r.bottom < 2 * last.b) { last.g.push(g); last.text += ' ' + m[0]; last.l = Math.min(last.l, r.left); last.r = Math.max(last.r, r.right); last.top = Math.min(last.top, r.top); last.b = Math.max(last.b, r.bottom); } else own.push({g: [g], text: m[0], l: r.left, r: r.right, top: r.top, b: r.bottom}); }
+      L.push(...own); }
+    const by = (x, y) => { const v = near + .2 * Math.max(x.b - x.top, y.b - y.top); return x.l - near < y.r && y.l - near < x.r && x.top - v < y.b && y.top - v < x.b; }, out = [];
+    L.forEach((x, i) => { const used = L.slice(0, i).filter((y) => by(x, y)).map((y) => y.c); x.c = [0, 1, 2].find((c) => !used.includes(c)) ?? 3; });
+    for (const c of [0, 1, 2]) CSS.highlights.set('gap' + c, new Highlight(...L.filter((x) => x.c === c).flatMap((x) => x.g)));
+    L.forEach((x, i) => L.slice(i + 1).forEach((y) => { if (x.c < 3 && y.c < 3 && by(x, y)) out.push([x, y].map(({l, r, top, b, c, text}) => ({l, r, top, b, c, text}))); })); return out;
+  }, 14 / k);
+  if (!pairs.length) return [];
+  const css = await p.addStyleTag({content: GLYPHS.replaceAll('#fff', '#000').replaceAll('color:#000', 'color:transparent') + ['red', 'lime', 'blue'].map((c, i) => `::highlight(gap${i}){color:${c}!important;-webkit-text-fill-color:${c}!important}`).join('')}), shot = (await p.screenshot()).toString('base64');
+  await css.evaluate((x) => x.remove()); await p.evaluate(() => CSS.highlights.clear()); const page = await b.newPage();
+  const got = await page.evaluate(async ({shot, pairs, w}) => {
+    const i = new Image(); i.src = 'data:image/png;base64,' + shot; await i.decode(); const c = new OffscreenCanvas(i.width, i.height).getContext('2d', {willReadFrequently: true}); c.drawImage(i, 0, 0); const s = i.width / w;
+    return pairs.map(([x, y]) => {
+      const em = .35 * Math.max(x.b - x.top, y.b - y.top), X = Math.max(0, Math.floor((Math.min(x.l, y.l) - 8) * s)), Y = Math.max(0, Math.floor((Math.min(x.top, y.top) - em) * s)), W = Math.min(i.width, Math.ceil((Math.max(x.r, y.r) + 8) * s)) - X, H = Math.min(i.height, Math.ceil((Math.max(x.b, y.b) + em) * s)) - Y, D = c.getImageData(X, Y, W, H).data;
+      const has = (q, a, b) => { const u = (b + Y) / s, v = (a + X) / s; return D[4 * (b * W + a) + q.c] > 110 && u > q.top - em && u < q.b + em && v > q.l - 8 && v < q.r + 8; }, d = new Float32Array(W * H).fill(1e6);
+      for (let b = 0; b < H; b++) for (let a = 0; a < W; a++) { const n = b * W + a; if (has(y, a, b)) d[n] = 0; else { if (a) d[n] = Math.min(d[n], d[n - 1] + 1); if (b) { d[n] = Math.min(d[n], d[n - W] + 1); if (a) d[n] = Math.min(d[n], d[n - W - 1] + 1.414); if (a < W - 1) d[n] = Math.min(d[n], d[n - W + 1] + 1.414); } } }
+      let least = 1e6; for (let b = H - 1; b >= 0; b--) for (let a = W - 1; a >= 0; a--) { const n = b * W + a; if (a < W - 1) d[n] = Math.min(d[n], d[n + 1] + 1); if (b < H - 1) { d[n] = Math.min(d[n], d[n + W] + 1); if (a) d[n] = Math.min(d[n], d[n + W - 1] + 1.414); if (a < W - 1) d[n] = Math.min(d[n], d[n + W + 1] + 1.414); } if (d[n] < least && has(x, a, b)) least = d[n]; }
+      return [x.text, y.text, least / s];
+    });
+  }, {shot, pairs, w: +w}); await page.close(); return got.map(([x, y, d]) => [x, y, d * k]);
 }
 
 /* قواعد الكلام القائمة، بلا نسخها هنا */
@@ -132,6 +162,8 @@ async function check() {
     x.ratio = ratio[i];
   });
   if (ratio.includes(null)) note.push(`تباين ${ratio.filter((r) => r === null).length} سطر لم يُقس: خلفيته شفافة هنا، فيُحكم عليه فوق مشهده.`);
+  const gaps = await touching(k); for (const [x, y, d] of gaps) if (d < CLOSE) (d < GAP ? no : note).push(`${d < GAP ? 'سطران متلاصقان' : 'سطران قريبان'}، بينهما ${d.toFixed(0)} بكسل والحدّ ${d < GAP ? GAP : CLOSE}: «${x.slice(0, 30)}» و«${y.slice(0, 30)}». المسافة من النقاط والتشكيل لا من السطر: أبعدهما.`);
+  if (process.env.SHOT_DEBUG) for (const [x, y, d] of gaps) console.log(`[مسافة] ${d.toFixed(1)} · ${x.slice(0, 26)} | ${y.slice(0, 26)}`);
   const file = project && path.join(repo, 'studio-state', project, 'family.json'), has = (n) => apps.some((a) => a.id === n), lone = has('APPLE') !== has('PLAY');
   if (project && (!/^[a-z0-9][a-z0-9-]*$/.test(project) || !fs.existsSync(file))) no.push(`لا هوية لمشروع باسم «${project}» في studio-state.`);
   else if (lone) no.push(`شارة ${has('PLAY') ? 'App Store' : 'Google Play'} ناقصة: الشارتان معاً دائماً.`);

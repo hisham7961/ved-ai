@@ -20,6 +20,7 @@ BROKEN = {                                              # العطب: (الصف�
     'شارة بلا أختها': (TITLE + LINE + '<div style="bottom:50px">' + BADGE.format('APPLE') + '</div>', 'شارة Google Play ناقصة'),
     'لا شارات لمشروع له تطبيق': (TITLE + LINE, 'شارتا App Store وGoogle Play ناقصتان'),
     'شعار على لوحة': (GOOD + '<div style="top:420px;padding:20px;border-radius:24px;background:#9ABBE0"><img src="logo.png" width="200" height="80"></div>', 'الشعار على لوحة (logo.png)'),
+    'نقطة تلمس السطر تحتها': (TITLE.replace('سطر أول واضح', 'الزبون اللي يسكت يمشي') + LINE.replace('240px', '184px') + BOTH, 'سطران متلاصقان'),
     'كلام تمنعه القواعد': (TITLE + LINE.replace('سطر الشرح تحته', 'رقم · ٥ مكرّر') + BOTH, 'رفض'),
 }
 
