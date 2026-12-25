@@ -6,7 +6,7 @@ python3 trim_take.py PROJECT VIDEO TAKE NEWTAKE [--drop 8,20-25] [--pad 13:1.7,1
 التسجيل الجديد ببصمة السطور الباقية وبأصله، ثم يحذف المشاهد نفسها من creative.json. لا يمسّ التسجيل الأصلي.
 الافتتاح والختام لا يُحذفان: من يريد غيرهما يكتب سطراً جديداً ويولّده.
 والوقفة صمت يُضاف بعد كلام المشهد (بالثواني): سؤال قصير يحتاج لحظة تُرى فيها رسمته قبل الجواب."""
-import argparse,json,subprocess,sys
+import itertools, argparse,json,subprocess,sys
 from array import array
 from tools import reel,voice
 import atelier as lab
@@ -66,9 +66,20 @@ def quiet(pcm,rate,channels,at,floor,end=None):
     near=[r for r in runs_ if r[0][1]<=last and r[-1][1]>=(min(end,at)-.25)*rate]
     if near:
         run=max(near,key=len);inside=[x for x in run if (at-.18)*rate<=x[1]<=last] or [x for x in run if x[1]<=last]
-        level,best=min(reversed(inside),key=lambda x:x[0]);return min(best+step,last)
+        best=min(reversed(inside),key=lambda x:x[0])[1]+step;return min(release(seen,best,end,last,rate) or best,last)
     tail=[x for x in seen if end*rate<=x[1]<=last]
     return min(min(reversed(tail),key=lambda x:x[0])[1]+step,last) if tail else last
+
+def release(seen,cut,end,last,rate):
+    """آخر حرف نُطق بعد سكوت طويل داخل الكلمة نفسها: ضاد «أبيض» وقاف «العرق». نطق لا يزيد على ٨٠ جزءاً من ألف، ينتهي قبل نهاية آخر حرف
+    المكتوبة + ٢٠، ويتبعه هدوء ٣٠: هو من الكلمة، فيُقصّ من الهدوء الذي بعده. (قاعدة مراجع الكود، مقيسة على ١١٨ حدّاً)"""
+    near=sorted(x for x,i in seen if cut-.06*rate<=i<=cut+.005*rate) or [60];loud=max(2.2*near[len(near)//2],150);after=[x for x in seen if x[1]>cut]
+    a=next((j for j,x in enumerate(after) if x[0]>=loud),None)
+    if a is None:return None
+    b=next((j for j in range(a,len(after)-5) if all(x[0]<loud for x in after[j:j+6])),None)
+    if b is None or after[b][1]-after[a][1]>.08*rate or after[b][1]>min((end+.02)*rate,last):return None
+    calm=list(itertools.takewhile(lambda x:x[0]<loud and x[1]<=last,after[b:]))      # الهدوء كله حتى بداية الجملة، لا أوله
+    return min(calm,key=lambda x:x[0])[1]
 
 def edge(pcm,rate,channels,cues,k):return quiet(pcm,rate,channels,cues[k]['startSec'],cues[k-1]['startSec'],cues[k-1]['endSec'])
 def gaps(pcm,rate,channels,cues,drop):return [(edge(pcm,rate,channels,cues,a),edge(pcm,rate,channels,cues,b+1)) for a,b in runs(drop)]

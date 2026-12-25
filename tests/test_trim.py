@@ -52,6 +52,17 @@ class Trim(unittest.TestCase):
         rate, cues, say = 1000, [dict(startSec=0, endSec=.93), dict(startSec=.96, endSec=2)], lambda a, b: array('h', [15 if a <= i < b else 3000 * (-1) ** i for i in range(2000)])
         [self.assertGreaterEqual(tt.edge(say(780, b), rate, 1, cues, 1), 925) for b in (825, 855, 870)]; self.assertTrue(780 <= tt.edge(say(780, 895), rate, 1, cues, 1) <= 900)
 
+    def test_the_last_letter_spoken_after_a_long_pause_stays_with_its_word(self):
+        """ضاد «أبيض» وقاف «العرق»: سكوت داخل الكلمة أطول من ١٠٠ جزء، ثم الحرف نفسه في ٥٠، ثم الوقفة الحقيقية."""
+        rate, cues = 1000, [dict(startSec=0, endSec=.90), dict(startSec=1.0, endSec=2)]; mix = lambda b: array('h', [15 if 700 <= i < 840 or b <= i < 1000 else 3000 * (-1) ** i for i in range(2000)])
+        self.assertTrue(885 <= tt.edge(mix(890), rate, 1, cues, 1) <= 1000)      # ٥٠ جزءاً تنتهي قبل نهاية الحرف: من الكلمة
+        self.assertTrue(tt.edge(mix(940), rate, 1, cues, 1) < 845)               # مئة جزء ليست ذيل حرف، بل كلام
+
+    def test_a_short_gap_that_ends_before_the_written_letter_is_a_known_limit(self):
+        """حدّ معروف: سكوت لا يبلغ ١٠٠ ونهاية الحرف مكتوبة بعده، فالقصّ عند البداية المكتوبة داخل الصوت. لم يظهر في ٢٤٩٦ حدّاً."""
+        pcm = array('h', [15 if 860 <= i < 940 else 3000 * (-1) ** i for i in range(2000)])
+        self.assertTrue(945 <= tt.edge(pcm, 1000, 1, [dict(startSec=0, endSec=.95), dict(startSec=.96, endSec=2)], 1) <= 960)
+
     def test_main_uses_the_same_edge_for_what_it_removes_and_what_it_adds(self):
         """كل قصّ وكل وقفة من edge: لو رجع أحدهما إلى حساب آخر سقط هذا."""
         cues = [dict(startSec=float(i), endSec=i + .8) for i in range(5)]
