@@ -150,6 +150,7 @@ def plans():
     for f in sorted((place('plans')/'data').glob('*.json')):
         data=board.read(f,{})
         for v in data if isinstance(data,list) else data.get('videos') or []:
+            if not v.get('title'):continue                      # إضافة على الخطة بلا فيديو: ليست صفّ تسجيل (٢٥ ديسمبر: ملف كهذا أسقط مراقبة الرصيد كلها)
             yield v['project'],v['title'],v.get('rec') or '',[b['line'] for b in v.get('beats') or [] if b.get('line')],''
         for i in [] if isinstance(data,list) else data.get('items') or []:
             if 'فيديو' in i.get('format',''):yield i['project'],i.get('id') or f"{i.get('key')}/{i.get('folder')}",i.get('rec') or '',[],' '.join(str(i.get(k) or '') for k in ('scene','fix'))

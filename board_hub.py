@@ -145,8 +145,18 @@ def results(pid):
     return {'results': seen, 'accounts': accounts, 'slots': slots} if seen or accounts or slots else None
 
 
+def made(pid):
+    """محاولات كل عمل وسبب إعادته، والدروس السابقة التي طُبّقت عليه، واستهلاك كلود إن كان له وكيل يخصّه."""
+    from tools import claude_use, learn
+    out = learn.works(pid); used = claude_use.per_work(load(home() / 'claude.json', {}))
+    for k, n in used.items():
+        p, w = k.split('/', 1)
+        if p == pid: out.setdefault(w, dict(tries=[], lessons=[]))['claude'] = n
+    return {w: {**({'claude': x['claude']} if x.get('claude') else {}), 'tries': [{**{k: r[k] for k in ('at', 'step', 'n', 'ok', 'lang') if k in r}, **pick(r, why=300)} for r in x['tries']], 'lessons': [pick(r, id=60, text=300, how=240, at=40) for r in x['lessons']]} for w, x in out.items()}
+
+
 def project(pid):
-    return {k: v for k, v in dict(access=part('الوصول', access, pid), knowledge=part('المعرفة', knowledge, pid), performance=part('النتائج', results, pid)).items() if v}
+    return {k: v for k, v in dict(tries=part('المحاولات', made, pid), access=part('الوصول', access, pid), knowledge=part('المعرفة', knowledge, pid), performance=part('النتائج', results, pid)).items() if v}
 
 
 # ── الاستوديو كله ──
@@ -372,9 +382,20 @@ def learning(pids):
     return learn.data(pids)
 
 
+def claude():
+    from tools import claude_use
+    return claude_use.data()
+
+
+def checks():
+    """الفحص الخفيف قبل كلود، والرفع الذي يعيده السكربت، ومطابقة Drive."""
+    from tools import due, uploads
+    return {k: v for k, v in dict(due=due.data(home()), uploads=uploads.data()).items() if v} or None
+
+
 def hub(pids):
     once = part('دورة الحياة', life, pids)      # تحتاجها صفحتان، وتُحسب مرة
-    out = dict(services=part('الخدمات', services, pids), bridges=part('الجاهزية', bridges, pids), lab=part('المختبر', lab), craft=part('المراجع', craft), tools=part('الأدوات', tools), calendar=part('التقويم', calendar, pids), notes=part('الملاحظات', notes), quality=part('الجودة', quality), cost=part('التكلفة', money), runs=part('سجل التشغيل', used, pids), health=part('الصحة', health), learn=part('التعلّم', learning, pids), life=once, roi=part('العائد', returns, pids), staff=part('الموظفون', staff, pids), ops=part('غرفة العمليات', ops, pids, once), kit=part('مركز المهارات', kit), memory=part('الذاكرة', memory, pids), rules=part('الالتزام', rules, pids), growth=part('التطوير', growth))
+    out = dict(services=part('الخدمات', services, pids), bridges=part('الجاهزية', bridges, pids), lab=part('المختبر', lab), craft=part('المراجع', craft), tools=part('الأدوات', tools), calendar=part('التقويم', calendar, pids), notes=part('الملاحظات', notes), quality=part('الجودة', quality), cost=part('التكلفة', money), runs=part('سجل التشغيل', used, pids), health=part('الصحة', health), learn=part('التعلّم', learning, pids), claude=part('استهلاك كلود', claude), checks=part('الفحص الخفيف', checks), life=once, roi=part('العائد', returns, pids), staff=part('الموظفون', staff, pids), ops=part('غرفة العمليات', ops, pids, once), kit=part('مركز المهارات', kit), memory=part('الذاكرة', memory, pids), rules=part('الالتزام', rules, pids), growth=part('التطوير', growth))
     return {k: v for k, v in out.items() if v}
 
 

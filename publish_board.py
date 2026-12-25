@@ -133,7 +133,18 @@ def build():
     return r
 
 
+def fresh():
+    """سكربتات قبل البناء، بلا كلود: يُعاد الرفع المتعثّر من ملفه، وتُقرأ أعداد كلود الجديدة، ويُطابَق ما على Drive مرة في اليوم. وتعذّر أيّها يُذكر ولا يوقف اللوحة."""
+    try: old = (datetime.datetime.now(datetime.timezone.utc) - datetime.datetime.fromisoformat(json.loads((ROOT / 'studio-state/studio-overview/drive-check.json').read_text(encoding='utf-8'))['at'])).total_seconds() > 72000
+    except (OSError, ValueError, KeyError): old = True
+    for cmd in (['deliver.py', '--retry'], ['tools/claude_use.py'], *([['deliver.py', '--verify']] if old else [])):
+        try: r = subprocess.run(['python3', *cmd], capture_output=True, text=True, cwd=ROOT, timeout=900)
+        except subprocess.TimeoutExpired: print('تنبيه: طال ولم يكتمل:', *cmd); continue
+        if r.returncode: print('تنبيه:', *cmd, '·', (r.stdout.strip() or r.stderr.strip())[-300:])
+
+
 def main(dry=False):
+    if not dry: fresh()
     r = build()
     if r.returncode:
         return fail('board.py build: ' + (r.stderr or r.stdout)[-300:])

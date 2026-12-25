@@ -614,13 +614,28 @@ function checkHub(){
 function checkLearn(){
   const base=()=>JSON.parse(read('examples/studio-demo.json'));
   const d=base();d.hub=copy(JSON.parse(read('examples/hub-demo.json')).hub);const b=boot(d),p=plain(b.page('learn'));
-  has(p,/أخطاء مكتشفة ٣ مغلقة بدليل ١ مفتوحة ٢ تكرّر منها ١/);has(p,/الوقت ١٢ ث قبل، ٧٫٥ ث بعد/);has(p,/من ٣٫٧ إلى ٤٫٧/);has(p,/عيّنة صغيرة/);has(p,/لا فرق/);has(p,/سؤال من ثلاثة بلا جواب/);has(p,/لكل المشاريع/);
-  assert.ok(p.indexOf('سؤال من ثلاثة')<p.indexOf('صفحة فيها كلمة غريبة'),'المفتوح قبل المغلق');
+  has(p,/أخطاء مكتشفة ٣ مغلقة بدليل ١ مفتوحة ٢ رجعت بعد إصلاحها ١ تكرّر منها ١/);has(p,/الوقت ١٢ ث قبل، ٧٫٥ ث بعد/);has(p,/من ٣٫٧ إلى ٤٫٧/);has(p,/عيّنة صغيرة/);has(p,/لا فرق/);has(p,/سؤال من ثلاثة بلا جواب/);has(p,/لكل المشاريع/);
+  const rest=p.slice(p.indexOf('التحسينات، قبل وبعد'));assert.ok(rest.indexOf('سؤال من ثلاثة')<rest.indexOf('صفحة فيها كلمة غريبة'),'المفتوح قبل المغلق');
+  has(p,/رجعت بعد إصلاحها ١/);has(p,/أخطاء رجعت بعد اعتماد إصلاحها/);has(p,/الإصلاح الذي لم يكفِ مسح الكلمة من الصفحة وحدها/);has(p,/رجعت في صفحة ثانية/);has(p,/لا محاولات مسجّلة بعد/);
+  {const d=base();d.hub={learn:{errors:[],counts:{back:0,fixed:5}}};has(plain(boot(d).page('learn')),/لا خطأ رجع بعد إصلاحه حتى الآن، من ٥ أخطاء أُصلحت/)}
   for(const bad of [{},{errors:[{}],changes:[{name:'x'}],lessons:'x',rates:[{name:'editor',kind:'staff'}],guards:7,counts:null},{at:'x',errors:[{what:'a',state:'odd',kind:'odd'}]}]){const d=base();d.hub={learn:bad};lacks(plain(boot(d).page('learn')),/undefined|NaN|\[object|\bnull\b/,'learn')}
 }
 
+/* لكل فيديو: كم محاولة، ولماذا أُعيد، وأي درس طُبّق. واستهلاك كلود رقم مقيس أو «غير متاح» */
+function checkTries(){
+  const more=JSON.parse(read('examples/hub-demo.json')),base=()=>JSON.parse(read('examples/studio-demo.json')),d=base();d.hub=copy(more.hub);d.projects[0].hub=copy(more.project);
+  const b=boot(d),p=plain(b.page('learn'));has(p,/محاولات كل فيديو ٢/);has(p,/السبب: المقدمة طويلة، انقطع الاتصال/);has(p,/طُبّق: المقدمة جملة واحدة قصيرة/);has(p,/٤ محاولات/,'تسجيل ومراجعتان ورفع تعثّر، ولا يُعدّ الرفع الذي نجح');
+  const film=id=>{const k=b.run(`[...FX.values()].find(x=>x.vs.some(v=>v.v.id==='${id}')).id`);b.run(`open(${JSON.stringify(k)})`);return plain(b.card())};
+  let v=film('scan');has(v,/المحاولات والدروس/);has(v,/المحاولات ٤ \(تسجيل صوت، مراجعة ٢، رفع\)/);has(v,/سبب الإعادة المقدمة طويلة/);has(v,/المقدمة جملة واحدة قصيرة ، وكيف: صارت سؤالاً من أربع كلمات/);has(v,/استهلاك كلود ٤٨ مليون وحدة نص، ٩٢٪ منها إعادة قراءة/);
+  v=film('winter');has(v,/المحاولات ١ \(مراجعة\)/);has(v,/سبب الإعادة لم يُعَد/);has(v,/لم يُسجَّل درس/);has(v,/غير متاح لهذا العمل/);v=film('faq');has(v,/لم تُسجَّل لهذا العمل/);lacks(v,/المحاولات ٠/,'غير المسجّل ليس صفراً');
+  const u=plain(b.page('usage'));has(u,/في آخر ٣ أيام: ٣٧٠٫٥ مليون وحدة نص/);has(u,/نسبة اشتراكك غير متاح هنا/);has(u,/المجدوِل مرتان \(٩ نداءات، ٥ مليون\)/);has(u,/من الصفر مرتان بعد توقف طويل/);has(plain(boot(base()).page('usage')),/الاستهلاك الفعلي: غير متاح/);
+  const h=plain(b.page('health'));has(h,/فحوص بلا كلود ٤٤ منها بلا شغل ٤١ مرات فتح المجدوِل كلود ٣ منها بلا شغل ١/);has(h,/كل ما سُلّم موجود ويطابق بصمته/);has(h,/يُعاد وحده/);has(h,/انقطع الاتصال بـدرايف/);lacks(h,/menu-winter-ar/,'اسم العمل لا اسم الملف');
+  for(const bad of [{claude:{main:{}}},{claude:7,checks:'x'},{claude:{main:{total:1},days:[{}],why:[{}]},checks:{due:{},uploads:{rows:[{}],check:{}}}},{checks:{due:{last:{}},uploads:{}}}]){const d=base();d.hub=copy(bad);d.projects[0].hub={tries:{scan:{},winter:7,faq:{tries:[{}],lessons:[{}]}}};const b=boot(d);for(const x of ['usage','health','learn'])lacks(plain(b.page(x)),/undefined|NaN|\[object|\bnull\b/,x)}
+  for(const bad of ['x',[],7]){const d=base();d.projects[0].hub={tries:bad};sound(boot(d))}
+}
+
 async function main(){
-  checkFile();checkHub();const routes=await checkDemo(),b=checkHome();checkVisits();checkPages(b);await checkNote();await checkPacks();await checkRoom();checkKit();checkWords();checkLayers();await checkLetters();checkTrends();checkRail();checkCycles();checkLearn();checkHard();checkHostile();await checkFrame();
+  checkFile();checkHub();const routes=await checkDemo(),b=checkHome();checkVisits();checkPages(b);await checkNote();await checkPacks();await checkRoom();checkKit();checkWords();checkLayers();await checkLetters();checkTrends();checkRail();checkCycles();checkLearn();checkTries();checkHard();checkHostile();await checkFrame();
   const screen=process.argv.includes('--no-screen')?'لم يُفحص على شاشة: --no-screen':await checkScreen();
   console.log('OK: '+routes+' project and global views of the old report, project isolation, narrator, intake, research, import and rollback; today, visits, chapters, gallery, search, notes, posts, trends, operations room, skills, staff, memory, unknown words, empty, old and 200-project reports, hostile text, frame without clipboard.\n    '+screen+'.')
 }

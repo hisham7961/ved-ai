@@ -138,3 +138,78 @@ class Rates(Base):
 
     def test_the_board_gets_no_owner_words(self):
         self.start = self.slip(); learn.rate('own', 'skill', 'w', 4, 'editor', setting='خمس كلمات', maker='designer'); d = learn.data(['demo']); self.assertEqual((d['counts']['found'], d['counts']['open'], d['rates'][0]['setting']), (1, 1, 'خمس كلمات')); self.assertNotIn('words', json.dumps(d))
+
+
+class Places(Base):
+    """كل تصحيح بمكانه: تفضيل المشروع في ذاكرته، والعطل المشترك على مستوى الاستوديو."""
+    def setUp(self):
+        super().setUp(); self.put('studio-state/lynomia/board.json', '{"name": "لنوميا"}'); self.put('studio-state/lynomia-chat/board.json', '{"name": "لنوميا شات"}')
+    def say(self, key='long-intro', **k): return lab.note('add', key, **{**dict(words='المقدمة طويلة', at='2026-12-25', scope='ياسمينة', rule='المقدمة جملة واحدة قصيرة', project='other', stage='text'), **k})
+    def has(self, p): return [r['id'] for r in lab.notes(p)['rows']]
+
+    def test_a_correction_goes_to_its_own_project(self):
+        self.no('--project other', self.say, project=''); self.say(); self.assertEqual((self.has('other'), self.has('')), (['long-intro'], [])); self.no('بلا --project', self.say, 'x', scope='كل المشاريع'); self.no('مكان آخر', self.say, project='demo', scope='دمو')
+        self.say('all', project='', scope='كل المشاريع', rule='الشعار مفرّغ'); ids = lambda p: {r['id'] for r in learn.said(p)}; self.assertEqual((ids('other'), ids('demo')), ({'long-intro', 'all'}, {'all'}))
+        lab.note('again', 'long-intro', words='لسه طويلة', at='2026-12-26'); self.assertEqual(lab.notes('other')['rows'][0]['times'], 2)      # بلا إعادة اسم المشروع
+
+    def test_the_family_keeps_one_memory(self):
+        self.no('--project lynomia', self.say, 'fam', project='', scope='عائلة لنوميا'); self.say('fam', project='lynomia', scope='عائلة لنوميا'); self.say('mother', project='lynomia', scope='لنوميا'); self.say('chat', project='lynomia-chat', scope='لنوميا شات')
+        ids = lambda p: {r['id'] for r in learn.said(p)}; self.assertEqual((ids('lynomia-chat'), ids('lynomia'), ids('other')), ({'fam', 'chat'}, {'fam', 'mother'}, set()))
+
+    def test_a_shared_fault_stays_with_the_studio(self): self.no('مستوى الاستوديو', self.slip, project='other', kind='tool'); self.assertEqual(self.slip(kind='tool')['state'], 'open'); self.slip('own', project='other', what='صورة بلا شارة على رفّ')
+
+    def test_a_newer_word_retires_the_old_one(self):
+        self.say('old', project='', scope='كل المشاريع', rule='العنوان سطر'); lab.note('over', 'old', words='سطرين', at='2026-12-26'); self.assertEqual(learn.said('demo'), []); self.assertEqual(lab.check()[0], []); lab.note('again', 'old', words='رجّعه', at='2026-12-27'); self.assertEqual(len(learn.said('demo')), 1)
+
+    def test_one_in_the_wrong_place_is_found_and_moved(self):
+        self.put('studio-state/studio-overview/feedback.json', json.dumps({'rows': [dict(id='o', at='2026-12-01', scope='ياسمينة', rule='كحلي', words='كحلي', said=[dict(at='2026-12-01', words='كحلي')], times=1, guard='بالعين')]}, ensure_ascii=False)); self.assertIn('ذاكرة other', lab.check()[0][0])
+        lab.note('move', 'o', project='other'); self.assertEqual((self.has('other'), self.has(''), lab.check()[0]), (['o'], [], []))
+
+
+class BeforeTheVoice(Places):
+    """المقدمة التي رُفضت لطولها تُقاس في النصّ، قبل الصوت والمونتاج."""
+    def setUp(self): super().setUp(); self.put('tools/learn.py', 'def gate(')      # الفحص الذي يحرس الحدّ، كما يطلب lab.check وجوده
+    LONG, SHORT = 'هل تعرف كم مرة في اليوم يسألك الزبون نفسه السؤال نفسه ولا تجد له جواباً جاهزاً؟', 'كم مرة سألك زبونك؟'
+    def gate(self, first, p='other', **k): return {i: (ok, note) for i, ok, note in learn.gate('film', p, [first, 'السطر الثاني'], **k)}
+
+    def test_a_long_opening_is_stopped_in_the_text(self):
+        self.say(limit='opening=2.5'); ok, note = self.gate(self.LONG)['long-intro']; self.assertFalse(ok); self.assertIn('المقدمة طويلة', note); self.assertIn('قبل الصوت', note); self.assertTrue(self.gate(self.SHORT)['long-intro'][0]); self.assertEqual(self.gate(self.LONG, 'demo'), {})      # ولا يُطبَّق على غير مشروعه
+
+    def test_the_narrators_own_pace_decides(self):
+        self.say(limit='opening=2.5'); self.assertEqual(learn.pace('other'), 150)
+        for i in range(3): self.put(f'.studio-local/projects/other/videos/v{i}/edit/take-01/timings.json', json.dumps(dict(cues=[dict(text='واحد اثنان ثلاثة أربعة', startSec=0, endSec=4)])))
+        self.assertEqual(learn.pace('other'), 60); self.assertFalse(self.gate(self.SHORT)['long-intro'][0])      # راوٍ بطيء: الأربع كلمات أطول من الحدّ
+
+    def test_words_and_the_question(self):
+        self.say('name', limit='avoid=ياسمينه'); self.say('ask', project='', scope='كل المشاريع', rule='أول جملة سؤال', limit='question=1'); g = self.gate('ياسمينة عندها جواب'); self.assertFalse(g['name'][0]); self.assertFalse(g['ask'][0]); g = self.gate(self.SHORT); self.assertTrue(g['name'][0] and g['ask'][0])
+
+    def test_what_cannot_be_measured_needs_an_answer(self):
+        self.say(rule='لا نوحي أن الفستان عندنا'); self.assertFalse(self.gate(self.SHORT)['long-intro'][0]); self.no('كيف طُبّق', learn.apply, 'film', 'other', 'long-intro', 'نعم', 'writer'); learn.apply('film', 'other', 'long-intro', 'قلنا إلّا الفستان في السطر الثالث', 'writer'); self.assertTrue(self.gate(self.SHORT)['long-intro'][0])
+        self.assertEqual(learn.works('other')['film']['lessons'][0]['how'], 'قلنا إلّا الفستان في السطر الثالث'); self.no('لا درس', learn.apply, 'film', 'demo', 'long-intro', 'كلمات تكفي هنا', 'writer')
+
+    def test_no_credit_is_spent_on_a_text_the_owner_already_refused(self):
+        """الطريق كله: v3 speak يتوقف قبل الخدمة، ويصرف بعد إصلاح النصّ."""
+        from tools import reel, voice
+        self.say(limit='opening=2.5'); spec = dict(hooks=[self.LONG, 'ب ب ب', 'ج ج ج'], selected=1, why='س', visualReview=True, scenes=[dict(line=self.LONG, visual='م', privacyOK=True, rightsOK=True), dict(line='السطر الثاني', visual='م', privacyOK=True, rightsOK=True)])
+        f = '.studio-local/projects/other/videos/film/edit/creative.json'; self.put(f, json.dumps(spec, ensure_ascii=False)); sent = []
+        with patch.object(reel.lab, 'load', lambda p: dict(brand={}, project='other')), patch.object(reel, 'narrator', lambda *a: ('v' * 20, 'eleven_v3', 'راوٍ', True, 'ar')), patch.object(voice, 'secret'), patch.object(voice, 'direct', lambda *a: (None, None)), patch.object(reel, 'enter'), patch.object(voice, 'generate', lambda *a, **k: sent.append(a) or dict(credits=1, characters=1, seconds=1, digest='d')):
+            self.assertIn('المقدمة', reel.speech('other', 'film', 'take-01', None, False)['review'][0]); self.no('يُصلَح أولاً', reel.speech, 'other', 'film', 'take-01', None, True); self.assertEqual(sent, [])
+            spec['hooks'][0] = spec['scenes'][0]['line'] = self.SHORT; self.put(f, json.dumps(spec, ensure_ascii=False)); reel.speech('other', 'film', 'take-01', None, True); self.assertEqual(len(sent), 1)
+        self.assertEqual([(t['step'], t['ok']) for t in learn.works('other')['film']['tries']], [('voice', True)])
+
+
+class Tries(Base):
+    def test_each_attempt_with_its_reason(self):
+        self.no('بلا سبب', learn.tried, 'film', 'other', 'review', False); learn.tried('film', 'other', 'review', False, 'العنوان ملاصق', 'reviewer', 1); learn.tried('film', 'other', 'review', False, 'العنوان ملاصق جداً', 'reviewer', 1); learn.tried('film', 'other', 'review', True, by='reviewer', n=2); w = learn.works('other')['film']['tries']
+        self.assertEqual([(t['n'], t['ok'], t.get('why')) for t in w], [(1, False, 'العنوان ملاصق جداً'), (2, True, None)]); self.assertEqual(learn.works('demo'), {})      # الجولة نفسها لا تُعدّ مرتين، ولا تظهر عند غيره
+
+    def test_a_fault_that_returns_after_its_fix_is_counted(self):
+        self.slip(cause='س', fix='قياس العرض'); learn.error('close', 'late', by='editor', test='tests.test_good'); self.assertEqual((learn.data()['counts']['back'], learn.data()['back']), (0, [])); learn.error('again', 'late', what='رجع بفيلم ثانٍ')
+        b = learn.data()['back'][0]; self.assertEqual((b['was'], b['state'], b['times'], b['note']), ('قياس العرض', 'open', 1, 'رجع بفيلم ثانٍ')); self.assertEqual(learn.data()['counts']['back'], 1)
+
+    def test_the_same_fault_is_not_written_as_a_new_one(self):
+        self.slip(cause='خط أعرض من الإطار'); self.no('error again late', self.slip, 'again-late', what='العنوان خرج من الإطار ثانية', cause='خط أعرض'); self.assertEqual(self.slip('apart', what='العنوان خرج من الإطار ثانية', cause='خط أعرض', apart='في الصور لا الأفلام')['id'], 'apart')
+
+    def test_recall_by_stage(self):
+        for k, s in (('t', 'text'), ('d', 'delivery')): learn.lesson('add', k, what=f'عنوان الفيلم يُراجع {k}', source='x', by='reviewer', tags='عنوان', stage=s)
+        ids = lambda **k: {r['id'] for r in learn.recall('عنوان', 'demo', **k)['lessons']}; self.assertEqual((ids(), ids(stage='text')), ({'t', 'd'}, {'t'}))

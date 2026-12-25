@@ -307,7 +307,9 @@
           "staff": 1,
           "planning": 0,
           "execution": 1
-        }
+        },
+        "back": 1,
+        "fixed": 2
       },
       "errors": [
         {
@@ -435,7 +437,130 @@
           "bad": [],
           "setting": "خمس كلمات في السطر"
         }
+      ],
+      "back": [
+        {
+          "id": "e1",
+          "what": "صفحة فيها كلمة غريبة مكان الوقت",
+          "state": "closed",
+          "fix": "قالب واحد للسطر",
+          "was": "مسح الكلمة من الصفحة وحدها",
+          "times": 1,
+          "at": "2026-12-18T12:00:00+03:00",
+          "note": "رجعت في صفحة ثانية"
+        }
       ]
+    },
+    "claude": {
+      "at": "2026-12-18T12:00:00+03:00",
+      "since": "2026-12-16T09:00:00+03:00",
+      "context": 420000,
+      "share": null,
+      "main": {
+        "calls": 310,
+        "fresh": 620,
+        "write": 2100000,
+        "read": 96000000,
+        "out": 410000,
+        "total": 98510620
+      },
+      "agents": {
+        "calls": 1200,
+        "fresh": 9000,
+        "write": 30000000,
+        "read": 240000000,
+        "out": 2000000,
+        "total": 272009000
+      },
+      "cold": 2,
+      "coldWrite": 1200000,
+      "why": [
+        {
+          "cause": "owner",
+          "name": "رسالة منك",
+          "turns": 11,
+          "calls": 240,
+          "total": 80000000
+        },
+        {
+          "cause": "schedule",
+          "name": "المجدوِل",
+          "turns": 2,
+          "calls": 9,
+          "total": 5000000
+        }
+      ],
+      "days": [
+        {
+          "day": "2026-12-16",
+          "main": 30000000,
+          "agents": 0,
+          "calls": 100
+        },
+        {
+          "day": "2026-12-17",
+          "main": 30000000,
+          "agents": 100000000,
+          "calls": 600
+        },
+        {
+          "day": "2026-12-18",
+          "main": 38510620,
+          "agents": 172009000,
+          "calls": 810
+        }
+      ]
+    },
+    "checks": {
+      "due": {
+        "since": "2026-12-12",
+        "light": 44,
+        "idle": 41,
+        "wakes": 3,
+        "empty": 1,
+        "last": {
+          "at": "2026-12-18T12:00:00+03:00",
+          "due": false,
+          "stopped": false,
+          "why": "الطابور فاضٍ",
+          "next": "2026-12-19T07:42:00+03:00",
+          "kind": "رصد الصباح",
+          "schedule": "",
+          "by": "session"
+        }
+      },
+      "uploads": {
+        "rows": [
+          {
+            "project": "menu",
+            "work": "winter",
+            "name": "menu-winter-ar-v2.mp4",
+            "state": "waiting",
+            "why": "انقطع الاتصال بـDrive",
+            "next": "2026-12-18T14:25:00+03:00",
+            "at": "2026-12-18T12:00:00+03:00",
+            "tries": 2
+          },
+          {
+            "project": "menu",
+            "work": "scan",
+            "name": "menu-scan-ar-v1.mp4",
+            "state": "done",
+            "at": "2026-12-18T12:00:00+03:00",
+            "doneAt": "2026-12-18T12:00:00+03:00",
+            "tries": 3
+          }
+        ],
+        "waiting": 1,
+        "stuck": 0,
+        "check": {
+          "at": "2026-12-18T12:00:00+03:00",
+          "checked": 58,
+          "days": 0,
+          "bad": [],
+          "n": 0
+        }
+      }
     }
   },
   "project": {
@@ -560,6 +685,75 @@
       ],
       "accounts": [],
       "slots": []
+    },
+    "tries": {
+      "scan": {
+        "tries": [
+          {
+            "at": "2026-12-16T10:00:00+03:00",
+            "step": "voice",
+            "n": 1,
+            "ok": true,
+            "lang": "ar"
+          },
+          {
+            "at": "2026-12-16T12:00:00+03:00",
+            "step": "review",
+            "n": 1,
+            "ok": false,
+            "lang": "ar",
+            "why": "المقدمة طويلة"
+          },
+          {
+            "at": "2026-12-16T15:00:00+03:00",
+            "step": "review",
+            "n": 2,
+            "ok": true,
+            "lang": "ar"
+          },
+          {
+            "at": "2026-12-16T16:00:00+03:00",
+            "step": "upload",
+            "n": 1,
+            "ok": false,
+            "lang": "ar",
+            "why": "انقطع الاتصال بـDrive"
+          },
+          {
+            "at": "2026-12-16T16:01:00+03:00",
+            "step": "upload",
+            "n": 2,
+            "ok": true,
+            "lang": "ar"
+          }
+        ],
+        "lessons": [
+          {
+            "id": "short-intro",
+            "text": "المقدمة جملة واحدة قصيرة",
+            "how": "صارت سؤالاً من أربع كلمات",
+            "at": "2026-12-18T12:00:00+03:00"
+          }
+        ],
+        "claude": {
+          "calls": 90,
+          "total": 48000000,
+          "read": 44000000,
+          "of": 2
+        }
+      },
+      "winter": {
+        "tries": [
+          {
+            "at": "2026-12-17T10:00:00+03:00",
+            "step": "review",
+            "n": 1,
+            "ok": true,
+            "lang": "ar"
+          }
+        ],
+        "lessons": []
+      }
     }
   }
 }

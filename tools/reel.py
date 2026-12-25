@@ -85,6 +85,9 @@ def speech(pid,vid,take,hook,approved):
     # «لا تختَر صوتاً عن المالك» قائماً على اللغتين معاً.
     # ويُحسب **قبل** معاينة الجفاف: معاينة تسمّي راوياً غير الذي سيُستعمل كذبة.
     raw,model,label,ready,lang=narrator(pid,b,spec)
+    # ما صحّحه المالك في هذا المشروع يُراجع هنا، في النصّ، قبل الصوت والمونتاج: مقدمة طويلة رُفضت مرة لا يُصرف عليها ثانية
+    from tools import learn
+    held=[f'{key}: {note}' for key,ok,note in learn.gate(vid,pid,lines,' '.join(str(spec.get(x) or '') for x in ('title','why')),lang) if not ok]
     said,settings=voice.direct(lines,model,*delivery(spec,lines))
     extra={k:v for k,v in (('say',said),('settings',settings)) if v}
     if not approved:
@@ -92,7 +95,7 @@ def speech(pid,vid,take,hook,approved):
         note=dict(lineCharacters=len('\n'.join(lines)),directed=sum(a!=b for a,b in zip(lines,said or lines)),
                   settings=settings) if extra else {}
         return dict(sent=False,provider=voice.PROVIDER,model=model,characters=len('\n'.join(said or lines)),
-                    selected=ready,name=label,lang=lang,**note)
+                    selected=ready,name=label,lang=lang,**note,**({'review':held} if held else {}))
     lab.require(ready,'Choose and lock a narrator for this project before generating a video.')
     v=voice.voice_id(raw)
     if hook:lab.require(hook in spec.get('reviewedHooks',[]),'Review the alternative narration first')
@@ -102,6 +105,7 @@ def speech(pid,vid,take,hook,approved):
         'Check rights, privacy and claims before spending credits')
     sig=voice.fingerprint(lines,v,model,**extra)
     index=d.setdefault('narrations',{})
+    lab.require(sig in index or not held,'توقف قبل الصرف، والنصّ يُصلَح أولاً:\n- '+'\n- '.join(held))
     prior=index.get(sig)
     path=lab.local(edit,name,exists=False)
     if prior:
@@ -125,8 +129,8 @@ def speech(pid,vid,take,hook,approved):
     voice.write_json(marker,dict(video=vid,take=name,at=board.now().isoformat()))
     try:
         result=voice.generate(path,lines,v,model,True,**extra,**({} if lang=='ar' else {'lang':lang}))
-    except voice.Refused:
-        marker.unlink()
+    except voice.Refused as e:
+        marker.unlink();learn.tried(vid,pid,'voice',False,str(e)[:200] or 'رفضته الخدمة',lang=lang)
         raise
     except Exception:
         if (path/'receipt.json').is_file():
@@ -135,6 +139,7 @@ def speech(pid,vid,take,hook,approved):
         raise
     enter(d,sig,dict(video=vid,take=name,narrator=label,at=board.now().isoformat(),status='ready',provider=voice.PROVIDER,
             credits=result['credits'],characters=result['characters'],seconds=result['seconds'],digest=result['digest'],model=model))
+    learn.tried(vid,pid,'voice',True,by='voice',lang=lang)
     return result
 
 def enter(d,sig,row):

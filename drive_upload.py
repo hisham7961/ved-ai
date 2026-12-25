@@ -75,6 +75,19 @@ def find_existing(token, parent, name):
     with urllib.request.urlopen(req, timeout=60) as r:
         return json.loads(r.read()).get('files', [])
 
+def everything(token):
+    """كل ما رفعه الاستوديو، بمعرّفه: الاسم والبصمة والنوع وهل حُذف. قائمة بصفحات من ألف، لا طلب لكل ملف."""
+    out, page = {}, ''
+    while True:
+        url = f'{META_URL}?pageSize=1000&spaces=drive&fields=nextPageToken,files(id,name,trashed,size,sha256Checksum,mimeType)' + ('&pageToken=' + urllib.parse.quote(page) if page else '')
+        req = urllib.request.Request(url, headers={'Authorization': 'Bearer ' + token})
+        with urllib.request.urlopen(req, timeout=60) as r:
+            d = json.loads(r.read())
+        out.update((f['id'], f) for f in d.get('files', []))
+        page = d.get('nextPageToken')
+        if not page:
+            return out
+
 FOLDER_MIME = 'application/vnd.google-apps.folder'
 
 def ensure_folder(token, parent, name):

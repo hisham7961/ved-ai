@@ -42,27 +42,51 @@ def thumb(file, sha):
     return board_media.Shelf(60).get('picture', sha, file, board_media.picture)
 
 
+def send(file, sha, name, f):
+    """يرفع صورة اجتازت الفحوص ويقيّدها. وإن فشل الرفع بقيت في الدفتر (tools/uploads.py) ليُعاد رفع الملف نفسه بلا إعادة صنعه."""
+    from tools import uploads
+    reg = board.state() / 'images.json'; key = uploads.begin('image', f['project'], name, file, sha, f, f['topic'])
+    try:
+        import drive_upload as D
+        t = D.access_token(); home = json.loads((board.state() / 'drive.json').read_text(encoding='utf-8'))[f['project']]
+        box = D.ensure_folder(t, D.ensure_folder(t, home, 'كاروسيل'), f['topic']) if f['kind'] == 'carousel' else D.ensure_folder(t, home, f['folder'] or 'بوستات وستوريات')
+        q = D.upload(Path(file), box, name, D.kind(file)); g = q.get('drive') or q['files'][0]; need(q.get('match'), 'البصمة لم تطابق، ولم يُقيَّد شيء')
+    except (SystemExit, OSError, ValueError, KeyError) as e:
+        r = uploads.failed(key, f'{type(e).__name__}: {e}'); print(f"فشل الرفع: {r['why']}\n  الصورة محفوظة للإعادة (محاولة {len(r['tries'])}): python3 deliver.py --retry", file=sys.stderr); return 1
+    row = dict(project=f['project'], kind=f['kind'], topic=f['topic'], title=f['title'], lang=f['lang'], name=name, fileId=g['id'], sha256=q['localSha256'], match=True, products=f['products'], look='realistic-2026-12', badges=f['pair'])
+    with open(board.state() / '.images.lock', 'w') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX); rows = badges.load(reg, [])
+        if all(r.get('sha256') != sha for r in rows): rows.append(row); __import__('backup').put(reg, rows)
+    keep = ROOT / '.studio-local/images'; keep.mkdir(parents=True, exist_ok=True); shutil.copy(file, keep / name)
+    thumb(keep / name, row['sha256'])
+    pack = board.state() / f['project'] / 'posts' / f"{f['topic']}-{f['kind']}-{f['lang']}.json"
+    if pack.is_file() and f['slide'] <= 1:
+        d = board.read(pack, {}); d['asset'] = {**(d.get('asset') or {}), 'name': name, 'fileId': g['id'], 'url': f"https://drive.google.com/file/d/{g['id']}/view"}; board.write(pack, d)
+    uploads.settle(key, g['id'])
+    print(f'{name} · {sha[:12]} · {g["id"]}'); return 0
+
+
+def resume(key):
+    """يكمل صورة تعثّر رفعها، من ملفها نفسه. ورقم نسختها يتقدّم إن أخذه غيرها."""
+    from tools import uploads
+    r = uploads.find(key); need(r and r['kind'] == 'image', 'لا صورة معلّقة بهذا المعرّف'); file, why = uploads.source(r); need(file, why)
+    f, rows = r['facts'], badges.load(board.state() / 'images.json', []); taken = any(x['name'] == r['name'] and x['sha256'] != r['sha256'] for x in rows)
+    name = name_for(rows, f['project'], f['topic'], f['kind'], f['slide'], f['lang']) if taken else r['name']
+    if taken: uploads.rename(key, name)
+    return send(file, r['sha256'], name, f)
+
+
 def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ['--resume']: return resume(argv[1])
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('project'); p.add_argument('topic'); p.add_argument('kind', choices=SIZE); p.add_argument('file', type=Path)
     p.add_argument('--title', required=True); p.add_argument('--products', default=''); p.add_argument('--slide', type=int, default=0); p.add_argument('--of', type=int, default=0); p.add_argument('--lang', choices=('ar', 'en'), default='ar'); p.add_argument('--folder', default=''); p.add_argument('--dry', action='store_true'); a = p.parse_args(argv)
     need(a.kind != 'carousel' or 0 < a.slide <= a.of, 'الكاروسيل يحتاج --slide و--of')
-    pair = ready(a.project, a.kind, a.file, a.slide == a.of); reg = board.state() / 'images.json'; rows = badges.load(reg, []); sha = hashlib.sha256(a.file.read_bytes()).hexdigest()
+    pair = ready(a.project, a.kind, a.file, a.slide == a.of); rows = badges.load(board.state() / 'images.json', []); sha = hashlib.sha256(a.file.read_bytes()).hexdigest()
     need(all(r.get('sha256') != sha for r in rows), 'الملف نفسه مسلَّم من قبل'); name = name_for(rows, a.project, a.topic, a.kind, a.slide, a.lang)
     if a.dry: print('جاهز:', name); return 0
-    import drive_upload as D
-    t = D.access_token(); home = json.loads((board.state() / 'drive.json').read_text(encoding='utf-8'))[a.project]
-    box = D.ensure_folder(t, D.ensure_folder(t, home, 'كاروسيل'), a.topic) if a.kind == 'carousel' else D.ensure_folder(t, home, a.folder or 'بوستات وستوريات')
-    q = D.upload(a.file, box, name, D.kind(a.file)); g = q.get('drive') or q['files'][0]; need(q.get('match'), 'البصمة لم تطابق، ولم يُقيَّد شيء')
-    row = dict(project=a.project, kind=a.kind, topic=a.topic, title=a.title, lang=a.lang, name=name, fileId=g['id'], sha256=q['localSha256'], match=True, products=[x for x in a.products.split(',') if x], look='realistic-2026-12', badges=pair)
-    with open(board.state() / '.images.lock', 'w') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX); rows = badges.load(reg, []); rows.append(row); __import__('backup').put(reg, rows)
-    keep = ROOT / '.studio-local/images'; keep.mkdir(parents=True, exist_ok=True); shutil.copy(a.file, keep / name)
-    thumb(keep / name, row['sha256'])
-    pack = board.state() / a.project / 'posts' / f'{a.topic}-{a.kind}-{a.lang}.json'
-    if pack.is_file() and a.slide <= 1:
-        d = board.read(pack, {}); d['asset'] = {**(d.get('asset') or {}), 'name': name, 'fileId': g['id'], 'url': f"https://drive.google.com/file/d/{g['id']}/view"}; board.write(pack, d)
-    print(f'{name} · {sha[:12]} · {g["id"]}'); return 0
+    return send(a.file, sha, name, dict(project=a.project, topic=a.topic, kind=a.kind, title=a.title, products=[x for x in a.products.split(',') if x], slide=a.slide, lang=a.lang, folder=a.folder, pair=pair))
 
 
 if __name__ == '__main__':

@@ -50,6 +50,6 @@ has(plain(b.page('project/d/usage')),/لا تسجيلات صوت مقيسة بع
 /* وعلى بطاقة الفيديو نفسه */
 b.op('film','a/ready/f1');has(plain(b.card()),/تسجيلات الصوت تسجيلان، ٤٢٠ من الرصيد/);has(plain(b.card()),/استهلاك كلود ١٬٢٠٠/);b.op('film','a/ready/f2');has(plain(b.card()),/تسجيل واحد، بلا قياس/);lacks(plain(b.card()),/٠ من الرصيد|استهلاك كلود/);
 /* الانتقال بين تقريرين لا يترك رقماً من السابق */
-const none=boot(report({account:{},waiting:[],projects:[base('z','مشروع جديد')]}),{now});has(plain(none.page('usage')),/لا تسجيلات صوت مقيسة بعد/);has(plain(none.html()),/لا قراءة مسجّلة في هذا التقرير/);lacks(plain(none.html()),/٪|سقف المصروف|٠/);
+const none=boot(report({account:{},waiting:[],projects:[base('z','مشروع جديد')]}),{now});has(plain(none.page('usage')),/لا تسجيلات صوت مقيسة بعد/);has(plain(none.html()),/الاستهلاك الفعلي: غير متاح/);lacks(plain(none.html()),/٪|سقف المصروف|٠/);
 b.open(JSON.stringify(books())).then(()=>{lacks(plain(b.page('usage')),/٦٣٪/);has(plain(b.html()),/التعليق الصوتي ١٬٤٧٠/);
  console.log("OK: report totals, switch period, switch video, reset handling, missing readings; studio usage page: totals, order, partial and missing measurements, monthly cap, per project and per film.")}).catch(e=>{console.error(e);process.exitCode=1});

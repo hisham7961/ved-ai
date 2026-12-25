@@ -7,6 +7,10 @@
 النسختان العربية والإنجليزية معاً فيه. المجلد يُنشأ إن لم يوجد، ولا يتكرّر.
 
     python3 deliver.py VIDEO CUT اسم-الملف.mp4 "ملاحظة" [ar|en]
+    … --kit "عنوان الفيلم"          ومعه kit/cover.png وkit/captions.srt من مجلده، ورابطه في حزمة نشره
+    python3 deliver.py --pending | --retry [--now] | --verify [--days 3]
+
+وإن فشل الرفع بعد نجاح الفحوص يُقيَّد الملف المعتمد وما قيس عنه في الدفتر (tools/uploads.py)، ويُعاد رفعه هو نفسه: لا تصيير ثانياً ولا صوت.
 
 النسخة العريضة (docs/Wide.md) تُعرف من مقاسها: اسمها فيه ‎-wide-، وتنزل في مجلد فيلمها نفسه على Drive، وإيصالها في
 receipts-wide فلا تحلّ محلّ العمودية في اللوحة ولا في حزم النشر.
@@ -32,7 +36,7 @@ def looks(plan):
     return max(1, min(8, math.ceil(total / sign / 2) - 1)) if sign else 8
 
 
-def main(video, cut, name, note='', lang='ar', bleed=''):
+def main(video, cut, name, note='', lang='ar', bleed='', kit=''):
     src = ROOT / '.studio-local/projects' / P / 'videos' / video / 'export' / f'{cut}.mp4'
     if not src.is_file(): print('لا ملف:', src); return 1
 
@@ -127,7 +131,50 @@ def main(video, cut, name, note='', lang='ar', bleed=''):
     secs = json.loads(subprocess.run(
         ['ffprobe','-v','error','-show_entries','format=duration','-of','json',str(src)],
         capture_output=True, text=True).stdout)['format']['duration']
+    # ما قيس قبل الرفع يكفي لإكماله لاحقاً من الملف نفسه، فلا يُعاد قياس ولا تصيير
+    facts = dict(video=video, cut=cut, name=name, note=note, lang=lang, bleed=bleed, land=land, lowest=lowest, guard=guard, sha=sha, secs=round(float(secs), 2))
+    if kit:
+        box = src.parents[1] / 'kit'; both = {k: box / f for k, f in (('cover', 'cover.png'), ('captions', 'captions.srt'))}; lost = [f.name for f in both.values() if not f.is_file()]
+        if lost: print('توقف: ناقص مع الفيلم:', '، '.join(lost)); return 1
+        facts['kit'] = dict(title=kit, **{k: dict(file=str(f), sha=hashlib.sha256(f.read_bytes()).hexdigest()) for k, f in both.items()})
+    return send(str(src), facts)
 
+
+def beside(kit, folder, video, name, lang):
+    """الغلاف والترجمة في مجلد الفيلم نفسه، والغلاف في سجل الصور ومعرض اللوحة. ما وصل منها من قبل لا يتكرّر. يعيد سبب التعذّر أو ''."""
+    import drive_upload as D, badges, backup, board, fcntl, image_kit
+    base, n = video[:-3] if video.endswith('-en') else video, re.search(r'-v(\d+)\.mp4$', name); v = n.group(1) if n else '1'
+    for k, to in (('cover', f'{P}-{base}-cover-{lang}-v{v}.png'), ('captions', f'{P}-{base}-{lang}-v{v}.srt')):
+        f = pathlib.Path(kit[k]['file'])
+        if not f.is_file() or hashlib.sha256(f.read_bytes()).hexdigest() != kit[k]['sha']: return f'{f.name} غاب أو تغيّر بعد المراجعة'
+        try: q = D.upload(f, folder, to, D.kind(f))
+        except (SystemExit, OSError) as e: return f'{to}: {e}'
+        if not q.get('match'): return f'{to}: البصمة لم تطابق'
+        if k == 'cover':
+            reg = board.state() / 'images.json'; got = q.get('drive') or q['files'][0]; keep = ROOT / '.studio-local/images'; keep.mkdir(parents=True, exist_ok=True); shutil.copy(f, keep / to)
+            with open(board.state() / '.images.lock', 'w') as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX); rows = badges.load(reg, [])
+                if all(r.get('name') != to for r in rows): rows.append(dict(project=P, kind='cover', topic=base, title=kit['title'], lang=lang, name=to, fileId=got['id'], sha256=kit[k]['sha'], match=True, products=[], look='realistic-2026-12')); backup.put(reg, rows)
+            image_kit.thumb(keep / to, kit[k]['sha'])
+    return ''
+
+
+def linked(video, lang, name, file_id, secs):
+    """رابط الفيلم ومدّته في حزمة نشره إن وُجدت."""
+    import board
+    pack = ROOT / 'studio-state' / P / 'posts' / f"{video[:-3] if video.endswith('-en') else video}-{lang}.json"
+    if not pack.is_file(): return
+    d = board.read(pack, {}); d['asset'] = {**(d.get('asset') or {}), 'name': name, 'fileId': file_id, 'url': f'https://drive.google.com/file/d/{file_id}/view', 'seconds': round(float(secs), 1)}; board.write(pack, d)
+
+
+def send(src, facts):
+    """يرفع الملف المعتمد ويقيّد إيصاله ولوحته. فشل الرفع يُقيَّد في الدفتر ليُعاد من الملف نفسه."""
+    from tools import uploads
+    video, cut, name, note, lang, bleed, land, lowest, guard, sha, secs = (facts[k] for k in ('video', 'cut', 'name', 'note', 'lang', 'bleed', 'land', 'lowest', 'guard', 'sha', 'secs'))
+    key = uploads.begin('film', P, name, src, sha, facts, video)
+    def failed(why):
+        r = uploads.failed(key, why)
+        print(f"فشل الرفع: {r['why']}\n  الملف المعتمد محفوظ للإعادة (محاولة {len(r['tries'])}). بلا إعادة إنتاج: python3 deliver.py --retry"); return 1
     tmp = pathlib.Path(tempfile.mkdtemp(prefix='deliver-')) / name
     shutil.copy(src, tmp)
     r = subprocess.run(['python3','drive_upload.py',str(tmp),'--parent',PARENT,
@@ -138,8 +185,9 @@ def main(video, cut, name, note='', lang='ar', bleed=''):
     shutil.rmtree(tmp.parent, ignore_errors=True)
     out = r.stdout[r.stdout.find('{'):]
     try: res = json.loads(out)
-    except Exception: print('فشل الرفع:', r.stdout[-300:], r.stderr[-300:]); return 1
-    if not res.get('match'): print('البصمة لم تطابق — لم يُسجَّل شيء'); return 1
+    except Exception: return failed((r.stderr or r.stdout).strip()[-300:])
+    if not res.get('match'): return failed('البصمة لم تطابق بعد الرفع، فلم يُسجَّل شيء')
+    res['drive'] = res.get('drive') or res['files'][0]      # وصل في محاولة سابقة انقطع جوابها: لا نسخة ثانية
 
     rec = ROOT / 'studio-state' / P / ('receipts-wide' if land else 'receipts') / (video[:-3] if video.endswith('-en') else video)
     rec.mkdir(parents=True, exist_ok=True)
@@ -152,7 +200,7 @@ def main(video, cut, name, note='', lang='ar', bleed=''):
                 if re.search(r'-v(\d+)\.mp4$', n) else 0)
     (rec / f'{name}.json').write_text(json.dumps({
         'project': P, 'video': video, 'name': name,
-        'fileId': res['drive']['id'], 'sha256Checksum': sha, 'size': len(data),
+        'fileId': res['drive']['id'], 'sha256Checksum': sha, 'size': pathlib.Path(src).stat().st_size,
         'status': 'checksum-verified', 'verifiedAt': datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds'),
         'run': cut, 'seconds': round(float(secs), 2), 'lang': lang,
         'bottomGuard': {'lowestPixel': lowest, 'limit': guard,
@@ -164,6 +212,11 @@ def main(video, cut, name, note='', lang='ar', bleed=''):
         'approvedBy': 'خبير الفيديو · وكيل ذكاء اصطناعي (ليس إنساناً)',
         'ownerReview': 'pending', 'note': note,
     }, ensure_ascii=False, indent=2), encoding='utf-8')
+    if facts.get('kit'):
+        why = beside(facts['kit'], res['folder']['id'], video, name, lang)
+        if why: return failed(why)
+        linked(video, lang, name, res['drive']['id'], secs)
+    uploads.settle(key, res['drive']['id'])
 
     if land:      # بطاقة الفيلم في اللوحة تبقى على نسخته العمودية
         print(f"{name}  ·  {round(float(secs),2)} ث  ·  {sha[:12]}  ·  {res['drive']['id']}"); return 0
@@ -179,7 +232,35 @@ def main(video, cut, name, note='', lang='ar', bleed=''):
     print(f"{name}  ·  {round(float(secs),2)} ث  ·  {sha[:12]}  ·  {res['drive']['id']}")
     return 0
 
+def resume(key):
+    """يكمل تسليماً تعثّر رفعه، من ملفه المعتمد وما قيس عنه."""
+    from tools import uploads
+    r = uploads.find(key)
+    if not r or r['kind'] != 'film' or r['project'] != P: print('لا رفع معلّقاً بهذا المعرّف في', P); return 1
+    src, why = uploads.source(r)
+    if not src: print('توقف:', why); return 1
+    return send(src, r['facts'])
+
+
+def desk(argv):
+    """أوامر الدفتر: ما ينتظر، وإعادته، ومطابقة ما على Drive."""
+    from tools import uploads
+    if argv[0] == '--resume': return resume(argv[1])
+    if argv[0] == '--pending': uploads.show(); return 0
+    if argv[0] == '--retry':
+        got = uploads.retry('--now' in argv)
+        for name, state, why in got: print(name, '·', uploads.STATES[state], '·' if why else '', why)
+        if not got: print('لا رفع حان موعده')
+        return int(any(s != 'done' for _, s, _ in got))
+    d = uploads.verify(int(argv[argv.index('--days') + 1]) if '--days' in argv else 0)
+    for x in d['bad']: print(x['project'], '·', x['name'], '·', x['why'], '· ملفه المعتمد عندنا' if x['local'] else '')
+    print(f"طابقنا {d['checked']} ملفاً مع Drive · الخلل {len(d['bad'])}"); return int(bool(d['bad']))
+
+
 if __name__ == '__main__':
     from tools import runs; runs.start(__file__)
-    if len(sys.argv) < 4: print(__doc__); sys.exit(2)
-    sys.exit(main(*sys.argv[1:]))
+    if sys.argv[1:2] and sys.argv[1] in ('--resume', '--pending', '--retry', '--verify'): sys.exit(desk(sys.argv[1:]))
+    argv, kit = sys.argv[1:], ''
+    if '--kit' in argv: i = argv.index('--kit'); kit = argv[i + 1]; del argv[i:i + 2]
+    if len(argv) < 3: print(__doc__); sys.exit(2)
+    sys.exit(main(*argv, **({'kit': kit} if kit else {})))

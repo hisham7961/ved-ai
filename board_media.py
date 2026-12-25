@@ -471,13 +471,13 @@ def gallery(shelf,p,register,find):
         page=re.fullmatch(r"(.+)-(\d{1,3})",stem) if kind=="carousel" else None
         if kind=="cover" and film: film["cover"]={"id":r["fileId"]}
         elif page: sets.setdefault((page[1],lang),[]).append((int(page[2]),n,r,film))
-        else: out.append(entry(stem,r,n,lang,film))
+        else: out.append(entry(stem,r,n,lang,film,topic=topic))
     for (stem,lang),rows in sets.items():
         rows.sort(key=lambda x:x[0])
         film=rows[0][3]
         titles=kits.get(film["id"],{}).get("titles",{}) if film else {}
         slides=[dict(drive={"id":r["fileId"]},title=titles.get(r["sha256"],""),thumb=None) for _,_,r,_ in rows]
-        out.append(entry(stem,rows[0][2],max(x[1] for x in rows),lang,film,slides=slides))
+        out.append(entry(stem,rows[0][2],max(x[1] for x in rows),lang,film,slides=slides,topic=rows[0][2].get("topic") or ""))
         # الصفحة الأولى هي صورة العمل نفسها، فلا تُحفظ مرتين
         later+=[(out[-1]["madeAt"] or "",s,r["sha256"],kits) for s,(_,_,r,_) in zip(slides[1:],rows[1:])]
     return sorted(sorted(out,key=lambda x:x["id"]),key=lambda x:x["madeAt"] or "",reverse=True),later

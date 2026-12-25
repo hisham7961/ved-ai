@@ -1,5 +1,5 @@
 """طابور الاستوديو وقفل الدورة وموعد الاستئناف. الحالة تُحفظ محلياً وتُرفع إلى Drive."""
-import argparse, json, sys
+import argparse, contextlib, json, sys, time
 from datetime import timedelta
 from pathlib import Path
 import board
@@ -51,6 +51,39 @@ def add(d, a):
     d['queue'].sort(key=lambda x: (x['priority'] != 'urgent', x['seq']))
     return save(d)
 
+def check(d, by='session', quiet=False):
+    """الفحص الخفيف (tools/due.py) على الحال الآن، ومعه ما يُفعل بالمهمة المجدولة: واحدة على الأكثر، ولا واحدة بلا موعد."""
+    from tools import due
+    home = board.state() / 'studio-overview'; r = due.look(d, due.facts(home), now()); held = d.get('wake')
+    if not quiet: due.note(home, r, by)
+    old = f"احذف المهمة المجدولة {held['id']}" if held else ''
+    if r['due']: todo = 'ابدأ الآن'
+    elif not r['schedule']: todo = old or ('لا تجدول شيئاً حتى يطلب المالك الاستئناف' if r['stopped'] else 'لا تجدول شيئاً: لا شغل ينتظر')
+    elif held and held['at'] == r['schedule']: todo = 'موعدها محجوز، ولا تجدول غيره'
+    else: todo = (old + '، ثم ' if old else '') + 'جدول استئنافاً واحداً عند ' + r['schedule'] + ' وقيّده بـcycle.py wake'
+    return {**r, 'wake': held, 'todo': todo}
+
+def wake(d, a):
+    """المهمة المجدولة الوحيدة عند المجدوِل، بمعرّفها وموعدها. بلا معرّف: حُذفت أو نُفّذت."""
+    from tools import due
+    if a.id:
+        at = due.when(a.at); need(at, 'الموعد بصيغة ISO ومعه المنطقة: --at 2026-12-25T10:00:00+03:00')
+        d['wake'] = dict(id=board.clean(a.id, 80), at=at.astimezone(board.TZ).isoformat(timespec='seconds'), setAt=now().isoformat())
+    else: d['wake'] = None
+    return dict(wake=save(d)['wake'])
+
+def watch(minutes, every, sleep=time.sleep):
+    """يعيد الفحص حتى يستحق شغل، ويعيد رفع المعتمد المتعثّر في موعده، بلا كلود. وينتهي من أول فحص إن خلت المدّة من موعد:
+    انتهاء أمر الخلفية يوقظ كلود، فلا يُترك يعمل لينتهي بلا شيء."""
+    from tools import due, uploads
+    end = now() + timedelta(minutes=minutes)
+    while True:
+        d = load()
+        if not d['stopped']: uploads.retry()
+        r = check(d, 'watch'); t = due.when(r['next'])
+        if r['due'] or r['stopped'] or not t or t > end: return r
+        sleep(min(every, max(1, (t - now()).total_seconds())))
+
 def shape(key):
     """صيغة المهمة من معرّفها: صور، كاروسيل، فيلم، ستوري، حملة."""
     return next((k for k in ('img', 'car', 'film', 'sty', 'camp', 'motion') if f'-{k}-' in key), 'other')
@@ -83,7 +116,8 @@ def start(d, a):
     d['resumeAt'] = None
     save(d)
     from tools import learn                # ما تعلّمناه من أعمال تشبهه، قبل أول خطوة
-    return dict(started=row['id'], project=row['project'], task=row['task'],
+    held = d.get('wake')                   # بدأنا قبلها: لو تُركت لفتحت كلود بلا شغل
+    return dict(started=row['id'], project=row['project'], task=row['task'], **({'todo': f"احذف المهمة المجدولة {held['id']}، ثم cycle.py wake"} if held else {}),
                 plannedAt=planned, actualAt=started.isoformat(), driftSec=drift,
                 before=learn.recall(row['task'], row['project']))
 
@@ -119,8 +153,9 @@ def end(d, a):
                                chosenBy=board.clean(a.chosen_by or 'مدير المحتوى + مدير التصميم', 80),
                                at=ended.isoformat())
     save(d)
+    r = check(d)                           # الفحص هنا، قبل أي جدولة: لا موعد يعني لا مهمة ولا نداء
     return dict(ended=lock['task'], endedAt=ended.isoformat(), resumeAt=resume.isoformat(),
-                nextChoice=d['nextChoice'])
+                nextChoice=d['nextChoice'], next=r['next'], todo=r['todo'])
 
 def close(d, a):
     """يُغلق مهمة منتظرة تمّت خارج دورة، بسببها. لا يحذفها: تبقى في الطابور بحالها وتاريخها."""
@@ -195,7 +230,12 @@ def health():
         errors = [r for p in ['', *learn.projects()] for r in learn.load(p)['errors']]; live = [r for r in errors if r['state'] != 'closed']; known = {r['where'] for r in errors}
         fell = collections.Counter(r['name'] for r in runs.rows(2) if r['result'] in ('failed', 'killed')); lost = [n for n, k in fell.items() if k > 1 and n not in known]
         say('التعلّم', 'warn' if live or lost else 'ok', f'{len(errors)} خطأ مسجّل، مفتوح منها {len(live)}' + (f"، وتعثّر مرتين فأكثر بلا سجل: {'، '.join(lost[:5])}" if lost else ''))
-    for name, fn in (('التعلّم', learnt), ('رصيد الصوت', credit), ('اللوحة', shown), ('التشغيلات', ran), ('المساحة', disk), ('ملفات الذاكرة', memory), ('النسخة الاحتياطية', saved), ('الطابور', queue), ('رصد الترندات', trend), ('المحرّكات', engines), ('محرّك المشاهد', look), ('معرفة المشاريع', know), ('الكود', code)): tried(name, fn)
+    def called():
+        from tools import due, uploads
+        d, u = due.data(board.state() / 'studio-overview'), uploads.data() or {}; bad = (u.get('check') or {}).get('n', 0)
+        if d: say('الفحص قبل كلود', 'warn' if d['empty'] else 'ok', f"{d['light']} فحصاً خفيفاً في أسبوع، وفتح المجدوِل كلود {d['wakes']} مرة" + (f"، منها {d['empty']} بلا شغل" if d['empty'] else ''))
+        if u: say('التسليم على Drive', 'bad' if u['stuck'] else 'warn' if bad or u['waiting'] else 'ok', f"{u['waiting']} رفع يُعاد وحده، و{u['stuck']} يحتاج نظرة" + (f"، و{bad} ملف لا يطابق إيصاله" if bad else '، وما سُلّم يطابق إيصالاته'))
+    for name, fn in (('الفحص قبل كلود', called), ('التعلّم', learnt), ('رصيد الصوت', credit), ('اللوحة', shown), ('التشغيلات', ran), ('المساحة', disk), ('ملفات الذاكرة', memory), ('النسخة الاحتياطية', saved), ('الطابور', queue), ('رصد الترندات', trend), ('المحرّكات', engines), ('محرّك المشاهد', look), ('معرفة المشاريع', know), ('الكود', code)): tried(name, fn)
     board.write(f, {**old, 'disk': (old.get('disk', []) + seen)[-200:], 'at': day.isoformat(), 'rows': out}); return out
 
 def doing(a):
@@ -224,6 +264,12 @@ def main():
     g.add_argument('--done', type=int, default=0); g.add_argument('--halt', type=int, default=0)
     sub.add_parser('stop')
     sub.add_parser('resume')
+    c = sub.add_parser('due', help='فحص خفيف: في شغل مستحق؟ ومتى الموعد القادم؟ الخروج ٠ مستحق، و٣ لا شيء')
+    c.add_argument('--by', default='session', choices=('session', 'wake'), help='wake: أول أمر بعد أن فتح المجدوِل كلود')
+    c = sub.add_parser('watch', help='الفحص نفسه في الخلفية حتى يستحق شغل، بلا كلود')
+    c.add_argument('--minutes', type=float, default=100); c.add_argument('--every', type=float, default=60, help='ثوانٍ بين فحصين')
+    c = sub.add_parser('wake', help='يقيّد المهمة المجدولة الوحيدة، وبلا --id يمحو قيدها')
+    c.add_argument('--id', default=''); c.add_argument('--at', default='')
     t = sub.add_parser('retry', help='يعيد مهمة محجوبة إلى الانتظار بعد زوال سببها')
     t.add_argument('--id', required=True)
     t.add_argument('--why', required=True, help='ما الذي تغيّر')
@@ -246,23 +292,26 @@ def main():
     e.add_argument('--chosen-by', default='')
     a = p.parse_args()
     if a.op == 'doing': return doing(a)
+    if a.op == 'watch': return watch(a.minutes, a.every)
     if a.op == 'health':
         rows = health()
         return dict(ok=not any(r['state'] == 'bad' for r in rows), rows=rows)
     d = load()
     if a.op == 'show':
-        out = {k: d[k] for k in ('stopped', 'lock', 'resumeAt', 'nextChoice', 'cycles', 'lastCycle')}
+        out = {k: d.get(k) for k in ('stopped', 'lock', 'resumeAt', 'wake', 'nextChoice', 'cycles', 'lastCycle')}
         out['queue'] = [{k: x[k] for k in ('id', 'project', 'task', 'priority', 'status')} for x in d['queue']]
         return out
     if a.op == 'stop':
         d['stopped'] = True
         d['resumeAt'] = None
         save(d)
-        return dict(stopped=True, note='لن يبدأ أي استئناف حتى resume')
+        return dict(stopped=True, note='لن يبدأ أي استئناف حتى resume', todo=check(d, quiet=True)['todo'])
     if a.op == 'resume':
         d['stopped'] = False
         save(d)
         return dict(stopped=False)
+    if a.op == 'due': return check(d, a.by)
+    if a.op == 'wake': return wake(d, a)
     if a.op == 'close': return close(d, a)
     if a.op == 'add':
         add(d, a)
@@ -283,7 +332,8 @@ def main():
 if __name__ == '__main__':
     from tools import runs; runs.start(__file__)
     try:
-        with board.locked('cycle'):                       # أمران معاً: لا تبدأ دورتان ولا تضيع مهمة
-            print(json.dumps(main(), ensure_ascii=False, indent=2))
+        with board.locked('cycle') if sys.argv[1:2] != ['watch'] else contextlib.nullcontext():      # أمران معاً: لا تبدأ دورتان ولا تضيع مهمة. والمراقب يقرأ ولا يحبس الطابور
+            out = main(); print(json.dumps(out, ensure_ascii=False, indent=2))
+        if sys.argv[1:2] in (['due'], ['watch']): sys.exit(0 if out['due'] else 3)
     except (ValueError, KeyError, TypeError, OSError) as e:
         sys.exit('توقف: ' + str(e))

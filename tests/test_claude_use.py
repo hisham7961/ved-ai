@@ -1,0 +1,51 @@
+"""عدّاد كلود: أعداد من سجل محلي بلا أن يخرج منه نصّ، وكل نداء يُعدّ مرة، وسبب كل دور من وسمه."""
+import json, unittest
+from unittest.mock import patch
+from tools import claude_use as C
+from tests.test_lab import Base
+
+SECRET = 'كلام المالك السرّي'
+
+
+def said(i, n=(2, 10, 1000, 50), t='2026-12-24T10:00:00.000Z', text=SECRET): return dict(type='assistant', timestamp=t, message=dict(id=f'msg_{i}', model='claude-x', content=[dict(type='text', text=text + ' "usage":{"input_tokens":999999}')], usage=dict(input_tokens=n[0], cache_creation_input_tokens=n[1], cache_read_input_tokens=n[2], output_tokens=n[3], service_tier='standard')))
+def turn(kind, origin=None, t='2026-12-24T09:59:00.000Z'): return dict(type='user', timestamp=t, turnOrigin=kind, **({'origin': origin} if origin else {}), message=dict(role='user', content=SECRET))
+OWNER, AGENT, BACK, CLOCK = turn('human'), turn('peer', dict(kind='peer', **{'from': 'a1'})), turn('task_notification', dict(kind='task-notification', producer='session-task')), turn('task_notification', dict(kind='task-notification'))
+
+
+class Use(Base):
+    def setUp(self):
+        super().setUp(); p = patch.object(C, 'LOGS', self.r / 'logs'); p.start(); self.addCleanup(p.stop); self.home = C.folder(self.r)
+    def log(self, rows, name='s.jsonl', mode='w'):
+        f = self.home / name; f.parent.mkdir(parents=True, exist_ok=True)
+        with f.open(mode, encoding='utf-8') as s: s.write(''.join(json.dumps(r, ensure_ascii=False, separators=(',', ':')) + '\n' for r in rows))
+        return f
+
+    def test_no_log_means_not_available(self): self.assertEqual(C.update(self.r), {}); self.assertIsNone(C.data())
+
+    def test_one_call_written_on_three_lines_is_one_call(self):
+        self.log([OWNER, said(1, (2, 10, 1000, 5)), said(1, (2, 10, 1000, 5)), said(1, (2, 10, 1000, 50)), said(2)]); C.update(self.r); d = C.data(); self.assertEqual((d['main']['calls'], d['main']['out'], d['main']['read'], d['main']['total']), (2, 100, 2000, 2124)); self.assertIsNone(d['share'])
+
+    def test_each_turn_by_what_started_it(self):
+        self.log([OWNER, said(1), AGENT, said(2), said(3), BACK, said(4), CLOCK, said(5)]); C.update(self.r); w = {x['cause']: (x['turns'], x['calls']) for x in C.data()['why']}; self.assertEqual(w, dict(owner=(1, 1), agent=(1, 2), background=(1, 1), schedule=(1, 1)))
+
+    def test_only_what_is_new_is_read_and_never_counted_twice(self):
+        f = self.log([CLOCK, said(1)]); C.update(self.r); C.update(self.r); self.log([said(1), said(2)], mode='a')      # نداء يُعاد كتابته بعد ضغط المحادثة
+        with f.open('a') as s: s.write('{"type":"assistant","timestamp":"2026-12-24T10:00:00Z","message":{"id":"msg_9","usage":{"input_tok')      # سطر لم يكتمل
+        C.update(self.r); d = C.data(); self.assertEqual(d['main']['calls'], 2); self.assertEqual({x['cause']: x['calls'] for x in d['why']}, dict(schedule=2))      # الدور نفسه يُكمل بين قراءتين
+        with f.open('a') as s: s.write('ens":1,"cache_creation_input_tokens":1,"cache_read_input_tokens":1,"output_tokens":1}}}\n')
+        C.update(self.r); self.assertEqual(C.data()['main']['calls'], 3)
+
+    def test_agents_apart_and_shared_between_their_works(self):
+        self.log([OWNER, said(1)]); self.log([said(7, (0, 0, 100, 0)), said(8, (0, 0, 100, 0))], 's/subagents/agent-abc.jsonl'); C.update(self.r); d = C.data(); self.assertEqual((d['main']['calls'], d['agents']['calls'], d['agents']['total']), (1, 2, 200))
+        C.link('abc', ['demo/film', 'demo/film-en']); import board; w = C.per_work(board.read(board.state() / 'studio-overview/claude.json', {})); self.assertEqual(w['demo/film'], dict(calls=1, total=100, read=100, of=2))
+        for bad in ('demo', '../x/y', 'ghost/film'):
+            with self.assertRaises(ValueError): C.link('abc', [bad])
+
+    def test_a_cold_start_is_told(self):
+        self.log([CLOCK, said(1, (2, 600_000, 59_580, 9)), said(2)]); C.update(self.r); d = C.data(); self.assertEqual((d['cold'], d['coldWrite'], d['context']), (1, 600_000, 1012))
+
+    def test_no_word_leaves_the_log(self):
+        self.log([OWNER, said(1), AGENT, said(2)]); C.update(self.r); kept = ''.join(f.read_text(encoding='utf-8') for f in (*(self.r / 'studio-state').rglob('*.json'), *(self.r / '.studio-local').rglob('*.json'))); self.assertIn('msg_1', kept); self.assertNotIn('السرّي', kept); self.assertNotIn('999999', kept); self.assertNotIn(SECRET, json.dumps(C.data(), ensure_ascii=False))
+
+
+if __name__ == '__main__': unittest.main()
