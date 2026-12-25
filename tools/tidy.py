@@ -4,7 +4,8 @@
     python3 tools/tidy.py --go     يحذف
 
 ما يُحذف: نسخة احتياطية قديمة على هذا الجهاز لها ملف على Drive بالبصمة نفسها (وتبقى أحدث نسخة من كل جزء)، وصفحة لوحة قديمة ملف بياناتها
-موجود بجانبها فتُبنى منه (وتبقى آخر أربع)، وحزم Remotion المتروكة في المجلد المؤقت (٥٢ م.ب لكل تصيير، ويبنيها من جديد). قاعدة المالك ٢٣ ديسمبر ٢٠٢٦: «حذف الملفات المؤقتة القابلة لإعادة الإنشاء فقط».
+موجود بجانبها فتُبنى منه (وتبقى آخر أربع)، وتصدير فيلم صُدّر بعده أحدث منه وصورة لها إصدار أعلى
+حين يكون التوأم على Drive الآن بالبصمة نفسها، وحزم Remotion المتروكة في المجلد المؤقت (٥٢ م.ب لكل تصيير، ويبنيها من جديد). قاعدة المالك ٢٣ ديسمبر ٢٠٢٦: «حذف الملفات المؤقتة القابلة لإعادة الإنشاء فقط».
 """
 import hashlib, os, re, shutil, sys, tempfile, time
 from pathlib import Path
@@ -33,10 +34,25 @@ def bundles(root=None, hours=1):
     return [p for p in Path(root or tempfile.gettempdir()).glob('remotion-webpack-bundle-*') if p.is_dir() and not p.is_symlink() and p.stat().st_mtime < time.time() - hours * 3600]
 
 
+def twins(stored, state=None, hours=6):
+    """نسخ محلية تجاوزها أحدث منها، ولكل واحدة توأم على Drive بالبصمة نفسها: تصدير فيلم صُدّر بعده غيره، وصورة لها إصدار أعلى.
+    stored: {البصمة: الحجم} مما على Drive الآن وليس في سلّته. آخر نسخة لا تُمسّ، ولا ما لا توأم له، ولا ما عمره أقل من ست ساعات."""
+    state = Path(state or meter.STATE); sizes = set(stored.values()); out = []; age = lambda p: p.stat().st_mtime
+    def add(old, why): out.extend((p, why) for p in old if p.is_file() and not p.is_symlink() and p.stat().st_size in sizes and age(p) < time.time() - hours * 3600 and stored.get(sha(p)) == p.stat().st_size)
+    for video in state.glob('projects/*/videos/*'):
+        if video.parts[-3] == 'studio-overview': continue
+        cuts = sorted(video.glob('export/*.mp4'), key=age); add(cuts[:-1] + (sorted(video.glob('export-old*/*.mp4')) if cuts else []), 'تصدير أقدم له توأم على Drive')
+    last = {}
+    for p in (state / 'images').glob('*.png'):
+        if m := re.fullmatch(r'(.+)-v(\d+)\.png', p.name): last.setdefault(m[1], []).append((int(m[2]), p))
+    for files in last.values(): add([p for _, p in sorted(files)[:-1]], 'صورة لها إصدار أعلى، وهي على Drive')
+    return out
+
+
 def main(argv):
     import drive_upload
-    rows = drive_upload.everything(drive_upload.access_token()); stored = {r.get('sha256Checksum') for r in (rows if isinstance(rows, list) else rows.values())} - {None}
-    got = find(stored) + [(p, 'حزمة تصيير متروكة') for p in bundles()]; size = sum(p.stat().st_size if p.is_file() else sum(q.stat().st_size for q in p.rglob('*') if q.is_file()) for p, _ in got)
+    rows = [r for r in drive_upload.everything(drive_upload.access_token()).values() if r.get('sha256Checksum') and not r.get('trashed')]; stored = {r['sha256Checksum']: int(r.get('size') or 0) for r in rows}
+    got = find(stored) + twins(stored) + [(p, 'حزمة تصيير متروكة') for p in bundles()]; size = sum(p.stat().st_size if p.is_file() else sum(q.stat().st_size for q in p.rglob('*') if q.is_file()) for p, _ in got)
     if '--go' in argv: [p.unlink() if p.is_file() else shutil.rmtree(p) for p, _ in got]
     print(f"{'حُذف' if '--go' in argv else 'يُحذف'} {len(got)} عنصراً · {size / 1048576:.0f} م.ب · الفاضي الآن {os.statvfs(meter.STATE).f_bavail * os.statvfs(meter.STATE).f_frsize / 2**30:.1f} غ.ب"); return 0
 
