@@ -20,10 +20,13 @@ class Trim(unittest.TestCase):
 
     def test_cut_lands_in_the_silence_before_the_sentence(self):
         rate = 1000
-        pcm = array('h', [9000 if i < 850 or i >= 950 else 0 for i in range(2000)])
+        pcm = array('h', [9000 if i < 820 or i >= 950 else 0 for i in range(2000)])
         at = tt.quiet(pcm, rate, 1, .96, 0)
-        self.assertTrue(850 <= at <= 955, at)
+        self.assertTrue(820 <= at <= 955, at)
         self.assertEqual(pcm[at], 0)
+        # وقفة أقصر من مئة جزء لا تُعدّ وقفة، فيُقصّ من أهدأ ما بين نهاية آخر حرف وبداية الجملة
+        pcm = array('h', [9000 if i < 860 or i >= 950 else 0 for i in range(2000)])
+        self.assertEqual(pcm[tt.quiet(pcm, rate, 1, .96, 0, .86)], 0)
 
     def test_the_cut_never_passes_the_start_of_the_sentence(self):
         """صمت يمتدّ بعد البداية المكتوبة: كان القصّ يقع بعدها بخمسة أجزاء من ألف، على كلمتها الأولى."""
@@ -45,9 +48,9 @@ class Trim(unittest.TestCase):
         late = tt.edge(say((620, 640), (900, 1200)), rate, 1, [dict(startSec=0, endSec=.75), dict(startSec=1.0, endSec=2)], 1); self.assertTrue(900 <= late <= 1000, late)   # آخر كلمة تمتدّ إلى ٩٠٠، وفيها وقفة حرف عند ٦٢٠
 
     def test_a_consonant_is_not_a_pause(self):
-        """مقيس على ٢٤٩٦ حدّاً: وقفة حرف داخل «يكتب» ٤٠ جزءاً من ألف، وأقصر وقفة حقيقية بين سطرين ٧٠."""
+        """مقيس على ٢٤٩٦ حدّاً بخمسة أطوال: وقفة الحرف داخل «يكتب» ٤٠ جزءاً من ألف، وفي «خطوات» و«بيتِك» فوق ٨٠."""
         rate, cues, say = 1000, [dict(startSec=0, endSec=.93), dict(startSec=.96, endSec=2)], lambda a, b: array('h', [15 if a <= i < b else 3000 * (-1) ** i for i in range(2000)])
-        self.assertGreaterEqual(tt.edge(say(780, 825), rate, 1, cues, 1), 925); self.assertTrue(780 <= tt.edge(say(780, 855), rate, 1, cues, 1) <= 860)
+        [self.assertGreaterEqual(tt.edge(say(780, b), rate, 1, cues, 1), 925) for b in (825, 855, 870)]; self.assertTrue(780 <= tt.edge(say(780, 895), rate, 1, cues, 1) <= 900)
 
     def test_main_uses_the_same_edge_for_what_it_removes_and_what_it_adds(self):
         """كل قصّ وكل وقفة من edge: لو رجع أحدهما إلى حساب آخر سقط هذا."""

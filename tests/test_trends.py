@@ -55,6 +55,21 @@ class Trends(unittest.TestCase):
         trends.save(day(sig(title='قريب', recheck='2026-12-25'), sig(title='بعيد', recheck='2027-02-01')), self.s); a, b = trends.due('2026-12-26', self.s)
         self.assertEqual([x[2] for x in a], ['قريب']); self.assertEqual([x[2] for x in b], ['بعيد'])
 
+    def test_a_rechecked_or_ended_signal_does_not_come_back_every_day(self):
+        u = 'https://example.org/'
+        trends.save(day(sig(title='موجة', url=u + 'cold', recheck='2026-12-23'), sig(title='بدر', url=u + 'moon', recheck='2026-12-23'), sig(title='غبار', url=u + 'dust', recheck='2026-12-23')), self.s)
+        self.assertEqual(len(trends.due('2026-12-24', self.s)[0]), 3)
+        new = dict(day(sig(title='موجة ثانية', url=u + 'cold', recheck='2026-12-28'), at='2026-12-24'), ended=[dict(url=u + 'moon', why='مضى موعده')]); trends.save(new, self.s)
+        a, b = trends.due('2026-12-24', self.s); self.assertEqual([x[2] for x in a], ['غبار']); self.assertEqual([x[2] for x in b], ['موجة ثانية'])
+        self.assertNotIn('بدر', [n['title'] for n in self.notes()]); self.assertIn('غبار', [n['title'] for n in self.notes()])
+        for bad in ([u + 'moon'], [dict(url=u + 'moon')], [dict(url='moon', why='x')]):
+            with self.assertRaises(ValueError): trends.save(dict(new, ended=bad), self.s)
+
+    def test_ended_leaves_the_board_of_a_project_with_nothing_new(self):
+        trends.save(day(sig(title='بدر')), self.s); (self.s / 'other').mkdir(); (self.s / 'other/board.json').write_text(json.dumps(dict(name='y', notes=[])), encoding='utf-8')
+        trends.save(dict(day(sig(title='جديد', url='https://example.org/new'), projects=('other',), at='2026-12-23'), ended=[dict(url='https://example.org/a', why='مضى')]), self.s)
+        self.assertEqual([n['title'] for n in self.notes()], ['خطة'])
+
 
 class Craft(unittest.TestCase):
     row = dict(title='كوب ينسكب ببطء', maker='مثال', medium='film', url='https://example.org/ad', opened='2026-12-23', seen='لقطة واحدة بلا قطع', principle='السائل يحكي القوام قبل أي كلمة', ours='قطرة سيروم على حجر', leave='الموسيقى والعبارة والعبوة', fits=['product'])

@@ -8,6 +8,7 @@
 
 الملف: {"date": "YYYY-MM-DD", "trends": [{"projects": ["id"], "market": "...", "searched": [...],
 "signals": [{"title","what","strength","url","date","idea","recheck","verdict"?}], "dates": [...]}]}
+ومعها "ended": [{"url","why"}] لما أُعيد فحصه وانتهى، فلا يُطلب فحصه غداً ويُرفع من اللوحة.
 القواعد: كل إشارة برابط https وموعد إعادة فحص. حكم المدقّق على كل بند: «ثابت» فُتحت الصفحة وطابقت، و«مؤيّد بالبحث»
 أيّده بحث مستقل ولم تُفتح الصفحة، و«أضعف مما قيل» صُحّح نصّه، والاثنان لا يعلوان فوق «إشارة». وما «تعذّر الفتح» بلا
 تأييد لا يصل إلى اللوحة، وما «لا يثبت» لا يُحفظ. لا يكتب أفكاراً كأعمال منفّذة ولا يلمس غير ملاحظات الترند.
@@ -49,14 +50,16 @@ def check(data):
             if v == 'تعذّر الفتح': s['strength'] = 'فرضية'
             good.append(s)
         out.append(dict(m, signals=good))
+    for x in data.get('ended') or []:
+        if not isinstance(x, dict) or not re.fullmatch(r'https://[A-Za-z0-9.-]+(?:/\S*)?', str(x.get('url') or '')) or not str(x.get('why') or '').strip(): raise ValueError(f'بند منتهٍ يحتاج رابطه وسببه: {x}')
     return dict(data, trends=out)
 
 
-def board_notes(old, signals, today):
+def board_notes(old, signals, today, ended=()):
     """ملاحظات اللوحة: الجديد أولاً، ثم القديم الذي لم يتكرّر، بحدّ ثابت. غير الترند يبقى كما هو."""
     fresh = [dict(kind='trend', title=s['title'], text=f"{s['strength']} · {s['what']} ← {s['idea']}", date=today, url=s['url'],
                   what=s['what'], idea=s['idea'], strength=s['strength'], until=s['recheck']) for s in signals if s['verdict'] != 'تعذّر الفتح']
-    seen = {n['title'] for n in fresh}; rest = [n for n in old if n.get('kind') != 'trend']; past = [n for n in old if n.get('kind') == 'trend' and n.get('title') not in seen]
+    seen = {n['title'] for n in fresh}; rest = [n for n in old if n.get('kind') != 'trend']; past = [n for n in old if n.get('kind') == 'trend' and n.get('title') not in seen and n.get('url') not in ended]
     return rest + (fresh + past)[:KEEP]
 
 
@@ -75,8 +78,11 @@ def save(data, state=STATE):
                 text += head + 'بحثنا: ' + '، '.join(m.get('searched') or ['غير مذكور']) + '\n' + ''.join(f"- **{s['title']}** ({s['strength']}، {s['verdict']}، نُشر: {s.get('date') or 'غير ظاهر'}، يُعاد: {s['recheck']})\n  {s['what']}\n  الفكرة: {s['idea']}\n  {s['url']}\n" for s in m['signals']) + ''.join(f"- موعد: {d['name']} · {d['date']} · {d['url']}\n" for d in m.get('dates') or [])
                 r.write_text(text, encoding='utf-8')
             done[pid] = done.get(pid, 0) + len(m['signals'])
+    ended = {x['url'] for x in data.get('ended') or []}
+    for f in state.glob('*/board.json') if ended else ():   # المنتهي يُرفع من لوحة كل مشروع، ومنها ما لا جديد له اليوم
+        if any(n.get('url') in ended for n in json.loads(f.read_text(encoding='utf-8')).get('notes') or []): mine.setdefault(f.parent.name, [])
     for pid, signals in mine.items():   # مرة واحدة لكل مشروع: ما يخصّ سوقه أولاً، ثم المشترك، بترتيب الملف
-        f = state / pid / 'board.json'; b = json.loads(f.read_text(encoding='utf-8')); b['notes'] = board_notes(b.get('notes') or [], signals, today); t = f.with_name(f'.board.{os.getpid()}.tmp'); t.write_text(json.dumps(b, ensure_ascii=False, indent=2), encoding='utf-8'); t.replace(f)
+        f = state / pid / 'board.json'; b = json.loads(f.read_text(encoding='utf-8')); b['notes'] = board_notes(b.get('notes') or [], signals, today, ended); t = f.with_name(f'.board.{os.getpid()}.tmp'); t.write_text(json.dumps(b, ensure_ascii=False, indent=2), encoding='utf-8'); t.replace(f)
     return done
 
 
@@ -121,10 +127,14 @@ def one_writer(state=STATE):
 
 
 def due(today, state=STATE):
-    old, live = [], []
-    for f in sorted((state / 'studio-overview' / 'trends').glob('*.json')):
-        for m in json.loads(f.read_text(encoding='utf-8'))['trends']:
-            for s in m['signals']: (old if day(s['recheck']) <= day(today) else live).append((s['recheck'], m.get('market', ''), s['title'], s['url']))
+    """ما أُعيد فحصه في رصد لاحق يظهر من آخره وحده، وما كُتب منتهياً لا يرجع. كان البند المنتهي يُطلب فحصه كل يوم."""
+    old, live, last = [], [], {}
+    files = [(f.stem, json.loads(f.read_text(encoding='utf-8'))) for f in sorted((state / 'studio-overview' / 'trends').glob('*.json'))]
+    for name, d in files: last.update({x['url']: name for x in [*(s for m in d['trends'] for s in m['signals'])]}); last.update({x['url']: '9999' for x in d.get('ended') or []})
+    for name, d in files:
+        for m in d['trends']:
+            for s in m['signals']:
+                if last[s['url']] == name: (old if day(s['recheck']) <= day(today) else live).append((s['recheck'], m.get('market', ''), s['title'], s['url']))
     return sorted(set(old)), sorted(set(live))
 
 
