@@ -13,6 +13,7 @@ import atelier as lab
 import board,studio
 
 FADE=.012
+PAUSE=12          # ستون جزءاً من ألف (نافذة كل خمسة): أقصر سكوت بين سطرين. وقفة حرف داخل كلمة بلغت ٤٠ (ai-assist-24)، وأقصر وقفة حقيقية ٧٠ (badges-01-en)
 
 def picks(text,count):
     out=set()
@@ -60,7 +61,7 @@ def quiet(pcm,rate,channels,at,floor,end=None):
     for x in seen+[(1e9,0)]:
         if x[0]<bar:run.append(x)
         else:
-            if len(run)>=6:runs_.append(run)          # ثلاثون جزءاً من ألف على الأقل: وقفة حرف أقصر
+            if len(run)>=PAUSE:runs_.append(run)
             run=[]
     near=[r for r in runs_ if r[0][1]<=last and r[-1][1]>=(min(end,at)-.25)*rate]
     if near:

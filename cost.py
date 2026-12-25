@@ -156,7 +156,7 @@ def plans(faults=None):
         except (OSError,ValueError):data=None
         if not isinstance(data,(list,dict)):faults.append(f'{f.name}: ملف تالف أو فارغ');continue
         parts=[('videos',data)] if isinstance(data,list) else [(k,data[k]) for k in ('videos','items') if k in data]
-        if not parts:faults.append(f'{f.name}: لا قائمة videos ولا items فيه')
+        if all(isinstance(r,list) for _,r in parts) and not any(r for _,r in parts):faults.append(f'{f.name}: لا عنصر فيه في videos ولا items')      # ملف ضاع منه items وبقي videos فارغاً كان يمرّ سليماً
         for kind,rows in parts:
             if not isinstance(rows,list):faults.append(f'{f.name}: {kind} ليست قائمة');continue
             for n,v in enumerate(rows,1):

@@ -44,6 +44,11 @@ class Trim(unittest.TestCase):
         early = tt.edge(say((500, 800)), rate, 1, [dict(startSec=0, endSec=.6), dict(startSec=.96, endSec=2)], 1); self.assertTrue(500 <= early <= 805, early)             # أول كلمة تبدأ عند ٨٠٠ والمكتوب ٩٦٠
         late = tt.edge(say((620, 640), (900, 1200)), rate, 1, [dict(startSec=0, endSec=.75), dict(startSec=1.0, endSec=2)], 1); self.assertTrue(900 <= late <= 1000, late)   # آخر كلمة تمتدّ إلى ٩٠٠، وفيها وقفة حرف عند ٦٢٠
 
+    def test_a_consonant_is_not_a_pause(self):
+        """مقيس على ٢٤٩٦ حدّاً: وقفة حرف داخل «يكتب» ٤٠ جزءاً من ألف، وأقصر وقفة حقيقية بين سطرين ٧٠."""
+        rate, cues, say = 1000, [dict(startSec=0, endSec=.93), dict(startSec=.96, endSec=2)], lambda a, b: array('h', [15 if a <= i < b else 3000 * (-1) ** i for i in range(2000)])
+        self.assertGreaterEqual(tt.edge(say(780, 825), rate, 1, cues, 1), 925); self.assertTrue(780 <= tt.edge(say(780, 855), rate, 1, cues, 1) <= 860)
+
     def test_main_uses_the_same_edge_for_what_it_removes_and_what_it_adds(self):
         """كل قصّ وكل وقفة من edge: لو رجع أحدهما إلى حساب آخر سقط هذا."""
         cues = [dict(startSec=float(i), endSec=i + .8) for i in range(5)]
