@@ -138,5 +138,8 @@ class Board(unittest.TestCase):
         for f in files:
             header=f.read_text(encoding="utf8").split("---")[1]
             self.assertIn("name: "+f.stem,header)
-            self.assertNotRegex(header,"Write|Edit|Bash")
+            tools={x.strip() for x in next(l for l in header.splitlines() if l.startswith("tools:"))[6:].split(",")}
+            # المالك ٢٥ ديسمبر ٢٠٢٦: «اعتمد التعريف الخفيف». المنتج وحده بهذه الأربع لا غيرها، وكل من عداه للقراءة
+            if f.stem=="studio-producer":self.assertEqual(tools,{"Bash","Read","Write","Edit"});self.assertIn("لا نشر ولا جدولة",f.read_text(encoding="utf8"))
+            else:self.assertNotRegex(header,"Write|Edit|Bash")
             self.assertIn(f.stem.replace("studio-",""),team.ROLES)
