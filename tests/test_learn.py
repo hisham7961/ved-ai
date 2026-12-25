@@ -51,15 +51,19 @@ class Errors(Base):
 
     def test_who_fixed_it_does_not_close_it_and_a_wrong_closing_is_undone(self):
         """٢٥ ديسمبر: المدير أغلق إصلاحه باسم المراجع قبل أن يراجعه أحد، والمراجع حين رآه رفضه."""
-        self.slip(kind='tool', cause='س', fix='ص', by='المدير'); good = dict(test='tests.test_good', note='سقط على القديم ونجح على الجديد'); say = lambda x: self.put('quality/review.md', x)
-        for name in ('المدير', 'director', 'Manager'): self.no('من أصلح لا يغلق', learn.error, 'close', 'late', by=name, **good)      # أسماء مختلفة لمن أصلح نفسه
-        self.no('جرّبه المراجع', learn.error, 'close', 'late', by='reviewer', test='tests.test_good'); self.no('ملف المراجعة', learn.error, 'close', 'late', by='reviewer', **good)
-        for x in ('لا يذكره أحد', '`late`: **مرفوض.** يخفي العرض', '`late`: مقبول\n`late`: مرفوض في الجولة الثانية', '`too-late`: مقبول'):
-            say(x); self.no('يقول «مقبول»', learn.error, 'close', 'late', by='reviewer', proof='quality/review.md', **good)
-        self.no('ليس مغلقاً', learn.error, 'reopen', 'late', by='reviewer', note='ن'); say('`late`: مرفوض\n`late` (`tools/x.py`): **مقبول.** بلا خلل'); r = learn.error('close', 'late', by='reviewer', proof='quality/review.md', **good)
-        self.assertEqual((r['tries'][-1]['note'], r['tries'][-1]['proof'], r['tries'][-1]['ok']), (good['note'], 'quality/review.md', True))            # ما جرّبه المراجع يُحفظ مع نتيجة الاختبار
+        self.slip(kind='tool', cause='س', fix='ص', by='المدير'); good = dict(test='tests.test_good'); say = lambda result, by='مراجع الكود', note='شغّلته على القديم والجديد': learn.error('verdict', 'late', by=by, result=result, note=note)
+        for name in ('المدير', 'director', 'Manager', 'مدير صناعة المحتوى'):      # أسماء مختلفة لمن أصلح نفسه
+            self.no('من أصلح لا يغلق', learn.error, 'close', 'late', by=name, **good); self.no('من غير من أصلح', say, 'accept', name)
+        self.no('ما الذي جرّبته', learn.error, 'verdict', 'late', by='reviewer', result='accept'); self.no('accept أو reject', say, 'ليس مقبولاً بعد'); self.no('أحدث من إصلاحه', learn.error, 'close', 'late', by='reviewer', **good)
+        say('accept'); self.no('اختبار آلي', learn.error, 'close', 'late', by='reviewer', proof='tests/test_good.py', note='سليم')      # الحكم وحده لا يكفي لعطل أداة
+        with patch.object(learn, 'now', lambda: '2099-01-01T00:00:00+03:00'): learn.error('fix', 'late', fix='إصلاح ثانٍ', by='المدير')
+        self.no('أحدث من إصلاحه', learn.error, 'close', 'late', by='reviewer', **good)                                                         # حكم على إصلاح أقدم
+        with patch.object(learn, 'now', lambda: '2099-01-02T00:00:00+03:00'):
+            r = say('reject'); self.assertEqual((r['state'], r['fix'], r['refused']), ('open', '', ['إصلاح ثانٍ'])); self.no('لا إصلاح ينتظر', say, 'accept'); learn.error('fix', 'late', fix='إصلاح ثالث', by='المدير'); say('accept')
+            r = learn.error('close', 'late', by='reviewer', note='سقط على القديم', **good)
+        self.assertEqual((r['state'], r['tries'][-1]['note'], r['tries'][-1]['ok'], len(r['verdicts'])), ('closed', 'سقط على القديم', True, 3))      # ما كُتب في الملاحظة يُحفظ مع نتيجة الاختبار
         self.no('ولماذا', learn.error, 'reopen', 'late', by='reviewer'); r = learn.error('reopen', 'late', by='reviewer', note='الإصلاح يخفي العرض')
-        self.assertEqual((r['state'], r['fix'], r['refused'], r['tries'][-1]['ok']), ('open', '', ['ص'], False)); self.assertEqual(learn.data()['counts']['back'], 0)      # ليس رجوعاً للخطأ
+        self.assertEqual((r['state'], r['fix'], r['refused'], r['tries'][-1]['ok']), ('open', '', ['إصلاح ثانٍ', 'إصلاح ثالث'], False)); self.assertEqual(learn.data()['counts']['back'], 0)      # ليس رجوعاً للخطأ
 
 
 class Lessons(Base):

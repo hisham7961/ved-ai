@@ -56,13 +56,15 @@ class Plans(Base):
 
     def test_a_broken_plan_is_told_and_the_rest_is_still_counted(self):
         got, faults = self.rows(a='{', b='null', c=[], d=[7, dict(title='بلا مشروع')], e=dict(videos=[dict(project='demo', title='فيلم', beats=[None, dict(line='س')])], items=[dict(project='demo', id='i', format='فيديو'), dict(project='demo', id='no')]), f=dict(videos=None, items=None))
-        self.assertEqual(sorted(got), [('demo', 'i', ''), ('demo', 'فيلم', '')]); self.assertEqual(len(faults), 4); self.assertTrue(all(any(f'{k}.json' in x for x in faults) for k in 'abd'))
+        self.assertEqual(sorted(got), [('demo', 'i', ''), ('demo', 'فيلم', '')]); self.assertEqual(len(faults), 6); self.assertTrue(all(any(f'{k}.json' in x for x in faults) for k in 'abdf')); self.assertFalse(any('c.json' in x or 'e.json' in x for x in faults))
 
     def test_whoever_reads_the_number_hears_that_a_plan_was_not_read(self):
         """المراجع: نصف ملف مقصوصاً أنزل الحاجة من ٥٢٨٤ إلى ٣٢١٥، والمراقبة والسقف المقترح صامتان."""
         film = dict(project='demo', title='فيلم', beats=[dict(line='سطر أول'), dict(line='سطر ثانٍ')])
         _, faults = self.rows(videos=[film], cosm='{"videos": [{"proj'); self.assertEqual(len(faults), 1); got = []; self.assertEqual(len(cost.needed([], got)), 2 - cost.arabic_only('demo')); self.assertEqual(got, faults)
         for r in (cost.watch([])['alerts'], cost.propose([])['why']): self.assertIn('cosm.json', json.dumps(r, ensure_ascii=False)); self.assertIn('أكبر من المكتوب', json.dumps(r, ensure_ascii=False))
+        for bad in ({'items': {}}, {'items': 'x'}, {'items': None}, {'rows': [film]}, [{**film, 'beats': 6}], [{**film, 'rec': ['a']}], [{**film, 'title': 5}], [7]):      # صيغ المراجع الثالث: كانت تُنقص الحاجة أو توقف المراقبة بلا كلمة
+            _, faults = self.rows(videos=[film], cosm=bad); self.assertEqual(len(faults), 1, bad); self.assertEqual(sum(x['name'] == 'فيلم' for x in cost.needed([])), 2 - cost.arabic_only('demo')); self.assertIn('cosm.json', json.dumps([cost.watch([])['alerts'], cost.propose([])['why']], ensure_ascii=False))
         _, faults = self.rows(videos='\ufeff' + json.dumps([film], ensure_ascii=False)); self.assertEqual(faults, []); self.assertNotIn('أكبر من المكتوب', json.dumps(cost.watch([]), ensure_ascii=False))      # علامة ترتيب البايتات ليست تلفاً
 
 

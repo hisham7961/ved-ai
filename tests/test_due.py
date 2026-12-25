@@ -133,8 +133,11 @@ class Run(Lab):
         d = cycle.load(); self.assertIsNone(d['lock']); self.assertEqual(d['queue'][0]['status'], 'queued'); self.assertIn('ghost', d['queue'][0]['needs']); self.assertTrue(cycle.check(d, quiet=True)['due'])
         self.assertEqual(cycle.start(d, NS(id='', trigger='scheduled'))['started'], 'after')           # المراجع: كانت تُختار ثلاثاً من ثلاث فيقف الطابور عليها
         self.keep()
-        with self.assertRaisesRegex(ValueError, 'بلا ذاكرة'): cycle.add(cycle.load(), NS(project='ghost', task='فيلم', priority='normal', id='', why='', at=''))
+        for bad in ('ghost', JOB['project'] + '/', './' + JOB['project'], '.', '..', JOB['project'].upper()):
+            with self.assertRaisesRegex(ValueError, 'بلا ذاكرة'): cycle.add(cycle.load(), NS(project=bad, task='فيلم', priority='normal', id='', why='', at=''))
         self.assertEqual(cycle.load()['queue'], [])
+        self.keep(queue=[JOB]); (self.r / 'studio-state/studio-overview/learn.json').write_text('[1', encoding='utf-8'); r = cycle.start(cycle.load(), NS(id='', trigger='scheduled'))      # ملف دروس مشترك تالف لا يوقف مهمة سليمة
+        self.assertIn('تعذّرت قراءة الدروس', r['before']['fault']); (self.r / 'studio-state/studio-overview/learn.json').unlink()
         self.keep(queue=[JOB]); r = cycle.start(cycle.load(), NS(id='', trigger='scheduled')); self.assertEqual(cycle.load()['lock']['trigger'], 'scheduled'); self.assertIn('before', r)
 
     def test_the_two_stop_words(self):

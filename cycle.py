@@ -36,9 +36,15 @@ def need(v, msg):
     if not v:
         raise ValueError(msg)
 
+def known(project):
+    """معرّف سليم له ذاكرة. «rayhan/» و«.» مجلدات موجودة وليست مشاريع (المراجع الثالث، ٢٥ ديسمبر)."""
+    import studio
+    try: return studio.slug(project) == project and (board.state() / project).is_dir()
+    except Exception: return False
+
 def add(d, a):
     need(a.project and a.task, 'المشروع والمهمة مطلوبان')
-    need((board.state() / board.clean(a.project, 60)).is_dir(), 'مشروع بلا ذاكرة: ' + board.clean(a.project, 60) + '. مهمته لا تبدأ وتسدّ الطابور. أنشئه أولاً: board.py init')
+    need(known(a.project), 'مشروع بلا ذاكرة، أو معرّفه غير سليم: ' + board.clean(a.project, 60) + '. مهمته لا تبدأ وتسدّ الطابور. أنشئه أولاً: board.py init')
     need(a.priority in PRIORITIES, 'الأولوية urgent أو normal')
     key = board.clean(a.id or (a.project + '-' + str(len(d['queue']) + 1)), 60)
     need(all(x['id'] != key for x in d['queue']), 'معرّف مستعمل: ' + key)
@@ -144,9 +150,10 @@ def start(d, a):
     need(row['status'] == 'queued', 'المهمة ليست في الانتظار: ' + row['status'])
     need(not row.get('needs'), 'المهمة تنتظر مادة: ' + str(row.get('needs')) + '. بعد وصولها: cycle.py hold --id ' + row['id'])
     from tools import learn                # ما تعلّمناه من أعمال تشبهه، قبل أول خطوة. ويُقرأ قبل القفل: مشروع بلا ذاكرة يُرفض والطابور كما هو (اختبار الاستئناف ٢٥ ديسمبر ترك قفلاً على مهمة لم تبدأ)
+    if not known(row['project']):          # تترك دورها لغيرها بسببها المكتوب: كانت تُختار كل مرة فيقف الطابور عليها
+        row['needs'] = 'تعذّر بدؤها: مشروع بلا ذاكرة ' + board.clean(row['project'], 60); save(d); raise ValueError(row['needs'] + '. تُركت، والمهمة التالية: cycle.py start')
     try: before = learn.recall(row['task'], row['project'])
-    except (ValueError, OSError) as e:     # تترك دورها لغيرها بسببها المكتوب: كانت تُختار كل مرة فيقف الطابور عليها
-        row['needs'] = 'تعذّر بدؤها: ' + board.clean(str(e), 160); save(d); raise ValueError(row['needs'] + '. تُركت، والمهمة التالية: cycle.py start') from e
+    except Exception as e: before = dict(fault='تعذّرت قراءة الدروس: ' + board.clean(f'{type(e).__name__} {e}', 160))      # ملف دروس تالف لا يوقف مهمة سليمة، ويُقال
     row['status'] = 'running'
     started = now()
     planned = d.get('resumeAt')

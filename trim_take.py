@@ -13,7 +13,6 @@ import atelier as lab
 import board,studio
 
 FADE=.012
-VOICE=400          # مستوى يُسمع فيه كلام (من ٣٢٧٦٨)
 
 def picks(text,count):
     out=set()
@@ -40,26 +39,39 @@ def runs(drop):
         else:out.append((i,i))
     return out
 
+def levels(pcm,rate,channels,a,b):
+    """[(شدّة الصوت، موضعها بالعيّنات)] لنوافذ عشرة أجزاء من ألف، كل خمسة."""
+    size=int(rate*.01);out=[];n=0
+    while a+n*.005<=b:
+        i=int((a+n*.005)*rate);chunk=pcm[i*channels:(i+size)*channels];n+=1
+        if chunk:out.append(((sum(x*x for x in chunk)/len(chunk))**.5,i))
+    return out
+
 def quiet(pcm,rate,channels,at,floor,end=None):
-    """أهدأ عشرة أجزاء من ألف قبل بداية الجملة: القصّ وسط الصمت لا على أول حرف. end نهاية آخر حرف في الجملة السابقة: إن بقي منه
-    صوت بعد الأهدأ فذاك وقفة داخل الكلمة لا سكوت بين الجملتين، ويُبحث بعد نهايته (أربعة حدود من ٢٤٩٦ كان القصّ يقطعها، ٢٥ ديسمبر)."""
-    step=int(rate*.005)
-    size=int(rate*.01)
-    seen=[]
-    lo=max(floor,at-.18)
-    n=0
-    while lo+n*.005<=at:
-        i=int((lo+n*.005)*rate)
-        chunk=pcm[i*channels:(i+size)*channels]
-        seen.append((sum(x*x for x in chunk)/max(1,len(chunk)),i))
-        n+=1
-    last=int(at*rate)
+    """موضع القصّ قبل جملة: من السكوت المسموع حول الحدّ، لا من نافذة ثابتة. at بدايتها المكتوبة، وend نهاية آخر حرف قبلها، والاثنان يخطئان حتى ٢٠٠ جزء من ألف.
+    أطول سكوت قريب من الحدّ هو الوقفة، وأهدأ ما فيه موضع القصّ، ولا يقع بعد البداية المكتوبة. ولا سكوت: يُقصّ بعد آخر حرف. (٢٥ ديسمبر: أهدأ نقطة في نافذة
+    ثابتة كانت تقع أحياناً على وقفة حرف داخل آخر كلمة، أو داخل أول كلمة بدأت قبل وقتها المكتوب.)"""
+    end=at if end is None else min(end,at)
+    seen=levels(pcm,rate,channels,max(floor,min(end,at)-.35),at+.25)
+    last=int(at*rate);step=int(rate*.005)
     if not seen:return last
-    level,best=min(reversed(seen),key=lambda x:x[0])
-    if end is not None and (level>=VOICE**2 or sum(x>max(VOICE**2,9*level) for x,i in seen if best<i<end*rate)*.005>=.06):return quiet(pcm,rate,channels,at,end)
-    return min(best+step,last)      # لا يتجاوز بداية الجملة: خمسة أجزاء من ألف بعدها كانت تقع على كلمتها الأولى
+    loud=sorted(x for x,_ in seen)[int(len(seen)*.9)];bar=max(60,.06*loud)
+    runs_=[];run=[]
+    for x in seen+[(1e9,0)]:
+        if x[0]<bar:run.append(x)
+        else:
+            if len(run)>=6:runs_.append(run)          # ثلاثون جزءاً من ألف على الأقل: وقفة حرف أقصر
+            run=[]
+    near=[r for r in runs_ if r[0][1]<=last and r[-1][1]>=(min(end,at)-.25)*rate]
+    if near:
+        run=max(near,key=len);inside=[x for x in run if (at-.18)*rate<=x[1]<=last] or [x for x in run if x[1]<=last]
+        level,best=min(reversed(inside),key=lambda x:x[0]);return min(best+step,last)
+    tail=[x for x in seen if end*rate<=x[1]<=last]
+    return min(min(reversed(tail),key=lambda x:x[0])[1]+step,last) if tail else last
 
 def edge(pcm,rate,channels,cues,k):return quiet(pcm,rate,channels,cues[k]['startSec'],cues[k-1]['startSec'],cues[k-1]['endSec'])
+def gaps(pcm,rate,channels,cues,drop):return [(edge(pcm,rate,channels,cues,a),edge(pcm,rate,channels,cues,b+1)) for a,b in runs(drop)]
+def spots(sound,rate,channels,now,kept,pads):return [(edge(sound,rate,channels,now,k+1) if k+1<len(kept) else len(sound)//channels,int(pads[i]*rate)) for k,i in enumerate(kept) if i in pads]
 
 def splice(pcm,rate,channels,cuts):
     """يحذف المقاطع [(من،إلى)] بالعيّنات ويمزج الحافتين مزجاً قصيراً فلا تُسمع طقّة."""
@@ -149,7 +161,7 @@ def main(pid,vid,take,new,which='',dry=False,pad=''):
     pcm=array('h')
     pcm.frombytes(subprocess.check_output(['ffmpeg','-v','error','-xerror','-i',str(src/'voice.mp3'),'-f','s16le','-'],timeout=60))
     if sys.byteorder!='little':pcm.byteswap()
-    cuts=[(edge(pcm,rate,channels,cues,a),edge(pcm,rate,channels,cues,b+1)) for a,b in runs(drop)]
+    cuts=gaps(pcm,rate,channels,cues,drop)
     left=[x for i,x in enumerate(lines) if i not in drop]
     gone=sum(b-a for a,b in cuts)/rate
     more=sum(pads.values())
@@ -163,8 +175,7 @@ def main(pid,vid,take,new,which='',dry=False,pad=''):
     if pads:
         now=voice.scene_cues(left,timing)
         kept=[i for i in range(len(lines)) if i not in drop]
-        spots=[(edge(sound,rate,channels,now,k+1) if k+1<len(kept) else len(sound)//channels,int(pads[i]*rate)) for k,i in enumerate(kept) if i in pads]
-        sound,timing=stretch(sound,timing,rate,channels,spots)
+        sound,timing=stretch(sound,timing,rate,channels,spots(sound,rate,channels,now,kept,pads))
     if sys.byteorder!='little':sound.byteswap()
     subprocess.run(['ffmpeg','-v','error','-f','s16le','-ar',str(rate),'-ac',str(channels),'-i','-','-c:a','libmp3lame','-b:a','192k',str(dst/'voice.mp3')],input=sound.tobytes(),check=True,timeout=60)
     duration=float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',str(dst/'voice.mp3')],timeout=15))

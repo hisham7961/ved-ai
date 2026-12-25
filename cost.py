@@ -155,11 +155,15 @@ def plans(faults=None):
         try:data=json.loads(f.read_text(encoding='utf-8-sig'))
         except (OSError,ValueError):data=None
         if not isinstance(data,(list,dict)):faults.append(f'{f.name}: ملف تالف أو فارغ');continue
-        for kind,rows in [('videos',data)] if isinstance(data,list) else [(k,data.get(k) or []) for k in ('videos','items')]:
-            for n,v in enumerate(rows if isinstance(rows,list) else [],1):
+        parts=[('videos',data)] if isinstance(data,list) else [(k,data[k]) for k in ('videos','items') if k in data]
+        if not parts:faults.append(f'{f.name}: لا قائمة videos ولا items فيه')
+        for kind,rows in parts:
+            if not isinstance(rows,list):faults.append(f'{f.name}: {kind} ليست قائمة');continue
+            for n,v in enumerate(rows,1):
                 if not isinstance(v,dict) or not v.get('project'):faults.append(f'{f.name}: العنصر {n} بلا مشروع');continue
                 if 'فيديو' not in str(v.get('format','')) if kind=='items' or 'format' in v else not (v.get('title') or v.get('rec') or v.get('beats')):continue      # صورة، أو سطر فكرة بلا فيديو
-                beats=[b['line'] for b in v.get('beats') or [] if isinstance(b,dict) and b.get('line')]
+                if not isinstance(v.get('beats') or [],list) or not all(isinstance(v.get(k) or '',str) for k in ('project','title','id','rec')):faults.append(f'{f.name}: العنصر {n} صيغته خاطئة');continue
+                beats=[b['line'] for b in v.get('beats') or [] if isinstance(b,dict) and isinstance(b.get('line'),str) and b['line']]
                 yield v['project'],v.get('title') or v.get('id') or f"{v.get('key')}/{v.get('folder')}",v.get('rec') or '',beats,'' if beats else ' '.join(str(v.get(k) or '') for k in ('scene','fix'))
 
 def planned_recordings():return {(p,rec) for p,_,rec,*_ in plans() if rec}

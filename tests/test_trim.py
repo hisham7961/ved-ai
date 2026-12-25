@@ -1,5 +1,7 @@
+import inspect
 import unittest
 from array import array
+from unittest.mock import patch
 
 import trim_take as tt
 
@@ -31,10 +33,23 @@ class Trim(unittest.TestCase):
         """أهدأ موضع بين سطرين متلاصقين وقفة حرف داخل آخر كلمة. مقيس على ٢٤٩٦ حدّاً: أربعة كانت تُقطع (always-on-38 بعد المشهد ١)."""
         rate, cues = 1000, [dict(startSec=0, endSec=.96), dict(startSec=.96, endSec=2)]
         word = array('h', [40 if 850 <= i < 865 else 3000 * (-1) ** i for i in range(2000)])
-        self.assertLess(tt.quiet(word, rate, 1, .96, 0), 880); self.assertGreaterEqual(tt.edge(word, rate, 1, cues, 1), 950)
+        self.assertGreaterEqual(tt.edge(word, rate, 1, cues, 1), 950)
         self.assertGreaterEqual(tt.edge(array('h', [2500 * (-1) ** i for i in range(2000)]), rate, 1, cues, 1), 950)       # لا أهدأ أصلاً
         tail = array('h', [3000 * (-1) ** i if i < 850 or i >= 960 else 20 for i in range(2000)])                           # الحرف الأخير يمتدّ في الصمت: لا يتغيّر شيء
         self.assertEqual(tt.edge(tail, rate, 1, cues, 1), tt.quiet(tail, rate, 1, .96, 0))
+
+    def test_the_cut_follows_the_pause_that_is_heard_not_the_written_time(self):
+        """التوقيت المكتوب يخطئ حتى ٢٠٠ جزء من ألف. أمثلة المراجع الثالث: كلمة بدأت قبل وقتها المكتوب، وكلمة امتدّت بعد نهايتها المكتوبة."""
+        rate, say = 1000, lambda *quiet: array('h', [15 if any(a <= i < b for a, b in quiet) else 3000 * (-1) ** i for i in range(2000)])
+        early = tt.edge(say((500, 800)), rate, 1, [dict(startSec=0, endSec=.6), dict(startSec=.96, endSec=2)], 1); self.assertTrue(500 <= early <= 805, early)             # أول كلمة تبدأ عند ٨٠٠ والمكتوب ٩٦٠
+        late = tt.edge(say((620, 640), (900, 1200)), rate, 1, [dict(startSec=0, endSec=.75), dict(startSec=1.0, endSec=2)], 1); self.assertTrue(900 <= late <= 1000, late)   # آخر كلمة تمتدّ إلى ٩٠٠، وفيها وقفة حرف عند ٦٢٠
+
+    def test_main_uses_the_same_edge_for_what_it_removes_and_what_it_adds(self):
+        """كل قصّ وكل وقفة من edge: لو رجع أحدهما إلى حساب آخر سقط هذا."""
+        cues = [dict(startSec=float(i), endSec=i + .8) for i in range(5)]
+        with patch.object(tt, 'edge', lambda pcm, rate, channels, cues, k: 100 * k):
+            self.assertEqual(tt.gaps([], 1000, 1, cues, [1, 2]), [(100, 300)]); self.assertEqual(tt.spots([0] * 5000, 1000, 1, cues, [0, 3, 4], {0: .5, 4: .2}), [(100, 500), (5000, 200)])
+        code = inspect.getsource(tt.main); self.assertIn('gaps(pcm', code); self.assertIn('spots(sound', code); self.assertNotIn('quiet(', code)
 
     def test_splice_keeps_length_and_leaves_no_jump(self):
         rate = 1000
