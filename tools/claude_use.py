@@ -21,6 +21,9 @@ from tools import meter
 LOGS = Path(os.environ.get('CLAUDE_CONFIG_DIR') or Path.home() / '.claude') / 'projects'
 KEYS = ('calls', 'fresh', 'write', 'read', 'out')
 CAUSES = {'owner': 'رسالة منك', 'agent': 'وكيل أنهى عمله', 'background': 'مهمة خلفية أو مراقب', 'schedule': 'المجدوِل', 'other': 'غير ذلك'}
+# نسب الأسعار الرسمية إلى سعر الإدخال (platform.claude.com، صفحة الأسعار، رُصدت ٢٥ ديسمبر ٢٠٢٦): كتابة خمس دقائق ١٫٢٥، وكتابة ساعة ٢، وقراءة ٠٫٠٥، وخرج ٥.
+# عدد الوحدات وحده يضلّل: ٩٠٪ منه قراءة رخيصة، والغالي الكتابة والخرج. المدير يكتب بكاش الساعة، والوكلاء بكاش خمس الدقائق
+PRICE = dict(fresh=1, write=1.25, read=.05, out=5); HOUR = 2
 COLD = 200_000                       # نداء كتب أكثر من هذا في الذاكرة المؤقتة أعاد قراءة المحادثة كلها من الصفر
 SENT = dict(instructions='rules', deferred_tools_delta='tools', mcp_instructions_delta='tools', deferred_tools_record='tools', skill_listing='skills')      # تعليمات المستودع، وأسماء الأدوات وشروحها، وقائمة المهارات
 ID = re.compile(rb'"id":"(msg_[A-Za-z0-9_-]+)"')
@@ -82,7 +85,7 @@ def update(root=None):
         for f in sorted(home.rglob('*.jsonl')):
             name = str(f.relative_to(home)); s = k['files'].get(name) or dict(at=0, was='')
             if f.stat().st_size <= s['at']: continue
-            sub = 'subagents' in f.parts; at, calls, turns, was = scan(f, s['at'], seen, s.get('was', '')); k['files'][name] = dict(at=at, was=was); seen |= set(calls)
+            sub = 'subagents' in f.parts; at, calls, turns, was = scan(f, s['at'], seen, s.get('was', '')); ctx = s.get('ctx', 0); seen |= set(calls)
             for t, c, n in calls.values():
                 x = d['days'].setdefault(day(t), {}); add(x.setdefault('agents' if sub else 'main', {}), n)
                 if not sub:
@@ -93,7 +96,11 @@ def update(root=None):
                     a = d['agents'].setdefault(re.sub(r'^agent-', '', f.stem), {})
                     if 'parts' not in a: a.update(head(f))      # ما وصله قبل أن يفتح شيئاً
                     add(a, n)
+                    if late(n, ctx):
+                        for y in (x, a): y['late'] = y.get('late', 0) + 1; y['lateWrite'] = y.get('lateWrite', 0) + n['write']
+                ctx = n['fresh'] + n['write'] + n['read']
                 if not d['since'] or t < d['since']: d['since'] = t
+            k['files'][name] = dict(at=at, was=was, ctx=ctx)
             if not sub:
                 for t, c in turns:
                     if t: x = d['days'].setdefault(day(t), {}).setdefault('turns', {}); x[c] = x.get(c, 0) + 1
@@ -141,6 +148,16 @@ def span(agent, since='', until='', root=None):
 def total(n): return sum(n.get(k, 0) for k in KEYS[1:])
 
 
+def cost(n, main=False):
+    """الكلفة بوحدة سعر الإدخال: ما يساويه الاستهلاك لو كان كله إدخالاً جديداً. نسبة لا مال، فالاشتراك لا يعرض مقابلها."""
+    return round(sum(n.get(k, 0) * (HOUR if main and k == 'write' else r) for k, r in PRICE.items()))
+
+
+def late(n, before):
+    """نداء ماتت قبله الذاكرة المؤقتة، فكُتبت المحادثة كلها من جديد: لم يقرأ معظم ما كان قبله، وكتب ما يقاربه."""
+    return before > 20_000 and n['read'] < .6 * before and n['fresh'] + n['write'] > .5 * before
+
+
 def per_work(d):
     """{المشروع/العمل: {calls, total, read, of}}: استهلاك الوكيل الذي صنعه، وof على كم عمل قُسم."""
     out = {}
@@ -185,9 +202,9 @@ def data(days=14):
     if not d.get('days'): return None
     last = dict(sorted(d['days'].items())[-days:]); sums = lambda who: {k: sum((x.get(who) or {}).get(k, 0) for x in last.values()) for k in KEYS}; main, agents = sums('main'), sums('agents')
     why = {c: {'turns': sum((x.get('turns') or {}).get(c, 0) for x in last.values()), **{k: sum(((x.get('why') or {}).get(c) or {}).get(k, 0) for x in last.values()) for k in KEYS}} for c in CAUSES}
-    return dict(at=d['at'], since=d['since'], context=d.get('context'), main={**main, 'total': total(main)}, agents={**agents, 'total': total(agents)}, cold=sum(x.get('cold', 0) for x in last.values()), coldWrite=sum(x.get('coldWrite', 0) for x in last.values()),
+    return dict(at=d['at'], since=d['since'], context=d.get('context'), main={**main, 'total': total(main)}, agents={**agents, 'total': total(agents)}, cold=sum(x.get('cold', 0) for x in last.values()), cost=dict(main=cost(main, True), agents=cost(agents), late=sum(x.get('late', 0) for x in last.values()), lateCost=round(PRICE['write'] * sum(x.get('lateWrite', 0) for x in last.values()))), coldWrite=sum(x.get('coldWrite', 0) for x in last.values()),
                 why=[dict(cause=c, name=CAUSES[c], turns=n['turns'], calls=n['calls'], total=total(n)) for c, n in why.items() if n['calls'] or n['turns']],
-                days=[dict(day=k, main=total(x.get('main') or {}), agents=total(x.get('agents') or {}), calls=(x.get('main') or {}).get('calls', 0) + (x.get('agents') or {}).get('calls', 0)) for k, x in last.items()], share=None, first=firsts(d), compare=campaigns(d))
+                days=[dict(day=k, main=total(x.get('main') or {}), agents=total(x.get('agents') or {}), cost=cost(x.get('main') or {}, True) + cost(x.get('agents') or {}), calls=(x.get('main') or {}).get('calls', 0) + (x.get('agents') or {}).get('calls', 0)) for k, x in last.items()], share=None, first=firsts(d), compare=campaigns(d))
 
 
 def main(argv):
@@ -204,6 +221,8 @@ def main(argv):
     d = update(); g = data(); m = lambda n: f'{n / 1e6:.1f}م'
     if not g: print('غير متاح: لا سجل لكلود على هذا الجهاز'); return 0
     print(f"منذ {g['since'][:16]} · المدير {g['main']['calls']} نداء و{m(g['main']['total'])} وحدة (منها {m(g['main']['read'])} إعادة قراءة) · الوكلاء {g['agents']['calls']} نداء و{m(g['agents']['total'])}")
+    c = g['cost']; both = c['main'] + c['agents'] or 1; print(f"بالكلفة حسب نسب الأسعار الرسمية: المدير {100 * c['main'] / both:.0f}% · الوكلاء {100 * c['agents'] / both:.0f}% · انتظار أطول من خمس دقائق: {c['late']} مرة كلفت {m(c['lateCost'])}")
+    for x in g['days'][-2:]: print(f"  {x['day']}: كلفة {m(x['cost'])}")
     for x in g['why']: print(f"  {x['name']}: {x['turns']} دوراً · {x['calls']} نداء · {m(x['total'])}")
     print(f"أعاد قراءة المحادثة كلها من الصفر {g['cold']} مرة ({m(g['coldWrite'])}) · طول المحادثة الآن {m(g['context'] or 0)} · نسبة الاشتراك: غير متاح هنا"); return 0
 

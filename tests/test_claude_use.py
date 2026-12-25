@@ -55,6 +55,18 @@ class Use(Base):
     def test_a_cold_start_is_told(self):
         self.log([CLOCK, said(1, (2, 600_000, 59_580, 9)), said(2)]); C.update(self.r); d = C.data(); self.assertEqual((d['cold'], d['coldWrite'], d['context']), (1, 600_000, 1012))
 
+    def test_real_cost_follows_the_price_not_the_count(self):
+        """قراءة مليون وحدة أرخص من كتابة خمسين ألفاً. والمدير يدفع كتابة الساعة، والوكيل كتابة خمس الدقائق."""
+        n = dict(calls=1, fresh=100, write=1000, read=20_000, out=10); self.assertEqual((C.cost(n), C.cost(n, True)), (100 + 1250 + 1000 + 50, 100 + 2000 + 1000 + 50)); self.assertLess(C.cost(dict(read=1_000_000)), C.cost(dict(write=50_000)))
+        self.log([OWNER, said(1, (100, 1000, 20_000, 10))]); C.update(self.r); d = C.data(); self.assertEqual((d['cost']['main'], d['days'][0]['cost']), (3150, 3150))
+
+    def test_a_wait_past_five_minutes_is_counted_even_between_two_reads(self):
+        a = 's/subagents/agent-w.jsonl'; self.log([said(1, (0, 60_000, 0, 9)), said(2, (0, 500, 60_000, 9)), said(3, (0, 61_000, 0, 9))], a); C.update(self.r); self.log([said(4, (0, 400, 61_000, 9)), said(5, (0, 62_000, 0, 9))], a, 'a'); C.update(self.r); C.update(self.r)
+        c = C.data()['cost']; self.assertEqual((c['late'], c['lateCost']), (2, round(1.25 * 123_000)))
+
+    def test_a_short_wait_a_first_call_and_a_squeeze_are_not_waits(self):
+        self.log([said(1, (0, 60_000, 0, 9)), said(2, (0, 900, 60_000, 9)), said(3, (0, 9_000, 8_000, 9))], 's/subagents/agent-ok.jsonl'); C.update(self.r); self.assertEqual(C.data()['cost']['late'], 0)      # الضغط يصغّر المحادثة ولا يعيد كتابتها
+
     def test_no_word_leaves_the_log(self):
         self.log([OWNER, said(1), AGENT, said(2)]); C.update(self.r); kept = ''.join(f.read_text(encoding='utf-8') for f in (*(self.r / 'studio-state').rglob('*.json'), *(self.r / '.studio-local').rglob('*.json'))); self.assertIn('msg_1', kept); self.assertNotIn('السرّي', kept); self.assertNotIn('999999', kept); self.assertNotIn(SECRET, json.dumps(C.data(), ensure_ascii=False))
 

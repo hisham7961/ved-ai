@@ -1,6 +1,13 @@
-"""Local shot-change estimates and a contact sheet for a human or multimodal reviewer."""
-import html, math, re, statistics, subprocess
+"""Local shot-change estimates and a contact sheet for a human or multimodal reviewer.
+
+    python3 tools/review3.py look OUT.jpg ملف.png  ملف.png:x,y,w,h  فيلم.mp4@12.5  فيلم.mp4@12.5:x,y,w,h  فيلم.mp4@0-28/14 … [--max 1300]
+
+look ورقة نظر واحدة من صور وقصّات وإطارات أفلام، بحجم محدود. الإحداثيات على عرض ١٠٨٠ مهما كان مقاس الملف. وجدنا في ٢٥ ديسمبر ٢٠٢٦
+عشر نسخ من سكربت قصّ كتبها كل موظف لنفسه، و٣٢٤ سكربتاً مرتجلاً في ست ساعات. ثم Read للورقة في الرسالة نفسها.
+"""
+import html, math, re, statistics, subprocess, sys
 from pathlib import Path
+if __name__=='__main__':sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from tools import draft
 import atelier as lab
 import board
@@ -108,3 +115,56 @@ def review(f,r,out,tech,voicefile):
                 humanReview='pending',alignment='sentence' if voicefile else 'screen',sourcePauses=pauses)
     board.write(out/'technical.json',report)
     return report
+
+
+SPEC=re.compile(r'(?P<file>.+?)(?:@(?P<at>[0-9.]+)(?:-(?P<to>[0-9.]+)/(?P<n>[0-9]+))?)?(?::(?P<box>[0-9.]+(?:,[0-9.]+){3}))?')
+FILMS=('.mp4','.mov','.webm','.mkv')
+def pieces(spec):
+    """يفكّ وصفاً واحداً إلى (ملف، ثانية أو None، قصّة أو None، اسم قصير)."""
+    m=SPEC.fullmatch(spec); f=Path(m['file']) if m else None
+    if not f or not f.is_file():raise ValueError(f'لا ملف بهذا الوصف: {spec}')
+    if (f.suffix.lower() in FILMS)!=bool(m['at']):raise ValueError(f'الفيلم يلزمه ثانية بعد @، والصورة لا ثانية لها: {spec}')
+    box=[float(x) for x in m['box'].split(',')] if m['box'] else None; a=float(m['at']) if m['at'] else None
+    if box and not(box[2]>0 and box[3]>0):raise ValueError(f'قصّة بلا عرض أو ارتفاع: {spec}')
+    if m['n']:
+        n,b=int(m['n']),float(m['to'])
+        if not(1<n<=24 and b>a):raise ValueError(f'المدى من ثانية إلى أبعد منها، ومن إطارين إلى ٢٤: {spec}')
+        times=[a+(b-a)*(i+.5)/n for i in range(n)]
+    else:times=[a]
+    return [(f,s,box,(f.stem[-22:] if s is None else f'{s:.1f}s')+(' '+m['box'] if box and s is None else '')) for s in times]
+def grid(shapes,area):
+    """أفضل توزيع لصور بمقاساتها على ورقة مساحتها محدودة: (عرض الخانة، ارتفاعها، الأعمدة)."""
+    best=None
+    for cols in range(1,len(shapes)+1):
+        rows=math.ceil(len(shapes)/cols); r=statistics.median(w/h for w,h in shapes); ch=math.sqrt(area/(cols*rows*r)); cw=ch*r
+        if max(cw*cols,ch*rows)>1568:k=1568/max(cw*cols,ch*rows);cw,ch=cw*k,ch*k
+        used=sum(w*h*min(cw/w,ch/h)**2 for w,h in shapes)
+        if best is None or used>best[0]*1.02:best=(used,cw,ch,cols)
+    return max(24,int(best[1])),max(24,int(best[2])),best[3]
+def look(out,specs,tokens=1300):
+    """ورقة واحدة لا تتجاوز tokens تقريباً (العرض × الارتفاع ÷ ٧٥٠). تعيد (المسار، المقاس، التقدير)."""
+    import concurrent.futures,io
+    from PIL import Image,ImageDraw
+    parts=[p for s in specs for p in pieces(s)]
+    if not parts:raise ValueError('لا شيء يُنظر إليه')
+    def one(p):
+        f,at,box,_=p; im=Image.open(io.BytesIO(ff(f,'-frames:v','1','-f','image2pipe','-c:v','png','-')) if at is None and f.suffix.lower() in FILMS else f if at is None else io.BytesIO(subprocess.check_output(['ffmpeg','-v','error','-nostdin','-ss',f'{at:.3f}','-i',str(f),'-frames:v','1','-f','image2pipe','-c:v','png','-'],timeout=60)))
+        if im.mode in('RGBA','LA','P'):im=im.convert('RGBA');under=Image.new('RGBA',im.size,'#b9b9b9');im=Image.alpha_composite(under,im)
+        im=im.convert('RGB')
+        if box:k=im.width/1080;x,y,w,h=(v*k for v in box);im=im.crop((int(x),int(y),min(im.width,int(x+w)),min(im.height,int(y+h))))
+        if min(im.size)<2:raise ValueError(f'القصّة خارج الصورة: {f.name}')
+        return im
+    with concurrent.futures.ThreadPoolExecutor(3) as pool:ims=list(pool.map(one,parts))
+    tag=16 if len(ims)>1 else 0; cw,ch,cols=grid([i.size for i in ims],tokens*750*.94); rows=math.ceil(len(ims)/cols); ims=[i.resize((max(1,int(i.width*k)),max(1,int(i.height*k))),Image.LANCZOS) for i in ims for k in [min((cw-(4 if tag else 0))/i.width,ch/i.height,4)]]; cw,ch=max(i.width for i in ims)+(4 if tag else 0),max(i.height for i in ims); page=Image.new('RGB',(cw*cols,(ch+tag)*rows),'#ececec'); d=ImageDraw.Draw(page)
+    for i,(im,p) in enumerate(zip(ims,parts)):
+        x,y=i%cols*cw,i//cols*(ch+tag)
+        if tag:d.text((x+4,y+2),p[3].encode('ascii','replace').decode(),fill='#333')
+        page.paste(im,(x+(cw-im.width)//2,y+tag+(ch-im.height)//2))
+    out=Path(out); out.parent.mkdir(parents=True,exist_ok=True); page.save(out,quality=88); return out,page.size,round(page.width*page.height/750)
+
+
+if __name__=='__main__':
+    import argparse
+    a=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter); s=a.add_subparsers(dest='op',required=True); x=s.add_parser('look'); x.add_argument('out'); x.add_argument('specs',nargs='+'); x.add_argument('--max',type=int,default=1300); o=a.parse_args()
+    try:f,size,n=look(o.out,o.specs,o.max); print(f'انظر: {f} · {size[0]}×{size[1]} · نحو {n} وحدة')
+    except (ValueError,OSError,subprocess.SubprocessError) as e:sys.exit('توقف: '+str(e)[:300])

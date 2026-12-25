@@ -9,6 +9,11 @@
     python3 line.py run [--idle 120]                  العامل في الخلفية: يصيّر، ويفحص ما خرج، ويسلّم ما أُذن به
     python3 line.py deliver PROJECT VIDEO "ملاحظة" [--name NAME.mp4]   بعد مشاهدة الورقة والإطارات
     python3 line.py status                            ماذا يعمل الآن، وماذا ينتظر المشاهدة، وماذا تعثّر
+    python3 line.py job NAME "الأمر"                  أمر طويل يعمل منفصلاً. يعود النداء عند النهاية أو بعد أربع دقائق
+    python3 line.py job NAME                          يكمل انتظار الأمر نفسه
+
+لماذا أربع دقائق: ذاكرة كلود المؤقتة للموظف تعيش خمساً. قيس على ٩٠٠٠ نداء في ٢٤ و٢٥ ديسمبر ٢٠٢٦: بقيت في ٩٦٪ من الفجوات بين
+٤ دقائق ونصف و٥، وماتت في ٩٣٪ منها بعد خمس ونصف. وموتها يعني كتابة المحادثة كلها من جديد، بخمسة وعشرين ضعف سعر قراءتها.
 
 السجلّ في `.studio-local/line/log.jsonl` وحده مصدر الحالة: كل حدث سطر، ولا سطر يُعدَّل. العامل الذي يتوقف
 يكمل من مكانه عند `run` التالي، ويقفل نفسه إذا بقي بلا عمل المدة المحددة. والتسليم لا يبدأ من تلقاء نفسه:
@@ -20,6 +25,7 @@ ROOT = pathlib.Path(__file__).resolve().parent
 LINE = ROOT / '.studio-local/line'
 FAMILY = ROOT / 'motion/src/family'
 TRIES, REST = 3, 90          # محاولات التصيير، والثواني بينها: مصدر قيد التعديل لحظتها يصحّ بعد قليل
+HOLD, HAND = 240, 45       # أطول انتظار في نداء واحد بالثواني، والدقائق التي يصير بعدها التسليم والبدء من جديد أرخص من الانتظار
 TARGETS = (None, '-14.6', '-15.2')   # مدى الأداء انكمش أكثر من الحدّ؟ ينزل الهدف درجة ولا يُرخى الحارس
 lock = threading.Lock()
 
@@ -203,6 +209,32 @@ def cues(p, v, only=''):
         print(f"{i:>2} {d['beats'][i]['art']:<16} {z - a:.2f} ث «{' '.join(d['captions'][i].split())}» | " + ' '.join(f"{w['w']}@{w['s'] - a:.2f}" for w in d['words'][i]))
 
 
+def job(name, cmd=''):
+    """يبدأ أمراً طويلاً منفصلاً عن النداء، أو يكمل انتظاره. رمز الخروج رمز الأمر، والصفر وهو يعمل."""
+    if not re.fullmatch(r'[a-z0-9][a-z0-9_-]{0,40}', name): sys.exit('توقف: اسم بسيط بحروف إنجليزية صغيرة وأرقام')
+    d = LINE / 'jobs'; d.mkdir(parents=True, exist_ok=True); card, out, code = (d / f'{name}.{x}' for x in ('json', 'log', 'rc')); child = None
+    old = json.loads(card.read_text(encoding='utf-8')) if card.is_file() else None
+    def lives(pid):
+        if child: return child.poll() is None
+        try: os.kill(pid, 0); return True
+        except OSError: return False
+    if cmd:
+        if old and not code.is_file() and lives(old['pid']):
+            if old['cmd'] != cmd: sys.exit(f'توقف: {name} يعمل بأمر آخر. اختر اسماً آخر أو انتظره: python3 line.py job {name}')
+        else:
+            code.unlink(missing_ok=True); part = code.with_suffix('.part')
+            child = subprocess.Popen(['bash', '-c', 'bash -c "$0" > "$1" 2>&1; echo $? > "$2" && mv "$2" "$3"', cmd, str(out), str(part), str(code)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+            old = dict(cmd=cmd, pid=child.pid, at=time.time()); card.write_text(json.dumps(old, ensure_ascii=False), encoding='utf-8')
+    if not old: sys.exit(f'توقف: لا أمر باسم {name}. ابدأه: python3 line.py job {name} "الأمر"')
+    end = time.time() + HOLD
+    while not code.is_file() and lives(old['pid']) and time.time() < end: time.sleep(.5)
+    if not code.is_file() and not lives(old['pid']): time.sleep(.5)      # كتابة الرمز آخر ما يفعله، وقد تسبقها هذه النظرة
+    said = tail(out.read_text(encoding='utf-8', errors='replace') if out.is_file() else ''); took = int((code.stat().st_mtime if code.is_file() else time.time()) - old['at'])
+    if code.is_file(): rc = int(code.read_text().strip() or 1); print(f"{'تمّ' if not rc else 'فشل'}: {name} · رمز {rc} · {took} ث · {said}"); return rc
+    if not lives(old['pid']): print(f'انقطع: {name} بعد {took} ث بلا رمز خروج · {said}'); return 1
+    print(f'يعمل: {name} · {took} ث · {said}\nأعد النداء نفسه: python3 line.py job {name}' + (f' · صار فوق {HAND} دقيقة: سجّل التسليم وانتهِ، فالبدء من جديد أرخص' if took > HAND * 60 else '')); return 0
+
+
 def ago(at):
     m = int((datetime.datetime.now(datetime.timezone.utc) - datetime.datetime.fromisoformat(at)).total_seconds() // 60)
     return 'الآن' if m < 1 else f'منذ {m} د' if m < 90 else f'منذ {m // 60} س'
@@ -229,7 +261,9 @@ def main(argv=None):
     x = s.add_parser('cues'); x.add_argument('project'); x.add_argument('video'); x.add_argument('only', nargs='?', default='')
     x = s.add_parser('deliver'); x.add_argument('project'); x.add_argument('video'); x.add_argument('note'); x.add_argument('--name', default='')
     for n in ('run', '_worker'): s.add_parser(n).add_argument('--idle', type=int, default=120)
+    x = s.add_parser('job'); x.add_argument('name'); x.add_argument('cmd', nargs='?', default='')
     s.add_parser('status'); o = a.parse_args(argv)
+    if o.do == 'job': return job(o.name, o.cmd)
     if o.do == 'voice':
         bad = 0
         for v in o.videos: code, said = run(['python3', 'remotion_build.py', v, 'take-01', 'plan'], o.project); bad |= bool(code); print(o.project, v, 'تمّ' if not code else 'توقّف', '·', tail(said, 2))

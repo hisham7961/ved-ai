@@ -1,7 +1,9 @@
-import json, pathlib, tempfile, unittest
+import json, os, pathlib, tempfile, time, unittest
 from unittest import mock
 
 import line
+
+NAP = time.sleep
 
 
 class Base(unittest.TestCase):
@@ -119,6 +121,38 @@ class Add(Base):
             with self.assertRaises(SystemExit): line.main(a)
         self.assertEqual(line.main(['add', 'demo', 'one', '--cut', 'cut-02', '--take', 'take-02']), 0); self.assertEqual([line.jobs()[('demo', 'one')][k] for k in ('cut', 'take')], ['cut-02', 'take-02'])
 
+
+
+class Job(Base):
+    """الأمر الطويل: يعمل منفصلاً، ولا يحبس النداء حتى تموت الذاكرة المؤقتة."""
+    def setUp(self):
+        super().setUp(); self.said = []; p = mock.patch.object(line.time, 'sleep', NAP); p.start(); self.addCleanup(p.stop); self.show = mock.patch('builtins.print', lambda *a, **k: self.said.append(' '.join(map(str, a)))); self.show.start(); self.addCleanup(self.show.stop)
+
+    def test_a_long_command_gives_the_call_back_then_finishes(self):
+        with mock.patch.object(line, 'HOLD', .6):
+            began = time.time(); self.assertEqual(line.job('slow', 'echo بدأ; sleep 2; echo خلص'), 0); self.assertLess(time.time() - began, 1.9)
+            self.assertIn('يعمل: slow', self.said[-1]); self.assertIn('line.py job slow', self.said[-1])
+            for _ in range(8):
+                line.job('slow')
+                if 'تمّ' in self.said[-1]: break
+        self.assertIn('تمّ: slow · رمز 0', self.said[-1]); self.assertIn('خلص', self.said[-1])
+
+    def test_a_failure_keeps_its_code_and_last_words(self):
+        self.assertEqual(line.job('bad', 'echo السبب; exit 3'), 3); self.assertIn('فشل: bad · رمز 3', self.said[-1]); self.assertIn('السبب', self.said[-1])
+
+    def test_a_killed_command_is_said_not_waited_for(self):
+        with mock.patch.object(line, 'HOLD', .4): line.job('cut', 'sleep 30')
+        pid = json.loads((line.LINE / 'jobs/cut.json').read_text())['pid']; os.killpg(pid, 9); os.waitpid(pid, 0)
+        self.assertEqual(line.job('cut'), 1); self.assertIn('انقطع: cut', self.said[-1])
+
+    def test_a_name_in_use_or_unknown_or_unsafe_is_refused(self):
+        with mock.patch.object(line, 'HOLD', .3):
+            line.job('one', 'sleep 3')
+            with self.assertRaises(SystemExit): line.job('one', 'echo آخر')
+            line.job('one', 'sleep 3')
+        for bad in ('ghost', '../x', 'A b'):
+            with self.assertRaises(SystemExit): line.job(bad)
+        self.assertLess(line.HOLD, 300 - 45)      # تبقى للنموذج مهلة يكتب فيها نداءه التالي قبل الخمس
 
 if __name__ == '__main__':
     unittest.main()
