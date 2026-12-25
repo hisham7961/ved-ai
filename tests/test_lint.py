@@ -22,6 +22,15 @@ class Lazim(unittest.TestCase):
             self.assertIsNone(lint_copy.lazim(t), t)
 
 
+class Ledger(unittest.TestCase):
+    """ما كُتب لدفتر الإنتاج لا يُعرض. و«دفتر» وحدها كلمة من يوم التاجر رُفضت غلطاً."""
+    def said(self, t): out = []; lint_copy.check_caption(t, 'سطر', out); return [x for x in out if 'لفظ من دفتر الإنتاج' in x[2]]
+
+    def test_the_word_itself_passes_and_the_ledger_does_not(self):
+        for t in ('دفتر الطلبات', 'عند إم العروس دفتر ما عم يتسكّر', 'صفحة من دفترك'): self.assertEqual(self.said(t), [], t)
+        for t in ('إطار منقّح من الوثيقة', 'من دفتر الإنتاج', 'دفتر اللقطات ٣'): self.assertTrue(self.said(t), t)
+
+
 class Brand(unittest.TestCase):
     """المالك صحّح الاسمين بنفسه، فلا يمرّ الإملاء القديم إلى صوت ولا شاشة."""
     def test_wrong_spelling_is_caught_even_with_marks(self):
