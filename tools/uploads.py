@@ -143,6 +143,7 @@ def receipts(days=0):
     since = (board.now() - dt.timedelta(days=days)).date().isoformat() if days else ''; out = []
     for f in board.state().glob('*/receipts*/*/*.json'):
         r = board.read(f, {})
+        if not isinstance(r, dict): continue                          # قائمة ما حُذف من الجهاز بعد وصوله تُحفظ بين الإيصالات، وليست إيصالاً
         if r.get('fileId') and r.get('sha256Checksum') and not r.get('archived') and not str(r.get('project')).startswith('studio-') and str(r.get('verifiedAt') or r.get('checkedAt') or '')[:10] >= since: out.append((r.get('project', ''), r.get('name', ''), r['fileId'], r['sha256Checksum'], ''))
     local = meter.STATE / 'images'
     for r in board.read(board.state() / 'images.json', []):
