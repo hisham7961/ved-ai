@@ -27,3 +27,13 @@ class Twins(unittest.TestCase):
             self.assertEqual(sorted(p.name for p, _ in tidy.twins(on(*every), d)), ['a-v1.png', 'cut-01.mp4', 'final-1.mp4', 'final-2.mp4'])
             self.assertEqual([p.name for p, _ in tidy.twins(on(box / 'export/final-1.mp4', box / 'export/final-3.mp4'), d)], ['final-1.mp4'])
             self.assertEqual(tidy.twins({}, d), [])
+
+    def test_the_last_image_goes_only_when_its_thumbnail_is_kept(self):
+        """اللوحة تعرض المصغّرة، والأصل على Drive. ما لا مصغّرة له، أو عمره أقل من نصف يوم، أو لا توأم له يبقى."""
+        import hashlib
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); img = d / 'images'; box = d / 'thumbs'; img.mkdir(); box.mkdir(); F = {}
+            for n, h in (('old-v1.png', 20), ('bare-v1.png', 20), ('new-v1.png', 3), ('lone-v1.png', 20)): F[n] = p = img / n; p.write_bytes(n.encode()); os.utime(p, (time.time() - h * 3600,) * 2)
+            for n in ('old-v1.png', 'new-v1.png', 'lone-v1.png'): (box / f"picture-{hashlib.sha256(tidy.sha(F[n]).encode()).hexdigest()[:16]}-9-9.webp").write_bytes(b'x')
+            on = {tidy.sha(p): p.stat().st_size for n, p in F.items() if n != 'lone-v1.png'}
+            self.assertEqual([p.name for p, _ in tidy.twins(on, d)], ['old-v1.png'])

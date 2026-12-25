@@ -36,7 +36,7 @@ def bundles(root=None, hours=1):
 
 def twins(stored, state=None, hours=6):
     """نسخ محلية تجاوزها أحدث منها، ولكل واحدة توأم على Drive بالبصمة نفسها: تصدير فيلم صُدّر بعده غيره، وصورة لها إصدار أعلى.
-    stored: {البصمة: الحجم} مما على Drive الآن وليس في سلّته. آخر نسخة لا تُمسّ، ولا ما لا توأم له، ولا ما عمره أقل من ست ساعات."""
+    stored: {البصمة: الحجم} مما على Drive الآن وليس في سلّته. آخر نسخة من فيلم لا تُمسّ، ومن صورة لا تُمسّ إلا بعد أن تُحفظ مصغّرتها، ولا ما لا توأم له، ولا ما عمره أقل من ست ساعات."""
     state = Path(state or meter.STATE); sizes = set(stored.values()); out = []; age = lambda p: p.stat().st_mtime
     def add(old, why): out.extend((p, why) for p in old if p.is_file() and not p.is_symlink() and p.stat().st_size in sizes and age(p) < time.time() - hours * 3600 and stored.get(sha(p)) == p.stat().st_size)
     for video in state.glob('projects/*/videos/*'):
@@ -46,6 +46,10 @@ def twins(stored, state=None, hours=6):
     for p in (state / 'images').glob('*.png'):
         if m := re.fullmatch(r'(.+)-v(\d+)\.png', p.name): last.setdefault(m[1], []).append((int(m[2]), p))
     for files in last.values(): add([p for _, p in sorted(files)[:-1]], 'صورة لها إصدار أعلى، وهي على Drive')
+    # آخر نسخة نفسها: بعد نصف يوم تكفي مصغّرتها للوحة، والأصل على Drive ببصمته. أربعة غيغا كانت محفوظة مرتين (٢٥ ديسمبر ٢٠٢٦)
+    heads = {f.name.rsplit('-', 2)[0] for f in (state / 'thumbs').glob('*.webp')}; seen = {p for p, _ in out}
+    shown = lambda p: age(p) < time.time() - 12 * 3600 and any(f"{k}-{hashlib.sha256(sha(p).encode()).hexdigest()[:16]}" in heads for k in ('picture', 'page'))
+    add([p for files in last.values() for _, p in files if p not in seen and shown(p)], 'صورة على Drive، ومصغّرتها للوحة محفوظة')
     return out
 
 
