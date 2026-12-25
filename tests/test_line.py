@@ -138,7 +138,7 @@ class Job(Base):
         self.assertIn('تمّ: slow · رمز 0', self.said[-1]); self.assertIn('خلص', self.said[-1])
 
     def test_a_failure_keeps_its_code_and_last_words(self):
-        self.assertEqual(line.job('bad', 'echo السبب; exit 3'), 3); self.assertIn('فشل: bad · رمز 3', self.said[-1]); self.assertIn('السبب', self.said[-1])
+        self.assertEqual(line.job('bad', 'echo السبب; exit 3'), 3); self.assertIn('فشل: bad · رمز 3', self.said[-1]); self.assertIn('السبب', self.said[-1]); self.assertIn('jobs/bad.log', self.said[-1])
 
     def test_a_killed_command_is_said_not_waited_for(self):
         with mock.patch.object(line, 'HOLD', .4): line.job('cut', 'sleep 30')

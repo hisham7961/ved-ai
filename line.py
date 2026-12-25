@@ -230,7 +230,7 @@ def job(name, cmd=''):
     while not code.is_file() and lives(old['pid']) and time.time() < end: time.sleep(.5)
     if not code.is_file() and not lives(old['pid']): time.sleep(.5)      # كتابة الرمز آخر ما يفعله، وقد تسبقها هذه النظرة
     said = tail(out.read_text(encoding='utf-8', errors='replace') if out.is_file() else ''); took = int((code.stat().st_mtime if code.is_file() else time.time()) - old['at'])
-    if code.is_file(): rc = int(code.read_text().strip() or 1); print(f"{'تمّ' if not rc else 'فشل'}: {name} · رمز {rc} · {took} ث · {said}"); return rc
+    if code.is_file(): rc = int(code.read_text().strip() or 1); print(f"{'تمّ' if not rc else 'فشل'}: {name} · رمز {rc} · {took} ث · {said}" + (f'\nالسجل كاملاً: {out}' if rc else '')); return rc
     if not lives(old['pid']): print(f'انقطع: {name} بعد {took} ث بلا رمز خروج · {said}'); return 1
     print(f'يعمل: {name} · {took} ث · {said}\nأعد النداء نفسه: python3 line.py job {name}' + (f' · صار فوق {HAND} دقيقة: سجّل التسليم وانتهِ، فالبدء من جديد أرخص' if took > HAND * 60 else '')); return 0
 
