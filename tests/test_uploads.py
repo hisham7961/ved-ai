@@ -141,7 +141,7 @@ class Verify(Base):
         self.assertEqual(uploads.data()['check']['n'], 1); self.assertEqual(uploads.verify(listing=drive_upload.everything('t'))['bad'], [])
 
     def test_a_list_kept_among_the_receipts_does_not_stop_the_check(self):
-        """٢٥ ديسمبر: قائمة ما حُذف من الجهاز بعد وصوله حُفظت في مجلد الإيصالات، فتوقّفت المطابقة كلها على Drive يوماً."""
+        """٢٥ ديسمبر: قائمة ما حُذف من الجهاز بعد وصوله حُفظت في مجلد الإيصالات، فسقطت أول مطابقة بعدها مع Drive."""
         self.quiet(deliver.send, str(self.film), dict(FACTS)); board.write(board.state() / 'studio-overview' / 'receipts' / 'disk' / 'films.json', [dict(path='x', drive='y', sha256='0' * 64, size=1)])
         d = uploads.verify(listing=drive_upload.everything('t')); self.assertEqual((d['checked'], d['bad']), (1, []))
 
