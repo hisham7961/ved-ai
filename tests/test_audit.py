@@ -1,5 +1,5 @@
 """ما كشفه اختبار كل أداة لوحدها ٢٠٢٦-١٢-٢٤: كل عيب هنا أُعيد إنتاجه ثم أُصلح."""
-import contextlib, io, json, os, pathlib, subprocess, sys, tempfile, unittest
+import contextlib, io, json, os, pathlib, shutil, subprocess, sys, tempfile, unittest
 from unittest import mock
 ROOT = pathlib.Path(__file__).resolve().parents[1]; sys.path.insert(0, str(ROOT))
 import backup, brand_names, check_lang, check_shots, publish
@@ -40,7 +40,7 @@ class Audit(unittest.TestCase):
 
     def test_two_commands_do_not_lose_a_task(self):
         for f in ROOT.glob('*.py'): (self.root / f.name).write_bytes(f.read_bytes())
-        (self.root / 'tools').symlink_to(ROOT / 'tools'); (self.root / 'studio-state/rayhan').mkdir(parents=True); (self.root / 'studio-state/rayhan/board.json').write_text('{}')
+        shutil.copytree(ROOT / 'tools', self.root / 'tools', ignore=shutil.ignore_patterns('__pycache__')); (self.root / 'studio-state/rayhan').mkdir(parents=True); (self.root / 'studio-state/rayhan/board.json').write_text('{}')
         ps = [subprocess.Popen([sys.executable, 'cycle.py', 'add', '--project', 'rayhan', '--task', f'مهمة {i}'], cwd=self.root, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) for i in range(6)]
         errs = [p.communicate()[1] for p in ps]; got = json.loads(subprocess.run([sys.executable, 'cycle.py', 'show'], cwd=self.root, capture_output=True, text=True).stdout)
         self.assertEqual(len(got['queue']), 6, errs)

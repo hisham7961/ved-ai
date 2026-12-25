@@ -43,14 +43,30 @@ class Base(unittest.TestCase):
     def states(self): return {(r['project'], r['video'], r['take']): r['state'] for r in cost.judge(voice.history())}
 
 
-@unittest.skipUnless(MEDIA, 'FFmpeg needed')
-
 class Plans(Base):
-    def test_an_addition_without_titles_does_not_stop_the_watch(self):
-        """ملف إضافات على الخطة بلا عناوين أسقط مراقبة الرصيد كلها من عصر ٢٤ إلى فجر ٢٥ ديسمبر."""
-        d = self.r / 'studio-state/studio-overview/plans/data'; d.mkdir(parents=True); (d / 'videos.json').write_text(json.dumps([dict(project='demo', title='فيلم', rec='one', beats=[dict(line='سطر')])], ensure_ascii=False), encoding='utf-8'); (d / 'add.json').write_text(json.dumps([dict(project='demo', id='x-1', line1='بوست')], ensure_ascii=False), encoding='utf-8')
-        self.assertEqual([x[1] for x in cost.plans()], ['فيلم']); self.assertEqual(cost.planned_recordings(), {('demo', 'one')})
+    def rows(self, **files):
+        d = self.r / 'studio-state/studio-overview/plans/data'; d.mkdir(parents=True, exist_ok=True); [p.unlink() for p in d.glob('*.json')]
+        for k, v in files.items(): (d / f'{k}.json').write_text(v if isinstance(v, str) else json.dumps(v, ensure_ascii=False), encoding='utf-8')
+        faults = []; return [tuple(x[:3]) for x in cost.plans(faults)], faults
 
+    def test_an_addition_without_titles_is_counted_and_does_not_stop_the_watch(self):
+        """صفّ فيديو بلا عنوان أوقف مراقبة الرصيد كلها ليلة ٢٤ ديسمبر. وأول إصلاح أسقطه من العدّ بصمت، فرفضه المراجع."""
+        got, faults = self.rows(videos=[dict(project='demo', title='فيلم', rec='one', beats=[dict(line='سطر')])], add=[dict(project='demo', id='x-1', line1='بوست', format='صورة'), dict(project='demo', id='x-2', format='فيديو', rec='two')])
+        self.assertEqual(sorted(got), [('demo', 'x-2', 'two'), ('demo', 'فيلم', 'one')]); self.assertEqual(faults, []); self.assertEqual(cost.planned_recordings(), {('demo', 'one'), ('demo', 'two')})
+
+    def test_a_broken_plan_is_told_and_the_rest_is_still_counted(self):
+        got, faults = self.rows(a='{', b='null', c=[], d=[7, dict(title='بلا مشروع')], e=dict(videos=[dict(project='demo', title='فيلم', beats=[None, dict(line='س')])], items=[dict(project='demo', id='i', format='فيديو'), dict(project='demo', id='no')]), f=dict(videos=None, items=None))
+        self.assertEqual(sorted(got), [('demo', 'i', ''), ('demo', 'فيلم', '')]); self.assertEqual(len(faults), 4); self.assertTrue(all(any(f'{k}.json' in x for x in faults) for k in 'abd'))
+
+    def test_whoever_reads_the_number_hears_that_a_plan_was_not_read(self):
+        """المراجع: نصف ملف مقصوصاً أنزل الحاجة من ٥٢٨٤ إلى ٣٢١٥، والمراقبة والسقف المقترح صامتان."""
+        film = dict(project='demo', title='فيلم', beats=[dict(line='سطر أول'), dict(line='سطر ثانٍ')])
+        _, faults = self.rows(videos=[film], cosm='{"videos": [{"proj'); self.assertEqual(len(faults), 1); got = []; self.assertEqual(len(cost.needed([], got)), 2 - cost.arabic_only('demo')); self.assertEqual(got, faults)
+        for r in (cost.watch([])['alerts'], cost.propose([])['why']): self.assertIn('cosm.json', json.dumps(r, ensure_ascii=False)); self.assertIn('أكبر من المكتوب', json.dumps(r, ensure_ascii=False))
+        _, faults = self.rows(videos='\ufeff' + json.dumps([film], ensure_ascii=False)); self.assertEqual(faults, []); self.assertNotIn('أكبر من المكتوب', json.dumps(cost.watch([]), ensure_ascii=False))      # علامة ترتيب البايتات ليست تلفاً
+
+
+@unittest.skipUnless(MEDIA, 'FFmpeg needed')
 class Guard(Base):
     LINES = ['وين راح الزبون؟', 'رجع بعد شوي.']
 

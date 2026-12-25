@@ -46,7 +46,7 @@ SAID = ('title', 'caption', 'description', 'poll', 'firstComment', 'pinnedCommen
 JOINED = {'caption': ('hashtags',), 'description': ('chapters', 'hashtags')}
 ONE_LINE = {'tiktok'}                                                                     # وصفه يُعرض متصلاً بلا أسطر
 STICKER = {'instagram'}                                                                   # ستوريه يقبل ملصق رابط وملصق تصويت
-SECOND = re.compile(r'ستوري (?:ثان|تان|واحد[ةه] ثان)|second story', re.I)                # التصويت في ستوري بعدها: لا مكان له على التصميم
+NEXT_STORY = re.compile(r'ستوري (?:ثان|تان|واحد[ةه] ثان)|second story', re.I)                # التصويت في ستوري بعدها: لا مكان له على التصميم
 OUR_IMAGE = '4:5'                                                                         # نسبة صورنا حين لا يُقاس الملف
 LABEL = {'title': 'العنوان', 'caption': 'الكابشن', 'description': 'الوصف', 'hashtags': 'الوسوم', 'tags': 'العلامات',
          'alt': 'النص البديل', 'link': 'الرابط', 'poll': 'سؤال التصويت', 'firstComment': 'التعليق الأول', 'pinnedComment': 'التعليق المثبّت',
@@ -1191,7 +1191,7 @@ class Check(Report):
         elif picks and not (2 <= len(picks) <= 4 and all(picks)): self.warn(f'{p}.poll', f'الخيارات من ٢ إلى ٤ بينها « / »، وهنا {len(picks)}.', text)
         for x in picks:
             if shown(x) > 26: self.warn(f'{p}.poll', f'خيار طويل على الملصق ({shown(x)} حرفاً): اختصره إلى ٢٦.', x)
-        if self.studio.spot(self.ctx.id, self.asset) == [] and not SECOND.search(txt(self.pack.get('notes'))):
+        if self.studio.spot(self.ctx.id, self.asset) == [] and not NEXT_STORY.search(txt(self.pack.get('notes'))):
             self.warn(f'{p}.poll', 'لا مساحة فاضية للملصق فوق خطّ الأزرار: اترك له مكاناً في التصميم، أو اكتب في الملاحظات أن التصويت في ستوري ثانية بعدها.', text)
 
     def media(self, p, fmt, shape):

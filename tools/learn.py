@@ -35,7 +35,8 @@ def load(project=''): return {**{k: [] for k in ('errors', 'lessons', 'changes',
 def projects(): return sorted(p.parent.name for p in board.state().glob('*/board.json'))
 def text(v, n=400):
     v = board.clean(v, n); need(not backup.leaks(v) and not backup.says_password(v), 'في النصّ ما يشبه سرّاً. احذفه'); return v
-def who(v): return text(v, 40).lower()                                   # «Reviewer» و« reviewer» شخص واحد
+LEAD = {'director', 'manager', 'lead', 'main', 'مدير', 'المدير', 'مدير الاستوديو', 'المخرج'}      # كلها المحادثة الرئيسية: ما أصلحته باسم أغلقته باسم آخر (٢٥ ديسمبر)
+def who(v): v = text(v, 40).lower(); return 'المدير' if v in LEAD else v      # «Reviewer» و« reviewer» شخص واحد
 def find(rows, key, what):
     row = next((r for r in rows if r['id'] == key), None); need(row, f'لا {what} بهذا المعرّف: {key}'); return row
 
@@ -66,6 +67,9 @@ def error(op, key, project='', **a):
         else: row = find(rows, key, 'خطأ')
         if a.get('stage'): row['stage'] = at_stage(a['stage'])
         if op == 'again': back(row, text(a.get('what')))
+        if op == 'reopen':                  # أُغلق قبل أن يراجعه أحد، أو راجعه مراجع فرفض إصلاحه. ليس رجوعاً للخطأ، فلا يُعدّ راجعاً
+            need(row['state'] == 'closed', 'ليس مغلقاً'); need(a.get('by') and a.get('note'), 'من أعاد فتحه ولماذا؟ --by و--note')
+            row['tries'].append(dict(at=now(), ok=False, by=who(a['by']), note=text(a['note']))); row.setdefault('refused', []).append(row['fix']); row.update(state='open', fix='')
         if op == 'fix' or op == 'add' and a.get('fix'):
             row['cause'] = text(a.get('cause')) or row['cause']; need(row['cause'], 'لا إصلاح بلا سبب جذري: --cause'); need(a.get('fix') and a.get('by'), '--fix و--by واجبان')
             row.update(fix=text(a['fix']), fixedBy=who(a['by']), fixedAt=now(), state='fixed')
@@ -99,12 +103,21 @@ def check(name):
     return dict(at=now(), test=name, ok=r.returncode == 0 and ran, seconds=round(time.monotonic() - began, 1), said='' if r.returncode == 0 else board.clean((r.stderr or r.stdout)[-240:], 240))
 
 
+def judged(proof, key):
+    """حكم المراجع في ملفه: آخر سطر يذكر معرّف الخطأ يقول «مقبول». الاسم في --by يكتبه أي أحد، والحكم يكتبه من جرّب."""
+    f = Path(proof) if Path(proof).is_absolute() else meter.ROOT / proof; need(f.is_file(), 'ملف المراجعة غير موجود: ' + str(proof))
+    said = [x for x in f.read_text(encoding='utf-8').splitlines() if re.search(rf'(?<![\w-]){re.escape(key)}(?![\w-])', x)]
+    return bool(said) and 'مقبول' in said[-1] and 'مرفوض' not in said[-1] and 'غير مقبول' not in said[-1]
+
+
 def close(key, project='', test='', proof='', note='', by=''):
     row = find(load(project)['errors'], key, 'خطأ')
     by = who(by); need(row['fix'], 'لا يُغلق قبل كتابة إصلاحه: error fix' + ('. والإصلاح السابق لم يكفِ' if row.get('failed') else '')); need(by, 'من راجع؟ --by'); need(test or proof, 'لا يُغلق خطأ بلا إعادة اختبار: --test أو --proof')
-    need(test or len(row['seen']) < 2, f"تكرّر {len(row['seen'])} مرات، فلا يُغلق إلا باختبار آلي: --test"); need(test or by != row['fixedBy'], 'من أصلح لا يشهد لإصلاحه. راجع آخر، أو اختبار آلي')
+    fixer = who(row.get('fixedBy') or ''); need(by != fixer or not test, 'من أصلح لا يغلق ولو نجح اختباره: يغلقه من راجع الإصلاح'); need(row['kind'] != 'tool' or note, 'عطل أداة: اكتب في --note ما الذي جرّبه المراجع بنفسه')
+    need(row['kind'] != 'tool' or proof and judged(proof, key), 'عطل أداة: --proof ملف المراجعة، وآخر سطر فيه يذكر ' + key + ' يقول «مقبول»')
+    need(test or len(row['seen']) < 2, f"تكرّر {len(row['seen'])} مرات، فلا يُغلق إلا باختبار آلي: --test"); need(test or by != fixer, 'من أصلح لا يشهد لإصلاحه. راجع آخر، أو اختبار آلي')
     if proof: need((Path(proof) if Path(proof).is_absolute() else meter.ROOT / proof).is_file() and note, 'الدليل ملف موجود، ومعه --note بما أثبته')
-    run = check(test) if test else dict(at=now(), proof=text(proof, 200), note=text(note), ok=True)
+    run = {**(check(test) if test else dict(at=now(), ok=True)), **({'proof': text(proof, 200)} if proof else {}), **({'note': text(note)} if note else {})}
     with edit(project) as d:
         held = (len(row['seen']), row['fix']); row = find(d['errors'], key, 'خطأ'); need((len(row['seen']), row['fix']) == held, 'تغيّر الخطأ أثناء اختباره. أعد المحاولة'); row['tries'].append({**run, 'by': by}); row['tries'] = row['tries'][-10:]
         if run['ok']: row.update(state='closed', closedAt=now(), test=test or row.get('test', ''))
@@ -366,7 +379,7 @@ def data(pids=None):
 
 def add(subs):
     P = lambda name, ops, **k: (lambda p: (p.add_argument('op', choices=ops), p.add_argument('id', nargs='?', default=''), p)[-1])(subs.add_parser(name, **k))
-    e = P('error', ('add', 'again', 'fix', 'close', 'tune', 'retest', 'list'), help='خطأ بسببه، ولا يُغلق بلا إعادة اختبار')
+    e = P('error', ('add', 'again', 'fix', 'close', 'reopen', 'tune', 'retest', 'list'), help='خطأ بسببه، ولا يُغلق بلا إعادة اختبار')
     for k in ('what', 'cause', 'kind', 'where', 'fix', 'by', 'tags', 'project', 'test', 'proof', 'note', 'apart', 'stage'): e.add_argument('--' + k, default='')
     l = P('lesson', ('add', 'share', 'retire', 'tune', 'list'), help='درس عام أو لمشروع')
     for k in ('what', 'source', 'by', 'tags', 'project', 'stage'): l.add_argument('--' + k, default='')

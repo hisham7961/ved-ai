@@ -112,7 +112,8 @@ python3 lab.py handoff PROJECT VIDEO                 # آخر تسليم لهذ�
 | قبل أي عمل | `lab.py recall "وصف العمل" --project P --who ROLE`. و`cycle.py start` يُرجعه وحده في `before`، وملخص كل دور يحمل ما يخصّه |
 | ظهر خطأ | `lab.py error add ID --what --cause --kind tool\|staff\|planning\|execution --by ROLE [--project P]`، ثم `error fix` |
 | رجع الخطأ نفسه | `lab.py error again ID` ويعود مفتوحاً وإصلاحه القديم مرفوض، ولا يُغلق إلا بإصلاح جديد واختبار آلي |
-| إغلاقه | `lab.py error close ID --test tests.test_x --by`، أو `--proof ملف --note` من غير من أصلح |
+| إغلاقه | `lab.py error close ID --test tests.test_x --by`، أو `--proof ملف --note` من غير من أصلح. **وعطل الأداة** يلزمه الثلاثة معاً: الاختبار، وملف المراجعة الذي يقول آخر سطر يذكر المعرّف فيه «مقبول»، و`--note` بما جرّبه المراجع |
+| مراجع رفض الإصلاح | `lab.py error reopen ID --by --note`: يعود مفتوحاً، ولا يُعدّ خطأً رجع |
 | آخر كل دورة | `lab.py error retest`: يعيد كل اختبار أغلق خطأً، والساقط يفتح خطأه |
 | درس من عمل | `lab.py lesson add ID --what --tags --source --by [--project P]`. والعام لا يُقبل وفيه اسم مشروع |
 | بعد كل عمل | `lab.py rate NAME --as staff\|skill --work ID --score 1-5 --by ROLE [--good --bad --setting]`، وللمهارة `--maker` من استعملها |

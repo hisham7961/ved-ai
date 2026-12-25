@@ -775,6 +775,10 @@ class Images(Case):
         busy = (np.random.default_rng(3).integers(0, 2, (240, 135, 1)) * 255).repeat(3, 2).astype('uint8'); f = self.root / 'one.png'; Image.fromarray(busy).resize((1080, 1920), Image.NEAREST).save(f); self.assertEqual(spot(f), [])
         a = np.asarray(Image.open(f)).copy(); a[700:1040, 490:1030] = 90; Image.fromarray(a).save(f); x, y = spot(f); self.assertTrue(44 <= x <= 49 and 36 <= y <= 40, (x, y)); self.assertIn('يمين', P.place([x, y]))
         a[700:1040, 490:1030] = np.asarray(Image.open(f))[0:340, 0:540]; a[1600:1910, 60:1000] = 90; Image.fromarray(a).save(f); self.assertEqual(spot(f), [], 'الفراغ تحت خطّ الأزرار ليس مكاناً')
+        # والحزمة نفسها: تُنبَّه على تصميم ممتلئ، وتسكت حين تكتب أن التصويت في ستوري ثانية (كان اسم النمط مستعملاً لغيره في الملف، فلم يسكت التنبيه)
+        pack = lambda **more: self.shot('story', {'instagram': {'format': 'story', 'caption': 'شوف البطاقات', 'link': f'https://{URL}', 'poll': 'مين سقاه؟ أنا / الجار'}, 'facebook': {'format': 'story'}}, 'story', '9:16') | more
+        for name in {x['name'] for x in json.loads((self.root / 'studio-state/images.json').read_text(encoding='utf-8')) if 'story' in x['name']} | {'rayhan-story-ar.png'}: (self.root / '.studio-local/images').mkdir(parents=True, exist_ok=True); Image.fromarray(busy).resize((1080, 1920), Image.NEAREST).save(self.root / '.studio-local/images' / name)
+        self.warns('instagram.poll', ['لا مساحة فاضية'], **pack()); self.clean(**pack(notes='التصويت في ستوري ثانية بعدها.'))
 
 
 class Shelf(Case):

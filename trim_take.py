@@ -13,6 +13,7 @@ import atelier as lab
 import board,studio
 
 FADE=.012
+VOICE=400          # مستوى يُسمع فيه كلام (من ٣٢٧٦٨)
 
 def picks(text,count):
     out=set()
@@ -39,20 +40,26 @@ def runs(drop):
         else:out.append((i,i))
     return out
 
-def quiet(pcm,rate,channels,at,floor):
-    """أهدأ عشرة أجزاء من ألف قبل بداية الجملة: القصّ وسط الصمت لا على أول حرف."""
+def quiet(pcm,rate,channels,at,floor,end=None):
+    """أهدأ عشرة أجزاء من ألف قبل بداية الجملة: القصّ وسط الصمت لا على أول حرف. end نهاية آخر حرف في الجملة السابقة: إن بقي منه
+    صوت بعد الأهدأ فذاك وقفة داخل الكلمة لا سكوت بين الجملتين، ويُبحث بعد نهايته (أربعة حدود من ٢٤٩٦ كان القصّ يقطعها، ٢٥ ديسمبر)."""
     step=int(rate*.005)
     size=int(rate*.01)
-    best=None
+    seen=[]
     lo=max(floor,at-.18)
     n=0
     while lo+n*.005<=at:
         i=int((lo+n*.005)*rate)
         chunk=pcm[i*channels:(i+size)*channels]
-        level=sum(x*x for x in chunk)/max(1,len(chunk))
-        if best is None or level<=best[0]:best=(level,i)
+        seen.append((sum(x*x for x in chunk)/max(1,len(chunk)),i))
         n+=1
-    return (best[1] if best else int(at*rate))+step
+    last=int(at*rate)
+    if not seen:return last
+    level,best=min(reversed(seen),key=lambda x:x[0])
+    if end is not None and (level>=VOICE**2 or sum(x>max(VOICE**2,9*level) for x,i in seen if best<i<end*rate)*.005>=.06):return quiet(pcm,rate,channels,at,end)
+    return min(best+step,last)      # لا يتجاوز بداية الجملة: خمسة أجزاء من ألف بعدها كانت تقع على كلمتها الأولى
+
+def edge(pcm,rate,channels,cues,k):return quiet(pcm,rate,channels,cues[k]['startSec'],cues[k-1]['startSec'],cues[k-1]['endSec'])
 
 def splice(pcm,rate,channels,cuts):
     """يحذف المقاطع [(من،إلى)] بالعيّنات ويمزج الحافتين مزجاً قصيراً فلا تُسمع طقّة."""
@@ -142,7 +149,7 @@ def main(pid,vid,take,new,which='',dry=False,pad=''):
     pcm=array('h')
     pcm.frombytes(subprocess.check_output(['ffmpeg','-v','error','-xerror','-i',str(src/'voice.mp3'),'-f','s16le','-'],timeout=60))
     if sys.byteorder!='little':pcm.byteswap()
-    cuts=[(quiet(pcm,rate,channels,cues[a]['startSec'],cues[a-1]['startSec']),quiet(pcm,rate,channels,cues[b+1]['startSec'],cues[b]['startSec'])) for a,b in runs(drop)]
+    cuts=[(edge(pcm,rate,channels,cues,a),edge(pcm,rate,channels,cues,b+1)) for a,b in runs(drop)]
     left=[x for i,x in enumerate(lines) if i not in drop]
     gone=sum(b-a for a,b in cuts)/rate
     more=sum(pads.values())
@@ -156,7 +163,7 @@ def main(pid,vid,take,new,which='',dry=False,pad=''):
     if pads:
         now=voice.scene_cues(left,timing)
         kept=[i for i in range(len(lines)) if i not in drop]
-        spots=[(quiet(sound,rate,channels,now[k+1]['startSec'],now[k]['startSec']) if k+1<len(kept) else len(sound)//channels,int(pads[i]*rate)) for k,i in enumerate(kept) if i in pads]
+        spots=[(edge(sound,rate,channels,now,k+1) if k+1<len(kept) else len(sound)//channels,int(pads[i]*rate)) for k,i in enumerate(kept) if i in pads]
         sound,timing=stretch(sound,timing,rate,channels,spots)
     if sys.byteorder!='little':sound.byteswap()
     subprocess.run(['ffmpeg','-v','error','-f','s16le','-ar',str(rate),'-ac',str(channels),'-i','-','-c:a','libmp3lame','-b:a','192k',str(dst/'voice.mp3')],input=sound.tobytes(),check=True,timeout=60)

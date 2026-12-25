@@ -126,6 +126,17 @@ class Run(Lab):
         for i in ('o1', 'o2'): cycle.hold(cycle.load(), NS(id=i, needs=''))
         turn(); turn(); turn(); self.assertEqual(got[2:], ['o1', 'n5', 'o2'])                                    # رجعت مناصفة من الآن، لا دورين متتاليين يعوّضان الانتظار
 
+    def test_a_task_that_cannot_start_leaves_no_lock(self):
+        """اختبار الاستئناف ٢٥ ديسمبر: المجدوِل أيقظ الجلسة، والالتقاط سقط على مشروع بلا مجلد بعد أن قُفل الطابور."""
+        self.keep(queue=[{**JOB, 'project': 'ghost', 'priority': 'urgent'}, {**JOB, 'id': 'after'}])
+        with self.assertRaisesRegex(ValueError, 'تُركت'): cycle.start(cycle.load(), NS(id='', trigger='scheduled'))
+        d = cycle.load(); self.assertIsNone(d['lock']); self.assertEqual(d['queue'][0]['status'], 'queued'); self.assertIn('ghost', d['queue'][0]['needs']); self.assertTrue(cycle.check(d, quiet=True)['due'])
+        self.assertEqual(cycle.start(d, NS(id='', trigger='scheduled'))['started'], 'after')           # المراجع: كانت تُختار ثلاثاً من ثلاث فيقف الطابور عليها
+        self.keep()
+        with self.assertRaisesRegex(ValueError, 'بلا ذاكرة'): cycle.add(cycle.load(), NS(project='ghost', task='فيلم', priority='normal', id='', why='', at=''))
+        self.assertEqual(cycle.load()['queue'], [])
+        self.keep(queue=[JOB]); r = cycle.start(cycle.load(), NS(id='', trigger='scheduled')); self.assertEqual(cycle.load()['lock']['trigger'], 'scheduled'); self.assertIn('before', r)
+
     def test_the_two_stop_words(self):
         self.keep(queue=[JOB]); cycle.wake(cycle.load(), NS(id='trig_1', at=T(11).isoformat())); cycle.daily(cycle.load(), NS(id='trig_day', off=False))
         r = cycle.stop(cycle.load(), NS(scope='production', words='وقّف')); self.assertEqual(r['todo'], 'احذف المهمة المجدولة trig_1'); cycle.wake(cycle.load(), NS(id='', at='')); self.assertIn('مهمته اليومية', cycle.check(cycle.load(), quiet=True)['todo'])

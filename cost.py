@@ -145,15 +145,22 @@ def ready(rows):
     return out
 
 # ——— حجم الخطة ———
-def plans():
-    """أعمال الخطط الخاصة المصوّرة: (مشروع، اسم، تسجيل جاهز، أسطر، نصّ يذكر الصوت والمدّة)."""
+def plans(faults=None):
+    """أعمال الخطط الخاصة المصوّرة: (مشروع، اسم، تسجيل جاهز، أسطر، نصّ يذكر الصوت والمدّة).
+
+    ملف تالف أو عنصر بلا مشروع لا يوقف مراقبة الرصيد كلها، ولا يسقط من الحساب بصمت: يُكتب في faults (٢٥ ديسمبر: صفّ بلا عنوان أوقفها ليلة،
+    ثم أسقطه أول إصلاح من العدّ، فرفضه المراجع)."""
+    faults=[] if faults is None else faults
     for f in sorted((place('plans')/'data').glob('*.json')):
-        data=board.read(f,{})
-        for v in data if isinstance(data,list) else data.get('videos') or []:
-            if not v.get('title'):continue                      # إضافة على الخطة بلا فيديو: ليست صفّ تسجيل (٢٥ ديسمبر: ملف كهذا أسقط مراقبة الرصيد كلها)
-            yield v['project'],v['title'],v.get('rec') or '',[b['line'] for b in v.get('beats') or [] if b.get('line')],''
-        for i in [] if isinstance(data,list) else data.get('items') or []:
-            if 'فيديو' in i.get('format',''):yield i['project'],i.get('id') or f"{i.get('key')}/{i.get('folder')}",i.get('rec') or '',[],' '.join(str(i.get(k) or '') for k in ('scene','fix'))
+        try:data=json.loads(f.read_text(encoding='utf-8-sig'))
+        except (OSError,ValueError):data=None
+        if not isinstance(data,(list,dict)):faults.append(f'{f.name}: ملف تالف أو فارغ');continue
+        for kind,rows in [('videos',data)] if isinstance(data,list) else [(k,data.get(k) or []) for k in ('videos','items')]:
+            for n,v in enumerate(rows if isinstance(rows,list) else [],1):
+                if not isinstance(v,dict) or not v.get('project'):faults.append(f'{f.name}: العنصر {n} بلا مشروع');continue
+                if 'فيديو' not in str(v.get('format','')) if kind=='items' or 'format' in v else not (v.get('title') or v.get('rec') or v.get('beats')):continue      # صورة، أو سطر فكرة بلا فيديو
+                beats=[b['line'] for b in v.get('beats') or [] if isinstance(b,dict) and b.get('line')]
+                yield v['project'],v.get('title') or v.get('id') or f"{v.get('key')}/{v.get('folder')}",v.get('rec') or '',beats,'' if beats else ' '.join(str(v.get(k) or '') for k in ('scene','fix'))
 
 def planned_recordings():return {(p,rec) for p,_,rec,*_ in plans() if rec}
 
@@ -178,7 +185,7 @@ def written(pid,note,taped):
         if spec.get('scenes'):return [x['line'] for x in spec['scenes'] if x.get('line')]
     return []
 
-def needed(rows):
+def needed(rows,faults=None):
     """[{مشروع، اسم، لغة، حروف أو None، ثوانٍ، رصيد مقدّر}] لكل عمل مخطط يحتاج صوتاً جديداً. ما عنده تسجيل لا يُحسب، إلا أسطراً غيّرتها الخطة."""
     films=[r for r in rows if r['kind']=='film' and r['credits'] and r['seconds'] and r['characters']]
     speed=lambda pick:statistics.median([r['credits']/r['seconds'] for r in films if pick(r)] or [r['credits']/r['seconds'] for r in films] or [0])
@@ -187,7 +194,7 @@ def needed(rows):
     longer=statistics.median(pairs) if pairs else 1
     price=max((x['now'] for x in rates(rows)),default=1)
     out=[]
-    for pid,name,rec,lines,note in plans():
+    for pid,name,rec,lines,note in plans(faults):
         note=note.translate(str.maketrans('٠١٢٣٤٥٦٧٨٩','0123456789'))
         if rec:
             lines=changed(lines,(by.get((pid,rec)) or {}).get('file'))
@@ -204,9 +211,11 @@ def needed(rows):
             out.append(dict(project=pid,name=name,lang='ar',characters=None,seconds=seconds,guess=not said,credits=math.ceil(seconds*speed(lambda r:r['project']==pid))))
     return out
 
+def short(faults):return f"الخطة لم تُقرأ كاملة، فالحاجة الحقيقية أكبر من المكتوب: {'؛ '.join(faults[:4])}"+(f' و{len(faults)-4} غيرها' if len(faults)>4 else '')
+
 def propose(rows):
     """سقف مقترح بسطرين: حجم الخطة، ثم هامش الإعادة كما حدث فعلاً، مقابل الباقي. قيمة للمالك لا للحارس."""
-    work=needed(rows)
+    work=needed(rows,faults:=[])
     base=sum(x['credits'] for x in work)
     films=[r for r in rows if r['kind']=='film' and r['credits']]
     settled=[r for r in films if r['state'] in ('used','waste')]
@@ -217,7 +226,7 @@ def propose(rows):
     known=sum(x['characters'] is not None for x in work)
     why=[f"{len(work)} تسجيلاً جديداً في الخطة كلها تكلّف نحو {base}: {known} نصّها مكتوب فحُسبت بحروفها، و{len(work)-known} بلا نصّ فقُدّرت بمدّتها. وما عنده تسجيل جاهز ({len(planned_recordings())}) لم يُحسب.",
          f"ومعها هامش إعادة {round(extra*100)}% كما حدث في أفلامنا، فالسقف {credits} مقرَّباً لأعلى."+(f' والباقي في الحساب نحو {rest}، فيبقى بعده {rest-credits}.' if rest is not None else ' والباقي في الحساب غير متاح.')]
-    return dict(credits=credits,base=base,margin=round(extra,3),items=len(work),why=why,at=board.now().isoformat(),status='مقترح · القرار للمالك')
+    return dict(credits=credits,base=base,margin=round(extra,3),items=len(work),why=why+([short(faults)] if faults else []),faults=faults,at=board.now().isoformat(),status='مقترح · القرار للمالك')
 
 # ——— إعادة الاستعمال والمراقبة ———
 def plain(text):
@@ -255,6 +264,8 @@ def watch(rows,now=None):
         lasts=None if rest is None or not pace else round(rest/pace),need=(saved.get('proposed') or {}).get('base'),
         reused=dict(takes=sum(bool(r.get('next')) for r in rows),credits=sum(r['credits'] or 0 for r in rows if r.get('next'))),alerts=[])
     say=lambda level,text:out['alerts'].append(dict(level=level,text=text)); age=(now-voice.moment(seen['at'])).total_seconds()/3600 if voice.moment(seen.get('at')) else None
+    collections.deque(plans(faults:=[]),0)
+    if faults:say('warn',short(faults))
     if rest is None:say('warn','الرصيد الباقي غير معروف: حدّث القراءة python3 check_voice.py --balance')
     else:
         limit=seen.get('limit') or 0

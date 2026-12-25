@@ -38,6 +38,7 @@ def need(v, msg):
 
 def add(d, a):
     need(a.project and a.task, 'المشروع والمهمة مطلوبان')
+    need((board.state() / board.clean(a.project, 60)).is_dir(), 'مشروع بلا ذاكرة: ' + board.clean(a.project, 60) + '. مهمته لا تبدأ وتسدّ الطابور. أنشئه أولاً: board.py init')
     need(a.priority in PRIORITIES, 'الأولوية urgent أو normal')
     key = board.clean(a.id or (a.project + '-' + str(len(d['queue']) + 1)), 60)
     need(all(x['id'] != key for x in d['queue']), 'معرّف مستعمل: ' + key)
@@ -142,6 +143,10 @@ def start(d, a):
     need(row, 'لا مهمة في الطابور' if not a.id else 'لا مهمة بهذا المعرّف')
     need(row['status'] == 'queued', 'المهمة ليست في الانتظار: ' + row['status'])
     need(not row.get('needs'), 'المهمة تنتظر مادة: ' + str(row.get('needs')) + '. بعد وصولها: cycle.py hold --id ' + row['id'])
+    from tools import learn                # ما تعلّمناه من أعمال تشبهه، قبل أول خطوة. ويُقرأ قبل القفل: مشروع بلا ذاكرة يُرفض والطابور كما هو (اختبار الاستئناف ٢٥ ديسمبر ترك قفلاً على مهمة لم تبدأ)
+    try: before = learn.recall(row['task'], row['project'])
+    except (ValueError, OSError) as e:     # تترك دورها لغيرها بسببها المكتوب: كانت تُختار كل مرة فيقف الطابور عليها
+        row['needs'] = 'تعذّر بدؤها: ' + board.clean(str(e), 160); save(d); raise ValueError(row['needs'] + '. تُركت، والمهمة التالية: cycle.py start') from e
     row['status'] = 'running'
     started = now()
     planned = d.get('resumeAt')
@@ -153,11 +158,10 @@ def start(d, a):
                      plannedAt=planned, driftSec=drift, trigger=a.trigger or 'session')
     d['resumeAt'] = None
     save(d)
-    from tools import learn                # ما تعلّمناه من أعمال تشبهه، قبل أول خطوة
     held = d.get('wake')                   # بدأنا قبلها: لو تُركت لفتحت كلود بلا شغل
     return dict(started=row['id'], project=row['project'], task=row['task'], **({'todo': f"احذف المهمة المجدولة {held['id']}، ثم cycle.py wake"} if held else {}),
                 plannedAt=planned, actualAt=started.isoformat(), driftSec=drift,
-                before=learn.recall(row['task'], row['project']))
+                before=before)
 
 def end(d, a):
     need(d['lock'], 'لا دورة شغّالة')

@@ -23,6 +23,19 @@ class Trim(unittest.TestCase):
         self.assertTrue(850 <= at <= 955, at)
         self.assertEqual(pcm[at], 0)
 
+    def test_the_cut_never_passes_the_start_of_the_sentence(self):
+        """صمت يمتدّ بعد البداية المكتوبة: كان القصّ يقع بعدها بخمسة أجزاء من ألف، على كلمتها الأولى."""
+        self.assertEqual(tt.quiet(array('h', [0] * 2000), 1000, 1, .96, 0), 960)
+
+    def test_two_lines_without_a_pause_are_never_cut_inside_a_word(self):
+        """أهدأ موضع بين سطرين متلاصقين وقفة حرف داخل آخر كلمة. مقيس على ٢٤٩٦ حدّاً: أربعة كانت تُقطع (always-on-38 بعد المشهد ١)."""
+        rate, cues = 1000, [dict(startSec=0, endSec=.96), dict(startSec=.96, endSec=2)]
+        word = array('h', [40 if 850 <= i < 865 else 3000 * (-1) ** i for i in range(2000)])
+        self.assertLess(tt.quiet(word, rate, 1, .96, 0), 880); self.assertGreaterEqual(tt.edge(word, rate, 1, cues, 1), 950)
+        self.assertGreaterEqual(tt.edge(array('h', [2500 * (-1) ** i for i in range(2000)]), rate, 1, cues, 1), 950)       # لا أهدأ أصلاً
+        tail = array('h', [3000 * (-1) ** i if i < 850 or i >= 960 else 20 for i in range(2000)])                           # الحرف الأخير يمتدّ في الصمت: لا يتغيّر شيء
+        self.assertEqual(tt.edge(tail, rate, 1, cues, 1), tt.quiet(tail, rate, 1, .96, 0))
+
     def test_splice_keeps_length_and_leaves_no_jump(self):
         rate = 1000
         pcm = array('h', [1000] * 400 + [0] * 200 + [-1000] * 400)
