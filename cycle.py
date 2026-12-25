@@ -88,11 +88,25 @@ def shape(key):
     """صيغة المهمة من معرّفها: صور، كاروسيل، فيلم، ستوري، حملة."""
     return next((k for k in ('img', 'car', 'film', 'sty', 'camp', 'motion') if f'-{k}-' in key), 'other')
 
+def lane(d, x):
+    """قديم أو جديد بحسب تاريخ دخول المهمة الطابور."""
+    return 'old' if str(x.get('createdAt', ''))[:10] < d['share']['before'] else 'new'
+
+def share(d, a):
+    """حصّة القديم من الدورات حتى يفرغ (المالك ٢٠٢٦-١٢-٢٥: «الشغل القديم… ياخذ ٥٠٪ من شغلك لنخلصه بترجع طبيعي»). بلا --old تُلغى."""
+    if a.old:
+        need(0 < a.old < 100 and a.words, 'الحصّة بين ١ و٩٩، ومعها كلام المالك في --words'); __import__('datetime').date.fromisoformat(a.before)
+        d['share'] = dict(old=a.old, before=a.before, words=board.clean(a.words, 300), at=now().isoformat(), done=dict(old=0, new=0))
+    else: d.pop('share', None)
+    save(d); return dict(share=d.get('share'), waiting={k: sum(x['status'] == 'queued' and lane(d, x) == k for x in d['queue']) for k in ('old', 'new')} if d.get('share') else {})
+
 def turn(d):
     """من دوره؟ العاجل أولاً، ثم المشروع الأقل إنتاجاً، ثم عائلة غير الأخيرة، ثم صيغة لم تُعمل آخر مرتين، ثم ترتيب الوصول (المالك ٢٠٢٦-١٢-٢٤: «متنوعًا ومتوازنًا لجميع مشاريعي»)."""
     import collections
     past = d.get('served', []); n = collections.Counter(p for p, _ in past); near = [s for _, s in past[-2:]]; mine = collections.Counter(past_ for past_ in map(tuple, past))
-    wait = [x for x in d['queue'] if x['status'] == 'queued']
+    wait = [x for x in d['queue'] if x['status'] == 'queued']; s = d.get('share')
+    if s:                                   # الأبعد عن حصّته يأخذ الدور، والعاجل فوق القسمة. ونصف فرغ يترك دوره للآخر
+        side = 'old' if s['done']['old'] * (100 - s['old']) <= s['done']['new'] * s['old'] else 'new'; wait = [x for x in wait if x['priority'] == 'urgent'] or [x for x in wait if lane(d, x) == side] or wait
     return min(wait, key=lambda x: (x['priority'] != 'urgent', n[x['project']], bool(past) and x['project'].startswith('lynomia') == past[-1][0].startswith('lynomia'), shape(x['id']) in near, mine[x['project'], shape(x['id'])], x.get('seq', 0)), default=None)
 
 def start(d, a):
@@ -133,7 +147,11 @@ def end(d, a):
         ok, why = learn.passed(row['project'], row['id'], a.maker, lock['since'])
         need(ok, why + f'. lab.py rate ROLE --as staff --work {row["id"]} --project {row["project"]} --by reviewer --score')
     row['status'] = 'queued' if a.status == 'part' else a.status      # الدفعة الكبيرة تُنجز على أجزاء، وتعود إلى الدور بما أُنجز منها
-    if a.status != 'blocked': d.setdefault('served', []).append([row['project'], shape(row['id'])]); d['served'] = d['served'][-400:]
+    if a.status != 'blocked':
+        d.setdefault('served', []).append([row['project'], shape(row['id'])]); d['served'] = d['served'][-400:]
+        if d.get('share'):
+            d['share']['done'][lane(d, row)] += 1
+            if not any(x['status'] == 'queued' and lane(d, x) == 'old' for x in d['queue']): d['share'] = None      # خلص القديم: يرجع الترتيب الطبيعي وحده
     if a.status == 'part': row.setdefault('parts', []).append(dict(at=now().isoformat(), result=board.clean(a.result, 300)))
     ended = now()
     resume = ended + timedelta(minutes=GAP_MIN)
@@ -270,6 +288,7 @@ def main():
     c.add_argument('--minutes', type=float, default=100); c.add_argument('--every', type=float, default=60, help='ثوانٍ بين فحصين')
     c = sub.add_parser('wake', help='يقيّد المهمة المجدولة الوحيدة، وبلا --id يمحو قيدها')
     c.add_argument('--id', default=''); c.add_argument('--at', default='')
+    c = sub.add_parser('share', help='حصّة الطابور القديم من الدورات حتى يفرغ، بأمر المالك'); c.add_argument('--old', type=int, default=0, help='بالمئة'); c.add_argument('--before', default='', help='ما دخل الطابور قبل هذا اليوم قديم'); c.add_argument('--words', default='')
     t = sub.add_parser('retry', help='يعيد مهمة محجوبة إلى الانتظار بعد زوال سببها')
     t.add_argument('--id', required=True)
     t.add_argument('--why', required=True, help='ما الذي تغيّر')
@@ -298,7 +317,7 @@ def main():
         return dict(ok=not any(r['state'] == 'bad' for r in rows), rows=rows)
     d = load()
     if a.op == 'show':
-        out = {k: d.get(k) for k in ('stopped', 'lock', 'resumeAt', 'wake', 'nextChoice', 'cycles', 'lastCycle')}
+        out = {k: d.get(k) for k in ('stopped', 'lock', 'resumeAt', 'wake', 'share', 'nextChoice', 'cycles', 'lastCycle')}
         out['queue'] = [{k: x[k] for k in ('id', 'project', 'task', 'priority', 'status')} for x in d['queue']]
         return out
     if a.op == 'stop':
@@ -312,6 +331,7 @@ def main():
         return dict(stopped=False)
     if a.op == 'due': return check(d, a.by)
     if a.op == 'wake': return wake(d, a)
+    if a.op == 'share': return share(d, a)
     if a.op == 'close': return close(d, a)
     if a.op == 'add':
         add(d, a)

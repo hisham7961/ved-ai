@@ -90,6 +90,17 @@ class Run(Lab):
         cycle.wake(cycle.load(), NS(id='', at='')); self.assertIn('لا تجدول شيئاً', cycle.check(cycle.load(), quiet=True)['todo'])
         with self.assertRaises(ValueError): cycle.wake(cycle.load(), NS(id='trig_2', at='غداً'))
 
+    def test_half_for_the_old_queue_until_it_is_empty(self):
+        """المالك ٢٥ ديسمبر: نصف للقديم حتى يخلص ثم يرجع الترتيب الطبيعي، ونصف للجديد."""
+        job = lambda i, day, **k: {**JOB, 'id': i, 'seq': int(i[1:]), 'createdAt': f'2026-12-{day}T10:00:00+03:00', **k}; self.keep(queue=[job(f'o{i}', 23) for i in range(3)] + [job(f'n{i}', 25) for i in range(10, 16)])
+        with self.assertRaises(ValueError): cycle.share(cycle.load(), NS(old=50, before='2026-12-24', words=''))
+        self.assertEqual(cycle.share(cycle.load(), NS(old=50, before='2026-12-24', words='كلامه'))['waiting'], dict(old=3, new=6)); got = []
+        for _ in range(8):
+            d = cycle.load(); row = cycle.turn(d); got.append(row['id'][0]); d['lock'] = dict(task=row['id'], project='demo', since=self.now.isoformat()); next(x for x in d['queue'] if x['id'] == row['id'])['status'] = 'running'; cycle.save(d)
+            with patch.object(cycle.board, 'clean', lambda v, n=0: v), patch('tools.learn.passed', lambda *a: (True, '')): cycle.end(cycle.load(), NS(result='تم', status='done', maker='editor', next_project='', reason='', chosen_by=''))
+        self.assertEqual(''.join(got), 'ononon'[:5] + 'nnn'); self.assertIsNone(cycle.load()['share'])
+        cycle.share(cycle.load(), NS(old=50, before='2026-12-26', words='كلامه')); d = cycle.load(); d['queue'].append(job('u99', 26, priority='urgent')); self.assertEqual(cycle.turn(d)['id'], 'u99')      # العاجل فوق القسمة
+
     def test_what_the_board_shows(self):
         self.keep(); home = self.r / 'studio-state/studio-overview'; self.assertIsNone(due.data(home)); cycle.check(cycle.load()); cycle.check(cycle.load(), 'wake'); self.keep(queue=[JOB]); cycle.check(cycle.load(), 'wake')
         self.assertEqual({k: v for k, v in due.data(home).items() if k in ('light', 'idle', 'wakes', 'empty')}, dict(light=1, idle=1, wakes=2, empty=1))
