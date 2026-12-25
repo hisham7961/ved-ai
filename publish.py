@@ -46,6 +46,7 @@ SAID = ('title', 'caption', 'description', 'poll', 'firstComment', 'pinnedCommen
 JOINED = {'caption': ('hashtags',), 'description': ('chapters', 'hashtags')}
 ONE_LINE = {'tiktok'}                                                                     # وصفه يُعرض متصلاً بلا أسطر
 STICKER = {'instagram'}                                                                   # ستوريه يقبل ملصق رابط وملصق تصويت
+SECOND = re.compile(r'ستوري (?:ثان|تان|واحد[ةه] ثان)|second story', re.I)                # التصويت في ستوري بعدها: لا مكان له على التصميم
 OUR_IMAGE = '4:5'                                                                         # نسبة صورنا حين لا يُقاس الملف
 LABEL = {'title': 'العنوان', 'caption': 'الكابشن', 'description': 'الوصف', 'hashtags': 'الوسوم', 'tags': 'العلامات',
          'alt': 'النص البديل', 'link': 'الرابط', 'poll': 'سؤال التصويت', 'firstComment': 'التعليق الأول', 'pinnedComment': 'التعليق المثبّت',
@@ -765,6 +766,17 @@ class Studio:
         names = [asset['name'], re.sub(r'-v\d+(?=\.\w+$)', '', asset['name']), re.sub(r'-(?:ar|en)(?:-v\d+)?(?=\.\w+$)', '', asset['name'])]
         return next((f for f in (self.local / 'images' / n for n in names) if f.is_file()), None)
 
+    def spot(self, pid, asset):
+        """مكان ملصق التصويت على الستوري كما قيس من صورته. None: الملف ليس على هذا الجهاز أو لا مكتبة صور. والقياس مرة واحدة لكل نسخة."""
+        path = self.local_file(pid, asset) if asset else None
+        if not path: return None
+        keep = self.local / 'publish/spots.json'; seen = obj(read_json(keep)[0]) if keep.is_file() else {}; key = f'{asset["name"]}:{path.stat().st_size}'
+        if key not in seen:
+            try: from tools.text_low import spot; seen[key] = spot(path)
+            except (ImportError, OSError, ValueError): return None
+            keep.parent.mkdir(parents=True, exist_ok=True); keep.write_text(json.dumps(seen, ensure_ascii=False), encoding='utf-8')
+        return seen[key]
+
     def products(self, pid, asset):
         """المنتجات الحقيقية الظاهرة في المادة: من صور السكربت، أو من صفّ الصورة في السجلّ."""
         if not asset or not asset.get('video'): return strs(obj(asset).get('products'))
@@ -1179,6 +1191,8 @@ class Check(Report):
         elif picks and not (2 <= len(picks) <= 4 and all(picks)): self.warn(f'{p}.poll', f'الخيارات من ٢ إلى ٤ بينها « / »، وهنا {len(picks)}.', text)
         for x in picks:
             if shown(x) > 26: self.warn(f'{p}.poll', f'خيار طويل على الملصق ({shown(x)} حرفاً): اختصره إلى ٢٦.', x)
+        if self.studio.spot(self.ctx.id, self.asset) == [] and not SECOND.search(txt(self.pack.get('notes'))):
+            self.warn(f'{p}.poll', 'لا مساحة فاضية للملصق فوق خطّ الأزرار: اترك له مكاناً في التصميم، أو اكتب في الملاحظات أن التصويت في ستوري ثانية بعدها.', text)
 
     def media(self, p, fmt, shape):
         sec, top, low, good = self.seconds, cap(shape, 'maxSeconds'), cap(shape, 'minSeconds'), cap(shape, 'recommendedMaxSeconds')
@@ -1527,6 +1541,11 @@ def cmd_new(studio, pid, item, lang):
     return 0
 
 
+def place(at):
+    """مكان الملصق بكلام الناشر."""
+    return f'{"يسار" if at[0] < 20 else "يمين" if at[0] > 34 else "وسط"} الشاشة، ويبدأ عند {at[1]}٪ من ارتفاعها من فوق'
+
+
 def before(ctx, pack):
     """ما يُنتبه له قبل النشر: المنتج الذي لم يُطلق، ثم ملاحظة الحزمة نفسها."""
     return ' '.join(filter(None, ('المنتج «قريباً»: يُنشر مع إطلاقه لا قبله.' if ctx.soon else '', txt(pack.get('notes')).strip())))
@@ -1548,6 +1567,7 @@ def sheet(studio, ctx, pack, asset, p):
     boxes = sections(p, pack, studio.limits)
     for s in boxes: out += ['', f'━━━ {s["label"]} · {s["count"]}' + (f' من {s["max"]:g}' if s['max'] else '') + ' ━━━', s['text']]
     if not boxes: out += ['', 'لا نصّ يُلصق هنا: ارفع الملف كما هو.']
+    if txt(post.get('poll')).strip() and studio.spot(ctx.id, asset): out += ['', 'مكان ملصق التصويت: ' + place(studio.spot(ctx.id, asset)) + '.']
     steps = strs(spec.get('ownerSteps'))
     if steps: out += ['', '━━━ بيد الناشر داخل التطبيق ━━━'] + [f'{i}. {x}' for i, x in enumerate(steps, 1)]
     return '\n'.join(out) + '\n'

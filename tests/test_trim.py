@@ -72,6 +72,12 @@ class Pause(unittest.TestCase):
         self.assertEqual(late['character_start_times_seconds'], [0, .5, .9, 1.9, 2.3])
         self.assertEqual(late['character_end_times_seconds'], [.5, .9, 1.9, 2.3, 2.7])
 
+    def test_a_silence_that_falls_on_a_letter_puts_it_on_the_side_of_its_sound(self):
+        """الموضع الهادئ وقع داخل أول حرف من السطر الثاني، فكُتبت بدايته قبل صوته والقطع كان سيسبق الكلام."""
+        align = dict(characters=list('ab\ncd.\ne'), character_start_times_seconds=[0, .5, .9, 1.0, 1.2, 1.4, 1.6, 1.7], character_end_times_seconds=[.5, .9, 1.0, 1.2, 1.4, 1.6, 1.7, 2])
+        out, late = tt.stretch(array('h', [1000] * 2000), align, 1000, 1, [(1050, 800), (1550, 300)])
+        self.assertEqual(late['character_start_times_seconds'][3:6], [1.85, 2.0, 2.2]); self.assertEqual(late['character_end_times_seconds'][2:6], [1.0, 2.0, 2.2, 2.35]); self.assertEqual(late['character_start_times_seconds'][7], 2.8); self.assertEqual(len(out), 3100)
+
     def test_pause_after_the_last_line_lengthens_the_end(self):
         pcm = array('h', [500] * 100)
         out, late = tt.stretch(pcm, dict(characters=['a'], character_start_times_seconds=[0], character_end_times_seconds=[.09]), 1000, 1, [(100, 50)])

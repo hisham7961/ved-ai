@@ -37,9 +37,20 @@ class Use(Base):
 
     def test_agents_apart_and_shared_between_their_works(self):
         self.log([OWNER, said(1)]); self.log([said(7, (0, 0, 100, 0)), said(8, (0, 0, 100, 0))], 's/subagents/agent-abc.jsonl'); C.update(self.r); d = C.data(); self.assertEqual((d['main']['calls'], d['agents']['calls'], d['agents']['total']), (1, 2, 200))
-        C.link('abc', ['demo/film', 'demo/film-en']); import board; w = C.per_work(board.read(board.state() / 'studio-overview/claude.json', {})); self.assertEqual(w['demo/film'], dict(calls=1, total=100, read=100, of=2))
+        C.link('abc', ['demo/film', 'demo/film-en']); import board; w = C.per_work(board.read(board.state() / 'studio-overview/claude.json', {})); self.assertEqual(w['demo/film'], dict(calls=1, total=100, read=100, input=0, out=0, of=2))
         for bad in ('demo', '../x/y', 'ghost/film'):
             with self.assertRaises(ValueError): C.link('abc', [bad])
+
+    def test_what_reached_an_agent_first_and_how_long_each_part_is(self):
+        """«حدّد شو وصل لكل وكيل بأول استدعاء وكم توكن دخل»: التوكنات من أول نداء، وأطوال الأجزاء بلا نصّها."""
+        att = lambda k, v: dict(type='attachment', attachment=dict(type=k, content=v)); f = self.log([dict(type='user', message=dict(role='user', content=SECRET)), att('instructions', 'ت' * 500), att('skill_listing', 'م' * 90), said(1, (2, 300, 700, 5)), said(2, (2, 10, 2000, 5))], 's/subagents/agent-abc.jsonl')
+        f.with_name('agent-abc.meta.json').write_text(json.dumps(dict(agentType='studio-producer', description='x'))); C.update(self.r); d = C.data(); r = d['first'][0]
+        self.assertEqual((r['type'], r['n'], r['first']), ('studio-producer', 1, 1002)); self.assertGreater(r['parts']['rules'], 500); self.assertEqual(r['parts']['task'], len(SECRET) + 2); self.assertEqual(r['parts']['tools'], 0)
+        import board; self.assertNotIn('السرّي', (board.state() / 'studio-overview/claude.json').read_text(encoding='utf-8'))
+
+    def test_one_film_and_all_who_worked_on_it_are_one_group(self):
+        for a, w, card in (('a1', ['demo/film', 'demo/film-car'], False), ('a2', ['demo/film'], True), ('a3', ['demo/other'], True)): self.log([said(a, (0, 10, 100, 1))], f's/subagents/agent-{a}.jsonl'); C.update(self.r); C.link(a, w, card)
+        got = {x['way']: x for x in C.data()['compare']}; self.assertEqual(sorted(got), ['after', 'mixed']); self.assertEqual((got['mixed']['agents'], got['mixed']['input'], got['mixed']['read'], got['mixed']['works']), (2, 20, 200, ['demo/film', 'demo/film-car']))
 
     def test_a_cold_start_is_told(self):
         self.log([CLOCK, said(1, (2, 600_000, 59_580, 9)), said(2)]); C.update(self.r); d = C.data(); self.assertEqual((d['cold'], d['coldWrite'], d['context']), (1, 600_000, 1012))

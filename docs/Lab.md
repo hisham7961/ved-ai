@@ -74,6 +74,20 @@ python3 lab.py apply VIDEO --project P --id الدرس --how "كيف طُبّق"
 - البوابة داخل `v3.py P speak`: معاينة الكلفة تذكر ما ينقص، و`--send-approved` يتوقف قبل أي خصم حتى يُصلَح النصّ.
 - ما لا تفعله: لا تحكم على الذوق، والثواني تقدير من عدد الكلمات لا سماع.
 
+## بطاقة كل موظف وتسليمه
+
+طلبها المالك ٢٥ ديسمبر ٢٠٢٦: «خلّي كل مهمة تبدأ ببطاقة مختصرة فيها المشروع، المطلوب، آخر قرار معتمد، والملفات والدروس المرتبطة فيها فقط».
+
+```bash
+python3 lab.py card PROJECT --role writer|script|voice|maker|editor|reviewer|publish --work VIDEO --task "المطلوب" [--files PATH…]
+python3 lab.py handoff PROJECT VIDEO --stage text|voice|scene|edit|review|delivery --by ROLE --out PATH… --decision "ما اعتُمد" --next "الخطوة التالية" [--waits مهمة-بالطابور…]
+python3 lab.py handoff PROJECT VIDEO                 # آخر تسليم لهذا العمل
+```
+
+- البطاقة من مصادرها وحدها (`tools/card.py`): معرفة المشروع، وكلام المالك **لهذه المرحلة**، ودروسها، وآخر تسليم، والملفات الموجودة فعلاً. من ألف ونصف إلى ثلاثة آلاف حرف. ما ليس فيها يُفتح ملفّه عند الحاجة، ومكانه مكتوب آخرها.
+- التسليم يُرفض إن كان مساره غير موجود، أو بلا قرار، أو بلا خطوة تالية. ويُحفظ في `studio-state/PROJECT/handoff.json` ببصمة كل ملف.
+- بعد تشغيل وكيل على عمل: `python3 tools/claude_use.py link AGENT PROJECT/VIDEO --card`، فتُقارن الطريقتان في صفحة الاستهلاك: الجديد وحده، والمقروء من الكاش وحده، والنداءات، والمحاولات.
+
 ## محاولات كل عمل
 
 `python3 lab.py tried VIDEO --project P --step review --n 1 --no --why "السبب" --by reviewer`. الخطوات: `review` و`voice` و`render` و`upload` و`redo` (إعادة طلبها المالك). التسجيل والرفع يكتبهما السكربت وحده، والمراجعة من ملف الحكم. ومحاولة لم تنجح بلا سبب مرفوضة. واللوحة تعرض لكل فيديو العدد والسبب والدروس.

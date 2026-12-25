@@ -30,6 +30,19 @@ class Look(unittest.TestCase):
     def test_a_stop_wins_over_everything(self):
         d = state(stopped=True, queue=[JOB], resumeAt=T(1).isoformat()); r = due.look(d, dict(trends='', ideas={'demo': 0}, uploads=[dict(name='x', state='stuck')]), T(10))
         self.assertEqual((r['due'], r['stopped'], r['schedule'], r['next']), (False, True, '', '')); self.assertTrue(due.look({}, FULL, T(10))['stopped'])      # بلا ملف حال: موقوف
+        self.assertEqual((r['scope'], due.look({}, FULL, T(10))['scope']), ('all', 'all'))                                                       # توقّف بلا نطاق مكتوب: الكل
+
+    def test_stop_production_keeps_the_daily_watch_alone(self):
+        """المالك ٢٥ ديسمبر: «وقّف» يوقف الإنتاج ويبقى الرصد مرة في اليوم، و«وقّف الكل» يوقف كل استدعاء مجدول."""
+        d = state(stopped=True, scope='production', queue=[JOB], resumeAt=T(1).isoformat(), lock=dict(task='x', since=T(1).isoformat())); bad = dict(trends='2026-12-24', ideas={'demo': 0}, uploads=[dict(name='x', state='stuck')])
+        r = due.look(d, bad, T(7)); self.assertEqual((r['due'], r['stopped'], r['scope'], r['schedule'], r['kind']), (False, True, 'production', '', 'رصد الصباح')); self.assertIn('الرصد', r['why'])
+        r = due.look(d, bad, T(9)); self.assertTrue(r['due']); self.assertEqual([x['kind'] for x in r['reasons']], ['research']); self.assertIn('رصد اليوم', r['why'])      # فات رصد اليوم: هو وحده المستحق
+        self.assertFalse(due.look({**d, 'scope': 'all'}, bad, T(9))['due'])
+
+    def test_a_task_with_a_known_entry_time_is_booked_not_waited_for(self):
+        d = state(queue=[{**JOB, 'enterAt': T(11).isoformat()}]); r = due.look(d, FULL, T(10)); self.assertEqual((r['due'], r['schedule']), (False, T(11).isoformat())); self.assertIn('لم يحن', r['why'])
+        self.assertTrue(due.look(d, FULL, T(11))['due']); d['resumeAt'] = T(11, 10).isoformat(); self.assertEqual(due.look(d, FULL, T(10))['schedule'], T(11, 10).isoformat())
+        r = due.look(state(queue=[{**JOB, 'needs': 'صورة العبوة'}]), FULL, T(10)); self.assertEqual((r['due'], r['schedule']), (False, '')); self.assertIn('مادة ناقصة', r['why'])
 
     def test_a_running_cycle_waits_and_a_broken_one_is_told(self):
         lock = dict(task='demo-img', project='demo', since=T(4).isoformat()); d = state(queue=[JOB], lock=lock)
@@ -100,6 +113,26 @@ class Run(Lab):
             with patch.object(cycle.board, 'clean', lambda v, n=0: v), patch('tools.learn.passed', lambda *a: (True, '')): cycle.end(cycle.load(), NS(result='تم', status='done', maker='editor', next_project='', reason='', chosen_by=''))
         self.assertEqual(''.join(got), 'ononon'[:5] + 'nnn'); self.assertIsNone(cycle.load()['share'])
         cycle.share(cycle.load(), NS(old=50, before='2026-12-26', words='كلامه')); d = cycle.load(); d['queue'].append(job('u99', 26, priority='urgent')); self.assertEqual(cycle.turn(d)['id'], 'u99')      # العاجل فوق القسمة
+
+    def test_the_ready_side_goes_on_while_the_other_waits_for_material(self):
+        """«إذا طرف ناطر مادة ناقصة، كمّل من الطرف الجاهز»، ولا يُطالَب الجاهز بما أنجزه وحده بعد وصول المادة."""
+        job = lambda i, day, **k: {**JOB, 'id': i, 'seq': int(i[1:]), 'createdAt': f'2026-12-{day}T10:00:00+03:00', **k}; self.keep(queue=[job('o1', 23, needs='صورة العبوة'), job('o2', 23, needs='صورة'), *(job(f'n{i}', 25) for i in range(3, 9))])
+        cycle.share(cycle.load(), NS(old=50, before='2026-12-24', words='كلامه')); got = []
+        def turn(id=''):
+            row = next(x for x in cycle.load()['queue'] if x['id'] == id) if id else cycle.turn(cycle.load()); d = cycle.load(); got.append(row['id']); d['lock'] = dict(task=row['id'], project='demo', since=self.now.isoformat()); next(x for x in d['queue'] if x['id'] == row['id'])['status'] = 'running'; cycle.save(d)
+            with patch.object(cycle.board, 'clean', lambda v, n=0: v), patch('tools.learn.passed', lambda *a: (True, '')): cycle.end(cycle.load(), NS(result='تم', status='done', maker='editor', next_project='', reason='', chosen_by=''))
+        turn(); turn(); self.assertEqual(got, ['n3', 'n4']); self.assertEqual(cycle.load()['share']['done'], dict(old=0, new=0))
+        with self.assertRaises(ValueError): cycle.start(cycle.load(), NS(id='o1', trigger=''))
+        for i in ('o1', 'o2'): cycle.hold(cycle.load(), NS(id=i, needs=''))
+        turn(); turn(); turn(); self.assertEqual(got[2:], ['o1', 'n5', 'o2'])                                    # رجعت مناصفة من الآن، لا دورين متتاليين يعوّضان الانتظار
+
+    def test_the_two_stop_words(self):
+        self.keep(queue=[JOB]); cycle.wake(cycle.load(), NS(id='trig_1', at=T(11).isoformat())); cycle.daily(cycle.load(), NS(id='trig_day', off=False))
+        r = cycle.stop(cycle.load(), NS(scope='production', words='وقّف')); self.assertEqual(r['todo'], 'احذف المهمة المجدولة trig_1'); cycle.wake(cycle.load(), NS(id='', at='')); self.assertIn('مهمته اليومية', cycle.check(cycle.load(), quiet=True)['todo'])
+        with self.assertRaises(ValueError): cycle.start(cycle.load(), NS(id='', trigger=''))
+        r = cycle.stop(cycle.load(), NS(scope='all', words='وقّف الكل')); self.assertEqual(r['todo'], 'عطّل مهمة الرصد اليومية trig_day'); self.assertIn('قائمة المجدوِل', r['also'])
+        r = cycle.daily(cycle.load(), NS(id='', off=True)); self.assertIn('استأنف', r['todo']); self.assertEqual(cycle.check(cycle.load(), quiet=True)['schedule'], '')
+        with patch.object(sys, 'argv', ['cycle.py', 'resume']): self.assertEqual(cycle.main()['todo'], 'فعّل مهمة الرصد اليومية trig_day، ثم ابدأ الآن')
 
     def test_what_the_board_shows(self):
         self.keep(); home = self.r / 'studio-state/studio-overview'; self.assertIsNone(due.data(home)); cycle.check(cycle.load()); cycle.check(cycle.load(), 'wake'); self.keep(queue=[JOB]); cycle.check(cycle.load(), 'wake')

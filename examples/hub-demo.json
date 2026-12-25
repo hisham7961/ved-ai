@@ -509,6 +509,54 @@
           "agents": 172009000,
           "calls": 810
         }
+      ],
+      "first": [
+        {
+          "type": "general-purpose",
+          "n": 12,
+          "first": 98000,
+          "parts": {
+            "rules": 36000,
+            "tools": 53000,
+            "skills": 33000,
+            "task": 2400
+          }
+        },
+        {
+          "type": "studio-writer",
+          "n": 3,
+          "first": 28500,
+          "parts": {
+            "rules": 36000,
+            "tools": 0,
+            "skills": 0,
+            "task": 2000
+          }
+        }
+      ],
+      "compare": [
+        {
+          "works": [
+            "menu/winter"
+          ],
+          "agents": 1,
+          "calls": 200,
+          "input": 10000000,
+          "read": 90000000,
+          "out": 300000,
+          "way": "before"
+        },
+        {
+          "works": [
+            "menu/scan"
+          ],
+          "agents": 2,
+          "calls": 80,
+          "input": 2000000,
+          "read": 9000000,
+          "out": 90000,
+          "way": "after"
+        }
       ]
     },
     "checks": {
@@ -560,7 +608,21 @@
           "bad": [],
           "n": 0
         }
-      }
+      },
+      "resume": [
+        {
+          "way": "موعد معروف، عند المجدوِل",
+          "start": "2026-12-18T10:00:00+03:00",
+          "enter": "2026-12-18T11:00:00+03:00",
+          "woke": "مهمة مجدولة لمرة واحدة",
+          "fired": "2026-12-18T11:00:20+03:00",
+          "arrived": "2026-12-18T11:00:50+03:00",
+          "picked": "2026-12-18T11:01:10+03:00",
+          "delay": 70,
+          "ok": true,
+          "note": "بلا أي رسالة من المالك"
+        }
+      ]
     }
   },
   "project": {

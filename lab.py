@@ -247,9 +247,10 @@ def main(argv=None):
     f.add_argument('id',nargs='?',default='')
     for k in ('words','at','scope','rule','guard','proof','gap','project','stage','limit'):f.add_argument('--'+k,default='')
     f.add_argument('--for',dest='serves',default='',help='مشاريع تشملها ملاحظة عامة، بينها فاصلة')
-    from tools import learn; learn.add(subs)
+    from tools import card,learn; learn.add(subs); card.add(subs)
     a=ap.parse_args(argv)
     if a.cmd in ('error','lesson','recall','improve','rate','tried','apply','gate'): return learn.run(a)
+    if a.cmd in ('card','handoff'): return card.run(a)
     if a.cmd=='used': print(used(a.name,a.project,a.item,a.what,a.at))
     elif a.cmd=='add':
         c=add(json.loads(a.file.read_text(encoding='utf-8-sig')))

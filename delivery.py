@@ -686,7 +686,7 @@ def main(argv=None):
 
 
 if __name__ == '__main__':
-    from tools import runs; runs.start(__file__)
+    from tools import runs as trace; trace.start(__file__)      # في الملف دالة اسمها runs
     try:
         main()
     except (ValueError, OSError, KeyError, subprocess.SubprocessError) as exc:

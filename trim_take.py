@@ -90,7 +90,14 @@ def stretch(pcm,align,rate,channels,pads):
         pos=at
     out.extend(soft(pcm[pos*channels:],channels,n,pos>0,False))
     late=lambda t:round(t+sum(size for at,size in pads if t*rate>=at)/rate,4)
-    return out,dict(align,**{k:[late(t) for t in align[k]] for k in ('character_start_times_seconds','character_end_times_seconds')})
+    chars=align['characters'];a0,a1=([late(t) for t in align[k]] for k in ('character_start_times_seconds','character_end_times_seconds'))
+    for i,(c,a,b) in enumerate(zip(chars,align['character_start_times_seconds'],align['character_end_times_seconds'])):
+        for at,size in pads:                # الصمت بين سطرين، فحرف يعبره صوته في جهة واحدة: أول حرف في السطر بعده، وآخر حرف قبله (٢٥ ديسمبر: سطر كُتبت بدايته قبل صوته بثانية)
+            if c.isspace() or not a*rate<at<=b*rate:continue
+            before=sum(s for x,s in pads if x<at)
+            if i==0 or chars[i-1]=='\n':a0[i]=round((at+before+size)/rate,4);a1[i]=max(a0[i],a1[i])
+            elif i+1==len(chars) or chars[i+1]=='\n':a1[i]=round((at+before)/rate,4)
+    return out,dict(align,character_start_times_seconds=a0,character_end_times_seconds=a1)
 
 def shift(align,lines,drop,cuts,rate):
     """التوقيت الخام بلا حروف المشاهد المحذوفة، وما بعد كل قصّة يتقدّم بطولها."""
@@ -176,7 +183,7 @@ def main(pid,vid,take,new,which='',dry=False,pad=''):
     return dict(seconds=duration,cuts=cuts)
 
 if __name__=='__main__':
-    from tools import runs; runs.start(__file__)
+    from tools import runs as trace; trace.start(__file__)      # في الملف دالة اسمها runs
     ap=argparse.ArgumentParser(usage=__doc__)
     for k in ('project','video','take','newtake'):ap.add_argument(k)
     ap.add_argument('--drop',default='')

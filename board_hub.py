@@ -310,12 +310,13 @@ def staff(pids):
 def ops(pids, stages=None):
     """ماذا يجري، ومن، وبماذا، وما التالي، ولماذا توقف. من now.json (يكتبه `cycle.py doing`) والطابور ومراحل الأعمال، لا من تقدير."""
     import cycle, board
+    from tools import due
     d = load(home() / 'now.json', {}); q = cycle.load(); wait = [x for x in q['queue'] if x['status'] == 'queued']
     order = sorted(wait, key=lambda x: (x['priority'] != 'urgent', x.get('seq', 0)))
     done = {}; total = {}
     for r in stages or life(pids) or []:
         n = r['count']; total[r['project']] = sum(v for k, v in n.items() if k != 'مؤرشف'); done[r['project']] = total[r['project']] - n.get('مخطَّط', 0) - n.get('موقوف', 0)
-    return {'at': say(d.get('at'), 40), 'stopped': bool(q['stopped']), 'why': say(d.get('why'), 240), 'doing': [pick(x, what=200, who=30, tool=100, project=60, since=40) for x in rows(d.get('doing'))][:20], 'finished': [pick(x, what=200, who=30, project=60, at=40, result=240) for x in rows(d.get('finished'))][-20:][::-1],
+    return {'at': say(d.get('at'), 40), 'stopped': bool(q['stopped']), 'scope': due.scope(q), 'why': say(d.get('why'), 240), 'doing': [pick(x, what=200, who=30, tool=100, project=60, since=40) for x in rows(d.get('doing'))][:20], 'finished': [pick(x, what=200, who=30, project=60, at=40, result=240) for x in rows(d.get('finished'))][-20:][::-1],
             'halted': [pick(x, what=200, why=260, project=60) for x in rows(d.get('halted'))][:20] + [{'what': say(x['task'], 200), 'why': say(x.get('why') or 'محجوبة', 260), 'project': x['project']} for x in q['queue'] if x['status'] == 'blocked'][:10],
             'next': [{'what': say(x['task'], 200), 'project': x['project'], 'why': say(x.get('why'), 200), 'urgent': x['priority'] == 'urgent'} for x in order[:12]], 'waiting': len(wait), 'closed': sum(x['status'] == 'done' for x in q['queue']),
             'progress': [{'project': p, 'done': done[p], 'total': total[p]} for p in pids if total.get(p)]}
@@ -388,9 +389,10 @@ def claude():
 
 
 def checks():
-    """الفحص الخفيف قبل كلود، والرفع الذي يعيده السكربت، ومطابقة Drive."""
+    """الفحص الخفيف قبل كلود، والرفع الذي يعيده السكربت، ومطابقة Drive، واختبارات الاستئناف كما سُجّلت أوقاتها."""
     from tools import due, uploads
-    return {k: v for k, v in dict(due=due.data(home()), uploads=uploads.data()).items() if v} or None
+    tests = [pick(x, way=80, woke=160, note=300, start=40, enter=40, fired=40, arrived=40, picked=40) | {'ok': bool(x.get('ok')), **({'delay': x['delay']} if isinstance(x.get('delay'), int) else {})} for x in rows(load(home() / 'resume-test.json', {}).get('rows'))][-6:][::-1]
+    return {k: v for k, v in dict(due=due.data(home()), uploads=uploads.data(), resume=tests).items() if v} or None
 
 
 def hub(pids):

@@ -4,6 +4,7 @@
     python3 cycle.py due                    مستحق أم لا، ولماذا، وهل يُجدوَل استئناف ومتى. الخروج ٠ مستحق، و٣ لا شيء
     python3 cycle.py watch --minutes 100    الفحص نفسه في الخلفية حتى يستحق شغل، ويعيد رفع المعتمد الذي تعثّر وحده
     python3 cycle.py wake --id trig_… --at …   يقيّد المهمة المجدولة الوحيدة، وبلا --id يمحوها بعد حذفها
+    python3 cycle.py add --at …             مهمة موعد دخولها معروف: يُحجز لها استئناف واحد عند موعدها، ولا فحص مفتوح قبله
 
 لماذا يسبق الفحص الجدولة ولا يتبعها: المجدوِل يفتح جلسة كلود أولاً ويعطيها الرسالة، ثم تعمل أول أداة. فمن يفحص بعد
 الفتح دفع ثمن النداء (قيس ٢٥ ديسمبر ٢٠٢٦، والأرقام في docs/Autonomy.md). وكل ما يستحق هنا يُعرف موعده لحظة انتهاء الدورة:
@@ -49,31 +50,46 @@ def facts(home):
     return dict(trends=last, ideas=ideas(home), uploads=[r for r in (read(home / 'uploads.json', {}) or {}).get('rows', []) if isinstance(r, dict) and r.get('state') != 'done'])
 
 
+def scope(d):
+    """كلام المالك (٢٥ ديسمبر ٢٠٢٦): '' شغّال، وproduction «وقّف» أو «وقّف الإنتاج» والرصد اليومي يبقى، وall «وقّف الكل» حتى «استأنف». توقّف بلا نطاق مكتوب: الكل."""
+    return '' if not d.get('stopped', True) else d.get('scope') if d.get('scope') in ('production', 'all') else 'all'
+
+
+def ready(x, at):
+    """دخلت الطابور ويمكن بدؤها: حان موعد دخولها ولا تنتظر مادة ناقصة."""
+    return x.get('status') == 'queued' and not x.get('needs') and (when(x.get('enterAt')) or at) <= at
+
+
 def look(d, f, at):
     """الحكم. d حال الطابور كما يحفظها cycle.py، وf من facts، وat الوقت. دالة بلا قراءة ولا كتابة، فتُختبر بأي وقت وحال."""
     due, ahead = [], []                                             # المستحق الآن، والقادم: (الوقت، النوع، الوصف)
-    if d.get('stopped', True):
-        return dict(at=at.isoformat(timespec='seconds'), due=False, stopped=True, reasons=[], why='موقوف بطلب المالك. لا فحص يستأنف قبل كلامه', next='', kind='', schedule='')
-    waiting = [x for x in d.get('queue', []) if x.get('status') == 'queued']; lock = d.get('lock')
+    halt = scope(d)
+    if halt == 'all':
+        return dict(at=at.isoformat(timespec='seconds'), due=False, stopped=True, scope=halt, reasons=[], why='كله موقوف بطلب المالك: لا إنتاج ولا رصد ولا مهمة مجدولة حتى «استأنف»', next='', kind='', schedule='')
+    rows = [] if halt else [x for x in d.get('queue', []) if x.get('status') == 'queued']; waiting = [x for x in rows if ready(x, at)]; lock = None if halt else d.get('lock'); lacking = sum(bool(x.get('needs')) for x in rows)
     if lock:
         end = (when(lock.get('since')) or at) + dt.timedelta(hours=STUCK)
         (due.append(('stuck', f"دورة لم تُغلق منذ {lock.get('since')} على {lock.get('task')}")) if end <= at else ahead.append((end, 'stuck', 'دورة شغّالة الآن')))
     elif waiting:
         t = when(d.get('resumeAt')) or ((when((d.get('lastCycle') or {}).get('endedAt')) or at - dt.timedelta(minutes=GAP)) + dt.timedelta(minutes=GAP))
         (due.append(('queue', f'{len(waiting)} مهمة بالطابور، ومرّت {GAP} دقيقة على آخر دورة')) if t <= at else ahead.append((t, 'queue', f'استئناف الطابور ({len(waiting)} مهمة)')))
+    for x in rows:                                                  # مهمة لها موعد دخول: الموعد معروف، فتُحجز له مهمة مجدولة واحدة ولا يُنتظر بفحص مفتوح
+        t = when(x.get('enterAt'))
+        if t and t > at and not x.get('needs') and not lock: ahead.append((max(t, when(d.get('resumeAt')) or t), 'queue', f"تدخل الطابور مهمة {x.get('id')}"))
     morning = at.replace(hour=TRENDS[0], minute=TRENDS[1], second=0, microsecond=0); today = at.date().isoformat()
     if f.get('trends', '') < today:
         (due.append(('research', 'رصد اليوم لم يُحفظ وفات موعده')) if at >= morning + dt.timedelta(minutes=LATE) else ahead.append((max(morning, at), 'trends', 'رصد الصباح')))
     else: ahead.append((morning + dt.timedelta(days=1), 'trends', 'رصد الصباح'))
-    thin = sorted(p for p, n in f.get('ideas', {}).items() if n < THIN)
+    thin = [] if halt else sorted(p for p, n in f.get('ideas', {}).items() if n < THIN)
     if thin: due.append(('research', f"بنك الأفكار قارب على النفاد ({len(thin)} مشروع): " + '، '.join(thin[:6])))
-    for r in f.get('uploads', []):
+    for r in [] if halt else f.get('uploads', []):
         if r.get('state') in ('stuck', 'lost'): due.append(('upload', f"رفع {r.get('name')} تعثّر ويحتاج نظرة: {str(r.get('why') or '')[:120]}"))
         elif when(r.get('next')): ahead.append((max(when(r['next']), at), 'retry', f"إعادة رفع {r.get('name')}"))
     ahead.sort(key=lambda x: x[0]); first = ahead[0] if ahead else None
     plan = next((x for x in ahead if x[1] in ('queue', 'stuck')), None)         # الرصد له مهمته، والرفع يعيده السكربت وحده
-    return dict(at=at.isoformat(timespec='seconds'), due=bool(due), stopped=False, reasons=[dict(kind=k, what=w) for k, w in due],
-                why='، ثم '.join(w for _, w in due) if due else 'دورة شغّالة الآن' if lock else 'الطابور فاضٍ' if not waiting else 'لم يحن موعد الاستئناف',
+    return dict(at=at.isoformat(timespec='seconds'), due=bool(due), stopped=bool(halt), scope=halt, reasons=[dict(kind=k, what=w) for k, w in due],
+                why='، ثم '.join(w for _, w in due) if due else 'الإنتاج موقوف بطلب المالك، والرصد يعمل مرة في اليوم' if halt else 'دورة شغّالة الآن' if lock
+                else 'لم يحن موعد الاستئناف' if waiting else f'{lacking} مهمة تنتظر مادة ناقصة ولا جاهز غيرها' if lacking else 'الطابور فاضٍ' if not rows else 'لم يحن موعد دخول المهمة',
                 next=first[0].isoformat(timespec='seconds') if first else '', kind=first[2] if first else '', schedule='' if due or not plan else plan[0].isoformat(timespec='seconds'))
 
 
@@ -86,7 +102,7 @@ def note(home, r, by='session'):
     with board.locked('checks'):
         d = read(f, {}) or {}; day = d.setdefault('days', {}).setdefault(r['at'][:10], {}); k = day.setdefault(by, dict(n=0, due=0))
         k['n'] += 1; k['due'] += bool(r['due']); d['days'] = dict(sorted(d['days'].items())[-DAYS:])
-        d['last'] = {**{x: r[x] for x in ('at', 'due', 'stopped', 'why', 'next', 'kind', 'schedule')}, 'by': by}; board.write(f, d)
+        d['last'] = {**{x: r[x] for x in ('at', 'due', 'stopped', 'scope', 'why', 'next', 'kind', 'schedule')}, 'by': by}; board.write(f, d)
 
 
 def data(home):

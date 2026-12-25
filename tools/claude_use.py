@@ -1,10 +1,12 @@
 """استهلاك كلود الفعلي من سجل الجلسة على هذا الجهاز: أرقام فقط، ولا يُقرأ كلام.
 
     python3 tools/claude_use.py              يقرأ ما جدّ منذ آخر مرة ويطبع الملخّص
-    python3 tools/claude_use.py link AGENT PROJECT/VIDEO…   أي أعمال صنعها وكيل بعينه، فيظهر استهلاكه على صفحاتها
+    python3 tools/claude_use.py link AGENT PROJECT/VIDEO… [--card]   أي أعمال صنعها وكيل بعينه، و--card إن بدأ من بطاقة وتسليم، فتُقارن الطريقتان
+    python3 tools/claude_use.py heads        يقيّد ما وصل كل وكيل سابق في أول نداء، من رأس سجله
 
 كلود كود يكتب مع كل نداء أربعة أعداد: إدخال جديد، وكتابة ذاكرة مؤقتة، وقراءة منها، وخرج. تُلتقط هذه الأعداد ووقتها ومعرّف النداء
-وما أيقظه (المالك، أو وكيل انتهى، أو مهمة خلفية، أو المجدوِل) بمطابقة على البايتات. لا يُفكّ سطر رسالة ولا يُحفظ منه نصّ.
+وما أيقظه (المالك، أو وكيل انتهى، أو مهمة خلفية، أو المجدوِل) بمطابقة على البايتات. لا يُحفظ من السجل نصّ. ورأس سجل الوكيل وحده
+(ما وصله قبل أول نداء) يُفكّ ليؤخذ طول كل جزء: تعليمات المستودع، والأدوات، والمهارات، والتكليف (طلبه المالك ٢٥ ديسمبر ٢٠٢٦).
 يُحفظ المجموع لكل يوم في studio-state/studio-overview/claude.json، ومواضع القراءة في .studio-local وحدها.
 
 ما لا يعرفه هذا الملف ولا يُخمَّن: نسبة الاشتراك المستهلكة وما يقابلها من مال. تُكتب «غير متاح»، ومكانها إعدادات كلود، صفحة الاستهلاك.
@@ -20,6 +22,7 @@ LOGS = Path(os.environ.get('CLAUDE_CONFIG_DIR') or Path.home() / '.claude') / 'p
 KEYS = ('calls', 'fresh', 'write', 'read', 'out')
 CAUSES = {'owner': 'رسالة منك', 'agent': 'وكيل أنهى عمله', 'background': 'مهمة خلفية أو مراقب', 'schedule': 'المجدوِل', 'other': 'غير ذلك'}
 COLD = 200_000                       # نداء كتب أكثر من هذا في الذاكرة المؤقتة أعاد قراءة المحادثة كلها من الصفر
+SENT = dict(instructions='rules', deferred_tools_delta='tools', mcp_instructions_delta='tools', deferred_tools_record='tools', skill_listing='skills')      # تعليمات المستودع، وأسماء الأدوات وشروحها، وقائمة المهارات
 ID = re.compile(rb'"id":"(msg_[A-Za-z0-9_-]+)"')
 AT = re.compile(rb'"timestamp":"([0-9T:.-]+Z?)"')
 NUM = {k: re.compile(rb'"%s":(\d+)' % f) for k, f in dict(fresh=b'input_tokens', write=b'cache_creation_input_tokens', read=b'cache_read_input_tokens', out=b'output_tokens').items()}
@@ -86,7 +89,10 @@ def update(root=None):
                     add(x.setdefault('why', {}).setdefault(c or 'other', {}), n)
                     if n['write'] > COLD: x['cold'] = x.get('cold', 0) + 1; x['coldWrite'] = x.get('coldWrite', 0) + n['write']
                     d['context'] = n['read'] + n['write'] + n['fresh']
-                else: add(d['agents'].setdefault(re.sub(r'^agent-', '', f.stem), {}), n)
+                else:
+                    a = d['agents'].setdefault(re.sub(r'^agent-', '', f.stem), {})
+                    if 'parts' not in a: a.update(head(f))      # ما وصله قبل أن يفتح شيئاً
+                    add(a, n)
                 if not d['since'] or t < d['since']: d['since'] = t
             if not sub:
                 for t, c in turns:
@@ -95,13 +101,41 @@ def update(root=None):
     return d
 
 
-def link(agent, works):
+def link(agent, works, card=False):
     """يقيّد أعمال وكيل. استهلاكه يُقسم عليها بالتساوي حين تتعدّد، ويُقال ذلك."""
     out = board.state() / 'studio-overview' / 'claude.json'
     for w in works:
         if not re.fullmatch(r'[a-z0-9-]+/[a-z0-9_-]+', w) or not (board.state() / w.split('/')[0] / 'board.json').is_file(): raise ValueError(f'العمل بصيغة PROJECT/VIDEO: {w}')
-    with board.locked('claude-use'): d = board.read(out, {}) or dict(days={}, agents={}, works={}, since=''); d.setdefault('works', {})[agent] = sorted({*d.get('works', {}).get(agent, []), *works}); board.write(out, d)
+    with board.locked('claude-use'): d = board.read(out, {}) or dict(days={}, agents={}, works={}, since=''); d.setdefault('works', {})[agent] = sorted({*d.get('works', {}).get(agent, []), *works}); d['carded'] = sorted({*d.get('carded', []), *([agent] if card else [])}); board.write(out, d)
     return d['works'][agent]
+
+
+def kind(f):
+    """نوع الوكيل ووصفه من ملف التعريف الذي يكتبه كلود كود بجانب سجله."""
+    m = board.read(f.with_name(f.stem + '.meta.json'), {}) or {}; return {k: str(m[v])[:80] for k, v in (('type', 'agentType'), ('what', 'description')) if m.get(v)}
+
+
+def head(f):
+    """ما وصل الوكيل في أول نداء، من رأس سجله: التوكنات، وأطوال ما سبقها بالحروف بحسب نوعها (تعليمات، وأدوات، ومهارات، وتكليف). أطوال لا كلام."""
+    parts = {}
+    with open(f, 'rb') as h:
+        for line in h:
+            if b'"usage":{' in line and b'"type":"assistant"' in line:
+                u = line[line.rindex(b'"usage":{'):]; n = {k: int(m[1]) if (m := r.search(u)) else 0 for k, r in NUM.items()}; t = AT.search(line)
+                return dict(first=n['fresh'] + n['write'] + n['read'], at=t[1].decode() if t else '', parts=parts, **kind(f))
+            try: x = json.loads(line)
+            except ValueError: continue
+            v = x.get('attachment'); k = SENT.get(v.get('type')) if isinstance(v, dict) else 'task' if x.get('type') == 'user' else None      # يُفكّ رأس السجل وحده، ويؤخذ طوله ثم يُترك
+            if k: parts[k] = parts.get(k, 0) + len(json.dumps(v if k != 'task' else (x.get('message') or {}).get('content'), ensure_ascii=False))
+    return {}
+
+
+def span(agent, since='', until='', root=None):
+    """استهلاك وكيل بين وقتين، لمقارنة المرحلة نفسها: مونتاج كان في آخر محادثة طويلة بمونتاج بدأ من تسليم."""
+    f = next(iter(folder(root).rglob(f'subagents/**/agent-{agent}.jsonl')), None); n = {}
+    for t, _, x in (scan(f, 0, set())[1].values() if f else ()):
+        if t >= since and (not until or t < until): add(n, x)
+    return n
 
 
 def total(n): return sum(n.get(k, 0) for k in KEYS[1:])
@@ -112,8 +146,37 @@ def per_work(d):
     out = {}
     for agent, works in (d.get('works') or {}).items():
         n = (d.get('agents') or {}).get(agent)
-        for w in works if n else []: x = out.setdefault(w, dict(calls=0, total=0, read=0, of=1)); x['calls'] += round(n['calls'] / len(works)); x['total'] += round(total(n) / len(works)); x['read'] += round(n['read'] / len(works)); x['of'] = max(x['of'], len(works))
+        for w in works if n else []: x = out.setdefault(w, dict(calls=0, total=0, read=0, input=0, out=0, of=1)); x['calls'] += round(n['calls'] / len(works)); x['total'] += round(total(n) / len(works)); x['read'] += round(n['read'] / len(works)); x['input'] += round((n['fresh'] + n['write']) / len(works)); x['out'] += round(n['out'] / len(works)); x['of'] = max(x['of'], len(works))
     return out
+
+
+def campaigns(d):
+    """[عمل ومن معه]: فيلم وكاروسيله وستوريه مجموعة واحدة إن صنعها وكيل واحد أو أكملها من بعده. مجموع كل من عمل فيها، بلا قسمة بالتخمين.
+    way: before بالطريقة السابقة، وafter ببطاقة وتسليم من أوله، وmixed بدأ بالسابقة وأكمله من بعده."""
+    groups, A = [], d.get('agents') or {}
+    for agent, works in (d.get('works') or {}).items():
+        if agent not in A or not works: continue
+        new = dict(works=set(works), agents=[agent])
+        for g in [g for g in groups if g['works'] & set(works)]: groups.remove(g); new['works'] |= g['works']; new['agents'] += g['agents']
+        groups.append(new)
+    out = []
+    for g in groups:
+        a = [A[k] for k in g['agents']]; n = {k: sum(x.get(k, 0) for x in a) for k in KEYS}; lean = [k in (d.get('carded') or []) for k in g['agents']]
+        out.append(dict(works=sorted(g['works']), agents=len(a), calls=n['calls'], input=n['fresh'] + n['write'], read=n['read'], out=n['out'], way='after' if all(lean) else 'mixed' if any(lean) else 'before'))
+    return out
+
+
+def firsts(d, days=2):
+    """ما وصل الوكلاء في أول نداء خلال آخر يومين، بحسب نوعهم: الوسيط والعدد، وأطوال ما وصلهم بالحروف."""
+    import statistics
+    rows = [a for a in (d.get('agents') or {}).values() if a.get('first') and a.get('at')]; since = max((a['at'] for a in rows), default='')[:10]
+    if not since: return []
+    import datetime as dt
+    since = (dt.date.fromisoformat(since) - dt.timedelta(days=days - 1)).isoformat(); by = {}
+    for a in rows:
+        if a['at'][:10] >= since: by.setdefault(a.get('type') or '', []).append(a)
+    mid = lambda v: round(statistics.median(v))
+    return sorted([dict(type=k, n=len(v), first=mid([a['first'] for a in v]), parts={p: mid([a['parts'].get(p, 0) for a in v if a.get('parts')] or [0]) for p in ('rules', 'tools', 'skills', 'task')}) for k, v in by.items()], key=lambda x: -x['first'])
 
 
 def data(days=14):
@@ -124,11 +187,20 @@ def data(days=14):
     why = {c: {'turns': sum((x.get('turns') or {}).get(c, 0) for x in last.values()), **{k: sum(((x.get('why') or {}).get(c) or {}).get(k, 0) for x in last.values()) for k in KEYS}} for c in CAUSES}
     return dict(at=d['at'], since=d['since'], context=d.get('context'), main={**main, 'total': total(main)}, agents={**agents, 'total': total(agents)}, cold=sum(x.get('cold', 0) for x in last.values()), coldWrite=sum(x.get('coldWrite', 0) for x in last.values()),
                 why=[dict(cause=c, name=CAUSES[c], turns=n['turns'], calls=n['calls'], total=total(n)) for c, n in why.items() if n['calls'] or n['turns']],
-                days=[dict(day=k, main=total(x.get('main') or {}), agents=total(x.get('agents') or {}), calls=(x.get('main') or {}).get('calls', 0) + (x.get('agents') or {}).get('calls', 0)) for k, x in last.items()], share=None)
+                days=[dict(day=k, main=total(x.get('main') or {}), agents=total(x.get('agents') or {}), calls=(x.get('main') or {}).get('calls', 0) + (x.get('agents') or {}).get('calls', 0)) for k, x in last.items()], share=None, first=firsts(d), compare=campaigns(d))
 
 
 def main(argv):
-    if argv[:1] == ['link']: print('قُيّد:', argv[1], '←', '، '.join(link(argv[1], argv[2:]))); return 0
+    if argv[:1] == ['heads']:
+        out = board.state() / 'studio-overview' / 'claude.json'; n = 0
+        with board.locked('claude-use'):
+            d = board.read(out, {})
+            for f in sorted(folder().rglob('subagents/**/agent-*.jsonl')):
+                a = d.get('agents', {}).get(f.stem[6:])
+                if a: a.update(head(f)); n += 1
+            board.write(out, d)
+        print(f'قُيّد أول نداء لـ{n} وكيلاً'); return 0
+    if argv[:1] == ['link']: print('قُيّد:', argv[1], '←', '، '.join(link(argv[1], [w for w in argv[2:] if w != '--card'], '--card' in argv))); return 0
     d = update(); g = data(); m = lambda n: f'{n / 1e6:.1f}م'
     if not g: print('غير متاح: لا سجل لكلود على هذا الجهاز'); return 0
     print(f"منذ {g['since'][:16]} · المدير {g['main']['calls']} نداء و{m(g['main']['total'])} وحدة (منها {m(g['main']['read'])} إعادة قراءة) · الوكلاء {g['agents']['calls']} نداء و{m(g['agents']['total'])}")

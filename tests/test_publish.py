@@ -767,6 +767,15 @@ class Images(Case):
         self.assertIn('poll', P.Studio(self.root).blank('instagram', 'story'))
         self.assertNotIn('poll', P.Studio(self.root).blank('facebook', 'story'))
 
+    def test_the_poll_needs_an_empty_place_above_the_buttons(self):
+        """مكان الملصق يُقاس من الصورة: تصميم ممتلئ يُقال عنه ذلك قبل المراجعة لا بعدها، ومن كتب أن التصويت في ستوري ثانية فقد حلّه."""
+        try: import numpy as np; from PIL import Image
+        except ImportError: self.skipTest('لا مكتبة صور هنا')
+        from tools.text_low import spot
+        busy = (np.random.default_rng(3).integers(0, 2, (240, 135, 1)) * 255).repeat(3, 2).astype('uint8'); f = self.root / 'one.png'; Image.fromarray(busy).resize((1080, 1920), Image.NEAREST).save(f); self.assertEqual(spot(f), [])
+        a = np.asarray(Image.open(f)).copy(); a[700:1040, 490:1030] = 90; Image.fromarray(a).save(f); x, y = spot(f); self.assertTrue(44 <= x <= 49 and 36 <= y <= 40, (x, y)); self.assertIn('يمين', P.place([x, y]))
+        a[700:1040, 490:1030] = np.asarray(Image.open(f))[0:340, 0:540]; a[1600:1910, 60:1000] = 90; Image.fromarray(a).save(f); self.assertEqual(spot(f), [], 'الفراغ تحت خطّ الأزرار ليس مكاناً')
+
 
 class Shelf(Case):
     """ما قال عنه المالك «مؤجل غير صالح» لا يظهر جاهزاً للنشر، ولا يُحذف."""

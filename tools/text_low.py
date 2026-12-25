@@ -19,6 +19,20 @@ def lowest(path):
     return (int(y[-1]) + 1) / a.shape[0] if len(y) else 0.0
 
 
+def spot(path, box=(500, 280)):
+    """أهدأ مكان في صورة ستوري يتّسع لملصق تصويت فوق خطّ الأزرار: [يسار٪، أعلى٪]، أو [] إن امتلأ التصميم.
+
+    في ٢٥ ديسمبر ٢٠٢٦ قيست ١٠٦ ستوريهات فيها تصويت: ٢٦ وحدها لها مكان، والباقي كُتب له مكان تحت خطّ الأزرار أو لم يُكتب."""
+    import numpy as np
+    from PIL import Image
+    a = np.asarray(Image.open(path).convert('L').resize((540, 960), Image.BILINEAR), dtype='float32'); g = np.zeros_like(a)
+    g[:, 1:] += abs(a[:, 1:] - a[:, :-1]); g[1:] += abs(a[1:] - a[:-1])                             # الحواف: كلام وعبوات وأشكال
+    s = np.pad((g > 9).astype('int32').cumsum(0).cumsum(1), ((1, 0), (1, 0))); w, h = box[0] // 2, box[1] // 2
+    y, x = np.mgrid[135:int(960 * SHARE) - h + 1:4, 30:510 - w + 1:4]
+    d = (s[y + h, x + w] - s[y, x + w] - s[y + h, x] + s[y, x]) / (w * h); i = d.argmin()
+    return [round(100 * int(x.flat[i]) / 540), round(100 * int(y.flat[i]) / 960)] if d.min() < .01 else []
+
+
 def sha(path): return hashlib.sha256(pathlib.Path(path).read_bytes()).hexdigest()
 
 

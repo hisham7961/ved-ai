@@ -44,6 +44,9 @@ def add(d, a):
     d['queue'].append(dict(id=key, project=board.clean(a.project, 60), task=board.clean(a.task, 300),
                            priority=a.priority, status='queued', why=board.clean(a.why, 300),
                            createdAt=now().isoformat()))
+    if getattr(a, 'at', ''):                # موعد دخول معروف: قبله ليست في الدور
+        from tools import due
+        at = due.when(a.at); need(at, 'موعد الدخول بصيغة ISO ومعه المنطقة: --at 2026-12-25T10:00:00+03:00'); d['queue'][-1]['enterAt'] = at.astimezone(board.TZ).isoformat(timespec='seconds')
     # العاجل يتقدّم، وما عداه يحتفظ بترتيب وصوله
     for i, x in enumerate(d['queue']):
         x.setdefault('seq', i)
@@ -56,9 +59,11 @@ def check(d, by='session', quiet=False):
     from tools import due
     home = board.state() / 'studio-overview'; r = due.look(d, due.facts(home), now()); held = d.get('wake')
     if not quiet: due.note(home, r, by)
-    old = f"احذف المهمة المجدولة {held['id']}" if held else ''
-    if r['due']: todo = 'ابدأ الآن'
-    elif not r['schedule']: todo = old or ('لا تجدول شيئاً حتى يطلب المالك الاستئناف' if r['stopped'] else 'لا تجدول شيئاً: لا شغل ينتظر')
+    old = f"احذف المهمة المجدولة {held['id']}" if held else ''; day = d.get('daily') or {}; rest = day.get('id') and day.get('on', True)
+    if r['scope'] == 'all': todo = '، ثم '.join(filter(None, (old, f"عطّل مهمة الرصد اليومية {day['id']}" if rest else ''))) or 'لا تجدول شيئاً ولا تفعّل مهمة حتى يقول المالك «استأنف»'
+    elif day.get('id') and not rest: todo = f"فعّل مهمة الرصد اليومية {day['id']}" + ('، ثم ابدأ الآن' if r['due'] else '')
+    elif r['due']: todo = 'ابدأ الآن' if not r['stopped'] else 'رصد اليوم وحده: الإنتاج موقوف'
+    elif not r['schedule']: todo = old or ('لا تجدول شيئاً: الإنتاج موقوف، والرصد له مهمته اليومية' if r['stopped'] else 'لا تجدول شيئاً: لا شغل ينتظر')
     elif held and held['at'] == r['schedule']: todo = 'موعدها محجوز، ولا تجدول غيره'
     else: todo = (old + '، ثم ' if old else '') + 'جدول استئنافاً واحداً عند ' + r['schedule'] + ' وقيّده بـcycle.py wake'
     return {**r, 'wake': held, 'todo': todo}
@@ -71,6 +76,23 @@ def wake(d, a):
         d['wake'] = dict(id=board.clean(a.id, 80), at=at.astimezone(board.TZ).isoformat(timespec='seconds'), setAt=now().isoformat())
     else: d['wake'] = None
     return dict(wake=save(d)['wake'])
+
+def stop(d, a):
+    """«وقّف» أو «وقّف الإنتاج»: production، والرصد اليومي يبقى ويحفظ الفرص بمصادرها. «وقّف الكل»: all، ولا استدعاء مجدول حتى «استأنف»."""
+    d.update(stopped=True, scope=a.scope, stoppedAt=now().isoformat(), stopWords=board.clean(a.words, 200), resumeAt=None); save(d); r = check(d, quiet=True)
+    return dict(stopped=True, scope=a.scope, note='لن يبدأ أي استئناف حتى resume', todo=r['todo'], also='أوقف الوكلاء وطابور التصيير' + ('، وراجع قائمة المجدوِل: لا مهمة مفعّلة لهذا الاستوديو' if a.scope == 'all' else ''))
+
+def daily(d, a):
+    """مهمة الرصد اليومية عند المجدوِل: معرّفها، وهل هي مفعّلة هناك الآن. يُكتب بعد التنفيذ عند المجدوِل لا قبله."""
+    old = d.get('daily') or {}; key = board.clean(a.id, 80) or old.get('id'); need(key, 'معرّف المهمة اليومية مطلوب أول مرة: --id trig_…')
+    d['daily'] = dict(id=key, on=not a.off, at=now().isoformat()); save(d); return dict(daily=d['daily'], todo=check(d, quiet=True)['todo'])
+
+def hold(d, a):
+    """مهمة تنتظر مادة ناقصة: تبقى بمكانها ولا تأخذ دوراً، والدور للجاهز من الطرف الآخر. بلا --needs وصلت المادة."""
+    row = next((x for x in d['queue'] if x['id'] == a.id), None); need(row, 'لا مهمة بهذا المعرّف'); need(row['status'] == 'queued', 'المهمة ليست في الانتظار: ' + row['status'])
+    row.pop('needs', None)
+    if a.needs: row['needs'] = board.clean(a.needs, 200)
+    save(d); return dict(id=row['id'], needs=row.get('needs', ''), ready=not a.needs)
 
 def watch(minutes, every, sleep=time.sleep):
     """يعيد الفحص حتى يستحق شغل، ويعيد رفع المعتمد المتعثّر في موعده، بلا كلود. وينتهي من أول فحص إن خلت المدّة من موعد:
@@ -103,9 +125,10 @@ def share(d, a):
 def turn(d):
     """من دوره؟ العاجل أولاً، ثم المشروع الأقل إنتاجاً، ثم عائلة غير الأخيرة، ثم صيغة لم تُعمل آخر مرتين، ثم ترتيب الوصول (المالك ٢٠٢٦-١٢-٢٤: «متنوعًا ومتوازنًا لجميع مشاريعي»)."""
     import collections
+    from tools import due
     past = d.get('served', []); n = collections.Counter(p for p, _ in past); near = [s for _, s in past[-2:]]; mine = collections.Counter(past_ for past_ in map(tuple, past))
-    wait = [x for x in d['queue'] if x['status'] == 'queued']; s = d.get('share')
-    if s:                                   # الأبعد عن حصّته يأخذ الدور، والعاجل فوق القسمة. ونصف فرغ يترك دوره للآخر
+    wait = [x for x in d['queue'] if due.ready(x, now())]; s = d.get('share')
+    if s:                                   # الأبعد عن حصّته يأخذ الدور، والعاجل فوق القسمة. ونصف فرغ أو ينتظر مادة يترك دوره للآخر
         side = 'old' if s['done']['old'] * (100 - s['old']) <= s['done']['new'] * s['old'] else 'new'; wait = [x for x in wait if x['priority'] == 'urgent'] or [x for x in wait if lane(d, x) == side] or wait
     return min(wait, key=lambda x: (x['priority'] != 'urgent', n[x['project']], bool(past) and x['project'].startswith('lynomia') == past[-1][0].startswith('lynomia'), shape(x['id']) in near, mine[x['project'], shape(x['id'])], x.get('seq', 0)), default=None)
 
@@ -118,6 +141,7 @@ def start(d, a):
           turn(d)
     need(row, 'لا مهمة في الطابور' if not a.id else 'لا مهمة بهذا المعرّف')
     need(row['status'] == 'queued', 'المهمة ليست في الانتظار: ' + row['status'])
+    need(not row.get('needs'), 'المهمة تنتظر مادة: ' + str(row.get('needs')) + '. بعد وصولها: cycle.py hold --id ' + row['id'])
     row['status'] = 'running'
     started = now()
     planned = d.get('resumeAt')
@@ -150,7 +174,8 @@ def end(d, a):
     if a.status != 'blocked':
         d.setdefault('served', []).append([row['project'], shape(row['id'])]); d['served'] = d['served'][-400:]
         if d.get('share'):
-            d['share']['done'][lane(d, row)] += 1
+            from tools import due
+            if any(due.ready(x, now()) and lane(d, x) != lane(d, row) for x in d['queue']): d['share']['done'][lane(d, row)] += 1      # المناصفة ما دام في الطرفين جاهز: ما أُنجز والآخر ينتظر مادته لا يُطالَب به بعدها
             if not any(x['status'] == 'queued' and lane(d, x) == 'old' for x in d['queue']): d['share'] = None      # خلص القديم: يرجع الترتيب الطبيعي وحده
     if a.status == 'part': row.setdefault('parts', []).append(dict(at=now().isoformat(), result=board.clean(a.result, 300)))
     ended = now()
@@ -183,6 +208,7 @@ def close(d, a):
 def health():
     """[(البند، ok أو warn أو bad، التفصيل)]: صحة النظام بفحص الآن لا من ذاكرة. بلا شبكة ولا رصيد."""
     import shutil, subprocess
+    from tools import due
     out, day, seen = [], now(), []; f = board.state() / 'studio-overview/health.json'; old = json.loads(f.read_text(encoding='utf-8')) if f.is_file() else {}
     say = lambda name, state, note: out.append(dict(name=name, state=state, note=note))
     def tried(name, fn):
@@ -208,7 +234,9 @@ def health():
         say('النسخة الاحتياطية', 'ok' if age < 30 else 'warn' if age < 72 else 'bad', f'آخر نسخة للذاكرة قبل {age:.0f} ساعة، والأجزاء المحفوظة {len(last)}')
     def queue():
         d = load(); lock = d.get('lock'); wait = sum(x['status'] == 'queued' for x in d['queue'])
-        say('الطابور', 'warn' if lock else 'ok', f'{wait} مهمة، ' + ('موقوف حتى «ابدا العمل»' if d['stopped'] else 'يعمل') + ('، وقفل دورة لم تُغلق' if lock else ''))
+        halt = due.scope(d); left = (d.get('daily') or {}).get('on') and halt == 'all'; lack = sum(bool(x.get('needs')) and x['status'] == 'queued' for x in d['queue'])
+        say('الطابور', 'bad' if left else 'warn' if lock else 'ok', f'{wait} مهمة، ' + {'': 'يعمل', 'production': 'الإنتاج موقوف والرصد يومي', 'all': 'كله موقوف حتى «استأنف»'}[halt] + (f'، و{lack} تنتظر مادة' if lack else '')
+            + ('، وقفل دورة لم تُغلق' if lock else '') + ('، ومهمة الرصد اليومية ما زالت مفعّلة عند المجدوِل' if left else ''))
     def trend():
         last = max((f.stem for f in (board.state() / 'studio-overview/trends').glob('20*.json')), default='')
         age = (day.date() - __import__('datetime').date.fromisoformat(last)).days if last else 99
@@ -280,8 +308,10 @@ def main():
     g = sub.add_parser('doing', help='ما يجري الآن، للوحة')
     for k in ('what', 'who', 'tool', 'project', 'result', 'why'): g.add_argument('--' + k, default='')
     g.add_argument('--done', type=int, default=0); g.add_argument('--halt', type=int, default=0)
-    sub.add_parser('stop')
-    sub.add_parser('resume')
+    c = sub.add_parser('stop', help='«وقّف»: production والرصد يبقى يومياً. «وقّف الكل»: all'); c.add_argument('scope', nargs='?', default='production', choices=('production', 'all')); c.add_argument('--words', default='', help='كلام المالك')
+    sub.add_parser('resume', help='«استأنف»')
+    c = sub.add_parser('daily', help='حال مهمة الرصد اليومية عند المجدوِل، بعد تغييرها هناك'); c.add_argument('--id', default=''); c.add_argument('--off', action='store_true')
+    c = sub.add_parser('hold', help='مهمة تنتظر مادة ناقصة. بلا --needs: وصلت'); c.add_argument('--id', required=True); c.add_argument('--needs', default='')
     c = sub.add_parser('due', help='فحص خفيف: في شغل مستحق؟ ومتى الموعد القادم؟ الخروج ٠ مستحق، و٣ لا شيء')
     c.add_argument('--by', default='session', choices=('session', 'wake'), help='wake: أول أمر بعد أن فتح المجدوِل كلود')
     c = sub.add_parser('watch', help='الفحص نفسه في الخلفية حتى يستحق شغل، بلا كلود')
@@ -299,6 +329,7 @@ def main():
     q.add_argument('--priority', default='normal', choices=PRIORITIES)
     q.add_argument('--why', default='')
     q.add_argument('--id', default='')
+    q.add_argument('--at', default='', help='موعد دخولها الطابور إن كان معروفاً')
     s = sub.add_parser('start')
     s.add_argument('--id', default='')
     s.add_argument('--trigger', default='', help='scheduled أو session — من شغّل الدورة')
@@ -317,18 +348,16 @@ def main():
         return dict(ok=not any(r['state'] == 'bad' for r in rows), rows=rows)
     d = load()
     if a.op == 'show':
-        out = {k: d.get(k) for k in ('stopped', 'lock', 'resumeAt', 'wake', 'share', 'nextChoice', 'cycles', 'lastCycle')}
-        out['queue'] = [{k: x[k] for k in ('id', 'project', 'task', 'priority', 'status')} for x in d['queue']]
+        out = {k: d.get(k) for k in ('stopped', 'scope', 'lock', 'resumeAt', 'wake', 'daily', 'share', 'nextChoice', 'cycles', 'lastCycle')}
+        out['queue'] = [{k: x[k] for k in ('id', 'project', 'task', 'priority', 'status', 'enterAt', 'needs') if k in x} for x in d['queue']]
         return out
-    if a.op == 'stop':
-        d['stopped'] = True
-        d['resumeAt'] = None
-        save(d)
-        return dict(stopped=True, note='لن يبدأ أي استئناف حتى resume', todo=check(d, quiet=True)['todo'])
+    if a.op == 'stop': return stop(d, a)
+    if a.op == 'daily': return daily(d, a)
+    if a.op == 'hold': return hold(d, a)
     if a.op == 'resume':
-        d['stopped'] = False
+        d['stopped'] = False; d['scope'] = None
         save(d)
-        return dict(stopped=False)
+        return dict(stopped=False, todo=check(d, quiet=True)['todo'])
     if a.op == 'due': return check(d, a.by)
     if a.op == 'wake': return wake(d, a)
     if a.op == 'share': return share(d, a)

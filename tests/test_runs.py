@@ -62,4 +62,15 @@ class Runs(unittest.TestCase):
         got = self.rows()[-1]; self.assertEqual((got['name'], got['who'], got['project'], got['item'], got['mode'], got['kind']), ('analytics', 'analyst', 'rayhan', 'which-pot', 'test', 'skill'))
 
 
+class Names(unittest.TestCase):
+    def test_the_trace_never_hides_a_function_of_the_tool(self):
+        """أداتان للصوت توقّفتا من سطر الأوامر: استيراد السجل باسم runs غطّى دالة في الملف اسمها runs (٢٥ ديسمبر ٢٠٢٦)."""
+        import ast
+        for f in (*ROOT.glob('*.py'), *(ROOT / 'tools').glob('*.py')):
+            t = f.read_text(encoding='utf-8')
+            if 'from tools import runs; runs.start' not in t: continue
+            tops = {n.name for n in ast.parse(t).body if isinstance(n, (ast.FunctionDef, ast.ClassDef))} | {x.id for n in ast.parse(t).body if isinstance(n, ast.Assign) for x in n.targets if isinstance(x, ast.Name)}
+            self.assertNotIn('runs', tops, f'{f.name}: استورده باسم آخر')
+
+
 if __name__ == '__main__': unittest.main()
