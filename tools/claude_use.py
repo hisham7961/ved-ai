@@ -3,6 +3,7 @@
     python3 tools/claude_use.py              يقرأ ما جدّ منذ آخر مرة ويطبع الملخّص
     python3 tools/claude_use.py link AGENT PROJECT/VIDEO… [--card]   أي أعمال صنعها وكيل بعينه، و--card إن بدأ من بطاقة وتسليم، فتُقارن الطريقتان
     python3 tools/claude_use.py heads        يقيّد ما وصل كل وكيل سابق في أول نداء، من رأس سجله
+    python3 tools/claude_use.py compare اسم=AGENT…   موظفون جنباً إلى جنب: مستوى التفكير الذي عملوا به فعلاً كما كتبه السجل، وكلفتهم، ودقائق تفكيرهم
 
 كلود كود يكتب مع كل نداء أربعة أعداد: إدخال جديد، وكتابة ذاكرة مؤقتة، وقراءة منها، وخرج. تُلتقط هذه الأعداد ووقتها ومعرّف النداء
 وما أيقظه (المالك، أو وكيل انتهى، أو مهمة خلفية، أو المجدوِل) بمطابقة على البايتات. لا يُحفظ من السجل نصّ. ورأس سجل الوكيل وحده
@@ -31,6 +32,7 @@ AT = re.compile(rb'"timestamp":"([0-9T:.-]+Z?)"')
 NUM = {k: re.compile(rb'"%s":(\d+)' % f) for k, f in dict(fresh=b'input_tokens', write=b'cache_creation_input_tokens', read=b'cache_read_input_tokens', out=b'output_tokens').items()}
 ORIGIN = re.compile(rb'"origin":\{"kind":"([a-z-]+)"(.{0,200})', re.S)
 TURN = re.compile(rb'"turnOrigin":"([a-z_]+)"')
+LEVEL, THINK = re.compile(rb'"perTurnEffort":"([a-z]+)"'), re.compile(rb'"thinkingDurationMs":(\d+)')
 
 
 def folder(root=None):
@@ -145,6 +147,23 @@ def span(agent, since='', until='', root=None):
     return n
 
 
+def one(agent, root=None):
+    """عمل وكيل واحد كما كتبه سجله: مستوى التفكير الذي عمل به فعلاً (لا ما طُلب له)، وكلفته، وزمن تفكيره، وأطول خطوة، وكم مرة ماتت ذاكرته المؤقتة."""
+    f = next(iter(folder(root).rglob(f'subagents/**/agent-{agent}.jsonl')), None)
+    if not f: raise ValueError(f'لا سجل لهذا الوكيل: {agent}')
+    n, ctx, lost, think, levels, at = {}, 0, 0, {}, set(), []
+    for t, _, x in scan(f, 0, set())[1].values(): add(n, x); lost += late(x, ctx); ctx = x['fresh'] + x['write'] + x['read']
+    with open(f, 'rb') as h:
+        for line in h:
+            i, tail = ID.search(line), line[line.rfind(b'"usage":{'):]; at += [m.decode() for m in AT.findall(tail)[-1:]]      # الحقول التي تعنينا بعد الرسالة، فلا يُقرأ ما فيها
+            if b'"type":"assistant"' not in tail or not i: continue
+            if m := LEVEL.search(tail): levels.add(m[1].decode())
+            if m := THINK.search(tail): think[i[1]] = think.get(i[1], 0) + int(m[1]) / 1000
+    import datetime as dt
+    when = [dt.datetime.fromisoformat(x.replace('Z', '+00:00')) for x in at]
+    return dict(level='/'.join(sorted(levels)) or 'غير مكتوب', cost=cost(n), late=lost, think=sum(think.values()), longest=max(think.values(), default=0), seconds=(max(when) - min(when)).total_seconds() if when else 0, **n)
+
+
 def total(n): return sum(n.get(k, 0) for k in KEYS[1:])
 
 
@@ -217,6 +236,10 @@ def main(argv):
                 if a: a.update(head(f)); n += 1
             board.write(out, d)
         print(f'قُيّد أول نداء لـ{n} وكيلاً'); return 0
+    if argv[:1] == ['compare']:
+        for x in argv[1:]:
+            name, _, a = x.partition('='); r = one(a or name); print(f"{name}: مستوى {r['level']} · كلفة {r['cost'] / 1000:.0f} ألف · {r['calls']} نداء · خرج {r['out'] / 1000:.0f} ألف · تفكير {r['think'] / 60:.1f} د من {r['seconds'] / 60:.1f} (أطول خطوة {r['longest']:.0f} ث) · ذاكرة ماتت {r['late']}")
+        return 0
     if argv[:1] == ['link']: print('قُيّد:', argv[1], '←', '، '.join(link(argv[1], [w for w in argv[2:] if w != '--card'], '--card' in argv))); return 0
     d = update(); g = data(); m = lambda n: f'{n / 1e6:.1f}م'
     if not g: print('غير متاح: لا سجل لكلود على هذا الجهاز'); return 0

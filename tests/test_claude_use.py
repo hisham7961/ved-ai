@@ -67,6 +67,14 @@ class Use(Base):
     def test_a_short_wait_a_first_call_and_a_squeeze_are_not_waits(self):
         self.log([said(1, (0, 60_000, 0, 9)), said(2, (0, 900, 60_000, 9)), said(3, (0, 9_000, 8_000, 9))], 's/subagents/agent-ok.jsonl'); C.update(self.r); self.assertEqual(C.data()['cost']['late'], 0)      # الضغط يصغّر المحادثة ولا يعيد كتابتها
 
+    def test_agents_side_by_side_say_the_level_they_really_worked_at(self):
+        """مستوى التفكير وزمنه من حقول السجل بعد الرسالة، لا من كلام الرسالة ولا مما طُلب للوكيل. وكل جزء تفكير يُجمع إلى رسالته."""
+        def say(i, sec, **more): m = said(i, (0, 1000, 0, 100), text=SECRET + ' "perTurnEffort":"low" "thinkingDurationMs":7'); return dict(message=m['message'], **more, type='assistant', timestamp=f'2026-12-24T10:00:{sec:02}.000Z', perTurnEffort='high')
+        self.log([say(1, 0, thinkingDurationMs=90_000), say(1, 1), say(2, 30, thinkingDurationMs=30_000), say(2, 31, thinkingDurationMs=1000)], 's/subagents/agent-abc.jsonl'); r = C.one('abc', self.r)
+        self.assertEqual((r['level'], r['calls'], r['think'], r['longest'], r['seconds'], r['cost']), ('high', 2, 121, 90, 31, 2 * (1250 + 500)))
+        self.log([said(1)], 's/subagents/agent-old.jsonl'); self.assertEqual((C.one('old', self.r)['level'], C.one('old', self.r)['think']), ('غير مكتوب', 0))      # سجل لا يذكر المستوى لا يُخمَّن له
+        with self.assertRaises(ValueError): C.one('ghost', self.r)
+
     def test_no_word_leaves_the_log(self):
         self.log([OWNER, said(1), AGENT, said(2)]); C.update(self.r); kept = ''.join(f.read_text(encoding='utf-8') for f in (*(self.r / 'studio-state').rglob('*.json'), *(self.r / '.studio-local').rglob('*.json'))); self.assertIn('msg_1', kept); self.assertNotIn('السرّي', kept); self.assertNotIn('999999', kept); self.assertNotIn(SECRET, json.dumps(C.data(), ensure_ascii=False))
 
