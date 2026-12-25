@@ -44,6 +44,13 @@ class Base(unittest.TestCase):
 
 
 @unittest.skipUnless(MEDIA, 'FFmpeg needed')
+
+class Plans(Base):
+    def test_an_addition_without_titles_does_not_stop_the_watch(self):
+        """ملف إضافات على الخطة بلا عناوين أسقط مراقبة الرصيد كلها من عصر ٢٤ إلى فجر ٢٥ ديسمبر."""
+        d = self.r / 'studio-state/studio-overview/plans/data'; d.mkdir(parents=True); (d / 'videos.json').write_text(json.dumps([dict(project='demo', title='فيلم', rec='one', beats=[dict(line='سطر')])], ensure_ascii=False), encoding='utf-8'); (d / 'add.json').write_text(json.dumps([dict(project='demo', id='x-1', line1='بوست')], ensure_ascii=False), encoding='utf-8')
+        self.assertEqual([x[1] for x in cost.plans()], ['فيلم']); self.assertEqual(cost.planned_recordings(), {('demo', 'one')})
+
 class Guard(Base):
     LINES = ['وين راح الزبون؟', 'رجع بعد شوي.']
 
