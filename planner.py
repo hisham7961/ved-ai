@@ -28,6 +28,7 @@ from publish import KINDS, LANGS, fold, obj, read_json, seq, txt
 STATES = {'planned': 'مخطَّط', 'approved': 'معتمد', 'scheduled': 'مجدوَل', 'published': 'منشور', 'failed': 'تعثّر', 'cancelled': 'ملغى'}
 HELD = ('planned', 'approved', 'scheduled', 'published', 'failed')          # الملغى وحده يترك مكانه
 TARDY = 3 * 3600                                                          # أبعد تأخّر لطابور الخدمة عن الموعد
+COVERED = ('instagram', 'youtube')                                          # تأخذ الغلاف مع الفيلم. بلا غلاف تختار المنصّة لقطة من وسطه
 SENT = ('scheduled', 'published')                                           # خرج من عندنا إلى الخدمة: رقمه عندها
 METRICS = ('views', 'reach', 'likes', 'comments', 'shares', 'saves', 'watch3s', 'avgWatch', 'clicks', 'conversions')
 WINDOWS = {'24h': (18, 36), '72h': (60, 96), '7d': (144, 216), '28d': (600, 744)}     # عمر القراءة بالساعات. ما بينها لا يُقارن
@@ -805,6 +806,7 @@ def barriers(st, pid, data, slot, now=None):
         if state not in ('reviewed', 'ready'): out.append('حزمة النشر مسوّدة: تُراجَع وتُفحص أولاً.')
         if platform not in obj(pack.get('platforms')): out.append(f'الحزمة بلا نصّ لمنصّة {platform}.')
     if slot['state'] == 'approved' and pack and asset and (obj(slot.get('approval')).get('seal') or '-') != seal(st, pid, slot): out.append('تغيّر النصّ أو الموعد بعد الاعتماد: اعرضه على المالك من جديد.')
+    if asset and slot['kind'] == 'video' and platform in COVERED and not obj(asset.get('coverFile')).get('url'): out.append(f'فيلم بلا صورة غلاف: لا يُرسل إلى {txt(st.limits[platform].get("name"))}. سلّم الغلاف أولاً: python3 film_kit.py.')
     if not asset: out.append('المادة لم تعد بين المسلَّم.')
     elif slot_id(pid, platform, slot['account'], fingerprint(st, pid, asset)) != slot['id']: out.append('الملف تغيّر بعد حجز الموعد: ألغِ الموعد واحجز للنسخة الجديدة.')
     row = next((a for a in data['accounts'] if a.get('platform') == platform), {})
@@ -829,7 +831,7 @@ def parcel(st, pid, slot):
     pack, _, asset = pack_of(st, pid, slot)
     got = {s['field']: s['text'] for s in publish.sections(slot['platform'], pack, st.limits)}
     return dict(key=slot['id'], platform=slot['platform'], account=slot['account'], at=slot['at'], kind=slot['kind'], lang=slot['lang'], title=got.get('title', ''), text=got.get('caption') or got.get('description', ''),
-                alt=got.get('alt', ''), link=got.get('link', ''), comment=got.get('firstComment') or got.get('pinnedComment', ''), media=[f['url'] for f in st.files(slot['platform'], pack, asset)])
+                cover=txt(obj(obj(asset).get('coverFile')).get('url')), alt=got.get('alt', ''), link=got.get('link', ''), comment=got.get('firstComment') or got.get('pinnedComment', ''), media=[f['url'] for f in st.files(slot['platform'], pack, asset)])
 
 
 def fitted(integrations, service, act, body):

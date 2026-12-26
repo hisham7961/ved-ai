@@ -313,6 +313,16 @@ class Life(Case):
 
 class Sending(Case):
     """الباب المغلق، ثم دورة كاملة بالوحدتين الحقيقيتين access وintegrations على خادم محلي."""
+    def setUp(self): super().setUp(); self.image('rayhan-which-pot-cover-ar-v1.png', 'cover')
+
+    def test_a_film_never_leaves_without_its_cover(self):
+        """المالك ٢٠٢٦-١٢-٢٦ حين خرجت أفلام يوتيوب بلقطة من وسطها: «لا تنسى مره ثانيه»."""
+        sid, _ = self.world(); self.permit('schedule'); slot = self.cal()['slots'][0]
+        self.assertTrue(L.parcel(self.st, 'rayhan', slot)['cover'].endswith('id-rayhan-which-pot-cover-ar-v1/view')); self.assertIn('cover', L.send(self.st, 'rayhan', sid)['unsent'])
+        self.images.clear(); self.write('studio-state/images.json', [])
+        self.no('فيلم بلا صورة غلاف', 'بعد الاعتماد', call=lambda: L.send(self.st, 'rayhan', sid, True)); self.assertEqual(self.box.posts, [])
+        self.assertEqual({p for p in L.COVERED if 'فيلم بلا صورة غلاف' in ' '.join(L.barriers(self.st, 'rayhan', self.cal(), {**slot, 'platform': p})[0])}, {'instagram', 'youtube'})
+
     def test_closed_by_default_and_lists_every_reason(self):
         a, _ = self.slot()
         self.pack(status='draft')
