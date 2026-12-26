@@ -465,6 +465,19 @@ class Sent(Case):
         got = go(url=url); self.assertEqual((got['state'], got['post']['id'], got['post']['url'], got['post']['words']), ('published', '1', url, 'نزل')); self.no('منشور', call=lambda: go(url=url))
         self.assertEqual(L.learn(self.st, 'rayhan', now=NOW), L.learn(self.st, 'rayhan', now=NOW))
 
+    def test_the_exported_report_brings_the_links_of_what_was_sent(self):
+        self.write('studio-state/rayhan/channels.json', {'accounts': [{**VERIFIED['accounts'][0], 'socialId': 70}]})
+        self.image('rayhan-leaf-poster-ar-v1.png'); say = lambda item: L.headline(next(s['text'] for s in P.sections('instagram', json.loads((self.root / f'studio-state/rayhan/posts/{item}-ar.json').read_text(encoding='utf-8')), self.st.limits) if s['field'] == 'caption'))
+        self.put(self.row(), self.row(2, item='leaf-poster', at='2026-12-22T21:00:00+03:00'))
+        post = lambda at, title, code='A', **k: {'url': f'https://www.instagram.com/p/{code}/', 'published': at, 'kind': 'video', 'title': title, **k}
+        tie = lambda *posts, who='70': L.tie(self.st, {who: {'platform': 'instagram', 'days': {}, 'posts': list(posts)}}, now=NOW)
+        film = say('which-pot'); on = '2026-12-22T16:04:00+00:00'
+        for bad in ((post(on, 'كلام آخر'),), (post('2026-12-22T23:30:00+00:00', film),), (post('2026-12-22T15:00:00+00:00', film),), (post(on, ''),), (post(on, film), post(on, film, 'B'))): self.assertEqual(tie(*bad), {}, bad)
+        self.assertEqual(tie(post(on, film), who='99'), {}); self.assertEqual({s[1] for s in self.slots()}, {'scheduled'})
+        self.assertEqual(tie(post(on, film)), {'rayhan': 1}); s = self.cal()['slots'][0]
+        self.assertEqual((s['state'], s['post']['url'], s['post']['id'], s['at']), ('published', 'https://www.instagram.com/p/A/', '1', '2026-12-22T19:04:00+03:00')); self.assertEqual(self.slots()[1][1], 'scheduled')
+        self.assertEqual(tie(post(on, film)), {})
+
     def test_a_product_posts_from_its_house_and_a_stranger_does_not(self):
         self.project('rayhan-shop'); self.deliver('rayhan-shop-door-ar-v1.mp4', 'rayhan-shop', video='door')
         self.assertEqual((L.house(self.st, 'rayhan-shop'), L.house(self.st, 'rayhan'), L.house(self.st, 'neighbour')), ('rayhan', 'rayhan', 'neighbour'))

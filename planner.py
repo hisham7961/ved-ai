@@ -27,6 +27,7 @@ from publish import KINDS, LANGS, fold, obj, read_json, seq, txt
 
 STATES = {'planned': 'مخطَّط', 'approved': 'معتمد', 'scheduled': 'مجدوَل', 'published': 'منشور', 'failed': 'تعثّر', 'cancelled': 'ملغى'}
 HELD = ('planned', 'approved', 'scheduled', 'published', 'failed')          # الملغى وحده يترك مكانه
+TARDY = 3 * 3600                                                          # أبعد تأخّر لطابور الخدمة عن الموعد
 SENT = ('scheduled', 'published')                                           # خرج من عندنا إلى الخدمة: رقمه عندها
 METRICS = ('views', 'reach', 'likes', 'comments', 'shares', 'saves', 'watch3s', 'avgWatch', 'clicks', 'conversions')
 WINDOWS = {'24h': (18, 36), '72h': (60, 96), '7d': (144, 216), '28d': (600, 744)}     # عمر القراءة بالساعات. ما بينها لا يُقارن
@@ -1066,6 +1067,28 @@ def take_export(st, pid, got, at, now=None, replace=False):
     return (add_growth(st, pid, rows, now=now, replace=replace) if rows else (0, 0), add_results(st, pid, seen, now=now, replace=replace) if seen else (0, 0)) if mine else None
 
 
+def tie(st, got, only=None, now=None):
+    """روابط ما أرسلناه من ملف التقرير: الحساب نفسه، وأول الكلام نفسه، ووقت النشر بعد موعده بما لا يزيد على TARDY. وما له أكثر من احتمال يُترك. يعيد {المشروع: العدد}."""
+    who = {str(a['socialId']): publish.handle(a).lower() for p in st.projects() for a in map(obj, seq(obj(read_json(st.state / p / 'channels.json')[0]).get('accounts'))) if a.get('socialId') and a.get('status') == 'verified'}
+    came = [(b['platform'], who[i], x) for i, b in got.items() if i in who for x in b['posts'] if x['title']]
+    out = {}
+    for p in [only] if only else st.projects():
+        wait = lambda data: [s for s in data['slots'] if s.get('state') in SENT and not obj(s.get('post')).get('url')]
+        if not came or not wait(load(st, p)): continue
+        packs = {publish.split(stem): pack for stem, pack, _ in st.packs(p)}
+        first = lambda s: {headline(x['text']) for x in publish.sections(s['platform'], packs.get((s['item'], s['lang'])) or {}, st.limits) if x['field'] in ('caption', 'title', 'description')} - {''}
+        with editing(st, p) as data:
+            used = {txt(obj(s.get('post')).get('url')) for s in data['slots']}; pairs = []
+            for s in wait(data):
+                fits = [x for net, name, x in came if net == s['platform'] and name == s['account'].lower() and x['url'] not in used and x['title'] in first(s) and -60 <= (moment(x['published']) - moment(s['at'])).total_seconds() <= TARDY]
+                if len(fits) == 1: pairs.append((s, fits[0]))
+            for s, x in pairs:
+                if sum(y is x for _, y in pairs) > 1: continue
+                on_platform(x['url'], s['platform'])
+                s.update(state='published', at=moment(x['published']).isoformat(), post={**obj(s.get('post')), 'url': x['url'], 'checkedAt': clock(now).isoformat()}); out[p] = out.get(p, 0) + 1
+    return out
+
+
 def report(st, path, only=None, replace=False):
     """يوزّع ملف التقرير على المشاريع ويطبع نصيب كل واحد، وما لا مشروع له يُعدّ ولا يُحفظ. ورفض مشروع لا يوقف غيره، ويُقال في الآخر."""
     got, left = read_export(path); at = dt.datetime.fromtimestamp(pathlib.Path(path).stat().st_mtime, dt.timezone.utc).replace(microsecond=0).isoformat()
@@ -1076,6 +1099,7 @@ def report(st, path, only=None, replace=False):
         if x: took[p] = x
     need(took or bad, 'لا حساب في هذا الملف مؤكّد ومعه socialId في channels.json' + (f' لمشروع {only}.' if only else ' لأي مشروع.'))
     for p, (a, b) in took.items(): print(f'{p}: حسابات أُضيف {a[0]} ومكرّر {a[1]} · منشورات أُضيف {b[0]} ومكرّر {b[1]}')
+    for p, n in tie(st, got, only).items(): print(f'{p}: وصل رابط {n} مما أرسلناه')
     ours = {str(a.get('socialId')) for p in st.projects() for a in map(obj, seq(obj(read_json(st.state / p / 'channels.json')[0]).get('accounts'))) if a.get('status') == 'verified'}
     if rest := sorted(f'{b["platform"]} {i}' for i, b in got.items() if i not in ours): print('حسابات لا مشروع لها هنا، لم تُحفظ:', '، '.join(rest))
     if left: print('في الملف ولم يُحفظ:', '، '.join(left))
