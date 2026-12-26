@@ -932,7 +932,7 @@ const forms={
   /* بعد «في»: تسجيلين لا تسجيلان */
   takes:['تسجيل واحد','تسجيلين','تسجيلات','تسجيلاً','تسجيل'],
   USD:['دولار واحد','دولاران','دولارات','دولاراً','دولار'],characters:['حرف واحد','حرفان','حروف','حرفاً','حرف'],seconds:['ثانية واحدة','ثانيتان','ثوانٍ','ثانية','ثانية'],
-  minute:['دقيقة','دقيقتين','دقائق','دقيقة','دقيقة'],hour:['ساعة','ساعتين','ساعات','ساعة','ساعة'],day:['يوم','يومين','أيام','يوماً','يوم'],week:['أسبوع','أسبوعين','أسابيع','أسبوعاً','أسبوع'],
+  minute:['دقيقة','دقيقتين','دقائق','دقيقة','دقيقة'],hour:['ساعة','ساعتين','ساعات','ساعة','ساعة'],day:['يوم','يومين','أيام','يوماً','يوم'],
   fact:['حقيقة واحدة','حقيقتان','حقائق','حقيقة','حقيقة'],page:['صفحة واحدة','صفحتان','صفحات','صفحة','صفحة'],issue:['ملاحظة واحدة','ملاحظتان','ملاحظات','ملاحظة','ملاحظة'],target:['وجهة واحدة','وجهتان','وجهات','وجهة','وجهة'],app:['تطبيق واحد','تطبيقان','تطبيقات','تطبيقاً','تطبيق'],reading:['قراءة واحدة','قراءتان','قراءات','قراءة','قراءة'],rule:['قاعدة واحدة','قاعدتان','قواعد','قاعدة','قاعدة'],skill:['مهارة واحدة','مهارتان','مهارات','مهارة','مهارة'],sheet:['ورقة واحدة','ورقتان','ورقات','ورقة','ورقة'],date:['موعد واحد','موعدان','مواعيد','موعداً','موعد'],
   tool:['أداة واحدة','أداتان','أدوات','أداة','أداة'],member:['موظف واحد','موظفان','موظفين','موظفاً','موظف'],use:['استعمال واحد','استعمالان','استعمالات','استعمالاً','استعمال'],work:['عمل واحد','عملان','أعمال','عملاً','عمل'],file:['ملف واحد','ملفان','ملفات','ملفاً','ملف']};
 const many=(n,k)=>{const f=forms[k],r=n%100;return n===1?f[0]:n===2?f[1]:nice(n)+' '+(r>2&&r<11?f[2]:r>10?f[3]:f[4])};
@@ -1657,22 +1657,29 @@ const readFrom={page:'من صفحة الحساب العامة',screenshot:'من 
 const lately=(x,k)=>readOf(x).filter(r=>Number.isFinite(r[k])).at(-1),change=n=>n>0?'زاد '+nice(n):n<0?'نقص '+nice(-n):'بلا تغيّر';
 /* من أقدم قراءة في الأسابيع الخمسة الأخيرة، وإلا فمن التي قبلها: قراءة كل يوم لا تُخفي اتجاه الشهر */
 const moved=(x,k)=>{const a=readOf(x).filter(r=>Number.isFinite(r[k])),b=a.at(-1),l=a.slice(0,-1).filter(r=>(r.days||0)===(b.days||0)),c=l.find(r=>when(b.at)-when(r.at)<=35*864e5)||l.at(-1);return c?{n:b[k]-c[k],from:c.at}:null};
+/* المدة نفسها لكل الحسابات: تبدأ من أحدث بداية بينها، فلا يُجمع شهر حساب مع خمسة أسابيع غيره. وما عمره أقل من أسبوعين، أو صفر من أوله، لا يقصّر مدة الباقي */
+function together(l,k){
+  const all=l.map(x=>({x,u:moved(x,k),b:lately(x,k)})).filter(y=>y.u),real=all.filter(y=>y.u.n||y.b[k]),use=[real.filter(y=>when(y.b.at)-when(y.u.from)>=14*864e5),real,all].find(z=>z.length);if(!use)return null;
+  const from=Math.max(...use.map(y=>+when(y.u.from))),off=r=>Math.abs(when(r.at)-from);
+  const rows=all.map(({x,b})=>{const c=readOf(x).filter(r=>r!==b&&Number.isFinite(r[k])&&(r.days||0)===(b.days||0)).sort((r,s)=>off(r)-off(s))[0];return{x,c,n:b[k]-c[k]}}).filter(y=>off(y.c)<=7*864e5);
+  return{rows,of:rows.length,n:rows.reduce((s,y)=>s+y.n,0),from:use.find(y=>+when(y.u.from)===from).u.from}
+}
 /* المجموع لما هو من نوع واحد: مشاهدات منذ فُتح الحساب لا تُجمع مع مشاهدات شهر */
 function sumOf(l,k){
   const m=new Map();l.forEach(x=>{const r=lately(x,k),d=k==='followers'?0:r?.days||0;if(r)m.set(d,[...(m.get(d)||[]),x])});
   const g=[...m].sort((a,b)=>b[1].length-a[1].length)[0];if(!g)return null;
-  const up=g[1].map(x=>moved(x,k)).filter(Boolean),one=new Set(up.map(u=>dayKey(u.from))).size===1;return{n:g[1].reduce((s,x)=>s+lately(x,k)[k],0),of:g[1].length,days:g[0],up:up.length?{n:up.reduce((s,u)=>s+u.n,0),from:one?up[0].from:'',weeks:one?0:Math.max(1,Math.round(Math.max(...g[1].map(x=>{const u=moved(x,k);return u?when(lately(x,k).at)-when(u.from):0}))/6048e5))}:null,least:k==='followers'&&g[1].some(x=>lately(x,k).least)}
+  return{n:g[1].reduce((s,x)=>s+lately(x,k)[k],0),of:g[1].length,days:g[0],up:together(g[1],k),least:k==='followers'&&g[1].some(x=>lately(x,k).least)}
 }
-const gauge=(t,n,up,old,least)=>[h`${t}${least?' على الأقل':''}${old?h`<small>قراءة ${dayName(old)}</small>`:up?h`<small>${change(up.n)}${up.from?' منذ '+dayName(up.from):up.weeks?' في '+many(up.weeks,'week'):''}</small>`:''}`,num(n)];
+const gauge=(t,n,up,old,least)=>[h`${t}${least?' على الأقل':''}${old?h`<small>قراءة ${dayName(old)}</small>`:up?h`<small>${change(up.n)} منذ ${dayName(up.from)}</small>`:''}`,num(n)];
 const grew=l=>{
-  const a=l.map(x=>({x,n:moved(x,'followers')?.n})).filter(y=>Number.isFinite(y.n)),up=a.filter(y=>y.n>0).sort((y,z)=>z.n-y.n),down=a.filter(y=>y.n<0).length;
+  const a=together(l,'followers')?.rows||[],up=a.filter(y=>y.n>0).sort((y,z)=>z.n-y.n),down=a.filter(y=>y.n<0).length;
   if(grouped(l,x=>x.project).length<2||!up.length&&!down)return'';
   return h`<p>${up.length?h`زاد: ${up.slice(0,3).map(y=>`${nameOf(y.x.project)} على ${netName(y.x.platform)} (${nice(y.n)})`).join('، ')}${up.length>3?`، و${ar(up.length-3)} غيرها`:''}.`:'لم يزد أي حساب.'}${down?` ونقص ${many(down,'account')}.`:''}</p>`
 };
 function fansTotal(l){
   const a=gauges.map(([k,t])=>[k,t,sumOf(l,k)]),seen=l.filter(x=>readOf(x).length),had=a.filter(x=>x[2]),from=had.length>1&&new Set(had.map(x=>x[2].of)).size===1?['من '+many(had[0][2].of,'account')]:had.map(([,t,s])=>t+' من '+many(s.of,'account')),span=a.slice(1).map(x=>x[2]).find(Boolean),last=seen.map(x=>readOf(x).at(-1)).sort((x,y)=>when(y.at)-when(x.at))[0];
   const w=l.map(x=>x.where).filter(w=>w&&w.sum>0&&arr(w.home).length),all=w.reduce((s,x)=>s+x.sum,0),near=w.reduce((s,x)=>s+nearOf(x),0);
-  return h`${figures(a.map(([,t,s])=>gauge(t,s?.n,s?.up,'',s?.least)))}${grew(l)}${w.length>1?h`<p>من بلد السوق نفسه ${near/all<.01?'أقل من ١':ar(share(near,all))}٪ من المتابعين، في ${many(w.length,'account')} نعرف بلاد متابعيها.</p>`:''}<p class="fine">${seen.length?h`${from.join('، ')}${span?'. المشاهدات والإعجابات '+spanOf(span.days):''}. آخر قراءة ${last.source==='csv'?dayName(last.at):stamp(last.at)}.`:'لم تصل قراءة بعد.'}</p>`
+  return h`${figures(a.map(([,t,s])=>gauge(t,s?.n,s?.up,'',s?.least)))}${grew(l)}${w.length>1?h`<p>من بلد السوق نفسه ${near/all<.01?'أقل من ١':ar(share(near,all))}٪ من المتابعين، في ${many(w.length,'account')} نعرف بلاد متابعيها.</p>`:''}<p class="fine">${seen.length?h`${from.join('، ')}${span?'. المشاهدات والإعجابات '+spanOf(span.days):''}. آخر قراءة ${last.source==='csv'?dayName(last.at):stamp(last.at)}.${a[0][2]?.up&&a[0][2].up.of<a[0][2].of?` تغيّر المتابعين من ${many(a[0][2].up.of,'account')}، وما بدأت قراءته بعد ذلك اليوم لا يدخل فيه.`:''}`:'لم تصل قراءة بعد.'}</p>`
 }
 /* خط المتابعين حين تكون القراءات ثلاثاً فأكثر، وكل نقطة مكتوبة في الجدول تحته */
 function fanLine(x){
