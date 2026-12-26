@@ -256,6 +256,15 @@ section{margin-bottom:30px;scroll-margin-top:10px}
 .shot small{display:block;font-size:.87rem;line-height:1.34;color:var(--soft);margin-top:2px}
 .shot small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .shot small.t{-webkit-line-clamp:3;margin-top:6px}
+/* إشارة النشر: ممتلئة لما نزل، ومحدَّدة لما أُرسل أو له موعد. تحت الإطار، فلا تغطي كلام الصورة */
+.went{display:flex;flex-wrap:wrap;align-items:center;gap:0 4px;width:fit-content;max-width:100%;margin-top:6px;border-radius:2px;padding:1px 6px 2px;font-size:.82rem;line-height:1.35;font-weight:600;box-shadow:inset 0 0 0 1.5px var(--edge)}
+.went.w-out{flex-wrap:nowrap;background:var(--ink);color:var(--board);box-shadow:none;font-weight:700}
+.went.w-bad{background:var(--mark);color:var(--onmark);box-shadow:none}
+.went svg{flex:none;width:.95em;height:.95em;stroke-width:3.6}
+.trail{display:grid;gap:9px;margin-top:9px}
+.trail li{display:flex;flex-wrap:wrap;align-items:center;gap:3px 9px}
+.trail .went{margin-top:0}
+.trail a{font-weight:600}
 .shot .chk{display:none;width:.85em;height:.85em;margin-inline-end:.3em;vertical-align:-.06em;stroke-width:3.4}
 .shot.seen>b{font-weight:450}
 .shot.seen .chk{display:inline-block}
@@ -1118,7 +1127,7 @@ const waiting=()=>Array.isArray(D.waiting)?D.waiting.filter(Boolean).map(w=>({..
 /* التقارير القديمة تحمل موعد المراجعة لا يوم طلبها، فما بعد يوم التقرير موعدٌ لا «منذ» */
 const sinceOf=w=>ok(w.since)?(String(w.since).slice(0,10)>String(D.at).slice(0,10)?'موعده ':'منذ ')+dayName(w.since,true):'';
 
-/* ── نصوص المنشورات، يكتبها publish.py data. قد لا تكون في التقرير فلا يظهر شيء منها. الصفحة تنسخ النص ولا تنشره ── */
+/* ── نصوص المنشورات، يكتبها publish.py data. قد لا تكون في التقرير فلا يظهر شيء منها. الصفحة تنسخ النص ولا تنشره، وما أُرسل من خدمة النشر يُعرض كما قُيّد ── */
 const postFields={title:'العنوان',caption:'النص',description:'الوصف',playlist:'قائمة التشغيل',tags:'كلمات البحث',alt:'وصف الصورة لمن لا يراها',link:'الرابط',poll:'سؤال التصويت',firstComment:'التعليق الأول',pinnedComment:'التعليق المثبّت'};
 function takePosts(g){
   const of=new Map(arr(g?.projects).filter(x=>x&&typeof x==='object').map(x=>[x.id,x]));limits=g?.platforms&&typeof g.platforms==='object'?g.platforms:{};
@@ -1132,6 +1141,17 @@ function takePosts(g){
   }
 }
 const packOf=(p,v)=>p.packs.get(v.drive)||p.packs.get(v.pair+'/'+v.lang);
+/* أين ذهب العمل: «تم النشر» لما وصل رابطه أو رآه صاحبه، و«أُرسل» لما مضى موعده ولم يؤكَّد بعد، و«مجدول» لما لم يأتِ. يُحسب وقت الفتح لا وقت بناء التقرير */
+const wentWord={out:'تم النشر',gone:'أُرسل',next:'مجدول',bad:'لم ينزل'};
+const trailOf=l=>l.flatMap(k=>arr(k.posted).filter(t=>t&&typeof t==='object'&&ok(t.at)).map(t=>({...t,lang:k.lang,k:t.state==='published'?'out':t.state==='failed'?'bad':when(t.at)>Date.now()?'next':'gone'}))).sort((a,b)=>when(a.at)-when(b.at));
+/* حال العمل كله بنسختيه وصفحاته: أبعد ما وصل إليه، ووقته */
+const went=x=>{const l=x.trail||=trailOf(packsOf(x)),k=Object.keys(wentWord).find(k=>l.some(t=>t.k===k)),m=l.filter(t=>t.k===k);return k?{k,at:(k==='next'?m[0]:m[m.length-1]).at,l}:null};
+const wentTag=(k,at)=>h`<span class="went w-${k}">${k==='out'?ic('check'):''}<span>${wentWord[k]}</span>${at?h` <span class="nb">${dayName(at)}</span>`:''}</span>`;
+function trailBox(x){
+  const w=went(x);if(!w)return '';
+  const two=new Set(w.l.map(t=>t.lang)).size>1;
+  return h`<section class="posts"><div class="ph"><h3>أين نُشر</h3></div><ul class="trail">${w.l.map(t=>h`<li>${wentTag(t.k)}<b>${siteName(t.site)}</b>${two?h`<span class="dim">${t.lang==='en'?'بالإنجليزية':'بالعربية'}</span>`:''}<span class="dim">${stamp(t.at)}</span>${safe(t.url,'افتح المنشور')||''}</li>`)}</ul>${w.l.some(t=>t.k==='gone')?h`<p class="fine">«أُرسل» يعني أن خدمة النشر استلمته ومضى موعده. يصير «تم النشر» حين تراه على الصفحة وتقول «نزل»، أو حين يصل رابطه مع ملف الإحصاءات.</p>`:''}</section>`
+}
 const siteName=k=>limits[k]?.name||{instagram:'إنستغرام',tiktok:'تيك توك',youtube:'يوتيوب',facebook:'فيسبوك'}[k]||k;
 /* كل خانة كما تُلصق في المنصة: الوسوم والفصول داخل النص نفسه، على ترتيب sections() في publish.py */
 function sections(site,post){
@@ -1221,8 +1241,8 @@ function shot(x,o={}){
   const op=x.sort==='pic'?'picture':'film';
   if(inHand(x)){const f=face(x,o.lang);return h`<button type="button" class="shot" style="--r:${x.r}" data-op="film" data-id="${x.id}">${slate(x,x.cls==='stopped'?'متوقف':o.one?reached[x.did]:x.p.name)}${o.hook&&f.hook?h`<small class="t" dir="auto">${f.hook}</small>`:''}</button>`}
   const title=op==='film'?face(x,o.lang).title:(o.lang&&x.vs.find(k=>k.lang===o.lang)||x.m).x.title||x.title;
-  const bare=op==='picture'&&title===x.label&&!o.one,note=[x.hold&&(op==='picture'?'الأفضل ألا تُنشر':'الأفضل ألا يُنشر'),op==='picture'&&(bare||title!==x.label)&&x.label,x.cls==='past'?'نسخة سابقة':x.edition>1&&'النسخة '+nth(x.edition),o.when&&ok(x.at)&&dayName(x.at)].filter(Boolean).join('، ');
-  return h`<button type="button" class="shot${op==='film'&&wasOpened(x)?' seen':''}" style="--r:${x.r}" data-op="${op}" data-id="${x.id}">${o.news&&fresh(x)&&!wasOpened(x)?h`<span class="isnew">جديد</span>`:''}${frame(x,o)}<b class="t" dir="auto">${ic('check','chk')}${bare?x.p.name:title}</b>${o.one||bare?'':h`<small>${x.p.name}</small>`}${note?h`<small>${note}</small>`:''}</button>`
+  const w=went(x),sign=w?wentTag(w.k,w.k==='out'?'':w.at):'',bare=op==='picture'&&title===x.label&&!o.one,note=[x.hold&&(op==='picture'?'الأفضل ألا تُنشر':'الأفضل ألا يُنشر'),op==='picture'&&(bare||title!==x.label)&&x.label,x.cls==='past'?'نسخة سابقة':x.edition>1&&'النسخة '+nth(x.edition),o.when&&ok(x.at)&&dayName(x.at)].filter(Boolean).join('، ');
+  return h`<button type="button" class="shot${op==='film'&&wasOpened(x)?' seen':''}" style="--r:${x.r}" data-op="${op}" data-id="${x.id}">${o.news&&fresh(x)&&!wasOpened(x)?h`<span class="isnew">جديد</span>`:''}${frame(x,o)}${sign}<b class="t" dir="auto">${ic('check','chk')}${bare?x.p.name:title}</b>${o.one||bare?'':h`<small>${x.p.name}</small>`}${note?h`<small>${note}</small>`:''}</button>`
 }
 const sheet=(l,o={})=>h`<div class="sheet${o.three?' three':''}">${l.map(x=>shot(x,o))}</div>`;
 
@@ -1297,9 +1317,9 @@ const decisions=w=>{const n=w.length,t=w[0].title||'سؤال مفتوح';return 
 function home(){
   const {l,first,news,mixed}=arrivals(),pics=P.flatMap(p=>p.pics).filter(fresh).sort(byDate),work=P.flatMap(p=>p.work).sort((a,b)=>a.paused-b.paused||b.did-a.did||byDate(a,b)),w=waiting();
   const d=dayName(D.at),span=since.how==='visit'?'منذ زيارتك السابقة':since.how==='last'?'يوم '+dayLong(since.from):d==='اليوم'||d==='أمس'?d:'يوم '+dayLong(D.at);
-  const sets=P.map(p=>[p,p.pics.filter(fresh)]).filter(s=>s[1].length).sort((a,b)=>byDate(a[1][0],b[1][0])).slice(0,24),posts=P.reduce((s,p)=>s+(p.posts?.ready||0),0),now=cycleNow(D.cycle||{}),n=amount(pics);
+  const sets=P.map(p=>[p,p.pics.filter(fresh)]).filter(s=>s[1].length).sort((a,b)=>byDate(a[1][0],b[1][0])).slice(0,24),sent=P.flatMap(p=>[...p.ready,...p.pics]).map(went).filter(Boolean),on=k=>sent.filter(w=>w.k===k).length,posts=sent.length?0:P.reduce((s,p)=>s+(p.posts?.ready||0),0),now=cycleNow(D.cycle||{}),n=amount(pics);
   return h`<div class="desk"><div><header class="lead"><h1 tabindex="-1">${dayLong(D.at)}</h1><p class="asof">حُدّث التقرير ${clock(D.at)} بتوقيت الكويت، ${ago(D.at)}</p>
-<p class="say">${news.length||n?h`وصل ${span} ${step('jump',news.length?'arrived':'pictures',both(news.length,n))}`:h`لم يصل جديد ${span}.`} ${work.length?h`قيد العمل ${step('jump','table',many(work.length,'film'))}`:'لا فيديو قيد العمل الآن.'} ${posts?h`${step('goto','posts',many(posts,'post'),'')} ${posts===1?'جاهز':posts===2?'جاهزان':'جاهزة'} لتنسخه.`:''} ${w.length?h`<button type="button" class="hl" data-op="${w.length===1?'answer':'jump'}" data-id="${w.length===1?0:'ask'}">${decisions(w)}</button>`:P.length?'لا قرار ينتظرك.':''}</p>
+<p class="say">${news.length||n?h`وصل ${span} ${step('jump',news.length?'arrived':'pictures',both(news.length,n))}`:h`لم يصل جديد ${span}.`} ${work.length?h`قيد العمل ${step('jump','table',many(work.length,'film'))}`:'لا فيديو قيد العمل الآن.'} ${posts?h`${step('goto','posts',many(posts,'post'),'')} ${posts===1?'جاهز':posts===2?'جاهزان':'جاهزة'} لتنسخه.`:''}${sent.length?h`${step('goto','posts','النشر','')}: ${[on('out')&&'تم نشر '+many(on('out'),'work'),on('gone')&&'أُرسل '+many(on('gone'),'work'),on('next')&&many(on('next'),'work')+' بموعد',on('bad')&&'لم ينزل '+many(on('bad'),'work')].filter(Boolean).join('، ')}.`:''} ${w.length?h`<button type="button" class="hl" data-op="${w.length===1?'answer':'jump'}" data-id="${w.length===1?0:'ask'}">${decisions(w)}</button>`:P.length?'لا قرار ينتظرك.':''}</p>
 ${since.newer?h`<p class="alert">فتحتَ من قبل تقريراً أحدث من هذا (${stamp(since.newer)}). افتح آخر ملف وصلك في المحادثة.</p>`:daysOld(D.at)>0&&!D.demo?h`<p class="alert">مضى على هذا التقرير ${many(daysOld(D.at),'day')}. اطلب تقريراً أحدث في المحادثة.</p>`:''}${D.demo?h`<p class="alert">بيانات تجريبية لتوضيح الشكل، لا عمل حقيقي.</p>`:''}</header>
 <section>${day(news.length&&!mixed?'وصل '+span:'آخر ما وصل','',l.length?h`<a href="#gallery?what=films">كل الفيديوهات</a>`:'','arrived')}${l.length?list(l,'in',first,a=>sheet(a,{news:mixed}),n=>others(n,'film')):none('تظهر الفيديوهات والصور هنا فور تسليمها.')}${sets.length?h`<div class="pair"><p class="sub" id="pictures" tabindex="-1">${many(n,'pic')} ${n===1?'جديدة':n===2?'جديدتان':'جديدة'}${sets.length===1?' لمشروع '+sets[0][0].name:' لـ'+(sets.length===2?'مشروعين':many(sets.length,'project'))}</p><a href="#gallery?what=pictures">كل الصور</a></div><div class="reel">${sets.map(([p,a])=>h`<a class="pic" href="#gallery?what=pictures&p=${p.id}">${cover(p,a)}<b>${p.name}</b></a>`)}</div>`:''}</section></div>
 <div class="aside">${w.length?h`<section>${cap(w.length===1?'قرار ينتظرك':'قرارات تنتظرك',w.length>1?ar(w.length):'','','ask')}<div class="strips">${w.map(asking)}</div></section>`:''}<section>${cap('قيد العمل',work.length?many(work.length,'film'):'','','table')}${now?h`<p class="sub">${now}</p>`:''}${work.length?h`${legend()}${list(work,'table',first,a=>table(a),n=>others(n,'film'))}`:none('لا فيديو قيد العمل الآن. اطلب واحداً من صفحة أي مشروع.')}</section>${fansStrip()}</div>${market()}</div>
@@ -1327,18 +1347,18 @@ function readGallery(query){
   Object.assign(G,plain);let q;try{q=new URLSearchParams(query||'')}catch{return}
   for(const k in plain)if(q.has(k))G[k]=q.get(k);
   if(!['','films','pictures',...kindsOf().map(k=>k[0])].includes(G.what))G.what='';
-  if(!P.some(p=>p.id===G.p))G.p='';if(!['ar','en'].includes(G.lang))G.lang='';if(!['work','past'].includes(G.state))G.state='ready'
+  if(!P.some(p=>p.id===G.p))G.p='';if(!['ar','en'].includes(G.lang))G.lang='';if(!Object.hasOwn(states,G.state))G.state='ready'
 }
 const galleryRoute=()=>{const s=String(new URLSearchParams(Object.entries(G).filter(([k,v])=>v!==plain[k])));return 'gallery'+(s?'?'+s:'')};
 function gallery(){return h`<header class="head side"><h1 tabindex="-1">المعرض</h1><p id="count" role="status">${tell()}</p></header>${field('gq','اسم فيديو أو مشروع',G.q)}<div class="filters gal" id="filters">${filters()}</div><div id="result">${results()}</div>`}
-const states={ready:'الجاهز',work:'قيد العمل',past:'السابق والموقوف'};
+const states={ready:'الجاهز',out:'تم نشره',next:'أُرسل أو له موعد',idle:'لم يُرسل للنشر',work:'قيد العمل',past:'السابق والموقوف'},wants={out:['out'],next:['gone','next','bad'],idle:[undefined]};
 function filters(){
   const kinds=kindsOf(),names={films:'فيديوهات',pictures:'صور',...Object.fromEntries(kinds)},own=P.find(p=>p.id===G.p);
   return h`${pill('gp','المشروع',G.p,own?.name,h`${option('','كل المشاريع',G.p)}${projectOptions(G.p)}`)}${pill('gw','النوع',G.what,names[G.what],h`${option('','الفيديوهات والصور',G.what)}${option('films','الفيديوهات وحدها',G.what)}${option('pictures','الصور وحدها',G.what)}${kinds.length>1?kinds.map(([k,t])=>option(k,/^صور/.test(t)?t:'صور: '+t,G.what)):''}`)}${pill('gs','الحالة',G.state==='ready'?'':G.state,states[G.state],Object.entries(states).map(([k,t])=>option(k,t,G.state)))}${pill('gl','اللغة',G.lang,G.lang==='en'?'إنجليزي':'عربي',h`${option('','كل اللغات',G.lang)}${option('ar','العربية',G.lang)}${option('en','الإنجليزية',G.lang)}`)}`
 }
 function found(){
-  const films=!G.what||G.what==='films',pics=G.state==='ready'&&G.what!=='films',hit=G.q.trim()?new Map(find(G.q,['film','pic']).map((x,i)=>[x.ref,i])):null;
-  return[...films?P.flatMap(p=>G.state==='ready'?p.ready:G.state==='work'?p.work:[...p.past,...p.stopped]):[],...pics?P.flatMap(p=>p.pics).filter(x=>!G.what||G.what==='pictures'||x.kind===G.what):[]].filter(x=>(!G.p||x.p.id===G.p)&&(!G.lang||x.vs.some(v=>v.lang===G.lang))&&(!hit||hit.has(x))).sort(hit?(a,b)=>hit.get(a)-hit.get(b):byDate)
+  const films=!G.what||G.what==='films',done=G.state==='ready'||Object.hasOwn(wants,G.state),pics=done&&G.what!=='films',hit=G.q.trim()?new Map(find(G.q,['film','pic']).map((x,i)=>[x.ref,i])):null;
+  return[...films?P.flatMap(p=>done?p.ready:G.state==='work'?p.work:[...p.past,...p.stopped]):[],...pics?P.flatMap(p=>p.pics).filter(x=>!G.what||G.what==='pictures'||x.kind===G.what):[]].filter(x=>(!G.p||x.p.id===G.p)&&(!wants[G.state]||wants[G.state].includes(went(x)?.k))&&(!G.lang||x.vs.some(v=>v.lang===G.lang))&&(!hit||hit.has(x))).sort(hit?(a,b)=>hit.get(a)-hit.get(b):byDate)
 }
 const counted=l=>both(l.filter(x=>x.sort==='film').length,amount(l.filter(x=>x.sort==='pic')));
 /* «جديد» تُكتب حين يختلط الجديد بغيره، فإن كان كله جديداً لم تقل شيئاً */
@@ -1556,8 +1576,8 @@ function usage(p){
 ${p?'':compareBox()}${p?'':firstBox()}<section>${cap('استهلاك كلود')}<div class="strips">${p?'':claudeBox()}${win('week','الأسبوع')}${win('session','آخر خمس ساعات')}${met.length?h`<div class="panel">${kv([['استهلاك مرصود',Number.isFinite(sum(met.map(v=>v.meter.tokens)))?nice(sum(met.map(v=>v.meter.tokens)))+' وحدة نص':''],['تقدير بالدولار',Number.isFinite(sum(met.map(v=>v.meter.usd)))?nice(sum(met.map(v=>v.meter.usd))):'']])}<ul class="says">${met.map(v=>h`<li>${v.title}: ${Number.isFinite(v.meter.tokens)?nice(v.meter.tokens)+' وحدة نص':'بلا قياس'}${v.fees.map(f=>'، '+paid(f.value,f.unit)+' إلى '+f.vendor)}</li>`)}</ul></div>`:''}${!Number.isFinite(a.week)&&!Number.isFinite(a.session)&&!met.length&&p?none('لا قراءة مسجّلة في هذا التقرير. تجدها في إعدادات كلود، صفحة الاستهلاك.'):''}</div></section>${money.length?h`<section>${cap('سقف المصروف الشهري')}<div class="strips">${money}</div></section>`:''}`
 }
 
-/* ── النشر: نصوص يكتبها الفريق وتُنسخ من هنا. لا زر في هذه الصفحة ينشر شيئاً ── */
-const packNote={ready:'جاهز. انسخ كل خانة والصقها في المنصة بيدك.',reviewed:'راجعه الفريق ويجهّزه الآن. انتظر النسخة الجاهزة قبل استعماله.',draft:'مسوّدة لم يراجعها الفريق بعد. انتظر النسخة الجاهزة قبل استعماله.'};
+/* ── النشر: نصوص يكتبها الفريق وتُنسخ من هنا، وأثر ما أُرسل منها. لا زر في هذه الصفحة ينشر شيئاً ── */
+const packNote={ready:'جاهز. انسخ كل خانة والصقها في المنصة.',reviewed:'راجعه الفريق ويجهّزه الآن. انتظر النسخة الجاهزة قبل استعماله.',draft:'مسوّدة لم يراجعها الفريق بعد. انتظر النسخة الجاهزة قبل استعماله.'};
 const T={site:'',lang:'',plan:''},clip=new Map();
 const copyable=(id,text)=>{clip.set(id,text);return id};
 function fieldBox(id,label,text){return h`<div class="fld"><div class="fh"><b>${label}</b><button type="button" data-op="take" data-id="${copyable(id,text)}" aria-label="انسخ ${label}">${ic('copy')}<span>انسخ</span></button></div><p class="t" dir="auto" id="${id}">${text}</p></div>`}
@@ -1567,14 +1587,16 @@ function packBox(packs,key){
   packed={packs,key};
   const x=packs.find(k=>k.lang===T.lang)||packs[0],sites=Object.keys(x.platforms).filter(k=>sections(k,x.platforms[k]).length);if(!sites.length)return '';
   const site=sites.includes(T.site)?T.site:sites[0],l=sections(site,x.platforms[site]);
-  return h`<section class="posts" id="packs"><div class="ph"><h3>نص المنشور</h3>${tag(word(packStates,x.status),x.status==='ready')}</div><p class="fine">${word(packNote,x.status)}</p>${x.before?h`<p class="fine"><b>قبل النشر:</b> ${x.before}</p>`:''}${packs.length>1?seg('plang',packs.map(k=>[k.lang,k.lang==='en'?'الإنجليزي':'العربي']),x.lang):''}${seg('site',sites.map(k=>[k,siteName(k)]),site)}<div class="flds${x.lang==='en'?' en':''}">${l.map(f=>fieldBox('c-'+site+'-'+f.k,f.label,f.text))}</div></section>`
+  return h`<section class="posts" id="packs"><div class="ph"><h3>نص المنشور</h3>${tag(word(packStates,x.status),x.status==='ready')}</div><p class="fine">${arr(x.posted).length?'هذا هو النص الذي أُرسل مع العمل.':word(packNote,x.status)}</p>${x.before&&!arr(x.posted).length?h`<p class="fine"><b>قبل النشر:</b> ${x.before}</p>`:''}${packs.length>1?seg('plang',packs.map(k=>[k.lang,k.lang==='en'?'الإنجليزي':'العربي']),x.lang):''}${seg('site',sites.map(k=>[k,siteName(k)]),site)}<div class="flds${x.lang==='en'?' en':''}">${l.map(f=>fieldBox('c-'+site+'-'+f.k,f.label,f.text))}</div></section>`
 }
 const packsOf=x=>x.vs.map(v=>packOf(x.p,x.sort==='pic'?{drive:v.drive,pair:x.id.split('/')[1],lang:v.lang}:v)).filter(Boolean);
 const holder=(p,k)=>{const id=gid(k.asset?.fileId);return[...p.ready,...p.pics,...p.past].find(x=>x.vs.some(v=>id&&v.drive===id))||p.ready.find(x=>x.pair===k.item&&k.kind==='video')};
 const packKinds={video:'فيديو',image:'صورة',carousel:'صور متتابعة',story:'ستوري'};
+/* حصيلة المنشورات بعددها على الصفحات، لا بعدد الأعمال: العمل الواحد ينزل على أكثر من صفحة */
+const landed=l=>{const t=trailOf(l),n=k=>t.filter(x=>x.k===k).length;return[n('out')&&nice(n('out'))+' تم نشره',n('gone')&&nice(n('gone'))+' أُرسل',n('next')&&nice(n('next'))+' بموعد',n('bad')&&nice(n('bad'))+' لم ينزل'].filter(Boolean).join('، ')};
 function postsOf(p){
-  const c=p.posts,said=[c.ready&&nice(c.ready)+' جاهز للنسخ',c.reviewed&&nice(c.reviewed)+' مُراجَع',c.draft&&nice(c.draft)+' مسوّدة',c.missing&&nice(c.missing)+' بلا نص بعد'].filter(Boolean).join('، '),rank=['ready','reviewed','draft'],names=[...new Set([...p.packs.values()].map(k=>k.item))],l=[...p.packs].sort(([,a],[,b])=>rank.indexOf(a.status)-rank.indexOf(b.status)||names.indexOf(a.item)-names.indexOf(b.item)||(a.lang==='en')-(b.lang==='en'));
-  return h`<p class="sub">نصوص المنشورات: ${said||'لا شيء بعد'}. ${c.ready?'تنسخها من هنا':'حين تجهز تنسخها من هنا'} وتنشرها بيدك.</p>${l.length?h`<div class="strips cols2">${l.map(([id,k])=>{const x=holder(p,k);return h`<button type="button" class="row" data-op="pack" data-id="${p.id}|${id}"><span><b class="t" dir="auto">${x?.title||k.cover?.title||k.message||word(packKinds,k.kind)}</b><small>${[x?.sort==='pic'?x.label:word(packKinds,k.kind),k.lang==='en'?'بالإنجليزية':'بالعربية'].filter(Boolean).join(' ')}</small></span><span class="end">${tag(word(packStates,k.status),k.status==='ready')}</span></button>`})}</div>`:''}${p.pages?plan(p):''}`
+  const c=p.posts,said=[c.ready&&nice(c.ready)+' جاهز للنسخ',c.reviewed&&nice(c.reviewed)+' مُراجَع',c.draft&&nice(c.draft)+' مسوّدة',c.missing&&nice(c.missing)+' بلا نص بعد'].filter(Boolean).join('، '),rank=['ready','reviewed','draft'],names=[...new Set([...p.packs.values()].map(k=>k.item))],all=[...p.packs.values()],line=landed(all),of=new Map(all.map(k=>[k,trailOf([k])]).filter(x=>x[1].length)),state=k=>{const t=of.get(k),w=t&&Object.keys(wentWord).find(s=>t.some(x=>x.k===s));return w?{k:w,at:(w==='next'?t.find(x=>x.k===w):t.filter(x=>x.k===w).pop()).at}:null},l=[...p.packs].sort(([,a],[,b])=>of.has(b)-of.has(a)||rank.indexOf(a.status)-rank.indexOf(b.status)||names.indexOf(a.item)-names.indexOf(b.item)||(a.lang==='en')-(b.lang==='en'));
+  return h`<p class="sub">${line?'على الصفحات: '+line+'. ':''}نصوص المنشورات: ${said||'لا شيء بعد'}. ${c.ready?'ما لم يُرسل بعد تنسخه من هنا.':'حين تجهز تنسخها من هنا.'}</p>${l.length?h`<div class="strips cols2">${l.map(([id,k])=>{const x=holder(p,k),w=state(k);return h`<button type="button" class="row" data-op="pack" data-id="${p.id}|${id}"><span><b class="t" dir="auto">${x?.title||k.cover?.title||k.message||word(packKinds,k.kind)}</b><small>${[x?.sort==='pic'?x.label:word(packKinds,k.kind),k.lang==='en'?'بالإنجليزية':'بالعربية'].filter(Boolean).join(' ')}</small></span><span class="end">${w?wentTag(w.k,w.k==='out'?'':w.at):tag(word(packStates,k.status),k.status==='ready')}</span></button>`})}</div>`:''}${p.pages?plan(p):''}`
 }
 /* خطة ترتيب الصفحات: ما يُكتب في كل خانة من إعدادات الحساب، ثم المثبّت والشبكة */
 const planFields={name:'اسم الصفحة',handleIdeas:'اقتراح المعرّف',bio:'النبذة',about:'عن الصفحة',intro:'المقدّمة',category:'الفئة',link:'الرابط',button:'الزر',banner:'نص الغلاف',keywords:'كلمات البحث',trailer:'فيديو التعريف'},planLists={highlights:'القصص المثبّتة',pinned:'المنشورات المثبّتة',playlists:'قوائم التشغيل',grid:'ترتيب الشبكة'};
@@ -1585,8 +1607,9 @@ function plan(p){
   return h`<div class="panel plan" id="plan" data-key="${p.id}"><div class="ph"><h3>ترتيب الصفحات</h3>${tag(word(packStates,p.pages.status,'مسوّدة'),p.pages.status==='ready')}</div>${p.pages.strategy?h`<p class="pre">${p.pages.strategy}</p>`:''}${seg('plan',sites.map(k=>[k,siteName(k)]),site)}<div class="flds">${Object.entries(planFields).map(([k,t])=>{const v=text(x[k]);return v?fieldBox('p-'+site+'-'+k,t,v):''})}</div>${Object.entries(planLists).map(([k,t])=>arr(x[k]).length?h`<details><summary>${t} (${ar(arr(x[k]).length)})</summary><ol class="says">${arr(x[k]).map(line)}</ol></details>`:'')}</div>`
 }
 function posts(){
-  const l=P.filter(p=>p.posts).sort((a,b)=>b.posts.ready-a.posts.ready||b.packs.size-a.packs.size);
-  return h`<p class="sub">يكتبها الفريق لكل منصة ويراجعها. حين تجهز تنسخها من هنا وتنشرها بيدك.</p><div class="strips cols2">${l.map(p=>{const c=p.posts;return h`<a class="row tone" style="${p.tone}" href="#project/${p.id}" data-chapter="posts"><span><b>${p.name}</b><small>${[c.ready&&nice(c.ready)+' جاهز للنسخ',c.reviewed&&nice(c.reviewed)+' مُراجَع',c.draft&&nice(c.draft)+' مسوّدة',p.pages&&'خطة الصفحات'].filter(Boolean).join('، ')||'لا نصوص بعد'}</small></span></a>`})}</div>`
+  const sum=p=>trailOf([...p.packs.values()]).length,l=P.filter(p=>p.posts).sort((a,b)=>sum(b)-sum(a)||b.posts.ready-a.posts.ready||b.packs.size-a.packs.size);
+  const all=landed(l.flatMap(p=>[...p.packs.values()]));
+  return h`<p class="sub">${all?'كل ما أرسلته خدمة النشر إلى صفحاتك: '+all+'. ':''}النصوص يكتبها الفريق لكل منصة ويراجعها، وما لم يُرسل منها تنسخه من هنا.</p><div class="strips cols2">${l.map(p=>{const c=p.posts,line=landed([...p.packs.values()]);return h`<a class="row tone" style="${p.tone}" href="#project/${p.id}" data-chapter="posts"><span><b>${p.name}</b><small>${line||[c.ready&&nice(c.ready)+' جاهز للنسخ',c.reviewed&&nice(c.reviewed)+' مُراجَع',c.draft&&nice(c.draft)+' مسوّدة',p.pages&&'خطة الصفحات'].filter(Boolean).join('، ')||'لا نصوص بعد'}</small></span></a>`})}</div>`
 }
 
 /* ── دورات العمل كما سُجّلت، بتواريخها. ما مضى يُقال إنه مضى ولا يُعرض عملاً جارياً ── */
@@ -1726,10 +1749,12 @@ function labs(){
 ${c.length?h`<section>${cap('أعمال عالمية درسناها',ar(c.length))}<p class="fine">نأخذ المبدأ ونبني عليه فكرة لنا. لا ننقل شكلاً ولا عبارة.</p><div class="strips">${list(c,'craft',8,b=>b.map(x=>h`<details class="panel"><summary><b dir="auto">${x.title}</b> ${x.medium?tag(x.medium):''}</summary>${kv([['لمن',x.maker],['المبدأ',x.principle],['فكرتنا',x.ours],['لا نأخذ',x.leave],['تناسب',arr(x.fits).map(i=>nameOf(i)||word(contentKinds,i,i)).join('، ')],['بُني عليه',arr(x.used).join('، ')]])}<p class="fine">${safe(x.url,'صفحة العمل')}${ok(x.opened)?'، فُتحت '+dayName(x.opened,true):''}</p></details>`),n=>show(ar(n)+' غيرها'))}</div></section>`:''}`
 }
 const contentKinds={product:'منتج',sale:'بيع',carousel:'كاروسيل',tip:'نصيحة','tip-film':'فيلم نصيحة',tips:'نصائح',trend:'ترند',story:'ستوري',post:'بوست',film:'فيلم',image:'صورة',campaign:'حملة',explainer:'شرح',medium:'فيلم متوسط',long:'فيلم طويل'};
+/* منشورات اليوم الواحد: أكثر خمسة مشاريع فيه، وعدد ما بعدها */
+const daily=l=>[...l.slice(0,5).map(([p,n])=>nameOf(p)+' '+ar(n)),l.length>5&&many(l.length-5,'project')+' غيرها'];
 function calendar(){
   const c=H().calendar||{},i=arr(c.items),k=arr(c.campaigns),span=x=>[x.start,x.end].filter((d,j,a)=>ok(d)&&a.indexOf(d)===j).map(d=>dayName(d,true)).join(' إلى ');
-  return h`<p class="sub">للتخطيط وحده. لا شيء هنا يُنشر أو يُجدول من نفسه.</p>${arr(c.clashes).length?h`<section>${cap('مواعيد متعارضة',ar(c.clashes.length))}${bullets(c.clashes,6)}</section>`:''}
-<section>${cap('القادم',i.length?ar(i.length):'')}<div class="strips">${i.length?list(i,'cal',24,a=>a.map(x=>h`<div class="row"><span><b>${x.title}</b><small>${[span(x),nameOf(x.project),x.why].filter(Boolean).join('، ')}</small></span><span class="end">${x.late?tag('يفوت قريباً',1):tag({season:'موسم',trend:'ترند',work:'عمل مخطط',slot:'موعد نشر',film:'فيلم'}[x.kind]||x.kind)}</span></div>`),n=>show(ar(n)+' غيرها')):none('لا مواعيد مسجّلة.')}</div></section>
+  return h`<p class="sub">ما سُلّم لخدمة النشر ينزل وحده في موعده، ويُعدّ هنا يوماً يوماً. وما سواه خطط لا تُرسل من نفسها.</p>${arr(c.clashes).length?h`<section>${cap('مواعيد متعارضة',ar(c.clashes.length))}${bullets(c.clashes,6)}</section>`:''}
+<section>${cap('القادم',i.length?ar(i.length):'')}<div class="strips">${i.length?list(i,'cal',24,a=>a.map(x=>h`<div class="row"><span><b>${x.of?ar(x.title):x.title}</b><small>${[span(x),...x.of&&typeof x.of==='object'?daily(Object.entries(x.of)):[nameOf(x.project),x.why]].filter(Boolean).join('، ')}</small></span><span class="end">${x.late?tag('يفوت قريباً',1):tag({season:'موسم',trend:'ترند',work:'عمل مخطط',slot:x.state==='scheduled'?'مجدول':'موعد نشر',film:'فيلم'}[x.kind]||x.kind)}</span></div>`),n=>show(ar(n)+' غيرها')):none('لا مواعيد مسجّلة.')}</div></section>
 <section>${cap('الحملات',k.length?ar(k.length):'')}<div class="strips">${k.length?k.map(x=>h`<details class="panel"><summary><b>${x.title}</b> ${tag({planned:'مخططة',running:'جارية',done:'انتهت',cancelled:'أُلغيت'}[x.status]||x.status)}</summary>${kv([['المشروع',nameOf(x.project)],['الرسالة',x.message],['الهدف',x.goal],['الموعد',span(x)]])}<ol class="says">${arr(x.steps).map(s=>h`<li>${[({story:'ستوري',image:'صورة',carousel:'كاروسيل',video:'فيديو'})[s.kind]||s.kind,s.role].filter(Boolean).join('، ')}${s.title?': '+s.title:''}</li>`)}</ol></details>`):none('لا حملات بعد.')}</div></section>`
 }
 function quality(){
@@ -1955,7 +1980,7 @@ const pageLine=k=>({work:()=>E.length?many(E.length,'log'):'لا سجلات بع
   rules:()=>{const n=arr(H().rules).reduce((s,x)=>s+(x?.refused||0),0);return n?ar(n)+' مرفوضة':'بلا مرفوض'},health:()=>{const l=arr(H().health?.rows),b=l.filter(x=>x&&x.state!=='ok').length;return b?ar(b)+' للانتباه':'كلها سليمة'}}[k]||hubLine[k]||(()=>''))();
 
 /* ── الكواليس ── */
-const pages={work:['سجل العمل',()=>log()],research:['الأبحاث',()=>log(null,true)],posts:['نصوص النشر',()=>posts(),()=>P.some(p=>p.posts)],team:['الفريق',()=>team(),()=>!staffRows().length],rivals:['المنافسون',()=>rivals()],trends:['الترندات',()=>signalList(signals(),'sg',24),()=>N.some(n=>n.kind==='trend')],plans:['الخطط والدروس',()=>plans()],usage:['الاستهلاك',()=>usage()],
+const pages={work:['سجل العمل',()=>log()],research:['الأبحاث',()=>log(null,true)],posts:['النشر',()=>posts(),()=>P.some(p=>p.posts)],team:['الفريق',()=>team(),()=>!staffRows().length],rivals:['المنافسون',()=>rivals()],trends:['الترندات',()=>signalList(signals(),'sg',24),()=>N.some(n=>n.kind==='trend')],plans:['الخطط والدروس',()=>plans()],usage:['الاستهلاك',()=>usage()],
   calendar:['التقويم والحملات',()=>calendar(),()=>!!H().calendar,1],services:['الخدمات والوصول',()=>services(),()=>!!(H().services||P.some(p=>p.hub?.access)),1],tools:['الأدوات والمهارات',()=>toolbox(),()=>!!H().tools,1],labs:['المختبر',()=>labs(),()=>!!(H().lab||H().craft),1],quality:['مراجعات الجودة',()=>quality(),()=>!!H().quality,1],notes:['ملاحظاتك وفحوصها',()=>notes(),()=>!!H().notes,1],growth:['تطوير الاستوديو',()=>growth(),()=>!!H().growth,1],
   runs:['سجل التشغيل',()=>runsPage(),()=>!!H().runs,1],staff:['الموظفون',id=>staffPage(id),()=>!!staffRows().length,1],kit:['المهارات والمحركات',n=>kitPage(n),()=>!!kitRows().length,1],memory:['الذاكرة',()=>memoryPage(),()=>!!H().memory,1],roi:['العائد',()=>roiPage(),()=>!!H().roi,1],fans:['نمو الحسابات',()=>fansPage(),()=>fansOf().length>0,1],life:['دورة حياة المحتوى',()=>lifePage(),()=>!!H().life,1],rules:['الالتزام التسويقي',()=>rulesPage(),()=>!!H().rules,1],health:['صحة النظام',()=>healthPage(),()=>!!H().health,1],
   learn:['التحسين الذاتي',()=>learnPage(),()=>!!H().learn,1]};
@@ -2045,7 +2070,7 @@ function filmInfo(x){
 <div class="do">${first?watch(first,two||first.lang==='en'?first.lang==='en'?'شاهد النسخة الإنجليزية':'شاهد النسخة العربية':'شاهد الفيديو','k big','play'):''}${links.slice(1).map(k=>watch(k,k.lang==='en'?'شاهد النسخة الإنجليزية':'شاهد النسخة العربية',''))}${btn('note','اكتب ملاحظة',{id:x.id,ic:'pen',cl:first?'b':'b k big'})}<p class="fine">${first?'يفتح على درايف بحسابك.':x.cls==='work'?'يظهر رابط المشاهدة هنا حين يصل الفيديو.':'لا نسخة محفوظة على درايف.'}</p></div></div>
 ${x.cls==='work'?h`<ol class="track4" aria-label="مراحل الفيديو">${steps.map((t,i)=>h`<li class="${i<x.did?'did':i===x.did?'next':''}">${t}${i<x.did?h`<span class="vh"> تمّ</span>`:''}</li>`)}</ol>`:''}${x.cls==='stopped'&&v.next?duo('سبب التوقف',v.next):''}
 ${heard.length?h`<div class="hook">${heard.map(k=>h`<p class="t" dir="auto">«${k.v.opening}»</p>`)}<small>أول ما يُقال فيه</small></div>`:''}${en&&en!==v.title?h`<p class="fine">عنوانه بالإنجليزية: <bdi>${en}</bdi></p>`:''}
-${kitOf(x)}${madeBox(x,x.vs.map(k=>k.v.id))}${packs.length?packBox(packs,x.id):''}
+${trailBox(x)}${kitOf(x)}${madeBox(x,x.vs.map(k=>k.v.id))}${packs.length?packBox(packs,x.id):''}
 ${older.length?h`<details class="panel"><summary>نسخ سابقة (${ar(older.length)})</summary><div class="eds">${older.map(k=>h`<a ${away} href="${fileUrl(k.m.drive)}">${frame(k)}النسخة ${nth(k.m.v.edition||1)}</a>`)}</div></details>`:''}
 <details class="panel"><summary>كيف صُنع</summary><div class="in">${more.s.trim()?more:h`<p class="dim">لا تفاصيل مسجّلة لهذا الفيديو.</p>`}</div></details>${beside(x)}`,'','hall')
 }
@@ -2057,7 +2082,7 @@ function pictureInfo(x){
   const strip=k=>k.slides.length>1?h`<section class="beside"><h3>${x.vs.length>1?k.lang==='en'?'الإنجليزية بالترتيب':'العربية بالترتيب':'بالترتيب'}</h3><div class="reel">${k.slides.map((s,i)=>{const t=h`<span class="fr" style="${x.p.tone};aspect-ratio:${x.r}${s.thumb?'':';background:var(--c)'}">${s.thumb?h`<img src="${s.thumb}" alt="" decoding="async">`:''}<span class="len">${ar(i+1)}</span></span><b class="t" dir="auto">${s.title||'صورة '+ar(i+1)}</b>`;return s.drive?h`<a class="pic" ${away} href="${fileUrl(s.drive)}">${t}</a>`:h`<span class="pic">${t}</span>`})}</div></section>`:'';
   modal(many1?'صور متتابعة':'صورة جاهزة',h`<div class="film pict">${first?h`<a class="screen" ${away} href="${fileUrl(first.drive)}" aria-label="${opener(first)}">${frame(x)}</a>`:h`<span class="screen">${frame(x)}</span>`}
 <div class="info"><h3 class="t" dir="auto">${x.title}</h3>${by(x.p)}<ul class="facts">${many1?h`<li>${many(x.n,'pic')} تُنشر معاً بهذا الترتيب</li>`:x.title!==x.label?h`<li>${x.label}</li>`:''}${x.vs.length>1?h`<li>نسختان: عربية وإنجليزية</li>`:''}${x.edition>1?h`<li>النسخة ${nth(x.edition)}</li>`:''}${ok(x.at)?h`<li>صُنعت ${stamp(x.at)}</li>`:''}</ul>${warned(x)}</div>
-<div class="do">${links.map((k,i)=>h`<a class="b${i?'':' k big'}" ${away} href="${fileUrl(k.drive)}">${opener(k)}</a>`)}${btn('notePic','اكتب ملاحظة',{id:x.id,ic:'pen',cl:first?'b':'b k big'})}${film?btn('film','افتح الفيديو الذي معها',{id:film.id,ic:'play'}):''}<p class="fine">${first?'تفتح بدقتها الكاملة على درايف بحسابك.':'لا نسخة محفوظة على درايف.'}</p></div></div>${x.vs.map(strip)}${madeBox(x,[...new Set(x.vs.flatMap(k=>[k.x.topic,k.x.video]).filter(Boolean))])}${packs.length?packBox(packs,x.id):''}${beside(x)}`,'','hall')
+<div class="do">${links.map((k,i)=>h`<a class="b${i?'':' k big'}" ${away} href="${fileUrl(k.drive)}">${opener(k)}</a>`)}${btn('notePic','اكتب ملاحظة',{id:x.id,ic:'pen',cl:first?'b':'b k big'})}${film?btn('film','افتح الفيديو الذي معها',{id:film.id,ic:'play'}):''}<p class="fine">${first?'تفتح بدقتها الكاملة على درايف بحسابك.':'لا نسخة محفوظة على درايف.'}</p></div></div>${x.vs.map(strip)}${trailBox(x)}${madeBox(x,[...new Set(x.vs.flatMap(k=>[k.x.topic,k.x.video]).filter(Boolean))])}${packs.length?packBox(packs,x.id):''}${beside(x)}`,'','hall')
 }
 function packInfo(id){
   const[pid,...rest]=id.split('|'),p=P.find(k=>k.id===pid),k=p?.packs.get(rest.join('|')),x=k&&holder(p,k);if(!k)return;

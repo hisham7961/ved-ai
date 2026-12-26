@@ -318,12 +318,13 @@ class Studio(Case):
             cover=dict(title="غلاف",scene=3),platforms=dict(instagram=dict(caption="نص")),status=status,problems=["داخلي"],warnings=["داخلي"]),**k)
         full=dict(schema=1,checked="2026-12-20",projects=[dict(id="menu",name="منيو",url="https://example.org",counts={},
             pages=dict(status="reviewed",strategy="خطة",platforms=dict(instagram=dict(bio="نبذة")),warnings=["داخلي"],reviewedBy="محرر"),
-            items=[item("table","reviewed"),item("queue","missing",cover=None),item("cup","draft",cover=None)])],
+            items=[item("table","reviewed",posted=[dict(site="instagram",at="2026-12-20T10:00:00+03:00",state="published")]),item("queue","missing",cover=None),item("cup","draft",cover=None)])],
             platforms=dict(instagram=dict(name="إنستغرام",core=True,fields=dict(caption=dict(max=2200,joined=["hashtags"]),alt=dict(max=100)),formats=dict(reel=dict(maxSeconds=90)))))
         with patch.object(publish,"board_data",lambda root:full if root==self.r else None): d=self.collect()["publish"]
         self.assertEqual(d["platforms"],dict(instagram=dict(name="إنستغرام",fields=dict(caption=dict(joined=["hashtags"])),formats={})))
         p=d["projects"][0]
         self.assertEqual((p["missing"],[x["item"] for x in p["items"]],p["items"][0]["asset"],p["items"][0]["cover"]),(1,["table","cup"],dict(fileId="file-table"),dict(title="غلاف")))
+        self.assertEqual([x.get("posted") for x in p["items"]],[[dict(site="instagram",at="2026-12-20T10:00:00+03:00",state="published")],None])
         self.assertEqual(p["pages"],dict(status="reviewed",strategy="خطة",platforms=dict(instagram=dict(bio="نبذة"))))
         self.assertNotIn("داخلي",json.dumps(d,ensure_ascii=False))
         said=io.StringIO()

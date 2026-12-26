@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """أداة النشر: حزمة بوست لكل مادة مسلَّمة على كل منصّة، مفحوصة ومرتّبة كما تُلصق.
 
-**تجهيز وتخطيط.** لا تفتح حساباً، والإرسال `send` مغلق حتى يكتب المالك إذنه. المالك وحده ينشر.
+**تجهيز وتخطيط.** لا تفتح حساباً، والإرسال `send` مغلق حتى يكتب المالك إذنه. وما أرسلته خدمة النشر يقيّده `sent`.
 
     python3 publish.py status [PROJECT]              كل مادة مسلَّمة وحزمتها وحالتها
     python3 publish.py PROJECT new ITEM [--lang en]  هيكل حزمة من الإيصال والسكربت، ونصوصه فارغة عمداً
@@ -19,7 +19,7 @@
 ثلاث قواعد تفسّر ما تراه:
   1. الأحدث يُعرف **برقم النسخة** لا بالتاريخ: تاريخ كثير من الإيصالات القديمة ثابت واحد.
   2. الرفض يمنع التصدير ويُنزل الحزمة إلى «مسوّدة» مهما كُتب فيها. والإنذار حكمُه للمراجع.
-  3. «جاهزة» تعني: اجتازت الفحص وراجعها عضو غير كاتبها. ولا توجد حالة «منشورة».
+  3. «جاهزة» تعني: اجتازت الفحص وراجعها عضو غير كاتبها. ولا توجد حالة «منشورة»: أثر النشر في `calendar.json`، وتقرؤه `trail`.
 
 اللوحة تستورد `board_data()`، ولنصّ كل خانة كما يُلصق `sections()`. القيم نصوص خام،
 فمن يعرضها في HTML يهرّبها.
@@ -853,12 +853,20 @@ class Studio:
         return ' · '.join(dict.fromkeys(parts))
 
     # — اللوحة —
+    def trail(self, pid):
+        """{(المادة، اللغة): [{site, at, state, url}]} من مواعيد المشروع: أين أُرسلت كل مادة ومتى، وهل نزلت. ما لم يُرسَل بعد ليس هنا."""
+        out = {}
+        for s in map(obj, seq(obj(read_json(self.state / pid / 'calendar.json')[0]).get('slots'))):
+            if s.get('state') in ('scheduled', 'published', 'failed') and txt(obj(s.get('post')).get('id')) + txt(obj(s.get('post')).get('url')):
+                out.setdefault((s.get('item'), s.get('lang')), []).append(dict(site=s.get('platform'), at=s.get('at'), state=s['state'], **({'url': s['post']['url']} if txt(s['post'].get('url')) else {})))
+        return {k: sorted(l, key=lambda x: txt(x['at'])) for k, l in out.items()}
+
     def lines(self, found, level): return [f'{self.place(f.path)}: {f.why}' for f in found if f.level == level]
 
     def board(self):
         projects = []
         for pid in self.projects():
-            ctx, best, items = self.context(pid), self.delivered(pid), []
+            ctx, best, items, trail = self.context(pid), self.delivered(pid), [], self.trail(pid)
             for stem, pack, asset, found in self.judged(pid):
                 (item, lang), mine = split(stem), obj(pack.get('asset'))
                 file = asset or dict(name=txt(mine.get('name')), fileId=txt(mine.get('fileId')), seconds=num(mine.get('seconds')),
@@ -867,7 +875,7 @@ class Studio:
                 items.append(dict(item=item, kind=kind, lang=lang or txt(pack.get('lang')),
                                   asset={**{k: file.get(k) for k in ('name', 'fileId', 'url', 'seconds')}, 'ratio': txt(mine.get('ratio')) or None, **extras(file)},
                                   message=txt(pack.get('message')), before=before(ctx, pack), cover=obj(pack.get('cover')) or None, platforms=obj(pack.get('platforms')),
-                                  status=standing(pack, found), problems=self.lines(found, NO), warnings=self.lines(found, WARN)))
+                                  status=standing(pack, found), problems=self.lines(found, NO), warnings=self.lines(found, WARN), **({'posted': trail[item, lang]} if (item, lang) in trail else {})))
             have = {(x['item'], x['lang']) for x in items}
             items += [dict(item=item, kind=a['kind'], lang=lang, asset={**{k: a[k] for k in ('name', 'fileId', 'url', 'seconds')}, 'ratio': None, **extras(a)},
                            message='', cover=None, platforms={}, status='missing', problems=[], warnings=[]) for (item, lang), a in best.items() if (item, lang) not in have]
@@ -1650,7 +1658,7 @@ def cmd_export(studio, pid, item, lang):
 
 def main(argv=None):
     a, lang = list(sys.argv[1:] if argv is None else argv), None
-    if a[:1] in (['calendar'], ['report'], ['lifecycle'], ['roi']) or len(a) > 1 and a[1] in PLANNING:
+    if a[:1] in (['calendar'], ['report'], ['sent'], ['lifecycle'], ['roi']) or len(a) > 1 and a[1] in PLANNING:
         import planner
         return planner.main(a, Studio())
     if '--lang' in a:

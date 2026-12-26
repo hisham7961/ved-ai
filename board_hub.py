@@ -250,7 +250,7 @@ def calendar(pids):
         c = planner.board_data(pids)
     except (ImportError, AttributeError, ValueError, OSError):
         return None
-    ahead = [{**pick(x, title=160, project=60, kind=20, start=20, end=20, state=30, why=220, item=60), **({'late': True} if x.get('late') else {})} for x in rows(c.get('items'))][:80]
+    ahead = [{**pick(x, title=160, project=60, kind=20, start=20, end=20, state=30, why=220, item=60), **({'late': True} if x.get('late') else {}), **({'of': x['of']} if x.get('of') else {})} for x in rows(c.get('items'))][:80]
     plans = [{**pick(k, id=60, title=120, project=60, message=240, goal=160, start=20, end=20, status=20), 'steps': [{'n': s.get('n'), **pick(s, item=60, kind=20, role=60, title=140)} for s in rows(k.get('steps'))][:10]} for k in rows(c.get('campaigns'))][:30]
     return {'items': ahead, 'campaigns': plans, 'clashes': [say(x, 220) for x in c.get('clashes') or []][:20]}
 

@@ -280,6 +280,27 @@ async function checkPacks(){
   for(const x of [ready,wait,none])for(const r of x.routes())lacks(plain(x.page(r)),/(^| )(انشر|جدوِل)( |$)/,r)
 }
 
+/* ── ٧أ. أثر النشر: «تم النشر» لما تأكّد، و«أُرسل» لما مضى موعده ولم يتأكّد، و«مجدول» لما لم يأتِ. يُحسب بساعة القارئ لا بساعة البناء ── */
+function checkTrail(){
+  const with_=(...l)=>{const d=packs();d.projects[0].items[0].posted=l;return report({publish:d})},at=(h,d='18')=>'2026-12-'+d+'T'+h+':00+03:00',now='2026-12-18T14:20:00+03:00',post=(site,t,state='scheduled',url)=>({site,at:t,state,...(url?{url}:{})});
+  const tile=b=>b.page('gallery?what=films').match(/<button[^>]*data-id="sham-scent\/ready\/umbrella"[\s\S]*?<\/button>/)[0];
+  const next=boot(with_(post('instagram',at('20:30','20')),post('tiktok',at('21:00'))),{now});has(plain(tile(next)),/مجدول اليوم/,'أقرب مواعيده');lacks(tile(next),/تم النشر|أُرسل/);
+  const gone=boot(with_(post('instagram',at('10:00')),post('tiktok',at('20:30','20'))),{now});has(plain(tile(gone)),/أُرسل اليوم/,'ما مضى موعده أُرسل، ولا يُقال نُشر قبل تأكيده');lacks(plain(tile(gone)),/تم النشر/);
+  const url='https://www.instagram.com/p/abc/',b=boot(with_(post('instagram',at('10:00'),'published',url),post('tiktok',at('20:30','20'))),{now});has(plain(tile(b)),/تم النشر/);has(tile(b),/class="went w-out"/);
+  /* الإشارة بعد الإطار لا داخله، فلا تغطي كلام الصورة */
+  assert.ok(tile(b).indexOf('class="went')>tile(b).indexOf('class="fr"'));lacks(tile(b).match(/<span class="fr"[\s\S]*?<\/span><span class="went/)?.[0].slice(0,-19)||'x',/went/);
+  b.op('film','sham-scent/ready/umbrella');const c=plain(b.card());has(c,/أين نُشر تم النشر إنستغرام اليوم ١٠:٠٠ ص افتح المنشور مجدول تيك توك ٢٠ ديسمبر ٨:٣٠ م/);has(b.card(),/href="https:\/\/www\.instagram\.com\/p\/abc\/"/);has(c,/هذا هو النص الذي أُرسل مع العمل/);lacks(c,/والصقها في المنصة/);sound(b);
+  gone.op('film','sham-scent/ready/umbrella');has(plain(gone.card()),/يصير «تم النشر» حين تراه على الصفحة وتقول «نزل»/);
+  /* الرئيسية وقسم النشر والمعرض من المصدر نفسه */
+  has(plain(b.page('home')),/النشر ?: تم نشر عمل واحد\./);has(plain(next.page('home')),/النشر ?: عمل واحد بموعد\./);has(plain(b.page('project/sham-scent')),/على الصفحات: ١ تم نشره، ١ بموعد\./);has(plain(b.page('posts')),/كل ما أرسلته خدمة النشر إلى صفحاتك: ١ تم نشره، ١ بموعد\./);
+  const shown=(x,s)=>count(x.page('gallery?state='+s),'data-op="film"')+count(x.html(),'data-op="picture"');
+  assert.equal(shown(b,'out'),1);assert.equal(shown(b,'next'),0);assert.equal(shown(gone,'next'),1);assert.equal(shown(gone,'out'),0);assert.equal(shown(b,'idle')+1,shown(b,'ready'),'ما لم يُرسل هو الباقي');
+  const bad=boot(with_(post('instagram',at('10:00'),'failed')),{now});has(plain(tile(bad)),/لم ينزل اليوم/);
+  /* سطر تالف لا يُسقط الصفحة، وعنوان غير آمن لا يصير رابطاً، وبلا أثر لا إشارة */
+  const odd=boot(with_(null,7,{site:'instagram'},post('instagram','غداً'),post('instagram',at('10:00'),'published','javascript:alert(1)')),{now});has(plain(tile(odd)),/تم النشر/);odd.op('film','sham-scent/ready/umbrella');lacks(odd.card(),/javascript:/);
+  lacks(boot(report({publish:packs()}),{now}).page('gallery'),/class="went/)
+}
+
 /* ── ٨. ما يُسلَّم مع الفيديو، والصور المتتابعة، وما قال المالك إنه لا يُنشر، وما يغيب ── */
 /* تقرير فيه الحقول التي أُضيفت بعد القالب الأول. الصور المتتابعة ثلاث، وأولاها بلا لقطة مصغّرة */
 function rich(){
@@ -682,7 +703,7 @@ function checkWorked(){
 }
 
 async function main(){
-  checkFile();checkHub();const routes=await checkDemo(),b=checkHome();checkVisits();checkPages(b);await checkNote();await checkPacks();await checkRoom();checkKit();checkWords();checkLayers();await checkLetters();checkTrends();checkRail();checkCycles();checkLearn();checkTries();checkFans();checkWorked();checkOutside();checkHard();checkHostile();await checkFrame();
+  checkFile();checkHub();const routes=await checkDemo(),b=checkHome();checkVisits();checkPages(b);await checkNote();await checkPacks();await checkRoom();checkTrail();checkKit();checkWords();checkLayers();await checkLetters();checkTrends();checkRail();checkCycles();checkLearn();checkTries();checkFans();checkWorked();checkOutside();checkHard();checkHostile();await checkFrame();
   const screen=process.argv.includes('--no-screen')?'لم يُفحص على شاشة: --no-screen':await checkScreen();
   console.log('OK: '+routes+' project and global views of the old report, project isolation, narrator, intake, research, import and rollback; today, visits, chapters, gallery, search, notes, posts, trends, operations room, skills, staff, memory, unknown words, empty, old and 200-project reports, hostile text, frame without clipboard.\n    '+screen+'.')
 }

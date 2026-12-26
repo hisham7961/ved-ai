@@ -420,6 +420,75 @@ class Sending(Case):
         self.no('لا خدمة', call=lambda: L.pull_account(self.st, 'rayhan', 'tiktok'))
 
 
+class Sent(Case):
+    """ما أرسلته الخدمة خارج `send`: من سجلها إلى مواعيد مشروعه، ثم «منشور» بكلام المالك أو برابطه."""
+    def row(self, n=1, **k): return {'project': 'rayhan', 'item': 'which-pot', 'lang': 'ar', 'platform': 'instagram', 'handle': 'rayhan.demo', 'at': '2026-12-22T19:00:00+03:00', 'id': str(n), 'state': 'scheduled', **k}
+    def put(self, *rows, now=NOW): return L.sent(self.st, list(rows), now)
+    def slots(self, pid='rayhan'): return [(s['item'], s['state'], s['post']['id']) for s in self.cal(pid)['slots']]
+
+    def test_a_past_and_a_coming_post_are_entered_once(self):
+        self.image('rayhan-leaf-poster-ar-v1.png')
+        rows = [self.row(), self.row(2, item='leaf-poster', at='2026-12-30T19:00:00+03:00')]
+        self.assertEqual(self.put(*rows), ({'rayhan': (2, 0)}, [])); before = self.tree()
+        self.assertEqual(self.put(*rows), ({'rayhan': (0, 2)}, [])); self.assertEqual(before, self.tree())
+        self.assertEqual(self.slots(), [('which-pot', 'scheduled', '1'), ('leaf-poster', 'scheduled', '2')])
+        self.assertEqual(self.cal()['slots'][0]['id'], L.slot_id('rayhan', 'instagram', 'rayhan.demo', L.fingerprint(self.st, 'rayhan', L.material(self.st, 'rayhan', 'which-pot', 'ar'))))
+
+    def test_one_bad_row_stops_its_project_only_and_says_where(self):
+        self.deliver('neighbour-door-ar-v1.mp4', 'neighbour', video='door')
+        self.write('studio-state/neighbour/channels.json', {'accounts': [{'platform': 'Instagram', 'status': 'verified', 'url': 'https://www.instagram.com/neighbour.shop'}]})
+        took, bad = self.put(self.row(), self.row(2, item='ghost'), self.row(3, project='neighbour', item='door', handle='@neighbour.shop'))
+        self.assertEqual(took, {'neighbour': (1, 0)}); self.assertEqual(len(bad), 1); self.assertIn('السطر 2 (ghost)', bad[0]); self.assertFalse((self.root / 'studio-state/rayhan/calendar.json').exists())
+        for k, why in (({'handle': 'neighbour.shop'}, 'ليس حساب rayhan'), ({'platform': 'tiktok'}, 'pending'), ({'platform': 'myspace'}, 'غير معروفة'), ({'lang': ''}, 'اللغة'), ({'state': 'planned'}, 'state'), ({'id': ''}, 'رقم المنشور'), ({'at': 'أمس'}, 'ISO'),
+                       ({'state': 'published', 'at': '2027-01-01T10:00:00+03:00'}, 'لم يأتِ'), ({'url': 'https://example.org/x', 'state': 'published'}, 'ليس على'), ({'project': '../rayhan'}, 'مشروع'), ({'token': 'x'}, 'أعمدة')):
+            took, bad = self.put(self.row(**k)); self.assertEqual(took, {}, k); self.assertIn(why, ' '.join(bad), k)
+        with self.assertRaises(L.Refused): L.sent(self.st, [])
+
+    def test_the_same_material_does_not_go_twice_and_published_never_goes_back(self):
+        self.put(self.row()); _, bad = self.put(self.row(2)); self.assertIn('أُرسلت إلى الحساب نفسه', bad[0])
+        self.put(self.row(state='published', words='نزل')); self.assertEqual(self.put(self.row()), ({'rayhan': (0, 1)}, [])); self.assertEqual(self.slots(), [('which-pot', 'published', '1')])
+        self.image('rayhan-leaf-poster-ar-v1.png'); _, bad = self.put(self.row(item='leaf-poster')); self.assertIn('مقيَّد لمادة أخرى', bad[0])
+        self.edit(lambda d: d['slots'][0].update(state='failed')); self.assertEqual(self.put(self.row(9, at='2026-12-23T09:00:00+03:00'))[1], []); self.assertEqual(self.slots(), [('which-pot', 'scheduled', '9')])      # ما تعثّر يُعاد إرساله في مكانه
+
+    def test_the_owner_saw_what_is_past_only(self):
+        self.image('rayhan-leaf-poster-ar-v1.png'); self.image('rayhan-frost-poster-ar-v1.png')
+        self.put(self.row(), self.row(2, item='leaf-poster', at='2026-12-23T11:00:00+03:00'), self.row(3, item='frost-poster', at='2026-12-23T19:00:00+03:00'))
+        self.no('كلام المالك', call=lambda: L.seen(self.st, ' ', now=NOW)); self.no('كلمة سر', call=lambda: L.seen(self.st, 'نزل وكلمة السر: Abc12345!', now=NOW))
+        self.no('لا مُرسَل', call=lambda: L.seen(self.st, 'نزل', platform='youtube', now=NOW))
+        self.assertEqual(L.seen(self.st, 'نزل', until='2026-12-22T23:59:00+03:00', now=NOW), {'rayhan': 1}); self.assertEqual([s[1] for s in self.slots()], ['published', 'scheduled', 'scheduled'])
+        self.assertEqual(L.seen(self.st, 'نزلوا', until='2027-06-01T00:00:00+03:00', now=NOW), {'rayhan': 1}); self.assertEqual([s[1] for s in self.slots()], ['published', 'published', 'scheduled'])        # ما لم يأتِ موعده لا يُؤكَّد
+        self.assertEqual([s['post'].get('words') for s in self.cal()['slots']], ['نزل', 'نزلوا', None])
+
+    def test_the_link_comes_after_the_word_once(self):
+        self.put(self.row()); sid = self.cal()['slots'][0]['id']; url = 'https://www.instagram.com/p/abc/'; go = lambda **k: L.published(self.st, 'rayhan', sid, now=NOW, **k)
+        self.no('بلا دليل', call=go); self.assertEqual(go(words='نزل')['post']['url'], ''); self.no('منشور', call=lambda: go(words='نزل'))
+        got = go(url=url); self.assertEqual((got['state'], got['post']['id'], got['post']['url'], got['post']['words']), ('published', '1', url, 'نزل')); self.no('منشور', call=lambda: go(url=url))
+        self.assertEqual(L.learn(self.st, 'rayhan', now=NOW), L.learn(self.st, 'rayhan', now=NOW))
+
+    def test_a_product_posts_from_its_house_and_a_stranger_does_not(self):
+        self.project('rayhan-shop'); self.deliver('rayhan-shop-door-ar-v1.mp4', 'rayhan-shop', video='door')
+        self.assertEqual((L.house(self.st, 'rayhan-shop'), L.house(self.st, 'rayhan'), L.house(self.st, 'neighbour')), ('rayhan', 'rayhan', 'neighbour'))
+        self.assertEqual(self.put(self.row(project='rayhan-shop', item='door')), ({'rayhan-shop': (1, 0)}, [])); self.assertEqual(L.add_account(self.st, 'rayhan-shop', 'instagram')['handle'], 'rayhan.demo')
+        self.assertEqual(L.add_account(self.st, 'rayhan', 'instagram')['handle'], 'rayhan.demo')
+        self.no('غير مكتوب', call=lambda: L.add_account(self.st, 'neighbour', 'instagram'))
+
+    def test_calendar_counts_sent_posts_by_day_and_quarrels_only_with_what_can_move(self):
+        self.image('rayhan-leaf-poster-ar-v1.png'); self.image('rayhan-frost-poster-ar-v1.png'); day = '2026-12-30T'
+        self.write('studio-state/rayhan/themes.json', [{'item': i, 'theme': 'arch'} for i in ('which-pot', 'leaf', 'frost')])
+        self.put(self.row(at=day + '10:00:00+03:00'), self.row(2, item='leaf-poster', at=day + '20:00:00+03:00'))
+        got = L.calendar(self.st, None, NOW); self.assertEqual(([(r['title'], r['of'], str(r['last'])) for r in got['rows']], got['clashes']), ([('منشورات مجدولة: 2', {'rayhan': 2}, '2026-12-30')], []))
+        items = L.board_data(['rayhan'], self.st, NOW)['items']; self.assertEqual([(x['title'], x['project'], x['of'], x['late'], x['state']) for x in items], [('منشورات مجدولة: 2', 'rayhan', {'rayhan': 2}, False, 'scheduled')])
+        self.slot('frost-poster', at=day + '12:00:00+03:00'); self.assertEqual({k for k, _, _ in L.calendar(self.st, None, NOW)['clashes']}, {'قالب', 'يوم'})
+
+    def test_board_trail_and_cli(self):
+        log = self.root / 'log.json'; self.write('log.json', [self.row(at='2026-01-05T10:00:00+03:00')])
+        self.assertEqual(self.run_cli('sent', str(log)), (0, 'rayhan: قُيّد 1 ومكرّر 0\n')); self.assertEqual(self.run_cli('sent')[0], 1)
+        one = lambda: next(i for i in self.st.board()['projects'] if i['id'] == 'rayhan')['items'][0]
+        self.assertEqual(one()['posted'], [{'site': 'instagram', 'at': '2026-01-05T10:00:00+03:00', 'state': 'scheduled'}])
+        self.assertEqual(self.run_cli('sent', '--seen', 'نزل', '--project', 'rayhan')[0], 0); self.assertEqual(one()['posted'][0]['state'], 'published')
+        self.edit(lambda d: d.update(slots=[{**d['slots'][0], 'state': 'planned'}])); self.assertNotIn('posted', one())                     # الخطة ليست أثراً
+
+
 class Results(Case):
     LATER = NOW + dt.timedelta(60)
     def live(self):

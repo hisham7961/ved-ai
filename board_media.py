@@ -547,7 +547,7 @@ def posts():
             platforms={k:dict(name=v.get("name"),**spec(v),formats={f:spec(x) for f,x in (v.get("formats") or {}).items() if isinstance(x,dict) and joined(x.get("fields"))}) for k,v in d["platforms"].items()},
             projects=[dict(id=p["id"],missing=sum(x["status"]=="missing" for x in p["items"]),
                 pages={k:p["pages"].get(k) for k in ("status","strategy","platforms")} if p["pages"] else None,
-                items=[dict({k:x[k] for k in ("item","kind","lang","status","message","platforms","before") if k!="before" or x.get(k)},asset=dict(fileId=x["asset"].get("fileId")),
+                items=[dict({k:x[k] for k in ("item","kind","lang","status","message","platforms","before","posted") if k not in ("before","posted") or x.get(k)},asset=dict(fileId=x["asset"].get("fileId")),
                     cover=dict(title=x["cover"].get("title")) if x["cover"] else None) for x in p["items"] if x["status"]!="missing"]) for p in d["projects"]])
     except Exception as e:   # ملفات يكتبها البشر: أي خلل فيها يخصّ قسمه وحده
         print(f"قسم النشر خرج من التقرير: {type(e).__name__}: {e}",file=sys.stderr)
