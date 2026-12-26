@@ -88,6 +88,22 @@ class Hub(unittest.TestCase):
         self.assertEqual([(r['followers'], r['least']) for r in got['rows']], [(64, True), (74, True)])
         self.assertEqual(got['where'], {'of': 6, 'sum': 74, 'top': [('BR', 50), ('JP', 9), ('KE', 9), ('PE', 3), ('NZ', 2)], 'home': [('SY', None)]})
 
+    def test_daily_readings_leave_one_a_week_and_an_empty_reading_adds_no_row(self):
+        self.put('one/family.json', {}); self.put('one/channels.json', {'accounts': [{'platform': 'YouTube', 'status': 'verified', 'url': 'https://www.youtube.com/@one.demo'}]})
+        row = lambda d, source='csv', **m: {'platform': 'youtube', 'handle': 'one.demo', 'at': f'2026-12-{d:02d}T00:00:00+00:00', 'days': None, 'source': source, 'metrics': {'followers': None, 'posts': 4, 'views': None, **m}}
+        here = publish.Studio(self.r)
+        def got(l):
+            self.put('one/calendar.json', {'version': 1, 'project': 'one', 'growth': l})
+            with mock.patch.object(publish, 'Studio', lambda: here): x = hub.fans(['one'])[0]
+            return x['read'], [(r['at'][8:10], r.get('followers')) for r in x['rows']]
+        self.assertEqual(got([row(d, followers=100 + d) for d in range(1, 27)] + [row(27, 'page')]), (26, [('01', 101), ('05', 105), ('12', 112), ('19', 119), ('26', 126)]), 'الأولى والأخيرة وواحدة لكل أسبوع بينهما')
+        self.assertEqual(got([row(d, followers=0) for d in (1, 2, 3)]), (3, [('01', 0), ('02', 0), ('03', 0)]), 'القليل يظهر كله، والصفر الحقيقي قراءة'); self.assertEqual(got([row(3, 'page')]), (1, [('03', None)]), 'لا غيرها فتبقى')
+
+    def test_a_post_from_outside_reaches_the_page_with_its_link(self):
+        post = {'url': 'https://www.instagram.com/p/DgX/', 'published': '2026-12-03T10:00:00+03:00', 'kind': 'video', 'title': 'كيف تختار القهوة؟', 'account': 'one.demo'}
+        self.put('one/calendar.json', {'version': 1, 'project': 'one', 'results': [{'slot': '', 'item': '', 'platform': 'instagram', 'at': '2026-12-20T09:00:00+00:00', 'ageHours': 407.0, 'organic': None, 'source': 'csv', 'metrics': {'likes': 6, 'views': None}, 'post': post}]})
+        r = hub.project('one')['performance']['results'][0]; self.assertEqual((r['post'], r['metrics'], r['organic']), ({k: post[k] for k in ('published', 'kind', 'title', 'url')}, {'likes': 6}, None))
+
     def test_studied_references(self):
         self.put('studio-overview/craft.json', [{'id': 'craft-a', 'title': 'عمل', 'maker': 'مثال', 'medium': 'film', 'url': 'https://example.org/a', 'opened': '2026-12-23', 'seen': 'ما رأيناه', 'principle': 'مبدأ', 'ours': 'فكرتنا', 'leave': 'العبارة', 'fits': ['product'], 'used': []}])
         got = hub.hub([])['craft'][0]; self.assertEqual((got['medium'], got['principle'], got['fits']), ('فيلم', 'مبدأ', ['product'])); self.assertNotIn('seen', got)

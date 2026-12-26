@@ -642,11 +642,16 @@ function checkFans(){
   has(t,/المتابعون زاد ٨٨ منذ ٢٦ نوفمبر/,'التغيّر من أول قراءة في الشهر وبيومها');has(t,/بلا تغيّر منذ ١٠ ديسمبر/);has(t,/نقص ٣٠٠ منذ ١٠ ديسمبر/);has(t,/هذه أول قراءة، ويظهر النمو من الثانية/);has(t,/قُرئت .{4,40} من صفحة الحساب العامة/);has(t,/بانتظار أول قراءة ١/);has(t,/غير متاح/);has(t,/كل القراءات \(٤\)/);has(t,/الإعجابات قراءة ١٠ ديسمبر ١٢٠/,'رقم أقدم من آخر قراءة يحمل يومه');
   assert.equal(count(v,'<figure class="trend">'),1,'الخط لما له ثلاث قراءات فأكثر');has(v,/aria-label="المتابعون من ١٬١٨٠ إلى ١٬٢٦٨"/);assert.equal(count(v,'<circle '),4);
   has(plain(b.page('home')),/نمو الحسابات كل الحسابات/);has(b.html(),/href="#fans"/);has(plain(b.page('ops')),/نمو الحسابات ٣ من ٤ مقروءة/);
-  has(t,/بلاد المتابعين (?:المملكة العربية )?السعودية ٦١٠ ٥٠٪/);has(t,/أكثر ٥ دول من ٣٨ في الملف\. من بلاد السوق كلها ٨٠٪\./);lacks(t,/لا يقيس جمهور المشروع/);lacks(t,/على الأقل/);
+  has(t,/بلاد المتابعين \(أكثر ٥ من ٣٨\) (?:المملكة العربية )?السعودية ٦١٠ ٥٠٪/);has(t,/أكثر المتابعين من (?:المملكة العربية )?السعودية والإمارات العربية المتحدة والكويت\. من بلاد السوق كلها ٨٠٪\./);lacks(t,/لا يقيس جمهور المشروع/);lacks(t,/على الأقل/);
   const far=base();far.hub={fans:[{project:'menu',platform:'facebook',handle:'far.demo',rows:[['2026-10-01',3100],['2026-10-27',3000],['2026-11-23',2870],['2026-11-24',2880]].map(([d,n])=>({at:d+'T12:00:00+03:00',source:'csv',followers:n,least:true})),where:{of:45,sum:2880,top:[['BR',720],['JP',360],['SB',15]],home:[['SY',null]]}}]};
-  t=plain(boot(far).page('fans'));has(t,/المتابعون على الأقل نقص ١٢٠ منذ ٢٧ أكتوبر/,'القراءة اليومية لا تُخفي اتجاه الشهر');has(t,/آخر قراءة ٢٤ نوفمبر\. .*أرقام ٢٤ نوفمبر من ملف أرسلته\. عدد المتابعين مجموع أكثر الدول وحدها/);has(t,/البرازيل ٧٢٠ ٢٥٪/);has(t,/جزر سليمان ١٥ أقل من ١٪/);has(t,/سوريا ليست بين هذه الدول\. فعدد المتابعين هنا لا يقيس جمهور المشروع/);
+  t=plain(boot(far).page('fans'));has(t,/المتابعون على الأقل نقص ١٢٠ منذ ٢٧ أكتوبر/,'القراءة اليومية لا تُخفي اتجاه الشهر');has(t,/آخر قراءة ٢٤ نوفمبر\. .*أرقام ٢٤ نوفمبر من ملف أرسلته\. عدد المتابعين مجموع أكثر الدول وحدها/);has(t,/البرازيل ٧٢٠ ٢٥٪/);has(t,/جزر سليمان ١٥ أقل من ١٪/);has(t,/سوريا ليست بين ٤٥ دولة في الملف\. فعددهم هنا لا يقيس جمهور المشروع/);
   for(const w of [7,'x',{},{sum:0,of:0,top:[]},{sum:9,top:'x'},{sum:9,top:[null,['X'],['??',9]],home:'x'}]){const d=base();d.hub={fans:[{...copy(far.hub.fans[0]),where:w}]};const z=boot(d);sound(z,['fans','project/menu/accounts'])}
   t=plain(b.page('project/relay/accounts'));has(t,/نمو الحسابات/);has(t,/relay_demo/);lacks(t,/menu_demo/,'حساب مشروع في مشروع آخر');
+  /* كل الحسابات: من زاد ومن نقص وكم من السوق، والمدّة كما هي لا كما نظن. وصفحة المشروع بلا مقارنة بين المشاريع */
+  has(plain(b.page('fans')),/زاد ٨٨ في ٣ أسابيع .*زاد: منيو رقمي على إنستغرام \(٨٨\)\./);lacks(plain(b.page('project/menu/accounts')),/زاد: منيو/);
+  const two=base(),row=(project,platform,l,home)=>({project,platform,handle:project+'.demo',read:27,rows:l.map(([d,n])=>({at:d+'T00:00:00+00:00',source:'csv',followers:n})),...(home?{where:{of:45,sum:1000,top:[['BR',500]],home}}:{})});
+  two.hub={fans:[row('menu','instagram',[['2026-11-01',900],['2026-11-29',700]]),row('menu','facebook',[['2026-11-01',1200],['2026-11-29',1000]],[['SY',null]]),row('relay','facebook',[['2026-11-22',990],['2026-11-29',1000]],[['SY',120]])]};
+  t=plain(boot(two).page('fans'));has(t,/نقص ٣٩٠ في ٤ أسابيع/);has(t,/زاد: [^.]*على فيسبوك \(١٠\)\. ونقص حسابين\./);has(t,/من بلد السوق نفسه ٦٪ من المتابعين، في حسابين نعرف بلاد متابعيها/);has(t,/قراءة كل أسبوع \(٢ من ٢٧\)/);
   /* لا قراءة واحدة: يُقال ما ينقص، ولا تظهر أصفار */
   const n=base();n.hub={fans:more.hub.fans.map(x=>({...x,rows:[]}))};const e=boot(n);t=plain(e.page('fans'));has(t,/لم تصل قراءة بعد/);has(t,/بانتظار أول قراءة ٤/);lacks(t,/٠/);lacks(plain(e.page('project/menu/accounts')),/لم تصل قراءة بعد/);
   lacks(plain(boot(base()).page('home')),/نمو الحسابات/,'تقرير قديم بلا القسم');
@@ -654,6 +659,15 @@ function checkFans(){
 }
 
 /* ما نجح: المشاهدات غير الإعجاب، والحكم من خمسة في كل جهة، ولا يُقال سبب */
+function checkOutside(){
+  const base=()=>JSON.parse(read('examples/studio-demo.json')),post=(n,metrics,title='',platform='instagram')=>({item:'',platform,at:'2026-12-20T09:00:00+00:00',source:'csv',hours:400,organic:null,metrics,post:{url:'https://www.instagram.com/p/'+n+'/',published:'2026-12-03T10:00:00+03:00',kind:'video',title}});
+  const d=base();d.projects[0].hub={performance:{results:[post('a',{likes:3,comments:0},'منشور قديم'),post('b',{likes:6,comments:2},'كيف تختار القهوة؟'),post('b',{likes:9,comments:2},'كيف تختار القهوة؟')]}};d.hub={fans:[{project:'menu',platform:'instagram',handle:'a',rows:[{at:'2026-12-17T09:00:00+03:00',source:'csv',followers:3}]}]};
+  const b=boot(d);sound(b,['fans','project/menu/numbers']);let t=plain(b.page('project/menu/numbers'));
+  has(t,/منشورات من خارج الاستوديو ٢ الأكثر إعجاباً أولاً\. الملف بلا مشاهدات لها/);has(t,/كيف تختار القهوة؟ إعجاب ٩ تعليق ٢ إنستغرام، فيديو، نُشر .*منشور قديم إعجاب ٣ تعليق ٠/,'آخر قراءة لكل منشور، والأكثر أولاً');lacks(t,/لا أرقام بعد|مشاهدة|غير متاح/);
+  t=plain(b.page('fans'));has(t,/ما الذي نجح .* كل المنشورات \(٢\) كيف تختار القهوة؟ .*٩ إعجاب .*إشارة أولى لا حكم\. لم تصل أرقام أعمال الاستوديو بعد/);lacks(t,/المعتاد/);
+  d.projects[0].hub.performance.results=[post('a',{views:4,likes:0},'أول','youtube'),post('b',{views:35,likes:0,avgWatch:14},'','youtube')];const z=boot(d);t=plain(z.page('project/menu/numbers'));has(t,/الأكثر مشاهدة أولاً\. منشور بلا نصّ مشاهدة ٣٥ إعجاب ٠ متوسط المشاهدة ١٤ ثانية/);lacks(plain(z.page('fans')),/إشارة أولى/,'صفر إعجاب ليس إشارة');
+  for(const bad of [{post:7},{post:{}},{post:{url:7}},{post:{url:'x',title:null},metrics:null},{post:{url:'javascript:alert(1)',title:'x'},metrics:{likes:2}}]){d.projects[0].hub.performance.results=[bad,null];const y=boot(d);for(const r of ['fans','project/menu/numbers']){const v=y.page(r);lacks(plain(v),/undefined|NaN|\[object|\bnull\b/,r);lacks(v,/href="javascript/)}}
+}
 function checkWorked(){
   const more=JSON.parse(read('examples/hub-demo.json')),base=()=>JSON.parse(read('examples/studio-demo.json')),d=base();d.hub=copy(more.hub);d.projects[0].hub=copy(more.project);const b=boot(d);sound(b,['fans','project/menu/numbers']);
   let t=plain(b.page('project/menu/numbers'));has(t,/ما جلب المشاهدات من الطاولة إلى المنيو بمسحة إنستغرام، بعد ٣ أيام ٤٬٢٠٠ ٣٫٥ ضعف المعتاد/);has(t,/ما أحبّه الناس الإعجابات لكل ألف مشاهدة هل يتغيّر رمز الطاولة كل مرة؟ إنستغرام، بعد ٣ أيام ٦١٫٥/,'الأحبّ غير الأوسع وصولاً، والرقم بوحدته');lacks(t,/ما حفظوه/,'مقياس بلا أرقام لا يظهر');has(t,/٣٠٫٢ مثل المعتاد/);
@@ -667,7 +681,7 @@ function checkWorked(){
 }
 
 async function main(){
-  checkFile();checkHub();const routes=await checkDemo(),b=checkHome();checkVisits();checkPages(b);await checkNote();await checkPacks();await checkRoom();checkKit();checkWords();checkLayers();await checkLetters();checkTrends();checkRail();checkCycles();checkLearn();checkTries();checkFans();checkWorked();checkHard();checkHostile();await checkFrame();
+  checkFile();checkHub();const routes=await checkDemo(),b=checkHome();checkVisits();checkPages(b);await checkNote();await checkPacks();await checkRoom();checkKit();checkWords();checkLayers();await checkLetters();checkTrends();checkRail();checkCycles();checkLearn();checkTries();checkFans();checkWorked();checkOutside();checkHard();checkHostile();await checkFrame();
   const screen=process.argv.includes('--no-screen')?'لم يُفحص على شاشة: --no-screen':await checkScreen();
   console.log('OK: '+routes+' project and global views of the old report, project isolation, narrator, intake, research, import and rollback; today, visits, chapters, gallery, search, notes, posts, trends, operations room, skills, staff, memory, unknown words, empty, old and 200-project reports, hostile text, frame without clipboard.\n    '+screen+'.')
 }

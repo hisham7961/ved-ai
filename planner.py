@@ -10,6 +10,7 @@
     python3 publish.py PROJECT slot published ID --url URL [--at ISO]    نشره المالك بيده
     python3 publish.py PROJECT send ID [--live]                   مغلق: يعدّد كل ما ينقص. وبلا --live يعرض الطلب فقط
     python3 publish.py PROJECT results add FILE.json|FILE.csv | pull SLOT --organic|--paid | show
+    python3 publish.py report FILE.csv                            ملف التقرير من لنوميا سوشال: كل حساب إلى مشروعه، ومعه منشوراته
     python3 publish.py PROJECT learn                              وسيط حسابنا، وتجربة واحدة بمتغيّر واحد
 
 البيانات في studio-state/PROJECT/calendar.json. التقويم يقرأ ولا يكتب، والمواعيد لا تُطلق شيئاً وحدها.
@@ -28,7 +29,11 @@ WINDOWS = {'24h': (18, 36), '72h': (60, 96), '7d': (144, 216), '28d': (600, 744)
 SOURCES = ('api', 'csv', 'screenshot')
 GAUGES = ('followers', 'posts', 'views', 'likes', 'comments', 'reach')                  # أرقام الحساب كله، لا منشور واحد
 SEEN = (*SOURCES, 'page')                                                              # page: صفحة الحساب العامة كما تظهر بلا دخول
-NAMED = {'page_follows': 'followers', 'followers_count': 'followers'}                  # اسم المقياس عند المنصّة ومقابله عندنا. ما سواه في ملف التقرير يُذكر ولا يُخمَّن
+# ملف تقرير لنوميا سوشال: اسم المقياس عند المنصّة ومقابله عندنا، للحساب ثم للمنشور. ما سواها يُذكر ولا يُخمَّن. والوقت في الملف بلا منطقة، ونحسبه UTC
+NAMED = {'page_follows': 'followers', 'followers_count': 'followers', 'follower_count': 'followers', 'subscriber_count': 'followers', 'media_count': 'posts', 'video_count': 'posts', 'view_count': 'views'}
+TOLD = {'views': 'views', 'reach': 'reach', 'likes': 'likes', 'comments': 'comments', 'shares': 'shares', 'saved': 'saves', 'averageViewDuration': 'avgWatch'}
+SHOT = {'VIDEO': 'video', 'IMAGE': 'image', 'CAROUSEL_ALBUM': 'carousel'}
+POSTED = ['معرّف المنشور', 'معرّف الحساب', 'الحساب', 'الشبكة', 'تاريخ النشر', 'النوع', 'الرسالة', 'الرابط الدائم']
 LANDS = {'سوريا': 'SY', 'العراق': 'IQ', 'السعودية': 'SA', 'الكويت': 'KW', 'الإمارات': 'AE', 'الخليج': 'SA KW AE QA BH OM', 'الشام': 'SY LB JO PS'}
 LEAST = 5                                                                              # حدّ creative.compare نفسه
 MEASURES = {'views': 'المشاهدات', 'liked': 'الإعجابات لكل ألف مشاهدة', 'kept': 'الحفظ والمشاركة لكل ألف مشاهدة'}
@@ -655,18 +660,23 @@ def cancel(st, pid, sid, checked=False):
 HOSTS = {'instagram': 'instagram.com', 'tiktok': 'tiktok.com', 'youtube': 'youtube.com youtu.be', 'facebook': 'facebook.com fb.watch', 'x': 'x.com twitter.com', 'snapchat': 'snapchat.com', 'linkedin': 'linkedin.com'}
 
 
-def published(st, pid, sid, url, at=None, now=None):
-    """يقيّد ما نشره المالك بيده برابطه. لا يُكتب «منشور» بلا رابط على المنصّة نفسها."""
+def on_platform(url, platform):
+    """رابط منشور على المنصّة نفسها، ويعيد أجزاء مساره."""
     try: need(team.validate_url(url), 'رابط المنشور مطلوب.')
     except Refused: raise
     except ValueError: raise Refused('رابط المنشور https نظيف بلا رموز.')
+    host = re.sub(r'^https://([^/?#]+).*', r'\1', url).lower()
+    need(any(host == h or host.endswith('.' + h) for h in HOSTS.get(platform, '').split()), f'الرابط ليس على {platform}: {host}.')
+    path = [x for x in re.sub(r'^https://[^/?#]+', '', url).split('?')[0].split('#')[0].split('/') if x]
+    need(path or 'v=' in url, 'هذا رابط المنصّة لا رابط منشور.')
+    return path
+
+
+def published(st, pid, sid, url, at=None, now=None):
+    """يقيّد ما نشره المالك بيده برابطه. لا يُكتب «منشور» بلا رابط على المنصّة نفسها."""
     with editing(st, pid) as data:
-        s = find_slot(data, sid)
-        host = re.sub(r'^https://([^/?#]+).*', r'\1', url).lower()
-        need(any(host == h or host.endswith('.' + h) for h in HOSTS.get(s['platform'], '').split()), f'الرابط ليس على {s["platform"]}: {host}.')
+        s = find_slot(data, sid); path = on_platform(url, s['platform'])
         need(s['state'] in ('planned', 'approved', 'scheduled', 'failed'), f'الموعد {STATES[s["state"]]}.')
-        path = [x for x in re.sub(r'^https://[^/?#]+', '', url).split('?')[0].split('#')[0].split('/') if x]
-        need(path or 'v=' in url, 'هذا رابط المنصّة لا رابط منشور.')
         who = path[0].lstrip('@') if path and (path[0].startswith('@') or len(path) > 2 and path[1] in ('reel', 'p', 'tv', 'video', 'videos', 'posts', 'status', 'reels')) else ''
         need(not who or who.lower() == s['account'].lower(), f'الرابط لحساب {who} لا لحساب الموعد {s["account"]}.')
         form = lambda u: re.sub(r'^https://(?:www\.|m\.)?', '', txt(u)).split('#')[0].rstrip('/').replace('/?', '?')
@@ -785,17 +795,24 @@ def reading(st, pid, data, raw, source, now=None):
     """قراءة واحدة بعد الفحص. ما لا يُعرف عمره أو مصدره أو هل هو عضوي لا يُحفظ."""
     raw = {k: (v.strip() if isinstance(v, str) else v) for k, v in obj(raw).items() if k}
     nums = {**{k: raw[k] for k in METRICS if k in raw}, **obj(raw.get('metrics'))}
-    if odd := sorted((set(raw) - {'slot', 'item', 'lang', 'platform', 'at', 'ageHours', 'organic', 'source', 'metrics', *METRICS}) | (set(nums) - set(METRICS))): raise Refused(f'أعمدة غير معروفة: {"، ".join(odd)}. المعروف: slot, item, platform, at, ageHours, organic, source, {", ".join(METRICS)}.')
+    if odd := sorted((set(raw) - {'slot', 'item', 'lang', 'platform', 'at', 'ageHours', 'organic', 'source', 'metrics', *(('url', 'published', 'kind', 'title', 'handle') if raw.get('url') else ()), *METRICS}) | (set(nums) - set(METRICS))): raise Refused(f'أعمدة غير معروفة: {"، ".join(odd)}. المعروف: slot, item, platform, at, ageHours, organic, source, {", ".join(METRICS)}.')
     slot = find_slot(data, raw['slot']) if raw.get('slot') else None
     item, platform = (slot['item'], slot['platform']) if slot else (txt(raw.get('item')), txt(raw.get('platform')))
     need(not slot or raw.get('item') in (None, '', item) and raw.get('platform') in (None, '', platform), 'المادة أو المنصّة لا تطابق الموعد.')
     need(platform in st.limits, f'منصّة غير معروفة: {platform or "فارغة"}.')
-    if not slot and not any(i == item for i, _ in [*st.delivered(pid), *st.shelved(pid)]): raise Refused(f'«{item}» ليست مادة من {pid}.')
+    hand = {} if slot or not raw.get('url') else {'url': raw['url'], 'published': moment(raw.get('published'), 'وقت النشر').isoformat(), 'kind': txt(raw.get('kind')), 'title': txt(raw.get('title'))[:90], 'account': txt(raw.get('handle'))}
+    if hand:
+        on_platform(hand['url'], platform); need(not item, 'منشور باليد له رابطه، لا اسم مادة.'); need(hand['kind'] in ('', *KINDS), f'نوع المنشور واحد من: {"، ".join(KINDS)}.')
+        need(any(h.lower() == hand['account'].lower() and state == 'verified' for h, state in registered(st, pid).get(platform, [])), f'الحساب {hand["account"] or "غير مكتوب"} ليس حساباً مؤكّداً لمشروع {pid} على {platform}.')
+    elif not slot and not any(i == item for i, _ in [*st.delivered(pid), *st.shelved(pid)]): raise Refused(f'«{item}» ليست مادة من {pid}.')
     at = moment(raw.get('at'), 'وقت القراءة')
     need(at <= clock(now), 'وقت القراءة في المستقبل.')
     if slot:
         need(slot['state'] == 'published', f'الموعد {STATES[slot["state"]]}: لا نتائج قبل النشر.')
         age = (at - moment(slot['at'])).total_seconds() / 3600
+        need(age >= 0, 'القراءة قبل وقت النشر.')
+    elif hand:
+        age = (at - moment(hand['published'])).total_seconds() / 3600
         need(age >= 0, 'القراءة قبل وقت النشر.')
     else:
         try: age = float(raw.get('ageHours'))
@@ -803,18 +820,19 @@ def reading(st, pid, data, raw, source, now=None):
         need(math.isfinite(age) and age >= 0, 'عمر القراءة غير صالح.')
     flag = raw.get('organic')
     flag = {'true': True, '1': True, 'false': False, '0': False}.get(flag.lower()) if isinstance(flag, str) else flag
-    need(type(flag) is bool, 'organic مطلوب: true للعضوي وfalse للمدفوع. لا يُفترض.')
+    if hand and raw.get('organic') in (None, ''): flag = None    # منشور باليد لا نعرف إن موِّل: يُعرض ولا يدخل المقارنة
+    else: need(type(flag) is bool, 'organic مطلوب: true للعضوي وfalse للمدفوع. لا يُفترض.')
     source = txt(raw.get('source')) or source
     need(source in SOURCES, f'مصدر القراءة source واحد من: {"، ".join(SOURCES)}.')
     values = {k: metric(k, nums.get(k)) for k in METRICS}
     need(any(v is not None for v in values.values()), 'قراءة بلا أي رقم.')
-    return {'slot': slot['id'] if slot else '', 'item': item, 'platform': platform, 'at': at.isoformat(), 'ageHours': round(age, 1), 'organic': flag, 'source': source, 'metrics': values}
+    return {'slot': slot['id'] if slot else '', 'item': item, 'platform': platform, 'at': at.isoformat(), 'ageHours': round(age, 1), 'organic': flag, 'source': source, 'metrics': values, **({'post': hand} if hand else {})}
 
 
 def add_results(st, pid, rows, source='', now=None, replace=False):
     """يحفظ الدفعة كلها أو لا شيء. القراءة المكرّرة تُعدّ ولا تُكتب مرتين. يعيد (المضاف، المكرّر)."""
     with editing(st, pid) as data:
-        key = lambda r: (r['slot'], r['item'], r['platform'], r['at'], r['organic'])
+        key = lambda r: (r['slot'], r['item'], r['platform'], r['at'], r['organic'], obj(r.get('post')).get('url'))
         have, bad, new, twice = {key(r): r for r in data['results']}, [], [], 0
         need(rows, 'الملف بلا قراءات.')
         for i, raw in enumerate(rows, 1):
@@ -925,28 +943,63 @@ def is_export(path):
     with path.open(encoding='utf-8-sig', newline='') as f: return next(csv.reader(f), [''])[:1] == ['# المقاييس اليومية']
 
 
-def read_export(st, pid, path):
-    """ملف التقرير المنزَّل من لنوميا سوشال: أقسام يفتح كلاً منها سطر #، والقياس سطر لكل يوم وحساب. يعيد (القراءات، ما بقي بلا قراءة). الاسم الذي لا نعرفه يُذكر، وحساب مشروع آخر يوقف الملف."""
+def read_export(path):
+    """ملف التقرير المنزَّل من لنوميا سوشال: أقسام يفتح كلاً منها سطر #، والقياس سطر لكل يوم وحساب، والمنشور سطر بأرقامه. يعيد ({رقم الحساب: منصّته وأيامه ومنشوراته}، ما بقي بلا قراءة). الاسم الذي لا نعرفه يُذكر ولا يُخمَّن."""
     path = pathlib.Path(path)
-    need(is_export(path) and path.stat().st_size < 20_000_000, f'ليس ملف تقرير من لنوميا سوشال: {path}')
-    part, parts = '', collections.defaultdict(list)
+    need(is_export(path) and path.stat().st_size < 50_000_000, f'ليس ملف تقرير من لنوميا سوشال: {path}')
+    part, parts, got, left = '', collections.defaultdict(list), {}, collections.Counter()
     with path.open(encoding='utf-8-sig', newline='') as f:
         for r in csv.reader(f):
             if len(r) == 3 and r[0].startswith('# '): part = r[0][2:].strip()
             elif any(map(str.strip, r)) and not r[0].startswith('#'): parts[part].append(r)
-    ours = {str(a['socialId']): a for a in map(obj, seq(obj(read_json(st.state / pid / 'channels.json')[0]).get('accounts'))) if a.get('socialId') and a.get('status') == 'verified'}
-    days, left = {}, collections.Counter()
+    box = lambda ident, net: got.setdefault(ident, {'platform': net, 'days': collections.defaultdict(dict), 'posts': []})
     for i, r in enumerate(parts['المقاييس اليومية'][1:], 1):
         need(len(r) == 6, f'المقاييس اليومية، السطر {i}: وصل {len(r)} خانات والمعروف ٦.')
-        day, ident, _, net, what, value = map(str.strip, r)
-        need(ident in ours and txt(ours[ident].get('platform')).lower() == net, f'في الملف حساب ليس مؤكّداً لمشروع {pid}: {net} {ident}.')
-        what, _, land = what.partition('.')
-        if land and what == 'page_follows_country': field = lambda d: d.setdefault('countries', {})
-        elif not land and what in NAMED: field, land = (lambda d: d), NAMED[what]
-        else: left[what] += 1; continue
-        field(days.setdefault((ident, day), {}))[land] = value
-    rows = [{'platform': txt(ours[i].get('platform')), 'handle': publish.handle(ours[i]), 'at': day + 'T12:00:00+03:00', 'source': 'csv', **v} for (i, day), v in sorted(days.items(), key=lambda x: x[0][1])]
-    return rows, [f'{k}: {n} سطراً' for k, n in left.items()] + [f'قسم {k}: {len(v) - 1} سطراً، أعمدته {"، ".join(v[0])}' for k, v in parts.items() if k != 'المقاييس اليومية' and len(v) > 1]
+        day, ident, _, net, what, value = map(str.strip, r); days = box(ident, net)['days']; what, _, land = what.partition('.')
+        if land and what == 'page_follows_country': days[day].setdefault('countries', {})[land] = value
+        elif not land and what in NAMED: days[day][NAMED[what]] = value
+        else: left[what] += 1
+    head = parts['المنشورات'][0] if parts['المنشورات'] else []
+    need(not head or head[:8] == POSTED, f'قسم المنشورات بأعمدة غير المعروفة: {"، ".join(head[:8])}.')
+    for i, r in enumerate(parts['المنشورات'][1:], 1):
+        need(len(r) == len(head), f'المنشورات، السطر {i}: وصل {len(r)} خانات والترويسة {len(head)}.')
+        x = dict(zip(head, map(str.strip, r)))
+        if not x['الرابط الدائم'] or not any(x[k] for k in head if k in TOLD): left['منشور بلا رابط أو بلا أي رقم'] += 1; continue
+        box(x['معرّف الحساب'], x['الشبكة'])['posts'].append({'url': x['الرابط الدائم'], 'published': x['تاريخ النشر'].replace(' ', 'T') + '+00:00', 'kind': SHOT.get(x['النوع'].upper(), ''), 'title': headline(x['الرسالة']), **{TOLD[k]: v for k, v in x.items() if k in TOLD}})
+        left.update(k for k in head[8:] if k not in TOLD and x[k])
+    return got, [f'{k}: {n}' for k, n in left.most_common()]
+
+
+def headline(text):
+    """أول المنشور كما كُتب، بلا رموز ولا وسوم ولا أرقام اتصال."""
+    t = re.sub(r'https?://\S+|#\S+|\S+@\S+|\+?\(?\d[\d\s().-]{6,}\d', ' ', txt(text)); t = ' '.join(re.sub(r'[^\w\s.,،؛:؟!?«»()%٪+&|/\u064b-\u0652-]', ' ', t).split()).strip(' :|-،')
+    return t if len(t) <= 80 else t[:80].rsplit(' ', 1)[0] + '…'
+
+
+def take_export(st, pid, got, at, now=None, replace=False):
+    """نصيب مشروع واحد من ملف التقرير: حساباته المؤكّدة بأرقامها socialId، وما سواها لا يُمسّ. يعيد ((مضاف، مكرّر) للحساب، ومثله للمنشورات)، أو None إن لم يكن له فيه حساب."""
+    mine = [(got[str(a.get('socialId'))], a) for a in map(obj, seq(obj(read_json(st.state / pid / 'channels.json')[0]).get('accounts'))) if str(a.get('socialId')) in got and a.get('status') == 'verified']
+    for b, a in mine: need(b['platform'] == txt(a.get('platform')).lower(), f'الحساب {a["socialId"]} في الملف على {b["platform"]} وفي channels.json على {a.get("platform")}.')
+    who = lambda b, a: {'platform': b['platform'], 'handle': publish.handle(a), 'source': 'csv'}
+    rows = [{**who(b, a), 'at': day + 'T00:00:00+00:00', **v} for b, a in mine for day, v in sorted(b['days'].items())]
+    seen = [{**who(b, a), 'at': at, **x} for b, a in mine for x in b['posts']]
+    return (add_growth(st, pid, rows, now=now, replace=replace) if rows else (0, 0), add_results(st, pid, seen, now=now, replace=replace) if seen else (0, 0)) if mine else None
+
+
+def report(st, path, only=None, replace=False):
+    """يوزّع ملف التقرير على المشاريع ويطبع نصيب كل واحد، وما لا مشروع له يُعدّ ولا يُحفظ. ورفض مشروع لا يوقف غيره، ويُقال في الآخر."""
+    got, left = read_export(path); at = dt.datetime.fromtimestamp(pathlib.Path(path).stat().st_mtime, dt.timezone.utc).replace(microsecond=0).isoformat()
+    took, bad = {}, []
+    for p in [only] if only else st.projects():
+        try: x = take_export(st, p, got, at, replace=replace)
+        except Refused as e: bad += [f'{p}: {r}' for r in e.why]; continue
+        if x: took[p] = x
+    need(took or bad, 'لا حساب في هذا الملف مؤكّد ومعه socialId في channels.json' + (f' لمشروع {only}.' if only else ' لأي مشروع.'))
+    for p, (a, b) in took.items(): print(f'{p}: حسابات أُضيف {a[0]} ومكرّر {a[1]} · منشورات أُضيف {b[0]} ومكرّر {b[1]}')
+    ours = {str(a.get('socialId')) for p in st.projects() for a in map(obj, seq(obj(read_json(st.state / p / 'channels.json')[0]).get('accounts'))) if a.get('status') == 'verified'}
+    if rest := sorted(f'{b["platform"]} {i}' for i, b in got.items() if i not in ours): print('حسابات لا مشروع لها هنا، لم تُحفظ:', '، '.join(rest))
+    if left: print('في الملف ولم يُحفظ:', '، '.join(left))
+    if bad: raise Refused(*bad)
 
 
 def pull_account(st, pid, platform, days=28, now=None):
@@ -1211,9 +1264,7 @@ def run(st, pid, a):
                 print('\n'.join('  رفض: ' + f for f in faults) or '  سليمة.')
         return 1 if bad else 0
     elif act == ('account', 'add'): print('سُجّل: {platform} @{handle}'.format(**add_account(st, pid, a.platform, a.service, a.handle)))
-    elif act == ('account', 'read') and is_export(a.file):
-        rows, left = read_export(st, pid, a.file)
-        print('أُضيف {}، ومكرّر {}.'.format(*add_growth(st, pid, rows, replace=a.replace)), *(f'لم يُقرأ: {x}' for x in left), sep='\n')
+    elif act == ('account', 'read') and is_export(a.file): report(st, a.file, pid, a.replace)
     elif act == ('account', 'read'): print('أُضيف {}، ومكرّر {}.'.format(*add_growth(st, pid, *read_results(a.file), replace=a.replace)))
     elif act == ('account', 'pull'): print('أُضيف {}، ومكرّر {}.'.format(*pull_account(st, pid, a.platform, a.days)))
     elif act == ('account', 'numbers'):
@@ -1244,7 +1295,7 @@ def run(st, pid, a):
     elif act == ('results', 'pull'): print('أُضيف {}، ومكرّر {}.'.format(*pull(st, pid, a.id, a.organic)))
     elif a.cmd == 'results':
         rows = load(st, pid)['results']
-        for r in rows: print(f"{r['at'][:16]} · {r['platform']} · {r['item']} · عمرها {r['ageHours']:g} ساعة · {r['source']} · {'عضوي' if r['organic'] else 'مدفوع'} · " + ' '.join(f'{k}={"غير متاح" if v is None else v}' for k, v in r['metrics'].items()))
+        for r in rows: print(f"{r['at'][:16]} · {r['platform']} · {r['item'] or obj(r.get('post')).get('url')} · عمرها {r['ageHours']:g} ساعة · {r['source']} · {'عضوي' if r['organic'] else 'مدفوع' if r['organic'] is False else 'لا نعرف إن موِّل'} · " + ' '.join(f'{k}={"غير متاح" if v is None else v}' for k, v in r['metrics'].items()))
         if not rows: print('لا قراءات بعد.')
     elif a.cmd == 'lifecycle': show_life(st, [pid])
     elif a.cmd == 'roi': show_roi(st, [pid])
@@ -1265,6 +1316,9 @@ def main(argv, st=None):
     try:
         if argv[:1] in (['lifecycle'], ['roi']):
             (show_life if argv[0] == 'lifecycle' else show_roi)(st, argv[1:2] or st.projects()); return 0
+        if argv[:1] == ['report']:
+            ap = argparse.ArgumentParser(prog='publish.py report'); ap.add_argument('file'); ap.add_argument('--replace', action='store_true'); a = ap.parse_args(argv[1:])
+            report(st, a.file, replace=a.replace); return 0
         if argv[:1] == ['calendar']:
             ap = argparse.ArgumentParser(prog='publish.py calendar')
             ap.add_argument('project', nargs='?'); ap.add_argument('--days', type=int, default=45); ap.add_argument('--json', action='store_true')

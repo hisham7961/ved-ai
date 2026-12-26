@@ -138,7 +138,8 @@ def results(pid):
     import board
     d = load(board.state() / pid / 'calendar.json', {})
     if mine(d, pid): return None
-    seen = [{**pick(r, item=80, platform=20, at=40, source=20), 'hours': r.get('ageHours'), 'organic': r.get('organic', True),
+    hand = lambda r: {'post': {**pick(r['post'], published=40, kind=20, title=100), 'url': say(r['post'].get('url'), 200)}} if isinstance(r.get('post'), dict) else {}
+    seen = [{**pick(r, item=80, platform=20, at=40, source=20), **hand(r), 'hours': r.get('ageHours'), 'organic': r.get('organic', True),
              'metrics': {k: v for k, v in (r.get('metrics') or {}).items() if isinstance(v, (int, float))}} for r in rows(d.get('results'))][-60:]
     accounts = [{**pick(a, platform=20, handle=60), 'verified': bool(a.get('verified'))} for a in rows(d.get('accounts'))]
     slots = [{**pick(s, item=80, kind=20, platform=20, at=40, state=20, campaign=60), 'step': s.get('step')} for s in rows(d.get('slots'))][-60:]
@@ -159,7 +160,8 @@ def learned(pid):
 
 def fans(pids):
     """حسابات التواصل المؤكّدة وقراءات أرقامها بالترتيب. الحساب بلا قراءة يُذكر ولا يُكتب له صفر، والمشترك بين مشروعين يظهر مرة: حيث قراءاته، وإلا حيث رُبط.
-    ملف بلا مجموع للمتابعين يُجمع من دوله ويُكتب least، لأن المنصّة تعيد أكثر الدول وحدها. وبلد السوق الغائب عنها يبقى null."""
+    ملف بلا مجموع للمتابعين يُجمع من دوله ويُكتب least، لأن المنصّة تعيد أكثر الدول وحدها. وبلد السوق الغائب عنها يبقى null.
+    والقراءات اليومية الكثيرة تخرج منها واحدة كل أسبوع مع الأولى والأخيرة، وعددها كله في read. وقراءة بلا متابعين ولا مشاهدات ولا إعجابات لا تظهر بجانب ما فيه رقم."""
     import planner, publish
     st, best = publish.Studio(), {}
     lands = lambda r: {k: n for k, n in (r.get('countries') or {}).items() if isinstance(n, int)}
@@ -167,14 +169,18 @@ def fans(pids):
         m = {k: v for k, v in (r.get('metrics') or {}).items() if k in planner.GAUGES and isinstance(v, int)}
         if 'followers' not in m and lands(r): m |= {'followers': sum(lands(r).values()), 'least': True}
         return {'at': say(r.get('at'), 40), 'days': r.get('days'), 'source': say(r.get('source'), 20), **m}
+    def weekly(l):
+        if len(l) < 15: return l
+        end = planner.moment(l[-1]['at']); keep = {((end - planner.moment(r['at'])).days // 7, r.get('days'), r.get('source')): r for r in l}
+        return [r for r in l if r is l[0] or any(r is k for k in keep.values())]
     for p in pids:
         if p not in st.projects(): continue
         mine = {(str(a.get('platform')).lower(), publish.handle(a).lower()): a for a in rows(load(st.state / p / 'channels.json', {}).get('accounts')) if a.get('status') == 'verified'}
         for x in planner.growth(st, p):
             k = (x['platform'], x['handle'].lower()); a = mine.get(k, {}); rank = (len(x['rows']), bool(a.get('socialId')))
             if k in best and best[k][0] >= rank: continue
-            c = next((lands(r) for r in reversed(x['rows']) if lands(r)), {})
-            best[k] = (rank, {'project': p, 'platform': x['platform'], 'handle': say(x['handle'], 60), 'url': say(a.get('url'), 200), 'rows': [shown(r) for r in x['rows'][-60:]],
+            c = next((lands(r) for r in reversed(x['rows']) if lands(r)), {}); told = [r for r in x['rows'] if lands(r) or any(isinstance((r.get('metrics') or {}).get(k), int) for k in ('followers', 'views', 'likes'))] or x['rows']
+            best[k] = (rank, {'project': p, 'platform': x['platform'], 'handle': say(x['handle'], 60), 'url': say(a.get('url'), 200), 'read': len(told), 'rows': [shown(r) for r in weekly(told)[-60:]],
                               **({'where': {'of': len(c), 'sum': sum(c.values()), 'top': sorted(c.items(), key=lambda y: (-y[1], y[0]))[:5], 'home': [(h, c.get(h)) for h in planner.market_lands(load(st.state / p / 'board.json', {}).get('market'))]}} if c else {})})
     return [x for _, x in best.values()] or None
 

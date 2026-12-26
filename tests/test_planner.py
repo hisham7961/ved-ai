@@ -1,5 +1,5 @@
 """اختبارات التخطيط: التقويم والحملات والمواعيد والنتائج، ببيانات مصطنعة معلومة الجواب. لا شبكة إلا خادماً محلياً في الدورة الكاملة."""
-import contextlib, datetime as dt, http.server, io, json, pathlib, sys, threading, unittest
+import contextlib, datetime as dt, http.server, io, json, os, pathlib, sys, threading, unittest
 from types import SimpleNamespace
 from unittest import mock
 
@@ -487,28 +487,47 @@ class Growth(Case):
 
 
     REPORT = ['"# المقاييس اليومية",2026-12-01,2026-12-20', 'التاريخ,"معرّف الحساب",الحساب,الشبكة,المقياس,القيمة', '2026-12-01,70,"Rayhan Demo",instagram,page_follows_country.BR,60',
-              '2026-12-01,70,"Rayhan Demo",instagram,page_follows_country.SY,40', '2026-12-02,70,"Rayhan Demo",instagram,page_follows_country.BR,55', '2026-12-02,70,"Rayhan Demo",instagram,page_media_view,900', '',
-              '"# المنشورات",2026-12-01,2026-12-20', '"معرّف المنشور","معرّف الحساب",الحساب,الشبكة,"تاريخ النشر",النوع,الرسالة,"الرابط الدائم"', '', '"# الحملات",2026-12-01,2026-12-20', '"# لا توجد بيانات لهذه الفترة."']
+              '2026-12-01,70,"Rayhan Demo",instagram,page_follows_country.SY,40', '2026-12-02,70,"Rayhan Demo",instagram,follower_count,155', '2026-12-02,70,"Rayhan Demo",instagram,media_count,0', '2026-12-02,70,"Rayhan Demo",instagram,page_media_view,900',
+              '2026-12-02,99,"Someone Else",instagram,follower_count,7', '', '"# المنشورات",2026-12-01,2026-12-20',
+              '"معرّف المنشور","معرّف الحساب",الحساب,الشبكة,"تاريخ النشر",النوع,الرسالة,"الرابط الدائم",averageViewDuration,comments,estimatedMinutesWatched,likes,shares,views',
+              '901,70,"Rayhan Demo",instagram,"2026-12-03 10:00:00",VIDEO,"📞 للطلب: 0911 222 333 💜 كيف تختار القهوة؟ #قهوة https://example.org/x",https://www.instagram.com/reel/DgX/,,2,,6,,',
+              '902,99,"Someone Else",instagram,"2026-12-04 10:00:00",IMAGE,"غيرنا",https://www.instagram.com/p/DgY/,,0,,1,,', '903,70,"Rayhan Demo",instagram,"2026-12-05 10:00:00",IMAGE,"بلا رابط",,,0,,1,,', '', '"# الحملات",2026-12-01,2026-12-20', '"# لا توجد بيانات لهذه الفترة."']
     def report(self, *lines, ident=70):
         self.write('studio-state/rayhan/channels.json', {'accounts': [{**VERIFIED['accounts'][0], 'socialId': ident}]})
         p = self.root / 'report.csv'; p.write_text('\ufeff' + '\n'.join(lines or self.REPORT) + '\n', encoding='utf-8'); return p
+    def take(self, got, **k): return L.take_export(self.st, 'rayhan', got, '2026-12-20T09:00:00+00:00', now=NOW, **k)
 
-    def test_the_exported_report_is_read_by_country_and_unknown_names_are_said(self):
-        p = self.report(); self.assertTrue(L.is_export(p)); rows, left = L.read_export(self.st, 'rayhan', p)
-        self.assertEqual([(r['at'][:10], r['countries']) for r in rows], [('2026-12-01', {'BR': '60', 'SY': '40'}), ('2026-12-02', {'BR': '55'})]); self.assertEqual(left, ['page_media_view: 1 سطراً'])
-        self.assertEqual(L.add_growth(self.st, 'rayhan', rows, now=NOW), (2, 0)); self.assertEqual(L.add_growth(self.st, 'rayhan', rows, now=NOW), (0, 2))
-        got = L.growth(self.st, 'rayhan')[0]['rows']; self.assertEqual((got[0]['countries'], got[0]['metrics']['followers'], got[0]['source']), ({'BR': 60, 'SY': 40}, None, 'csv'), 'المجموع لا يُكتب متابعين كاملين')
-        rows[0]['countries'] = {'BR': 61}; self.no('--replace', call=lambda: L.add_growth(self.st, 'rayhan', rows, now=NOW)); L.add_growth(self.st, 'rayhan', rows, now=NOW, replace=True); self.assertEqual(L.growth(self.st, 'rayhan')[0]['rows'][0]['countries'], {'BR': 61})
+    def test_the_exported_report_gives_each_project_its_own_accounts(self):
+        p = self.report(); self.assertTrue(L.is_export(p)); got, left = L.read_export(p); self.assertEqual((sorted(got), left), (['70', '99'], ['page_media_view: 1', 'منشور بلا رابط أو بلا أي رقم: 1']))
+        self.assertEqual(self.take(got), ((2, 0), (1, 0))); self.assertEqual(self.take(got), ((0, 2), (0, 1)), 'الملف نفسه مرتين لا يُضاف مرتين')
+        rows = L.growth(self.st, 'rayhan')[0]['rows']; self.assertEqual([(r['at'][:10], r.get('countries'), r['metrics']['followers'], r['metrics']['posts'], r['source']) for r in rows], [('2026-12-01', {'BR': 60, 'SY': 40}, None, None, 'csv'), ('2026-12-02', None, 155, 0, 'csv')], 'مجموع الدول لا يُكتب متابعين كاملين')
+        self.assertNotIn('Someone', json.dumps(L.load(self.st, 'rayhan'))); got['70']['days']['2026-12-02']['followers'] = '156'; self.no('--replace', call=lambda: self.take(got)); self.take(got, replace=True); self.assertEqual(L.growth(self.st, 'rayhan')[0]['rows'][1]['metrics']['followers'], 156)
 
-    def test_a_report_of_another_account_or_shape_is_refused(self):
-        self.no('ليس مؤكّداً', '70', call=lambda: L.read_export(self.st, 'rayhan', self.report(ident=71)))
-        self.no('خانات', call=lambda: L.read_export(self.st, 'rayhan', self.report(*self.REPORT[:3], '2026-12-01,70,x')))
-        self.no('ليس ملف تقرير', call=lambda: L.read_export(self.st, 'rayhan', self.report('platform,at,followers', 'instagram,2026-12-01,4')))
-        self.no('حرفان', call=lambda: self.add({'countries': {'Syria': 4}}))
+    def test_a_post_made_by_hand_keeps_its_link_and_stays_out_of_the_comparison(self):
+        self.take(L.read_export(self.report())[0]); data = L.load(self.st, 'rayhan'); r = data['results'][0]
+        self.assertEqual((r['item'], r['slot'], r['organic'], r['ageHours'], r['metrics']['likes'], r['metrics']['comments'], r['metrics']['views']), ('', '', None, 407.0, 6, 2, None))
+        self.assertEqual(r['post'], {'url': 'https://www.instagram.com/reel/DgX/', 'published': '2026-12-03T13:00:00+03:00', 'kind': 'video', 'title': 'للطلب: كيف تختار القهوة؟', 'account': 'rayhan.demo'}, 'لا رقم اتصال ولا وسم')
+        self.assertEqual(L.posts(self.st, 'rayhan', data), []); self.assertEqual(L.learn(self.st, 'rayhan', NOW)['posts'], 0)
+        row = dict(platform='instagram', at='2026-12-20T09:00:00+00:00', published='2026-12-03T10:00:00+00:00', source='csv', likes=1, handle='rayhan.demo', url='https://www.instagram.com/p/DgZ/')
+        for bad, why in ((dict(url='https://example.org/p/1/'), 'ليس على'), (dict(url='https://www.instagram.com/'), 'لا رابط منشور'), (dict(handle='other'), 'ليس حساباً مؤكّداً'), (dict(kind='reel'), 'نوع المنشور'), (dict(published='2026-12-21T09:00:00+00:00'), 'قبل وقت النشر'), (dict(url=''), 'غير معروفة'), (dict(organic='ربما'), 'organic')):
+            self.no(why, call=lambda: L.add_results(self.st, 'rayhan', [{**row, **bad}], now=NOW))
 
-    def test_posts_in_the_report_are_named_not_guessed(self):
-        row = '901,70,"Rayhan Demo",instagram,"2026-12-03 10:00",post,"نصّ",https://www.instagram.com/p/x/'
-        self.assertEqual(L.read_export(self.st, 'rayhan', self.report(*self.REPORT[:9], row, *self.REPORT[9:]))[1][-1].split('،')[0], 'قسم المنشورات: 1 سطراً')
+    def test_a_report_of_another_shape_or_nobody_is_refused(self):
+        self.assertIsNone(self.take(L.read_export(self.report(ident=71))[0])); self.no('لا حساب في هذا الملف', call=lambda: L.report(self.st, self.report(ident=71)))
+        self.no('خانات', call=lambda: L.read_export(self.report(*self.REPORT[:3], '2026-12-01,70,x'))); self.no('أعمدة غير المعروفة', call=lambda: L.read_export(self.report(*self.REPORT[:10], 'a,b,c,d,e,f,g,h,i')))
+        self.no('ليس ملف تقرير', call=lambda: L.read_export(self.report('platform,at,followers', 'instagram,2026-12-01,4')))
+        self.no('channels.json على', call=lambda: self.take({'70': {'platform': 'facebook', 'days': {}, 'posts': []}})); self.no('حرفان', call=lambda: self.add({'countries': {'Syria': 4}}))
+
+    def test_the_report_command_says_what_it_left(self):
+        p, here = self.report(), self.st; os.utime(p, (NOW.timestamp() - 3600,) * 2)
+        with contextlib.redirect_stdout(io.StringIO()) as out, mock.patch.object(L, 'clock', lambda now=None: now or NOW), mock.patch.object(P, 'Studio', lambda *a: here): P.main(['report', str(p)])
+        t = out.getvalue(); self.assertIn('rayhan: حسابات أُضيف 2 ومكرّر 0 · منشورات أُضيف 1 ومكرّر 0', t); self.assertIn('حسابات لا مشروع لها هنا، لم تُحفظ: instagram 99', t); self.assertIn('page_media_view: 1', t); self.assertNotIn('Someone', t)
+        self.write('studio-state/neighbour/channels.json', {'accounts': [{**VERIFIED['accounts'][1], 'status': 'verified', 'socialId': 99}]})
+        with contextlib.redirect_stdout(io.StringIO()) as out, mock.patch.object(L, 'clock', lambda now=None: now or NOW): self.no('neighbour: الحساب 99 في الملف على instagram', call=lambda: L.report(self.st, p))
+        self.assertIn('rayhan: حسابات أُضيف 0 ومكرّر 2', out.getvalue(), 'رفض مشروع لا يوقف غيره')
+
+    def test_a_title_carries_no_contact(self):
+        for text, title in (('اطلب الآن (0911) 222-333 أو order@example.org 🛒 قهوة مختصة', 'اطلب الآن أو قهوة مختصة'), ('٠٩١١٢٢٢٣٣٣ خصم 50٪ لغاية 2026', 'خصم 50٪ لغاية 2026'), ('🔥🔥', ''), (None, ''), ('كلمة ' * 40, 'كلمة ' * 15 + 'كلمة…')): self.assertEqual(L.headline(text), title)
 
     def test_market_becomes_countries(self):
         self.assertEqual((L.market_lands('سوريا'), L.market_lands('الخليج والشام')[:2], len(L.market_lands('الخليج والشام')), L.market_lands('لا ينطبق')), (['SY'], ['SA', 'KW'], 10, []))

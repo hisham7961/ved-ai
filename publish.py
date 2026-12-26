@@ -1650,7 +1650,7 @@ def cmd_export(studio, pid, item, lang):
 
 def main(argv=None):
     a, lang = list(sys.argv[1:] if argv is None else argv), None
-    if a[:1] in (['calendar'], ['lifecycle'], ['roi']) or len(a) > 1 and a[1] in PLANNING:
+    if a[:1] in (['calendar'], ['report'], ['lifecycle'], ['roi']) or len(a) > 1 and a[1] in PLANNING:
         import planner
         return planner.main(a, Studio())
     if '--lang' in a:
