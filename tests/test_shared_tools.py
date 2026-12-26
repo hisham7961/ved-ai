@@ -137,6 +137,9 @@ class Tools(unittest.TestCase):
         with self.on('a'), T.holding('code', 'الطابور'):
             with self.assertRaisesRegex(ValueError, 'تعديل الأدوات بيد claude-1'): scan('b')
             scan('b', '--tracked'); scan('a')
+            with mock.patch.object(vault, 'sweep', lambda items: ([('tests/old.py', 9, 'مثال')], 1, 0)):                                      # مثال اختبار مكتشف لا يسبق السؤال
+                with self.assertRaisesRegex(ValueError, 'تعديل الأدوات بيد claude-1'): scan('b')
+                with self.assertRaises(SystemExit): scan('a')
         scan('b')
 
     def test_the_daily_watch_has_one_owner(self):

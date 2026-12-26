@@ -294,10 +294,10 @@ def main():
     hits, n, dark = sweep(on_disk(a.paths) if a.paths else {'staged': staged, 'tracked': tracked, 'history': history, 'backup': in_backup}[a.where]())
     for name, line, kind in hits: print(f'{name}:{line} · {kind}')
     print(f'فُحص {n} · منها {dark} ثنائي فُحص اسمه وحده · المكتشف {len(hits)}')
-    if hits: sys.exit(1)
     import together
-    who = together.holder('code') if a.where == 'staged' else ''
+    who = together.holder('code') if a.where == 'staged' else ''             # قبل الخروج على المكتشف: مثال اختبار قديم في الملف لا يُخفي أن التعديل بيد غيرنا
     if who: raise ValueError(f'تعديل الأدوات بيد {who} الآن (python3 together.py status). لا يُحفظ كود معه في اللحظة نفسها: انتظر أن يترك، ثم اسحب ما كتبه')
+    if hits: sys.exit(1)
 
 
 if __name__ == '__main__':
