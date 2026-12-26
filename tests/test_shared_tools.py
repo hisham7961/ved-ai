@@ -142,6 +142,22 @@ class Tools(unittest.TestCase):
                 with self.assertRaises(SystemExit): scan('a')
         scan('b')
 
+    def test_what_a_machine_spent_is_kept_before_it_leaves(self):
+        """مهمة Codex السحابية جهاز يزول، وسجلّ استهلاكه يزول معه: خرج أول Codex حقيقي (٢٧ ديسمبر ٢٠٢٦) ولم يُقرأ سجله، لأنه كان يُقرأ عند نشر اللوحة وحده."""
+        real, asked = T.subprocess.run, []
+        def fake(cmd, **k):
+            if not str(cmd[1]).endswith('_use.py'): return real(cmd, **k)
+            asked.append(Path(cmd[1]).stem)
+            if 'codex' in cmd[1]: board.write(board.state() / 'studio-overview/codex.json', dict(days={'2026-01-02': 1}))
+        with self.on('b'), mock.patch.dict(os.environ, STUDIO_RUN='production'), mock.patch.object(T.subprocess, 'run', fake), mock.patch('sys.argv', ['together.py', 'leave']): self.assertIn('خرج codex-1', T.main())
+        self.assertEqual(asked, ['claude_use', 'codex_use'])
+        with self.on('a'): T.sync(); self.assertEqual(board.read(board.state() / 'studio-overview/codex.json', {}), dict(days={'2026-01-02': 1}))
+        order = []
+        with self.on('a'), mock.patch.object(T, 'spent', lambda every=0: order.append(('spent', every))), mock.patch.object(T, 'deal', lambda *a, **k: order.append(a[1])), mock.patch.object(T, 'sync', lambda *a, **k: order.append(a[0])):
+            cycle.obey('end'); cycle.obey('add')
+            with contextlib.redirect_stdout(io.StringIO()): card.run(NS(cmd='handoff', project='rayhan', work='tea', stage='text', by='writer', out=['studio-state/rayhan/board.json'], decision='نصّ أول', next='voice', waits=''))
+        self.assertEqual(order, [('spent', 0), 'cycle end', 'cycle add', ('spent', 10), 'handoff'])
+
     def test_the_daily_watch_has_one_owner(self):
         self.do('a', cycle.daily, NS(id='trig_demo', off=False))
         with self.on('b'): T.sync(); r = cycle.check(cycle.load(), quiet=True); self.assertFalse(any(x['kind'] == 'research' for x in r['reasons'])); self.assertNotIn('trig_demo', r['todo'])                 # مجدولة عند غيره: لا يبحث مرتين ولا يطلب تعطيل ما ليس عنده

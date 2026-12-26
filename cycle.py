@@ -468,13 +468,16 @@ READS = ('show', 'due', 'watch', 'health', 'doing')      # يقرأ ما وصل 
 def run():
     with board.locked('cycle') if sys.argv[1:2] != ['watch'] else contextlib.nullcontext(): return main()      # أمران معاً: لا تبدأ دورتان ولا تضيع مهمة. والمراقب يقرأ ولا يحبس الطابور
 
+def obey(op):
+    import together
+    if op in READS: together.beat(0 if op in ('show', 'due') else 3); return run()
+    if op == 'end': together.spent()          # استهلاك الدورة يُقرأ من سجل هذا الجهاز قبل إغلاقها
+    return together.deal(run, 'cycle ' + op, [STATE.resolve()], op in ('start', 'take'))
+
 if __name__ == '__main__':
     from tools import runs; runs.start(__file__)
     try:
-        import together
-        op = (sys.argv[1:2] or [''])[0]
-        if op in READS: together.beat(0 if op in ('show', 'due') else 3); out = run()
-        else: out = together.deal(run, 'cycle ' + op, [STATE.resolve()], op in ('start', 'take'))
+        out = obey((sys.argv[1:2] or [''])[0])
         print(json.dumps(out, ensure_ascii=False, indent=2))
         if sys.argv[1:2] in (['due'], ['watch']): sys.exit(0 if out['due'] else 3)
     except (ValueError, KeyError, TypeError, OSError) as e:

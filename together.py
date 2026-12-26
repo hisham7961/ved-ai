@@ -542,6 +542,16 @@ def sync(what='sync', quiet=True, note='', really=False):
         print(f'لم تتمّ المزامنة: {e}', file=sys.stderr)
 
 
+def spent(every=0):
+    """استهلاك هذا الجهاز يُكتب في الذاكرة قبل أن يترك العامل ما بيده: سجلّ كل منصّة على جهازها وحده، ومهمة Codex السحابية جهاز يزول.
+    every: لا يُعاد قبل هذه الدقائق. تعذّره لا يُسقط الأمر الذي ناداه، ولا يعمل في الاختبارات: سجلّ هذا الجهاز حقيقي."""
+    if not on() or os.environ.get('STUDIO_RUN') in ('off', 'test'): return
+    for name in ('claude', 'codex'):
+        f = meter.STATE / f'{name}-use.json'
+        if every and f.is_file() and time.time() - f.stat().st_mtime < every * 60: continue
+        with contextlib.suppress(OSError, subprocess.SubprocessError): subprocess.run([sys.executable, f'tools/{name}_use.py'], cwd=ROOT, capture_output=True, timeout=120)
+
+
 def beat(every=3):
     """في أول كل أداة: هل وصل شيء من غيرنا (كلمة «وقّف» أولها)؟ مرة كل دقائق، ولا تُسقط أداة ولا تؤخّرها."""
     if not on(): return
@@ -638,7 +648,7 @@ def main():
     if a.op == 'free': free(s, a.name); return dict(free=a.name)
     if a.op == 'leave':
         import cycle
-        need(not (cycle.raw().get('at') or {}).get(s.me['name'], {}).get('lock'), 'دورتك مفتوحة. أغلقها أولاً: cycle.py end')
+        need(not (cycle.raw().get('at') or {}).get(s.me['name'], {}).get('lock'), 'دورتك مفتوحة. أغلقها أولاً: cycle.py end'); spent()
         do(lambda d: (mine(d, s.me), release(d, s.me, list(d['claims'])), d['workers'][s.me['name']].update(left=stamp()), [d['holds'].pop(n) for n, h in list(d['holds'].items()) if h['by'] == s.me['name']]), 'leave'); return f"خرج {s.me['name']}، وذاكرته مرفوعة"
 
 
