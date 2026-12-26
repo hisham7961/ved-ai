@@ -14,6 +14,7 @@
    "returns": {"id": "data.id", "state": "data.state", "at": "data.at"}, "idempotent": true},
   "status": {"action": "status", "method": "GET", "path": "/v1/posts/{id}", "returns": {"id": "data.id", "state": "data.state", "url": "data.url"}},
   "insights": {"action": "insights", "method": "GET", "path": "/v1/posts/{id}/insights", "query": {"since": "{since?}"}, "returns": {"at": "data.at", "metrics": "data.metrics"}},
+  "growth": {"action": "insights", "method": "GET", "path": "/v1/accounts/{account}/insights", "query": {"days": "{days?}"}, "returns": {"at": "data.at", "metrics": "data.metrics"}},
   "cancel": {"action": "cancel", "method": "POST", "path": "/v1/posts/{id}/cancel", "returns": {"id": "data.id", "state": "data.state"}, "idempotent": false}
  }
 }

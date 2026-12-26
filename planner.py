@@ -26,7 +26,11 @@ HELD = ('planned', 'approved', 'scheduled', 'published', 'failed')          # ا
 METRICS = ('views', 'reach', 'likes', 'comments', 'shares', 'saves', 'watch3s', 'avgWatch', 'clicks', 'conversions')
 WINDOWS = {'24h': (18, 36), '72h': (60, 96), '7d': (144, 216), '28d': (600, 744)}     # عمر القراءة بالساعات. ما بينها لا يُقارن
 SOURCES = ('api', 'csv', 'screenshot')
+GAUGES = ('followers', 'posts', 'views', 'likes', 'comments', 'reach')                  # أرقام الحساب كله، لا منشور واحد
+SEEN = (*SOURCES, 'page')                                                              # page: صفحة الحساب العامة كما تظهر بلا دخول
 LEAST = 5                                                                              # حدّ creative.compare نفسه
+MEASURES = {'views': 'المشاهدات', 'liked': 'الإعجابات لكل ألف مشاهدة', 'kept': 'الحفظ والمشاركة لكل ألف مشاهدة'}
+FLOOR = 100                                                                            # تحت مئة مشاهدة لا معدّل: إعجابان من عشر مشاهدات ليسا دليلاً
 BLANK = ('', '-', '—', 'null', 'none', 'n/a', 'غير متاح')
 
 
@@ -55,7 +59,7 @@ def load(st, pid):
     except json.JSONDecodeError as e: raise Refused(f'calendar.json مكسور عند السطر {e.lineno}: أصلحه، ولن أكتب فوقه.')
     if data is None: data = {'version': 1, 'project': pid}
     need(isinstance(data, dict) and data.get('version') == 1 and data.get('project') == pid, f'calendar.json ليس لهذا المشروع أو صيغته غير معروفة: {pid}.')
-    for k in ('accounts', 'campaigns', 'slots', 'results'):
+    for k in ('accounts', 'campaigns', 'slots', 'results', 'growth'):
         need(isinstance(data.setdefault(k, []), list) and all(isinstance(x, dict) for x in data[k]), f'calendar.json: الحقل {k} ليس قائمة سجلات.')
     return data
 
@@ -847,14 +851,78 @@ def pull(st, pid, sid, organic, now=None):
     need(service, 'لا خدمة مربوطة بهذا الحساب.')
     post = txt(obj(slot.get('post')).get('id'))
     need(post, 'لا رقم منشور عند الخدمة، فقد نُشر باليد: تُضاف أرقامه بملف.')
+    return add_results(st, pid, [{'slot': sid, 'at': clock(now).isoformat(), 'organic': organic, 'metrics': asked(pid, service, 'insights', {'id': post}, METRICS)}], 'api', now)
+
+
+def asked(pid, service, op, data, names):
+    """أرقام من الخدمة بأسمائنا وحدها، بإذن القراءة. الغائب لا يُكتب."""
     try: import integrations
     except ImportError: raise Refused('integrations.py غير موجود بعد.')
-    try: got = integrations.call(pid, service, 'insights', {'id': post}, dry=False)
+    try: got = integrations.call(pid, service, op, data, dry=False)
     except Exception as e: raise Refused(f'لم تُقرأ النتائج ({type(e).__name__}: {publish.excerpt(str(e), 160)}).')
-    nums = {**{k: answer(got, k) for k in METRICS}, **obj(answer(got, 'metrics'))}
-    known = {k: v for k, v in nums.items() if k in METRICS and v is not None}
+    nums = {**{k: answer(got, k) for k in names}, **obj(answer(got, 'metrics'))}
+    known = {k: v for k, v in nums.items() if k in names and v is not None}
     need(known, f'لا رقم نعرفه في جواب الخدمة. وصل: {"، ".join(nums) or "لا شيء"}. تُطابَق الأسماء في ملف connectors.')
-    return add_results(st, pid, [{'slot': sid, 'at': clock(now).isoformat(), 'organic': organic, 'metrics': known}], 'api', now)
+    return known
+
+
+# ——— أرقام الحسابات ———
+def gauge(st, pid, raw, source='', now=None):
+    """قراءة حساب كامل في يومها. المتابعون والمنشورات عدد قائم، وما سواهما مجموع: days أيام فترته، والفارغ منذ فُتح الحساب."""
+    raw = {k: (v.strip() if isinstance(v, str) else v) for k, v in obj(raw).items() if k}
+    nums = {**{k: raw[k] for k in GAUGES if k in raw}, **obj(raw.get('metrics'))}
+    if odd := sorted((set(raw) - {'platform', 'handle', 'at', 'days', 'source', 'metrics', *GAUGES}) | (set(nums) - set(GAUGES))): raise Refused(f'أعمدة غير معروفة: {"، ".join(odd)}. المعروف: platform, handle, at, days, source, {", ".join(GAUGES)}.')
+    platform = txt(raw.get('platform')).lower()
+    ours = [h for h, state in registered(st, pid).get(platform, []) if state == 'verified']
+    name = txt(raw.get('handle')).lstrip('@')
+    need(name or len(ours) < 2, f'للمشروع أكثر من حساب على {platform}: {"، ".join(ours)}. اكتب handle.')
+    name = name or (ours[0] if ours else '')
+    need(any(h.lower() == name.lower() for h in ours), f'الحساب {name or "غير مكتوب"} ليس حساباً مؤكّداً لمشروع {pid} على {platform or "منصّة غير مكتوبة"} في channels.json.')
+    at, days = moment(raw.get('at'), 'وقت القراءة'), metric('days', raw.get('days'))
+    need(at <= clock(now), 'وقت القراءة في المستقبل.')
+    need(days is None or 1 <= days <= 366, 'days من ١ إلى ٣٦٦، أو فارغ للمجموع منذ فُتح الحساب.')
+    source = txt(raw.get('source')) or source
+    need(source in SEEN, f'مصدر القراءة source واحد من: {"، ".join(SEEN)}.')
+    values = {k: metric(k, nums.get(k)) for k in GAUGES}
+    need(any(v is not None for v in values.values()), 'قراءة بلا أي رقم.')
+    return {'platform': platform, 'handle': next(h for h in ours if h.lower() == name.lower()), 'at': at.isoformat(), 'days': days, 'source': source, 'metrics': values}
+
+
+def add_growth(st, pid, rows, source='', now=None, replace=False):
+    """يحفظ الدفعة كلها أو لا شيء. يعيد (المضاف، المكرّر)."""
+    with editing(st, pid) as data:
+        key = lambda r: (r['platform'], r['handle'].lower(), r['at'], r['days'])
+        have, bad, new, twice = {key(r): r for r in data['growth']}, [], [], 0
+        need(rows, 'الملف بلا قراءات.')
+        for i, raw in enumerate(rows, 1):
+            try: r = gauge(st, pid, raw, source, now)
+            except ValueError as e:
+                bad.append(f'السطر {i}: {e}')
+                continue
+            old = have.get(key(r))
+            if old and old['metrics'] == r['metrics']: twice += 1
+            elif old and not replace: bad.append(f'السطر {i}: قراءة محفوظة بالوقت نفسه وأرقام أخرى (المحفوظ {old["metrics"]}). للتصحيح أعد الأمر مع --replace.')
+            elif old: old.update(metrics=r['metrics'], source=r['source']); twice += 1
+            else: new.append(r); have[key(r)] = r
+        if bad: raise Refused(*bad)
+        data['growth'] += new
+    return len(new), twice
+
+
+def pull_account(st, pid, platform, days=28, now=None):
+    """أرقام الحساب كله من الخدمة المربوطة به. رقمه عندها socialId في channels.json، وإلا معرّفه."""
+    row = next((a for a in load(st, pid)['accounts'] if a.get('platform') == platform), {})
+    need(row.get('service'), 'لا خدمة مربوطة بهذا الحساب.')
+    seen = map(obj, seq(obj(read_json(st.state / pid / 'channels.json')[0]).get('accounts')))
+    ident = next((a.get('socialId') for a in seen if txt(a.get('platform')).lower() == platform and publish.handle(a).lower() == txt(row.get('handle')).lower()), None) or row['handle']
+    return add_growth(st, pid, [{'platform': platform, 'handle': row['handle'], 'at': clock(now).isoformat(), 'days': days, 'metrics': asked(pid, row['service'], 'growth', {'account': ident, 'days': days}, GAUGES)}], 'api', now)
+
+
+def growth(st, pid):
+    """كل حساب مؤكّد للمشروع وقراءاته بترتيب وقتها. الحساب بلا قراءة قائمته فارغة، لا أصفار."""
+    seen = load(st, pid)['growth']
+    return [{'platform': p, 'handle': h, 'rows': sorted((r for r in seen if r.get('platform') == p and txt(r.get('handle')).lower() == h.lower()), key=lambda r: moment(r['at']))}
+            for p, l in registered(st, pid).items() for h, state in l if state == 'verified']
 
 
 # ——— التعلّم ———
@@ -866,6 +934,14 @@ def title_form(text):
 
 def length_of(s):
     return None if not isinstance(s, (int, float)) or s <= 0 else 'قصير' if s < 30 else 'متوسط' if s < 90 else 'طويل'
+
+
+def score(m, measure):
+    """قيمة المنشور بهذا المقياس. الإعجاب والحفظ نسبةٌ لكل ألف مشاهدة، فلا يربح منشور لأنه وصل إلى ناس أكثر. الناقص None لا صفر."""
+    views = m.get('views')
+    if measure == 'views': return views
+    parts = [m.get('likes')] if measure == 'liked' else [m.get('saves'), m.get('shares')]
+    return None if views is None or views < FLOOR or None in parts else round(1000 * sum(parts) / views, 1)
 
 
 def posts(st, pid, data):
@@ -882,7 +958,7 @@ def posts(st, pid, data):
         if (s['id'], name) in best and best[s['id'], name]['far'] <= far: continue
         own = s['item'] + ('-en' if s['lang'] == 'en' else '')
         local = moment(s['at']).astimezone(zoneinfo.ZoneInfo(zone) if zone else board.TZ)
-        best[s['id'], name] = dict(far=far, slot=s['id'], item=s['item'], kind=s['kind'], platform=s['platform'], account=s['account'], window=name, views=r['metrics']['views'], url=s['post']['url'], local=local,
+        best[s['id'], name] = dict(far=far, slot=s['id'], item=s['item'], kind=s['kind'], platform=s['platform'], account=s['account'], window=name, **{m: score(r['metrics'], m) for m in MEASURES}, url=s['post']['url'], local=local,
                                    template=template_of(st, pid, s['item']), voice=told.get(own) or None, length=length_of(obj(film.get(own)).get('seconds')), title=title_form(titles.get((s['item'], s['lang']))), market=zone or 'غير محدّد',
                                    band=next((b for b, (lo, hi) in BANDS.items() if lo <= local.hour < hi), None))
     return list(best.values())
@@ -891,34 +967,61 @@ def posts(st, pid, data):
 FIELDS = {'title': 'صيغة العنوان', 'template': 'القالب', 'kind': 'النوع', 'band': 'وقت النشر', 'voice': 'الصوت', 'length': 'المدّة'}
 
 
-def effects(rows, field, platform=None, kind=None, now=None):
+def effects(rows, field, platform=None, kind=None, now=None, measure='views'):
     """لكل قيمة في الحقل: وسيط منشوراتها مقابل بقية منشورات الحساب نفسه والمنصّة والنوع والعمر، بحساب creative.compare.
     تحت خمس عيّنات في أي جهة: enough=False وسببه."""
     lanes, out = collections.defaultdict(list), []
     for p in rows:
-        if p[field] and (not platform or p['platform'] == platform) and (not kind or p['kind'] == kind):
+        if p[field] and p[measure] is not None and (not platform or p['platform'] == platform) and (not kind or p['kind'] == kind):
             lanes[p['account'], p['platform'], p['window'], 'كل الأنواع' if field == 'kind' else p['kind']].append(p)
     for (account, plat, win, shape), lane in lanes.items():
         def against(p, others):
-            as_row = lambda x: {'organic': True, 'views': x['views'], 'url': x['url'], 'account': x['account'], 'channel': x['platform'], 'ageWindow': x['window'], 'market': x['market']}
+            as_row = lambda x: {'organic': True, 'views': round(x[measure] * (1 if measure == 'views' else 10)), 'url': x['url'], 'account': x['account'], 'channel': x['platform'], 'ageWindow': x['window'], 'market': x['market']}
             return creative.compare(dict(account=account, channel=plat, market=p['market'], format=shape, ageWindow=win, checked=clock(now).date().isoformat(), item=as_row(p), baseline=[as_row(o) for o in others]))
         for value in sorted({p[field] for p in lane}):
             mine, rest = [p for p in lane if p[field] == value], [p for p in lane if p[field] != value]
             got = [against(p, rest) for p in mine]
             ratios = [g['multiple'] for g in got if g['multiple'] is not None]
             enough = len(ratios) >= LEAST
-            out.append(dict(field=field, value=value, account=account, platform=plat, window=win, kind=shape, n=len(mine), rest=len(rest), posts=mine, enough=enough,
-                            median=statistics.median(p['views'] for p in mine) if len(mine) >= LEAST else None, multiple=round(statistics.median(ratios), 2) if enough else None,
+            out.append(dict(measure=measure, field=field, value=value, account=account, platform=plat, window=win, kind=shape, n=len(mine), rest=len(rest), posts=mine, enough=enough,
+                            median=statistics.median(p[measure] for p in mine) if len(mine) >= LEAST else None, multiple=round(statistics.median(ratios), 2) if enough else None,
                             reason='مؤشّر ضمن عيّنتنا، ولا يثبت السبب' if enough else f'لا يكفي: {len(mine)} مقابل {len(rest)}، والأقل {LEAST} في كل جهة' if min(len(mine), len(rest)) < LEAST else 'لا يكفي: ' + next(g['reason'] for g in got if g['multiple'] is None)))
     return out
 
 
+def top(rows, measure, n=3):
+    """أعلى منشوراتنا بهذا المقياس في عمر واحد: أكثر الأعمار قراءات. times كم ضعفاً من وسيط بقية منشورات حسابه ونوعه، وNone تحت خمسة."""
+    got = [p for p in rows if p[measure] is not None]
+    if not got: return []
+    ages = list(WINDOWS); win = max(ages, key=lambda w: (sum(p['window'] == w for p in got), ages.index(w))); lane = lambda p: (p['account'], p['platform'], p['kind'])
+    got, out = [p for p in got if p['window'] == win], []
+    for p in sorted(got, key=lambda p: -p[measure])[:n]:
+        rest = [o[measure] for o in got if o is not p and lane(o) == lane(p)]; mid = statistics.median(rest) if len(rest) >= LEAST else 0
+        out.append(dict(measure=measure, item=p['item'], platform=p['platform'], kind=p['kind'], window=win, value=p[measure], views=p['views'], times=round(p[measure] / mid, 2) if mid else None, url=p['url']))
+    return out
+
+
 def learn(st, pid, now=None):
-    """{readings, posts, findings, experiment}: ما تقوله أرقامنا، ثم تجربة واحدة بمتغيّر واحد."""
+    """{readings, posts, findings, loved, top, experiment}: ما جلب المشاهدات، وما أحبّه الناس، ثم تجربة واحدة بمتغيّر واحد."""
     data = load(st, pid)
     rows = posts(st, pid, data)
-    found = [r for f in FIELDS for r in effects(rows, f, now=now)]
-    return dict(readings=len(data['results']), posts=len({p['slot'] for p in rows}), findings=found, experiment=experiment(rows, found))
+    found = [r for m in MEASURES for f in FIELDS for r in effects(rows, f, now=now, measure=m)]; seen = [r for r in found if r['measure'] == 'views']
+    return dict(readings=len(data['results']), posts=len({p['slot'] for p in rows}), findings=seen, loved=[r for r in found if r['measure'] != 'views'], top=[r for m in MEASURES for r in top(rows, m)], experiment=experiment(rows, seen))
+
+
+CLEAR = 1.2                                     # أقل من خُمس زيادة لا يُسمّى فرقاً
+
+
+def proven(got, fields=tuple(FIELDS)):
+    """ما ظهر أعلى من البقية بفرق واضح وعيّنة كافية، والأعلى أولاً. وما دونه لا يُذكر لأحد على أنه نتيجة."""
+    return sorted((r for r in got['findings'] + got['loved'] if r['enough'] and r['field'] in fields and r['multiple'] >= CLEAR), key=lambda r: -r['multiple'])
+
+
+def named(field, value): return KINDS.get(value, value) if field == 'kind' else value
+
+
+def told(r):
+    return f"{FIELDS[r['field']]} «{named(r['field'], r['value'])}» على {r['platform']}: {r['multiple']:g} من وسيط بقية المنشورات في {MEASURES[r['measure']]} ({r['n']} مقابل {r['rest']}، عند {r['window']})"
 
 
 def experiment(rows, found):
@@ -1021,6 +1124,9 @@ def parser():
     a = top.add_parser('account').add_subparsers(dest='op', required=True)
     x = a.add_parser('add'); x.add_argument('platform'); x.add_argument('--service', default=''); x.add_argument('--handle', default='')
     a.add_parser('show')
+    x = a.add_parser('read'); x.add_argument('file'); x.add_argument('--replace', action='store_true')
+    a.add_parser('numbers')
+    x = a.add_parser('pull'); x.add_argument('platform'); x.add_argument('--days', type=int, default=28)
     x = top.add_parser('when'); x.add_argument('platform'); x.add_argument('kind', nargs='?', default='', choices=('', *KINDS))
     s = top.add_parser('slot').add_subparsers(dest='op', required=True)
     x = s.add_parser('add'); x.add_argument('item'); x.add_argument('platform'); x.add_argument('--at', required=True); x.add_argument('--lang', default='ar'); x.add_argument('--campaign', default=''); x.add_argument('--step', type=int, default=0)
@@ -1065,6 +1171,12 @@ def run(st, pid, a):
                 print('\n'.join('  رفض: ' + f for f in faults) or '  سليمة.')
         return 1 if bad else 0
     elif act == ('account', 'add'): print('سُجّل: {platform} @{handle}'.format(**add_account(st, pid, a.platform, a.service, a.handle)))
+    elif act == ('account', 'read'): print('أُضيف {}، ومكرّر {}.'.format(*add_growth(st, pid, *read_results(a.file), replace=a.replace)))
+    elif act == ('account', 'pull'): print('أُضيف {}، ومكرّر {}.'.format(*pull_account(st, pid, a.platform, a.days)))
+    elif act == ('account', 'numbers'):
+        for x in growth(st, pid):
+            last = x['rows'][-1] if x['rows'] else None
+            print(f"{x['platform']} @{x['handle']} · " + (f"{len(x['rows'])} قراءة، آخرها {last['at'][:16]} · {'منذ فُتح الحساب' if last['days'] is None else str(last['days']) + ' يوماً'} · {last['source']} · " + ' '.join(f'{k}={"غير متاح" if v is None else v}' for k, v in last['metrics'].items()) if last else 'لا قراءة بعد'))
     elif a.cmd == 'account':
         rows = load(st, pid)['accounts']
         for r in rows: print(f"{r['platform']} @{r['handle']} · {'مؤكّد' if not account_faults(st, pid, r['platform'], txt(r['handle'])) else 'لم يعد مؤكّداً'} · الخدمة: {r.get('service') or 'لا يوجد'}")
@@ -1097,7 +1209,8 @@ def run(st, pid, a):
     elif a.cmd == 'learn':
         got = learn(st, pid)
         print(f"{got['readings']} قراءة، منها {got['posts']} منشوراً صالحاً للمقارنة.")
-        for r in got['findings']: print(f"  {FIELDS[r['field']]} «{r['value']}» · {r['platform']} · {KINDS.get(r['kind'], r['kind'])} · عند {r['window']}: " + (f"{r['multiple']} من وسيط البقية ({r['n']} مقابل {r['rest']}). {r['reason']}." if r['enough'] else r['reason'] + '.'))
+        for r in got['top']: print(f"  الأعلى في {MEASURES[r['measure']]}: {r['item']} · {r['platform']} · عند {r['window']}: {r['value']:g}" + (f" · {r['times']:g} من وسيط بقية منشورات الحساب" if r['times'] else ''))
+        for r in got['findings'] + [r for r in got['loved'] if r['enough']]: print(f"  {MEASURES[r['measure']]} · {FIELDS[r['field']]} «{r['value']}» · {r['platform']} · {KINDS.get(r['kind'], r['kind'])} · عند {r['window']}: " + (f"{r['multiple']} من وسيط البقية ({r['n']} مقابل {r['rest']}). {r['reason']}." if r['enough'] else r['reason'] + '.'))
         e = got['experiment']
         print(f"التجربة التالية: {e['variable']} وحده، «{e['a']}» مقابل «{e['b']}». يبقى ثابتاً: {'، '.join(e['fixed'])}.\n  ينقص: " + '، '.join(f'{v} {n}' for v, n in e['need'].items()) + f". تُقرأ {e['measure']} عند {e['window']}. {e['why']}")
     return 0

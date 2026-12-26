@@ -635,8 +635,35 @@ function checkTries(){
   for(const bad of ['x',[],7]){const d=base();d.projects[0].hub={tries:bad};sound(boot(d))}
 }
 
+/* نمو الحسابات: المجموع من نوع واحد، والتغيّر بين قراءتين من النوع نفسه، والغائب «غير متاح» لا صفر */
+function checkFans(){
+  const more=JSON.parse(read('examples/hub-demo.json')),base=()=>JSON.parse(read('examples/studio-demo.json')),d=base();d.hub=copy(more.hub);const b=boot(d);sound(b,['fans','ops','home','project/menu/accounts','project/relay/accounts']);
+  let v=b.page('fans'),t=plain(v);has(t,/المتابعون زاد ٦٢ ١٬٥٦٨|١٬٥٦٨ المتابعون زاد ٦٢/,'مجموع المتابعين وتغيّره');has(t,/من حسابين\. المشاهدات والإعجابات في آخر ٢٨ يوماً/);lacks(t,/١٧٬٠٤٨/,'مشاهدات منذ فُتح الحساب لا تُجمع مع مشاهدات شهر');
+  has(t,/بلا تغيّر/);has(t,/نقص ٣٠٠/);has(t,/هذه أول قراءة، ويظهر النمو من الثانية/);has(t,/قُرئت .{4,40} من صفحة الحساب العامة/);has(t,/بانتظار أول قراءة ١/);has(t,/غير متاح/);has(t,/كل القراءات \(٤\)/);has(t,/الإعجابات قراءة ١٠ ديسمبر ١٢٠/,'رقم أقدم من آخر قراءة يحمل يومه');
+  assert.equal(count(v,'<figure class="trend">'),1,'الخط لما له ثلاث قراءات فأكثر');has(v,/aria-label="المتابعون من ١٬١٨٠ إلى ١٬٢٦٨"/);assert.equal(count(v,'<circle '),4);
+  has(plain(b.page('home')),/نمو الحسابات كل الحسابات/);has(b.html(),/href="#fans"/);has(plain(b.page('ops')),/نمو الحسابات ٣ من ٤ مقروءة/);
+  t=plain(b.page('project/relay/accounts'));has(t,/نمو الحسابات/);has(t,/relay_demo/);lacks(t,/menu_demo/,'حساب مشروع في مشروع آخر');
+  /* لا قراءة واحدة: يُقال ما ينقص، ولا تظهر أصفار */
+  const n=base();n.hub={fans:more.hub.fans.map(x=>({...x,rows:[]}))};const e=boot(n);t=plain(e.page('fans'));has(t,/لم تصل قراءة بعد/);has(t,/بانتظار أول قراءة ٤/);lacks(t,/٠/);lacks(plain(e.page('project/menu/accounts')),/لم تصل قراءة بعد/);
+  lacks(plain(boot(base()).page('home')),/نمو الحسابات/,'تقرير قديم بلا القسم');
+  for(const bad of ['x',7,[],[{}],[null],[{project:'menu',platform:'x',rows:'x'}],[{project:'menu',platform:'instagram',handle:'a',rows:[{},null,{at:'x',followers:3},{at:'2026-12-17',followers:'كثير'}]}],[{project:'ghost',platform:'instagram',handle:'a',rows:[]}]]){const d=base();d.hub={fans:copy(bad)};const z=boot(d);for(const r of ['fans','home','ops','project/menu/accounts'])lacks(plain(z.page(r)),/undefined|NaN|\[object|\bnull\b/,r)}
+}
+
+/* ما نجح: المشاهدات غير الإعجاب، والحكم من خمسة في كل جهة، ولا يُقال سبب */
+function checkWorked(){
+  const more=JSON.parse(read('examples/hub-demo.json')),base=()=>JSON.parse(read('examples/studio-demo.json')),d=base();d.hub=copy(more.hub);d.projects[0].hub=copy(more.project);const b=boot(d);sound(b,['fans','project/menu/numbers']);
+  let t=plain(b.page('project/menu/numbers'));has(t,/ما جلب المشاهدات من الطاولة إلى المنيو بمسحة إنستغرام، بعد ٣ أيام ٤٬٢٠٠ ٣٫٥ ضعف المعتاد/);has(t,/ما أحبّه الناس هل يتغيّر رمز الطاولة كل مرة؟ إنستغرام، بعد ٣ أيام ٦١٫٥/,'الأحبّ غير الأوسع وصولاً');lacks(t,/ما حفظوه/,'مقياس بلا أرقام لا يظهر');has(t,/٣٠٫٢ مثل المعتاد/);
+  has(t,/صيغة العنوان «سؤال» على إنستغرام: ٢٫٨ ضعف بقية المنشورات في المشاهدات \(٦ مقابل ٦\)/);has(t,/يتغيّر شيء واحد، صيغة العنوان: «سؤال» مقابل «جملة»\. الباقي لتكتمل: «سؤال» ١، «جملة» ٢/);has(t,/ولا تثبت السبب/);
+  t=plain(b.page('fans'));has(t,/ما الذي نجح منيو رقمي كل النتائج/);has(t,/ما أحبّه الناس هل يتغيّر رمز الطاولة كل مرة؟ \(٦١٫٥ إعجاب لكل ألف مشاهدة، ٢٫٠٥ ضعف المعتاد\)/);has(b.html(),/href="#project\/menu\/numbers"/);
+  /* عيّنة لا تكفي: الترتيب يظهر والحكم لا. ولا أرقام: يُقال ما سيأتي بلا صفر */
+  const few=base();few.hub=copy(more.hub);few.projects[0].hub=copy(more.project);Object.assign(few.projects[0].hub.performance.learned,{found:[],enough:0});has(plain(boot(few).page('project/menu/numbers')),/لا حكم بعد: المقارنة تحتاج خمسة منشورات من كل نوع/);
+  few.projects[0].hub.performance.learned.enough=3;has(plain(boot(few).page('project/menu/numbers')),/لا فرق واضح بعد بين ما قيس/);
+  const none=base();none.hub=copy(more.hub);t=plain(boot(none).page('fans'));has(t,/ما الذي نجح جاهز وينتظر أول أرقام المنشورات/);lacks(t,/المعتاد/);
+  for(const bad of [null,7,'x',{},{top:'x'},{top:[null,{},{measure:'views'}]},{top:[{measure:'views',value:3,item:'x'}],found:[null,{measure:'views',times:2}],next:'x'},{top:[{measure:'odd',value:1}],next:{what:'x',need:[null,'x',['a']]}}]){const d=base();d.projects[0].hub={performance:{results:[],learned:copy(bad)}};d.hub={fans:copy(more.hub.fans)};const z=boot(d);for(const r of ['fans','project/menu/numbers'])lacks(plain(z.page(r)),/undefined|NaN|\[object|\bnull\b/,r)}
+}
+
 async function main(){
-  checkFile();checkHub();const routes=await checkDemo(),b=checkHome();checkVisits();checkPages(b);await checkNote();await checkPacks();await checkRoom();checkKit();checkWords();checkLayers();await checkLetters();checkTrends();checkRail();checkCycles();checkLearn();checkTries();checkHard();checkHostile();await checkFrame();
+  checkFile();checkHub();const routes=await checkDemo(),b=checkHome();checkVisits();checkPages(b);await checkNote();await checkPacks();await checkRoom();checkKit();checkWords();checkLayers();await checkLetters();checkTrends();checkRail();checkCycles();checkLearn();checkTries();checkFans();checkWorked();checkHard();checkHostile();await checkFrame();
   const screen=process.argv.includes('--no-screen')?'لم يُفحص على شاشة: --no-screen':await checkScreen();
   console.log('OK: '+routes+' project and global views of the old report, project isolation, narrator, intake, research, import and rollback; today, visits, chapters, gallery, search, notes, posts, trends, operations room, skills, staff, memory, unknown words, empty, old and 200-project reports, hostile text, frame without clipboard.\n    '+screen+'.')
 }

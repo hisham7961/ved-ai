@@ -47,6 +47,17 @@ def shown(path):
     except ValueError: return str(p)
 
 
+PROVEN = dict(writer=('title', 'kind', 'length'), maker=('template', 'kind'), editor=('length',), publish=('title', 'band'))      # ما يملك كل دور أن يغيّره
+
+
+def numbers(project, role):
+    """ما ثبت من أرقام منشورات المشروع، لمن يملك أن يعمل به. لا أرقام أو لا عيّنة كافية: لا شيء."""
+    if role not in PROVEN or not board.read(board.state() / project / 'calendar.json', {}).get('results'): return []
+    import planner, publish
+    try: return [planner.told(r) for r in planner.proven(planner.learn(publish.Studio(meter.ROOT), project), PROVEN[role])[:3]]
+    except ValueError: return []
+
+
 def files(project, work, patterns, more=()):
     """الموجود وحده: ملفات العمل للدور، ومعها ما سمّاه المدير وما خرج من التسليم السابق."""
     base = meter.STATE / 'projects' / project / 'videos' / work; out = []
@@ -71,6 +82,7 @@ def card(project, role, task, work='', more=()):
     out += ['', '## آخر قرار معتمد']
     if prev: out.append(f"- هذا العمل ({STAGES[prev['stage']]}، {prev['at'][5:16].replace('T', ' ')}): {prev['decision']}")
     out += [f"- المالك: {short(r['rule'], 170)}" for r in rules(project, stage)] or ([] if prev else ['- لا قرار خاصاً مسجّلاً لهذه المرحلة.'])
+    if said := numbers(project, role): out += ['', '## ما قالته أرقام منشوراتنا', *[f'- {x}' for x in said], '- مؤشّر ضمن عيّنتنا، لا يثبت السبب.']
     f = files(project, work, mine, [*(more or ()), *(x['path'] for x in (prev or {}).get('out', []))])
     out += ['', '## الملفات', *([f'- {x}' for x in f] or ['- لا ملف بعد: أنت من يبدأ.'])]
     if got['errors'] or got['lessons']: out += ['', '## دروس تخصّه', *[f"- {short(r['fix'] or r['what'], 200)}" for r in got['errors'][:3]], *[f"- {short(r['text'], 200)}" for r in got['lessons'][:4]]]

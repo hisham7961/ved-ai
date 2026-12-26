@@ -142,7 +142,34 @@ def results(pid):
              'metrics': {k: v for k, v in (r.get('metrics') or {}).items() if isinstance(v, (int, float))}} for r in rows(d.get('results'))][-60:]
     accounts = [{**pick(a, platform=20, handle=60), 'verified': bool(a.get('verified'))} for a in rows(d.get('accounts'))]
     slots = [{**pick(s, item=80, kind=20, platform=20, at=40, state=20, campaign=60), 'step': s.get('step')} for s in rows(d.get('slots'))][-60:]
-    return {'results': seen, 'accounts': accounts, 'slots': slots} if seen or accounts or slots else None
+    return {'results': seen, 'accounts': accounts, 'slots': slots, **({'learned': learned(pid)} if seen else {})} if seen or accounts or slots else None
+
+
+def learned(pid):
+    """ما قالته أرقام منشورات المشروع: الأعلى، وما ثبت ضمن العيّنة، والتجربة التالية. ما لم تكفِ عيّنته يُعدّ ولا يُحكم به."""
+    import planner, publish
+    st = publish.Studio()
+    if pid not in st.projects(): return None
+    got = planner.learn(st, pid); e = got['experiment']; both = got['findings'] + got['loved']
+    name = lambda v: planner.named('kind' if e['variable'] == planner.FIELDS['kind'] else '', v)
+    return {'posts': got['posts'], 'top': [{**pick(r, item=80, platform=20, kind=20, window=8, measure=10, url=200), 'value': r['value'], 'views': r['views'], 'times': r['times']} for r in got['top']],
+            'found': [{**pick(r, measure=10, platform=20, kind=20, window=8), 'field': planner.FIELDS[r['field']], 'value': say(planner.named(r['field'], r['value']), 60), 'times': r['multiple'], 'n': r['n'], 'rest': r['rest']} for r in planner.proven(got)[:8]], 'enough': sum(r['enough'] for r in both), 'waiting': sum(not r['enough'] for r in both),
+            'next': {'what': say(e['variable'], 40), 'a': say(name(e['a']), 60), 'b': say(name(e['b']), 60), 'need': [[say(name(k), 60), v] for k, v in e['need'].items() if v]}}
+
+
+def fans(pids):
+    """حسابات التواصل المؤكّدة وقراءات أرقامها بالترتيب. الحساب بلا قراءة يُذكر ولا يُكتب له صفر، والمشترك بين مشروعين يظهر مرة: حيث قراءاته، وإلا حيث رُبط."""
+    import planner, publish
+    st, best = publish.Studio(), {}
+    for p in pids:
+        if p not in st.projects(): continue
+        mine = {(str(a.get('platform')).lower(), publish.handle(a).lower()): a for a in rows(load(st.state / p / 'channels.json', {}).get('accounts')) if a.get('status') == 'verified'}
+        for x in planner.growth(st, p):
+            k = (x['platform'], x['handle'].lower()); a = mine.get(k, {}); rank = (len(x['rows']), bool(a.get('socialId')))
+            if k in best and best[k][0] >= rank: continue
+            best[k] = (rank, {'project': p, 'platform': x['platform'], 'handle': say(x['handle'], 60), 'url': say(a.get('url'), 200),
+                              'rows': [{'at': say(r.get('at'), 40), 'days': r.get('days'), 'source': say(r.get('source'), 20), **{m: v for m, v in (r.get('metrics') or {}).items() if m in planner.GAUGES and isinstance(v, int)}} for r in x['rows'][-60:]]})
+    return [x for _, x in best.values()] or None
 
 
 def made(pid):
@@ -397,7 +424,7 @@ def checks():
 
 def hub(pids):
     once = part('دورة الحياة', life, pids)      # تحتاجها صفحتان، وتُحسب مرة
-    out = dict(services=part('الخدمات', services, pids), bridges=part('الجاهزية', bridges, pids), lab=part('المختبر', lab), craft=part('المراجع', craft), tools=part('الأدوات', tools), calendar=part('التقويم', calendar, pids), notes=part('الملاحظات', notes), quality=part('الجودة', quality), cost=part('التكلفة', money), runs=part('سجل التشغيل', used, pids), health=part('الصحة', health), learn=part('التعلّم', learning, pids), claude=part('استهلاك كلود', claude), checks=part('الفحص الخفيف', checks), life=once, roi=part('العائد', returns, pids), staff=part('الموظفون', staff, pids), ops=part('غرفة العمليات', ops, pids, once), kit=part('مركز المهارات', kit), memory=part('الذاكرة', memory, pids), rules=part('الالتزام', rules, pids), growth=part('التطوير', growth))
+    out = dict(services=part('الخدمات', services, pids), bridges=part('الجاهزية', bridges, pids), lab=part('المختبر', lab), craft=part('المراجع', craft), tools=part('الأدوات', tools), calendar=part('التقويم', calendar, pids), notes=part('الملاحظات', notes), quality=part('الجودة', quality), cost=part('التكلفة', money), runs=part('سجل التشغيل', used, pids), health=part('الصحة', health), learn=part('التعلّم', learning, pids), claude=part('استهلاك كلود', claude), checks=part('الفحص الخفيف', checks), life=once, roi=part('العائد', returns, pids), fans=part('نمو الحسابات', fans, pids), staff=part('الموظفون', staff, pids), ops=part('غرفة العمليات', ops, pids, once), kit=part('مركز المهارات', kit), memory=part('الذاكرة', memory, pids), rules=part('الالتزام', rules, pids), growth=part('التطوير', growth))
     return {k: v for k, v in out.items() if v}
 
 

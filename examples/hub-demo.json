@@ -623,7 +623,100 @@
           "note": "بلا أي رسالة من المالك"
         }
       ]
-    }
+    },
+    "fans": [
+      {
+        "project": "menu",
+        "platform": "instagram",
+        "handle": "menu_demo",
+        "url": "https://www.instagram.com/menu_demo",
+        "rows": [
+          {
+            "at": "2026-11-26T09:00:00+03:00",
+            "days": 28,
+            "source": "screenshot",
+            "followers": 1180,
+            "posts": 40,
+            "views": 9200,
+            "likes": 310
+          },
+          {
+            "at": "2026-12-03T09:00:00+03:00",
+            "days": 28,
+            "source": "screenshot",
+            "followers": 1214,
+            "posts": 43,
+            "views": 9900,
+            "likes": 342
+          },
+          {
+            "at": "2026-12-10T09:00:00+03:00",
+            "days": 28,
+            "source": "screenshot",
+            "followers": 1206,
+            "posts": 45,
+            "views": 10400,
+            "likes": 360
+          },
+          {
+            "at": "2026-12-17T09:00:00+03:00",
+            "days": 28,
+            "source": "screenshot",
+            "followers": 1268,
+            "posts": 48,
+            "views": 12100,
+            "likes": 415
+          }
+        ]
+      },
+      {
+        "project": "menu",
+        "platform": "tiktok",
+        "handle": "menu_demo",
+        "url": "https://www.tiktok.com/@menu_demo",
+        "rows": [
+          {
+            "at": "2026-12-10T09:00:00+03:00",
+            "days": 28,
+            "source": "csv",
+            "followers": 300,
+            "posts": 9,
+            "views": 5200,
+            "likes": 120
+          },
+          {
+            "at": "2026-12-17T09:00:00+03:00",
+            "days": 28,
+            "source": "csv",
+            "followers": 300,
+            "posts": 10,
+            "views": 4900
+          }
+        ]
+      },
+      {
+        "project": "relay",
+        "platform": "youtube",
+        "handle": "relay_demo",
+        "url": "https://www.youtube.com/@relay_demo",
+        "rows": [
+          {
+            "at": "2026-12-17T09:00:00+03:00",
+            "days": null,
+            "source": "page",
+            "posts": 4,
+            "views": 48
+          }
+        ]
+      },
+      {
+        "project": "relay",
+        "platform": "facebook",
+        "handle": "relay.demo",
+        "url": "https://www.facebook.com/relay.demo",
+        "rows": []
+      }
+    ]
   },
   "project": {
     "access": {
@@ -746,7 +839,108 @@
         }
       ],
       "accounts": [],
-      "slots": []
+      "slots": [],
+      "learned": {
+        "posts": 12,
+        "enough": 4,
+        "waiting": 9,
+        "top": [
+          {
+            "measure": "views",
+            "item": "scan",
+            "platform": "instagram",
+            "kind": "video",
+            "window": "72h",
+            "value": 4200,
+            "views": 4200,
+            "times": 3.5,
+            "url": "https://www.instagram.com/reel/demo/"
+          },
+          {
+            "measure": "views",
+            "item": "winter",
+            "platform": "instagram",
+            "kind": "video",
+            "window": "72h",
+            "value": 1500,
+            "views": 1500,
+            "times": 1.25,
+            "url": "https://www.instagram.com/reel/demo/"
+          },
+          {
+            "measure": "views",
+            "item": "faq",
+            "platform": "instagram",
+            "kind": "video",
+            "window": "72h",
+            "value": 900,
+            "views": 900,
+            "times": null,
+            "url": "https://www.instagram.com/reel/demo/"
+          },
+          {
+            "measure": "liked",
+            "item": "faq",
+            "platform": "instagram",
+            "kind": "video",
+            "window": "72h",
+            "value": 61.5,
+            "views": 900,
+            "times": 2.05,
+            "url": "https://www.instagram.com/reel/demo/"
+          },
+          {
+            "measure": "liked",
+            "item": "scan",
+            "platform": "instagram",
+            "kind": "video",
+            "window": "72h",
+            "value": 30.2,
+            "views": 4200,
+            "times": 1.01,
+            "url": "https://www.instagram.com/reel/demo/"
+          }
+        ],
+        "found": [
+          {
+            "measure": "views",
+            "platform": "instagram",
+            "kind": "video",
+            "window": "72h",
+            "field": "صيغة العنوان",
+            "value": "سؤال",
+            "times": 2.8,
+            "n": 6,
+            "rest": 6
+          },
+          {
+            "measure": "liked",
+            "platform": "instagram",
+            "kind": "video",
+            "window": "72h",
+            "field": "القالب",
+            "value": "الرفّ",
+            "times": 1.6,
+            "n": 5,
+            "rest": 7
+          }
+        ],
+        "next": {
+          "what": "صيغة العنوان",
+          "a": "سؤال",
+          "b": "جملة",
+          "need": [
+            [
+              "سؤال",
+              1
+            ],
+            [
+              "جملة",
+              2
+            ]
+          ]
+        }
+      }
     },
     "tries": {
       "scan": {

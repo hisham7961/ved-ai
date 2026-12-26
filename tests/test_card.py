@@ -16,6 +16,16 @@ class Card(Base):
         """مثال المالك: كاتب لنوميا يحتاج الجمهور واللهجة وتصحيحي عن طول المقدمة."""
         t = card.card('demo', 'writer', 'نصّ فيلم'); [self.assertIn(x, t) for x in ('نصّ فيلم', 'أصحاب المقاهي', 'خليجية بيضاء', 'المقدمة جملة واحدة قصيرة', 'لا سعر', 'عربي فقط')]; [self.assertNotIn(x, t) for x in ('المونتاج أبطأ', 'للمدير وحده', 'demo.png')]; self.assertLess(len(t), 3500)
 
+    def test_measured_results_reach_who_can_act_on_them(self):
+        from unittest import mock
+        import planner
+        row = lambda **k: dict(dict(measure='liked', field='title', value='سؤال', platform='instagram', window='72h', n=5, rest=6, enough=True, multiple=1.8), **k)
+        got = dict(findings=[row(measure='views', multiple=1.05), row(measure='views', field='template', value='الرفّ', multiple=2.1), row(field='band', value='مساء', enough=False, multiple=None)], loved=[row()])
+        self.assertNotIn('أرقام منشوراتنا', card.card('demo', 'writer', 'نصّ')); self.put('studio-state/demo/calendar.json', json.dumps(dict(results=[{}])))
+        with mock.patch.object(planner, 'learn', lambda *a: got): w, m, s = (card.card('demo', r, 'مهمة') for r in ('writer', 'maker', 'script'))
+        self.assertIn('صيغة العنوان «سؤال» على instagram: 1.8 من وسيط بقية المنشورات في الإعجابات لكل ألف مشاهدة (5 مقابل 6', w); self.assertIn('لا يثبت السبب', w); self.assertNotIn('1.05', w); self.assertNotIn('الرفّ', w)
+        self.assertIn('القالب «الرفّ»', m); self.assertNotIn('أرقام منشوراتنا', s)
+
     def test_the_editor_gets_the_files_and_what_was_handed_over(self):
         t = card.card('demo', 'editor', 'ركّب', 'film'); self.assertIn('film/edit/creative.json', t); self.assertIn('المونتاج أبطأ', t); self.assertNotIn('المقدمة جملة', t); self.assertNotIn('أصحاب المقاهي', t)
         f = '.studio-local/projects/demo/videos/film/raw/s1.png'; self.put(f, 'x'); row = card.handoff('demo', 'film', 'scene', 'maker', [f], 'المشهد الأول معتمد', 'ركّب من s1', ['q-1']); self.assertEqual(len(row['out'][0]['sha']), 16)

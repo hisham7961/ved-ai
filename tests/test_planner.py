@@ -352,7 +352,7 @@ class Sending(Case):
                 body = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
                 if box.fail: return self.reply({}, 500)
                 box.posts.append(body); self.reply({'data': {'id': f'p{len(box.posts)}', 'state': 'scheduled', 'at': body['at']}}, 201)
-            def do_GET(self): self.reply({'data': {'at': '', 'metrics': {'views': 120, 'saves': None}}})
+            def do_GET(self): box.path = self.path; self.reply({'data': {'at': '', 'metrics': {'followers': 900, 'views': 4000, 'likes': None} if '/accounts/' in self.path else {'views': 120, 'saves': None}}})
         server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Mock)
         threading.Thread(target=server.serve_forever, kwargs={'poll_interval': .02}, daemon=True).start()
         self.addCleanup(server.server_close); self.addCleanup(server.shutdown)
@@ -361,7 +361,7 @@ class Sending(Case):
         self.write('studio-state/rayhan/access.json', {'version': 1, 'project': 'rayhan', 'grants': [], 'targets': [{'id': 'social', 'kind': 'api', 'name': 'جدولة تجريبية', 'url': f'http://127.0.0.1:{server.server_port}', 'package': '',
                        'hosts': ['127.0.0.1'], 'belongs': 'اختبار', 'login': {'method': 'none', 'twoFactor': None}, 'status': 'open', 'added': '2026-12-23', 'notes': ''}]})
         self.write('studio-state/rayhan/integrations.json', {'version': 1, 'project': 'rayhan', 'services': [{'id': 'social', 'service': 'جدولة تجريبية', 'kind': 'api', 'base': f'http://127.0.0.1:{server.server_port}', 'connector': 'mock-social',
-                       'auth': {'type': 'none'}, 'can': ['schedule', 'insights'], 'target': 'social', 'status': 'ready', 'note': ''}]})
+                       'auth': {'type': 'none'}, 'can': ['schedule', 'insights', 'growth'], 'target': 'social', 'status': 'ready', 'note': ''}]})
         now = L.board.now()
         a, _ = self.slot(at=(now + dt.timedelta(2)).isoformat())
         L.approve(self.st, 'rayhan', a['id'], 'جدول هذا المنشور')
@@ -412,6 +412,13 @@ class Sending(Case):
         r = self.cal()['results'][0]
         self.assertEqual((r['source'], r['organic'], r['metrics']['views'], r['metrics']['saves'], round(r['ageHours'])), ('api', True, 120, None, 72))
 
+    def test_pull_the_whole_account(self):
+        self.world(); self.no('الصلاحية', call=lambda: L.pull_account(self.st, 'rayhan', 'instagram')); self.permit('insights')
+        self.write('studio-state/rayhan/channels.json', {'accounts': [{**VERIFIED['accounts'][0], 'socialId': 41}, VERIFIED['accounts'][1]]})
+        self.assertEqual(L.pull_account(self.st, 'rayhan', 'instagram'), (1, 0)); self.assertEqual(self.box.path, '/v1/accounts/41/insights?days=28')
+        r = L.growth(self.st, 'rayhan')[0]['rows'][0]; self.assertEqual((r['source'], r['days'], r['metrics']['followers'], r['metrics']['views'], r['metrics']['likes']), ('api', 28, 900, 4000, None))
+        self.no('لا خدمة', call=lambda: L.pull_account(self.st, 'rayhan', 'tiktok'))
+
 
 class Results(Case):
     LATER = NOW + dt.timedelta(60)
@@ -450,10 +457,39 @@ class Results(Case):
         self.no('لا نتائج قبل النشر', call=lambda: self.add([{'slot': a['id'], 'at': '2027-01-08T20:30:00+03:00', 'organic': True, 'views': 5}]))
 
 
+class Growth(Case):
+    """أرقام الحساب كله: لحساب مؤكّد وحده، بتاريخ ومصدر، والغائب يبقى غائباً."""
+    AT = '2026-12-20T09:00:00+03:00'
+    def add(self, *rows, **k): return L.add_growth(self.st, 'rayhan', [{'platform': 'Instagram', 'at': self.AT, 'source': 'screenshot', **r} for r in rows], now=NOW, **k)
+
+    def test_reading_is_kept_in_order_and_unread_is_not_zero(self):
+        self.assertEqual([(x['handle'], x['rows']) for x in L.growth(self.st, 'rayhan')], [('rayhan.demo', [])])
+        self.assertEqual(self.add({'at': '2026-12-22T09:00:00+03:00', 'days': 28, 'followers': '1,240', 'views': 900}, {'days': 28, 'followers': 1200, 'likes': ''}), (2, 0))
+        got = L.growth(self.st, 'rayhan')
+        self.assertEqual([(r['metrics']['followers'], r['metrics']['views'], r['metrics']['likes']) for r in got[0]['rows']], [(1200, None, None), (1240, 900, None)])
+        self.assertEqual(self.add({'days': 28, 'followers': 1200}), (0, 1))
+
+    def test_a_correction_needs_replace(self):
+        self.add({'followers': 10})
+        self.no('--replace', call=lambda: self.add({'followers': 11}))
+        self.assertEqual(self.add({'followers': 11}, replace=True), (0, 1)); self.assertEqual(L.growth(self.st, 'rayhan')[0]['rows'][0]['metrics']['followers'], 11)
+
+    def test_one_bad_row_refuses_all(self):
+        for row, why in (({'platform': 'TikTok'}, 'ليس حساباً مؤكّداً'), ({'handle': 'someone'}, 'ليس حساباً مؤكّداً'), ({'at': '2027-01-01T00:00:00+03:00'}, 'المستقبل'), ({'days': 400}, 'days'), ({'days': 0}, 'days'),
+                         ({'source': 'ظنّ'}, 'مصدر'), ({'followers': None}, 'بلا أي رقم'), ({'followers': 'كثير'}, 'ليس رقماً'), ({'followers': -1}, 'غير صالح'), ({'saves': 4}, 'غير معروفة')):
+            self.no('السطر 2', why, call=lambda: self.add({'followers': 5}, {'followers': 5, 'at': '2026-12-21T09:00:00+03:00', **row}))
+        self.assertEqual(L.growth(self.st, 'rayhan')[0]['rows'], [])
+
+    def test_two_accounts_on_one_platform_are_read_by_name(self):
+        self.write('studio-state/rayhan/channels.json', {'accounts': [*VERIFIED['accounts'], {'platform': 'Instagram', 'status': 'verified', 'url': 'https://www.instagram.com/rayhan.two'}]})
+        self.no('أكثر من حساب', call=lambda: self.add({'followers': 5}))
+        self.add({'handle': '@Rayhan.Two', 'followers': 5}); self.assertEqual({x['handle']: len(x['rows']) for x in L.growth(self.st, 'rayhan')}, {'rayhan.demo': 0, 'rayhan.two': 1})
+
+
 class Learning(Case):
     """منشورات مصطنعة: السؤال ٣٠٠ مشاهدة والجملة ١٠٠، فالجواب المعروف ٣."""
     NOW, FIRST = NOW, NOW - dt.timedelta(60)
-    def feed(self, questions, plain, hour=lambda i: 20, organic=True, age=72):
+    def feed(self, questions, plain, hour=lambda i: 20, organic=True, age=72, more=lambda i, ask: {}):
         slots, results = [], []
         for i in range(questions + plain):
             ask, item = i < questions, f'film-{i}'
@@ -462,7 +498,7 @@ class Learning(Case):
             slots.append({'id': f's-{i}', 'item': item, 'kind': 'video', 'lang': 'ar', 'platform': 'instagram', 'account': 'rayhan.demo', 'at': at.isoformat(), 'campaign': '', 'step': 0, 'state': 'published',
                           'post': {'id': '', 'url': f'https://www.instagram.com/reel/{i}/', 'checkedAt': ''}})
             results.append({'slot': f's-{i}', 'item': item, 'platform': 'instagram', 'at': (at + dt.timedelta(hours=age)).isoformat(), 'ageHours': age, 'organic': organic, 'source': 'csv',
-                            'metrics': {'views': (300 if ask else 100) + i}})
+                            'metrics': {'views': (300 if ask else 100) + i, **more(i, ask)}})
         self.write('studio-state/rayhan/calendar.json', {'version': 1, 'project': 'rayhan', 'accounts': [], 'campaigns': [], 'slots': slots, 'results': results})
     def learn(self): return L.learn(self.st, 'rayhan', self.NOW)
     def title(self, got): return {r['value']: r for r in got['findings'] if r['field'] == 'title'}
@@ -491,6 +527,21 @@ class Learning(Case):
         self.write('studio-state/rayhan/board.json', {'name': 'مشتل', 'market': 'سوريا', 'videos': [{'id': n, 'seconds': 20 if i < 5 else 95} for i, n in enumerate(names)]}); self.write('studio-state/rayhan/production.json', {'narrations': {n: {'video': n, 'narrator': 'سلمى' if i < 5 else 'كرم'} for i, n in enumerate(names)}})
         got = {(r['field'], r['value']): r['multiple'] for r in self.learn()['findings']}
         self.assertGreater(got['voice', 'سلمى'], 1); self.assertGreater(got['length', 'قصير'], 1); self.assertLess(got['length', 'طويل'], 1)
+
+    def test_what_people_liked_is_not_what_reached_more(self):
+        """السؤال يصل إلى ثلاثة أضعاف الناس، والجملة يُعجب بها ضعفان لكل ألف مشاهدة: جوابان مختلفان لا جواب واحد."""
+        self.feed(5, 5, more=lambda i, ask: {'views': 3000 if ask else 1000, 'likes': 60 if ask else 40, 'saves': None, 'shares': 9})
+        got = self.learn(); loved = {(r['measure'], r['field'], r['value']): r for r in got['loved']}
+        self.assertEqual((self.title(got)['سؤال']['multiple'], loved['liked', 'title', 'جملة']['multiple'], loved['liked', 'title', 'جملة']['median']), (3, 2, 40))
+        self.assertFalse([k for k in loved if k[0] == 'kept'], 'الحفظ غائب، فلا يُحسب كأنه صفر')
+        self.assertEqual([(r['measure'], r['value']) for r in L.proven(got, ('title',))], [('views', 'سؤال'), ('liked', 'جملة')]); self.assertIn('الإعجابات لكل ألف مشاهدة (5 مقابل 5', L.told(L.proven(got, ('title',))[1]))
+        best = {r['measure']: r for r in reversed(got['top'])}; self.assertEqual((best['views']['value'], best['liked']['value'], best['liked']['item']), (3000, 40, 'film-5'))
+        code, out = self.run_cli('rayhan', 'learn'); self.assertEqual(code, 0); self.assertIn('الأعلى في الإعجابات لكل ألف مشاهدة: film-5', out)
+
+    def test_a_handful_of_views_has_no_rate(self):
+        self.assertIsNone(L.score({'views': 10, 'likes': 5}, 'liked')); self.assertEqual(L.score({'views': 200, 'likes': 5}, 'liked'), 25); self.assertEqual(L.score({'views': 1000, 'saves': 4, 'shares': 2}, 'kept'), 6)
+        self.feed(1, 1, more=lambda i, ask: {'views': 40, 'likes': 30}); got = self.learn(); self.assertEqual((got['loved'], [r['measure'] for r in got['top']]), ([], ['views', 'views']))
+        self.assertIsNone(got['top'][0]['times'], 'لا ضعف بلا خمسة نقارن بها')
 
     def test_paid_and_odd_ages_do_not_enter(self):
         self.feed(5, 5, organic=False); self.assertEqual(self.learn()['posts'], 0)

@@ -3,6 +3,7 @@ from pathlib import Path
 from unittest import mock
 
 import board_hub as hub
+import publish
 from tools import meter
 
 
@@ -66,6 +67,17 @@ class Hub(unittest.TestCase):
     def test_long_knowledge_is_counted_whole_and_shown_in_part(self):
         self.put('one/knowledge.json', {'entries': [{'kind': 'idea', 'title': f'فكرة {i}', 'text': 'نصّ'} for i in range(300)] + [{'kind': 'limit', 'title': 'قيد', 'text': 'لا يُقال'}, {'kind': 'feature', 'title': 'قديم', 'text': 'x', 'status': 'old'}]})
         k = hub.project('one')['knowledge']; self.assertEqual((k['total'], k['count']['idea']), (301, 300)); self.assertLessEqual(len(k['rows']), hub.SHOWN); self.assertEqual(k['rows'][0]['kind'], 'limit'); self.assertNotIn('قديم', json.dumps(k, ensure_ascii=False))
+
+    def test_account_numbers_are_read_and_a_shared_account_shows_once(self):
+        shared = {'platform': 'Instagram', 'status': 'verified', 'url': 'https://www.instagram.com/both.demo'}
+        self.put('one/family.json', {}); self.put('two/family.json', {})
+        self.put('one/channels.json', {'accounts': [shared, {'platform': 'TikTok', 'status': 'pending', 'url': 'https://www.tiktok.com/@one.demo'}]})
+        self.put('two/channels.json', {'accounts': [{**shared, 'socialId': 7}, {'platform': 'YouTube', 'status': 'verified', 'url': 'https://www.youtube.com/@two.demo'}]})
+        self.put('two/calendar.json', {'version': 1, 'project': 'two', 'growth': [{'platform': 'youtube', 'handle': 'two.demo', 'at': '2026-12-20T09:00:00+03:00', 'days': None, 'source': 'page', 'metrics': {'followers': None, 'posts': 4, 'views': 48}}]})
+        here = publish.Studio(self.r)
+        with mock.patch.object(publish, 'Studio', lambda: here): got = hub.fans(['one', 'two'])
+        self.assertEqual([(x['project'], x['platform'], x['handle'], len(x['rows'])) for x in got], [('two', 'instagram', 'both.demo', 0), ('two', 'youtube', 'two.demo', 1)])
+        self.assertEqual(got[1]['rows'][0], {'at': '2026-12-20T09:00:00+03:00', 'days': None, 'source': 'page', 'posts': 4, 'views': 48}, 'الغائب لا يُكتب صفراً')
 
     def test_studied_references(self):
         self.put('studio-overview/craft.json', [{'id': 'craft-a', 'title': 'عمل', 'maker': 'مثال', 'medium': 'film', 'url': 'https://example.org/a', 'opened': '2026-12-23', 'seen': 'ما رأيناه', 'principle': 'مبدأ', 'ours': 'فكرتنا', 'leave': 'العبارة', 'fits': ['product'], 'used': []}])
