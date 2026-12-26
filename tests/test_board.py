@@ -65,6 +65,14 @@ class Board(unittest.TestCase):
         with self.assertRaises(FileExistsError):self.record(dict(x,title="modified"))
         self.assertEqual(board.read(f,{})["title"],x["title"])
         with self.assertRaises(ValueError):team.record("menu",EX/"qr-review.json")
+    def test_phone_numbers_stay_out(self):
+        for raw,out in (("خط +999 1112 2233 موصول","خط +…233 موصول"),("00999-1112-2233","+…233"),("زاد +1425 يوم 2026-12-20 الساعة +03:00","زاد +1425 يوم 2026-12-20 الساعة +03:00"),("https://example.org/00999111222333?p=+99911122233","https://example.org/00999111222333?p=+99911122233")):
+            self.assertEqual(team.mask(raw),out)
+        x=self.sample();x["sources"][0]["observed"]="خطّان موصولان: +99911122233 و+99911122244"
+        saved=board.read(self.record(x),{});self.assertEqual(saved["sources"][0]["observed"],"خطّان موصولان: +…233 و+…244");self.assertEqual(saved["sources"][0]["url"],x["sources"][0]["url"])
+        # سجل قديم كُتب قبل الحارس: يبقى ملفه كما هو، ولا يصل الرقم إلى التقرير
+        old=self.p/"work"/"qr-review.json";board.write(old,dict(saved,result=saved["result"]+" +99911122255"))
+        self.assertNotIn("99911122255",json.dumps(self.build(),ensure_ascii=False));self.assertIn("99911122255",old.read_text(encoding="utf8"))
     def test_account_status_and_secrets(self):
         for bad in ["file:///tmp/x","https://name:pass@example.org","http://x.net","https://example.org/?token=secret","javascript:alert(1)","https://example.org/#access_token=123"]:
             with self.assertRaises(ValueError):team.validate_url(bad)

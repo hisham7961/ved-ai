@@ -14,10 +14,13 @@ def validate_url(s):
         or re.search(r"[\s\\<>]",s) or any(re.search(r"token|secret|signature|password|auth|session|^key$|^sig$|credential|code$",k,re.I) for k,v in parse_qsl(u.query,keep_blank_values=True)+parse_qsl(u.fragment,keep_blank_values=True))):
         raise ValueError("Use a clean, public HTTPS source")
     return s
+# رقم هاتف لا يدخل السجل ولا اللوحة: يبقى آخر ثلاثة أرقام منه، فيُعرف أيّ خط هو. والروابط لا تُمسّ
+PHONE=re.compile(r"(?<![A-Za-z0-9_/=.+-])(?:\+|00)\d(?:[ -]?\d){7,13}(?!\d)")
+def mask(s):return PHONE.sub(lambda m:"+…"+re.sub(r"\D","",m[0])[-3:],s)
 def pack(project,read,clean,day,iso,state,entry=None):
     root=state()/studio.slug(project)
-    def txt(x,n=250):return clean(x,n)
-    def link(s):return validate_url(txt(s,640))
+    def txt(x,n=250):return mask(clean(x,n))
+    def link(s):return validate_url(clean(s,640))
     def src(r):
         return {"title":txt(r.get("title")),"url":link(r.get("url")),"date":day(r.get("date")),
                 "observed":txt(r.get("observed"),400)}
