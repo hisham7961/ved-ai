@@ -77,7 +77,16 @@ class Hub(unittest.TestCase):
         here = publish.Studio(self.r)
         with mock.patch.object(publish, 'Studio', lambda: here): got = hub.fans(['one', 'two'])
         self.assertEqual([(x['project'], x['platform'], x['handle'], len(x['rows'])) for x in got], [('two', 'instagram', 'both.demo', 0), ('two', 'youtube', 'two.demo', 1)])
-        self.assertEqual(got[1]['rows'][0], {'at': '2026-12-20T09:00:00+03:00', 'days': None, 'source': 'page', 'posts': 4, 'views': 48}, 'الغائب لا يُكتب صفراً')
+        self.assertEqual(got[1]['rows'][0], {'at': '2026-12-20T09:00:00+03:00', 'days': None, 'source': 'page', 'posts': 4, 'views': 48}, 'الغائب لا يُكتب صفراً'); self.assertNotIn('where', got[1])
+
+    def test_followers_by_country_are_a_floor_and_a_missing_market_stays_missing(self):
+        self.put('one/family.json', {}); self.put('one/board.json', {'market': 'سوريا'}); self.put('one/channels.json', {'accounts': [{'platform': 'Facebook', 'status': 'verified', 'url': 'https://www.facebook.com/one.demo'}]})
+        row = lambda d, c: {'platform': 'facebook', 'handle': 'one.demo', 'at': f'2026-12-{d}T12:00:00+03:00', 'days': None, 'source': 'csv', 'metrics': {'followers': None}, 'countries': c}
+        self.put('one/calendar.json', {'version': 1, 'project': 'one', 'growth': [row(10, {'BR': 60, 'SY': 4}), row(20, {'BR': 50, 'JP': 9, 'KE': 9, 'PE': 3, 'NZ': 2, 'IS': 1})]})
+        here = publish.Studio(self.r)
+        with mock.patch.object(publish, 'Studio', lambda: here): got = hub.fans(['one'])[0]
+        self.assertEqual([(r['followers'], r['least']) for r in got['rows']], [(64, True), (74, True)])
+        self.assertEqual(got['where'], {'of': 6, 'sum': 74, 'top': [('BR', 50), ('JP', 9), ('KE', 9), ('PE', 3), ('NZ', 2)], 'home': [('SY', None)]})
 
     def test_studied_references(self):
         self.put('studio-overview/craft.json', [{'id': 'craft-a', 'title': 'عمل', 'maker': 'مثال', 'medium': 'film', 'url': 'https://example.org/a', 'opened': '2026-12-23', 'seen': 'ما رأيناه', 'principle': 'مبدأ', 'ours': 'فكرتنا', 'leave': 'العبارة', 'fits': ['product'], 'used': []}])

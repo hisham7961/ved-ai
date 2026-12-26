@@ -28,6 +28,8 @@ WINDOWS = {'24h': (18, 36), '72h': (60, 96), '7d': (144, 216), '28d': (600, 744)
 SOURCES = ('api', 'csv', 'screenshot')
 GAUGES = ('followers', 'posts', 'views', 'likes', 'comments', 'reach')                  # أرقام الحساب كله، لا منشور واحد
 SEEN = (*SOURCES, 'page')                                                              # page: صفحة الحساب العامة كما تظهر بلا دخول
+NAMED = {'page_follows': 'followers', 'followers_count': 'followers'}                  # اسم المقياس عند المنصّة ومقابله عندنا. ما سواه في ملف التقرير يُذكر ولا يُخمَّن
+LANDS = {'سوريا': 'SY', 'العراق': 'IQ', 'السعودية': 'SA', 'الكويت': 'KW', 'الإمارات': 'AE', 'الخليج': 'SA KW AE QA BH OM', 'الشام': 'SY LB JO PS'}
 LEAST = 5                                                                              # حدّ creative.compare نفسه
 MEASURES = {'views': 'المشاهدات', 'liked': 'الإعجابات لكل ألف مشاهدة', 'kept': 'الحفظ والمشاركة لكل ألف مشاهدة'}
 FLOOR = 100                                                                            # تحت مئة مشاهدة لا معدّل: إعجابان من عشر مشاهدات ليسا دليلاً
@@ -871,7 +873,7 @@ def gauge(st, pid, raw, source='', now=None):
     """قراءة حساب كامل في يومها. المتابعون والمنشورات عدد قائم، وما سواهما مجموع: days أيام فترته، والفارغ منذ فُتح الحساب."""
     raw = {k: (v.strip() if isinstance(v, str) else v) for k, v in obj(raw).items() if k}
     nums = {**{k: raw[k] for k in GAUGES if k in raw}, **obj(raw.get('metrics'))}
-    if odd := sorted((set(raw) - {'platform', 'handle', 'at', 'days', 'source', 'metrics', *GAUGES}) | (set(nums) - set(GAUGES))): raise Refused(f'أعمدة غير معروفة: {"، ".join(odd)}. المعروف: platform, handle, at, days, source, {", ".join(GAUGES)}.')
+    if odd := sorted((set(raw) - {'platform', 'handle', 'at', 'days', 'source', 'metrics', 'countries', *GAUGES}) | (set(nums) - set(GAUGES))): raise Refused(f'أعمدة غير معروفة: {"، ".join(odd)}. المعروف: platform, handle, at, days, source, countries, {", ".join(GAUGES)}.')
     platform = txt(raw.get('platform')).lower()
     ours = [h for h, state in registered(st, pid).get(platform, []) if state == 'verified']
     name = txt(raw.get('handle')).lstrip('@')
@@ -884,8 +886,11 @@ def gauge(st, pid, raw, source='', now=None):
     source = txt(raw.get('source')) or source
     need(source in SEEN, f'مصدر القراءة source واحد من: {"، ".join(SEEN)}.')
     values = {k: metric(k, nums.get(k)) for k in GAUGES}
-    need(any(v is not None for v in values.values()), 'قراءة بلا أي رقم.')
-    return {'platform': platform, 'handle': next(h for h in ours if h.lower() == name.lower()), 'at': at.isoformat(), 'days': days, 'source': source, 'metrics': values}
+    lands = {k: metric(k, v) for k, v in obj(raw.get('countries')).items()}
+    need(all(re.fullmatch('[A-Z]{2}', k) for k in lands), 'countries: رمز الدولة حرفان كبيران، مثل SY.')
+    lands = {k: v for k, v in lands.items() if v is not None}
+    need(lands or any(v is not None for v in values.values()), 'قراءة بلا أي رقم.')
+    return {'platform': platform, 'handle': next(h for h in ours if h.lower() == name.lower()), 'at': at.isoformat(), 'days': days, 'source': source, 'metrics': values, **({'countries': lands} if lands else {})}
 
 
 def add_growth(st, pid, rows, source='', now=None, replace=False):
@@ -900,13 +905,48 @@ def add_growth(st, pid, rows, source='', now=None, replace=False):
                 bad.append(f'السطر {i}: {e}')
                 continue
             old = have.get(key(r))
-            if old and old['metrics'] == r['metrics']: twice += 1
+            if old and (old['metrics'], old.get('countries')) == (r['metrics'], r.get('countries')): twice += 1
             elif old and not replace: bad.append(f'السطر {i}: قراءة محفوظة بالوقت نفسه وأرقام أخرى (المحفوظ {old["metrics"]}). للتصحيح أعد الأمر مع --replace.')
-            elif old: old.update(metrics=r['metrics'], source=r['source']); twice += 1
+            elif old: old.pop('countries', None); old.update(r); twice += 1
             else: new.append(r); have[key(r)] = r
         if bad: raise Refused(*bad)
         data['growth'] += new
     return len(new), twice
+
+
+def market_lands(market):
+    """رموز بلاد السوق المكتوب في اللوحة: «سوريا» بلد، و«الخليج والشام» عشرة."""
+    return list(dict.fromkeys(c for k, v in LANDS.items() if k in txt(market) for c in v.split()))
+
+
+def is_export(path):
+    path = pathlib.Path(path)
+    if path.suffix.lower() != '.csv' or not path.is_file(): return False
+    with path.open(encoding='utf-8-sig', newline='') as f: return next(csv.reader(f), [''])[:1] == ['# المقاييس اليومية']
+
+
+def read_export(st, pid, path):
+    """ملف التقرير المنزَّل من لنوميا سوشال: أقسام يفتح كلاً منها سطر #، والقياس سطر لكل يوم وحساب. يعيد (القراءات، ما بقي بلا قراءة). الاسم الذي لا نعرفه يُذكر، وحساب مشروع آخر يوقف الملف."""
+    path = pathlib.Path(path)
+    need(is_export(path) and path.stat().st_size < 20_000_000, f'ليس ملف تقرير من لنوميا سوشال: {path}')
+    part, parts = '', collections.defaultdict(list)
+    with path.open(encoding='utf-8-sig', newline='') as f:
+        for r in csv.reader(f):
+            if len(r) == 3 and r[0].startswith('# '): part = r[0][2:].strip()
+            elif any(map(str.strip, r)) and not r[0].startswith('#'): parts[part].append(r)
+    ours = {str(a['socialId']): a for a in map(obj, seq(obj(read_json(st.state / pid / 'channels.json')[0]).get('accounts'))) if a.get('socialId') and a.get('status') == 'verified'}
+    days, left = {}, collections.Counter()
+    for i, r in enumerate(parts['المقاييس اليومية'][1:], 1):
+        need(len(r) == 6, f'المقاييس اليومية، السطر {i}: وصل {len(r)} خانات والمعروف ٦.')
+        day, ident, _, net, what, value = map(str.strip, r)
+        need(ident in ours and txt(ours[ident].get('platform')).lower() == net, f'في الملف حساب ليس مؤكّداً لمشروع {pid}: {net} {ident}.')
+        what, _, land = what.partition('.')
+        if land and what == 'page_follows_country': field = lambda d: d.setdefault('countries', {})
+        elif not land and what in NAMED: field, land = (lambda d: d), NAMED[what]
+        else: left[what] += 1; continue
+        field(days.setdefault((ident, day), {}))[land] = value
+    rows = [{'platform': txt(ours[i].get('platform')), 'handle': publish.handle(ours[i]), 'at': day + 'T12:00:00+03:00', 'source': 'csv', **v} for (i, day), v in sorted(days.items(), key=lambda x: x[0][1])]
+    return rows, [f'{k}: {n} سطراً' for k, n in left.items()] + [f'قسم {k}: {len(v) - 1} سطراً، أعمدته {"، ".join(v[0])}' for k, v in parts.items() if k != 'المقاييس اليومية' and len(v) > 1]
 
 
 def pull_account(st, pid, platform, days=28, now=None):
@@ -1171,12 +1211,15 @@ def run(st, pid, a):
                 print('\n'.join('  رفض: ' + f for f in faults) or '  سليمة.')
         return 1 if bad else 0
     elif act == ('account', 'add'): print('سُجّل: {platform} @{handle}'.format(**add_account(st, pid, a.platform, a.service, a.handle)))
+    elif act == ('account', 'read') and is_export(a.file):
+        rows, left = read_export(st, pid, a.file)
+        print('أُضيف {}، ومكرّر {}.'.format(*add_growth(st, pid, rows, replace=a.replace)), *(f'لم يُقرأ: {x}' for x in left), sep='\n')
     elif act == ('account', 'read'): print('أُضيف {}، ومكرّر {}.'.format(*add_growth(st, pid, *read_results(a.file), replace=a.replace)))
     elif act == ('account', 'pull'): print('أُضيف {}، ومكرّر {}.'.format(*pull_account(st, pid, a.platform, a.days)))
     elif act == ('account', 'numbers'):
         for x in growth(st, pid):
             last = x['rows'][-1] if x['rows'] else None
-            print(f"{x['platform']} @{x['handle']} · " + (f"{len(x['rows'])} قراءة، آخرها {last['at'][:16]} · {'منذ فُتح الحساب' if last['days'] is None else str(last['days']) + ' يوماً'} · {last['source']} · " + ' '.join(f'{k}={"غير متاح" if v is None else v}' for k, v in last['metrics'].items()) if last else 'لا قراءة بعد'))
+            print(f"{x['platform']} @{x['handle']} · " + (f"{len(x['rows'])} قراءة، آخرها {last['at'][:16]} · {'منذ فُتح الحساب' if last['days'] is None else str(last['days']) + ' يوماً'} · {last['source']} · " + ' '.join(f'{k}={"غير متاح" if v is None else v}' for k, v in last['metrics'].items()) + (f" · من {len(last['countries'])} دولة، ومجموعها {sum(last['countries'].values())}" if last.get('countries') else '') if last else 'لا قراءة بعد'))
     elif a.cmd == 'account':
         rows = load(st, pid)['accounts']
         for r in rows: print(f"{r['platform']} @{r['handle']} · {'مؤكّد' if not account_faults(st, pid, r['platform'], txt(r['handle'])) else 'لم يعد مؤكّداً'} · الخدمة: {r.get('service') or 'لا يوجد'}")

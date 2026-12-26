@@ -486,6 +486,34 @@ class Growth(Case):
         self.add({'handle': '@Rayhan.Two', 'followers': 5}); self.assertEqual({x['handle']: len(x['rows']) for x in L.growth(self.st, 'rayhan')}, {'rayhan.demo': 0, 'rayhan.two': 1})
 
 
+    REPORT = ['"# المقاييس اليومية",2026-12-01,2026-12-20', 'التاريخ,"معرّف الحساب",الحساب,الشبكة,المقياس,القيمة', '2026-12-01,70,"Rayhan Demo",instagram,page_follows_country.BR,60',
+              '2026-12-01,70,"Rayhan Demo",instagram,page_follows_country.SY,40', '2026-12-02,70,"Rayhan Demo",instagram,page_follows_country.BR,55', '2026-12-02,70,"Rayhan Demo",instagram,page_media_view,900', '',
+              '"# المنشورات",2026-12-01,2026-12-20', '"معرّف المنشور","معرّف الحساب",الحساب,الشبكة,"تاريخ النشر",النوع,الرسالة,"الرابط الدائم"', '', '"# الحملات",2026-12-01,2026-12-20', '"# لا توجد بيانات لهذه الفترة."']
+    def report(self, *lines, ident=70):
+        self.write('studio-state/rayhan/channels.json', {'accounts': [{**VERIFIED['accounts'][0], 'socialId': ident}]})
+        p = self.root / 'report.csv'; p.write_text('\ufeff' + '\n'.join(lines or self.REPORT) + '\n', encoding='utf-8'); return p
+
+    def test_the_exported_report_is_read_by_country_and_unknown_names_are_said(self):
+        p = self.report(); self.assertTrue(L.is_export(p)); rows, left = L.read_export(self.st, 'rayhan', p)
+        self.assertEqual([(r['at'][:10], r['countries']) for r in rows], [('2026-12-01', {'BR': '60', 'SY': '40'}), ('2026-12-02', {'BR': '55'})]); self.assertEqual(left, ['page_media_view: 1 سطراً'])
+        self.assertEqual(L.add_growth(self.st, 'rayhan', rows, now=NOW), (2, 0)); self.assertEqual(L.add_growth(self.st, 'rayhan', rows, now=NOW), (0, 2))
+        got = L.growth(self.st, 'rayhan')[0]['rows']; self.assertEqual((got[0]['countries'], got[0]['metrics']['followers'], got[0]['source']), ({'BR': 60, 'SY': 40}, None, 'csv'), 'المجموع لا يُكتب متابعين كاملين')
+        rows[0]['countries'] = {'BR': 61}; self.no('--replace', call=lambda: L.add_growth(self.st, 'rayhan', rows, now=NOW)); L.add_growth(self.st, 'rayhan', rows, now=NOW, replace=True); self.assertEqual(L.growth(self.st, 'rayhan')[0]['rows'][0]['countries'], {'BR': 61})
+
+    def test_a_report_of_another_account_or_shape_is_refused(self):
+        self.no('ليس مؤكّداً', '70', call=lambda: L.read_export(self.st, 'rayhan', self.report(ident=71)))
+        self.no('خانات', call=lambda: L.read_export(self.st, 'rayhan', self.report(*self.REPORT[:3], '2026-12-01,70,x')))
+        self.no('ليس ملف تقرير', call=lambda: L.read_export(self.st, 'rayhan', self.report('platform,at,followers', 'instagram,2026-12-01,4')))
+        self.no('حرفان', call=lambda: self.add({'countries': {'Syria': 4}}))
+
+    def test_posts_in_the_report_are_named_not_guessed(self):
+        row = '901,70,"Rayhan Demo",instagram,"2026-12-03 10:00",post,"نصّ",https://www.instagram.com/p/x/'
+        self.assertEqual(L.read_export(self.st, 'rayhan', self.report(*self.REPORT[:9], row, *self.REPORT[9:]))[1][-1].split('،')[0], 'قسم المنشورات: 1 سطراً')
+
+    def test_market_becomes_countries(self):
+        self.assertEqual((L.market_lands('سوريا'), L.market_lands('الخليج والشام')[:2], len(L.market_lands('الخليج والشام')), L.market_lands('لا ينطبق')), (['SY'], ['SA', 'KW'], 10, []))
+
+
 class Learning(Case):
     """منشورات مصطنعة: السؤال ٣٠٠ مشاهدة والجملة ١٠٠، فالجواب المعروف ٣."""
     NOW, FIRST = NOW, NOW - dt.timedelta(60)

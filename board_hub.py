@@ -158,17 +158,24 @@ def learned(pid):
 
 
 def fans(pids):
-    """حسابات التواصل المؤكّدة وقراءات أرقامها بالترتيب. الحساب بلا قراءة يُذكر ولا يُكتب له صفر، والمشترك بين مشروعين يظهر مرة: حيث قراءاته، وإلا حيث رُبط."""
+    """حسابات التواصل المؤكّدة وقراءات أرقامها بالترتيب. الحساب بلا قراءة يُذكر ولا يُكتب له صفر، والمشترك بين مشروعين يظهر مرة: حيث قراءاته، وإلا حيث رُبط.
+    ملف بلا مجموع للمتابعين يُجمع من دوله ويُكتب least، لأن المنصّة تعيد أكثر الدول وحدها. وبلد السوق الغائب عنها يبقى null."""
     import planner, publish
     st, best = publish.Studio(), {}
+    lands = lambda r: {k: n for k, n in (r.get('countries') or {}).items() if isinstance(n, int)}
+    def shown(r):
+        m = {k: v for k, v in (r.get('metrics') or {}).items() if k in planner.GAUGES and isinstance(v, int)}
+        if 'followers' not in m and lands(r): m |= {'followers': sum(lands(r).values()), 'least': True}
+        return {'at': say(r.get('at'), 40), 'days': r.get('days'), 'source': say(r.get('source'), 20), **m}
     for p in pids:
         if p not in st.projects(): continue
         mine = {(str(a.get('platform')).lower(), publish.handle(a).lower()): a for a in rows(load(st.state / p / 'channels.json', {}).get('accounts')) if a.get('status') == 'verified'}
         for x in planner.growth(st, p):
             k = (x['platform'], x['handle'].lower()); a = mine.get(k, {}); rank = (len(x['rows']), bool(a.get('socialId')))
             if k in best and best[k][0] >= rank: continue
-            best[k] = (rank, {'project': p, 'platform': x['platform'], 'handle': say(x['handle'], 60), 'url': say(a.get('url'), 200),
-                              'rows': [{'at': say(r.get('at'), 40), 'days': r.get('days'), 'source': say(r.get('source'), 20), **{m: v for m, v in (r.get('metrics') or {}).items() if m in planner.GAUGES and isinstance(v, int)}} for r in x['rows'][-60:]]})
+            c = next((lands(r) for r in reversed(x['rows']) if lands(r)), {})
+            best[k] = (rank, {'project': p, 'platform': x['platform'], 'handle': say(x['handle'], 60), 'url': say(a.get('url'), 200), 'rows': [shown(r) for r in x['rows'][-60:]],
+                              **({'where': {'of': len(c), 'sum': sum(c.values()), 'top': sorted(c.items(), key=lambda y: (-y[1], y[0]))[:5], 'home': [(h, c.get(h)) for h in planner.market_lands(load(st.state / p / 'board.json', {}).get('market'))]}} if c else {})})
     return [x for _, x in best.values()] or None
 
 

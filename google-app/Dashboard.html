@@ -928,7 +928,7 @@ const forms={
   take:['تسجيل واحد','تسجيلان','تسجيلات','تسجيلاً','تسجيل'],run:['تشغيل واحد','تشغيلان','تشغيلات','تشغيلاً','تشغيل'],second:['ثانية','ثانيتين','ثوانٍ','ثانية','ثانية'],cut:['نسخة مونتاج','نسختا مونتاج','نسخ مونتاج','نسخة مونتاج','نسخة مونتاج'],shotn:['لقطة واحدة','لقطتان','لقطات','لقطة','لقطة'],test:['تجربة واحدة','تجربتان','تجارب','تجربة','تجربة'],study:['مرجع واحد','مرجعان','مراجع','مرجعاً','مرجع'],
   agent:['وكيل واحد','وكيلان','وكلاء','وكيلاً','وكيل'],attempt:['محاولة واحدة','محاولتان','محاولات','محاولة','محاولة'],call:['نداء واحد','نداءان','نداءات','نداءً','نداء'],check:['فحص واحد','فحصان','فحوص','فحصاً','فحص'],times:['مرة واحدة','مرتان','مرات','مرة','مرة'],
   better:['تحسين واحد','تحسينان','تحسينات','تحسيناً','تحسين'],fault:['خطأ واحد','خطآن','أخطاء','خطأً','خطأ'],lesson:['درس واحد','درسان','دروس','درساً','درس'],grade:['تقييم واحد','تقييمان','تقييمات','تقييماً','تقييم'],
-  account:['حساب واحد','حسابين','حسابات','حساباً','حساب'],rival:['منافس واحد','منافسان','منافسين','منافساً','منافس'],post:['نص واحد','نصّان','نصوص','نصاً','نص'],
+  account:['حساب واحد','حسابين','حسابات','حساباً','حساب'],land:['دولة','دولتين','دول','دولة','دولة'],rival:['منافس واحد','منافسان','منافسين','منافساً','منافس'],post:['نص واحد','نصّان','نصوص','نصاً','نص'],
   /* بعد «في»: تسجيلين لا تسجيلان */
   takes:['تسجيل واحد','تسجيلين','تسجيلات','تسجيلاً','تسجيل'],
   USD:['دولار واحد','دولاران','دولارات','دولاراً','دولار'],characters:['حرف واحد','حرفان','حروف','حرفاً','حرف'],seconds:['ثانية واحدة','ثانيتان','ثوانٍ','ثانية','ثانية'],
@@ -1642,27 +1642,36 @@ const fansOf=p=>arr(H().fans).filter(x=>x&&typeof x.platform==='string'&&nameOf(
 const gauges=[['followers','المتابعون'],['views','المشاهدات'],['likes','الإعجابات']],netName=k=>Object.entries(platforms).find(([n])=>n.toLowerCase()===k)?.[1]||k;
 const readFrom={page:'من صفحة الحساب العامة',screenshot:'من لقطة أرسلتها',csv:'من ملف أرسلته',api:'من الخدمة مباشرة'},spanOf=d=>d?'في آخر '+many(d,'day'):'منذ فُتح الحساب';
 const lately=(x,k)=>readOf(x).filter(r=>Number.isFinite(r[k])).at(-1),change=n=>n>0?'زاد '+nice(n):n<0?'نقص '+nice(-n):'بلا تغيّر';
-const moved=(x,k)=>{const a=readOf(x).filter(r=>Number.isFinite(r[k])),b=a.at(-1),c=a.slice(0,-1).filter(r=>(r.days||0)===(b.days||0)).at(-1);return c?b[k]-c[k]:null};
+/* من أقدم قراءة في الأسابيع الخمسة الأخيرة، وإلا فمن التي قبلها: قراءة كل يوم لا تُخفي اتجاه الشهر */
+const moved=(x,k)=>{const a=readOf(x).filter(r=>Number.isFinite(r[k])),b=a.at(-1),l=a.slice(0,-1).filter(r=>(r.days||0)===(b.days||0)),c=l.find(r=>when(b.at)-when(r.at)<=35*864e5)||l.at(-1);return c?{n:b[k]-c[k],from:c.at}:null};
 /* المجموع لما هو من نوع واحد: مشاهدات منذ فُتح الحساب لا تُجمع مع مشاهدات شهر */
 function sumOf(l,k){
   const m=new Map();l.forEach(x=>{const r=lately(x,k),d=k==='followers'?0:r?.days||0;if(r)m.set(d,[...(m.get(d)||[]),x])});
   const g=[...m].sort((a,b)=>b[1].length-a[1].length)[0];if(!g)return null;
-  const up=g[1].map(x=>moved(x,k)).filter(Number.isFinite);return{n:g[1].reduce((s,x)=>s+lately(x,k)[k],0),of:g[1].length,days:g[0],up:up.length?up.reduce((s,n)=>s+n,0):null}
+  const up=g[1].map(x=>moved(x,k)).filter(Boolean),one=new Set(up.map(u=>dayKey(u.from))).size===1;return{n:g[1].reduce((s,x)=>s+lately(x,k)[k],0),of:g[1].length,days:g[0],up:up.length?{n:up.reduce((s,u)=>s+u.n,0),from:one?up[0].from:''}:null,least:k==='followers'&&g[1].some(x=>lately(x,k).least)}
 }
-const gauge=(t,n,up,old)=>[h`${t}${old?h`<small>قراءة ${dayName(old)}</small>`:Number.isFinite(up)?h`<small>${change(up)}</small>`:''}`,num(n)];
+const gauge=(t,n,up,old,least)=>[h`${t}${least?' على الأقل':''}${old?h`<small>قراءة ${dayName(old)}</small>`:up?h`<small>${change(up.n)}${up.from?' منذ '+dayName(up.from):''}</small>`:''}`,num(n)];
 function fansTotal(l){
-  const a=gauges.map(([k,t])=>[k,t,sumOf(l,k)]),seen=l.filter(x=>readOf(x).length),had=a.filter(x=>x[2]),from=had.length>1&&new Set(had.map(x=>x[2].of)).size===1?['من '+many(had[0][2].of,'account')]:had.map(([,t,s])=>t+' من '+many(s.of,'account')),span=a.slice(1).map(x=>x[2]).find(Boolean),last=seen.map(x=>readOf(x).at(-1).at).sort((x,y)=>when(y)-when(x))[0];
-  return h`${figures(a.map(([,t,s])=>gauge(t,s?.n,s?.up)))}<p class="fine">${seen.length?h`${from.join('، ')}${span?'. المشاهدات والإعجابات '+spanOf(span.days):''}. آخر قراءة ${stamp(last)}.`:'لم تصل قراءة بعد.'}</p>`
+  const a=gauges.map(([k,t])=>[k,t,sumOf(l,k)]),seen=l.filter(x=>readOf(x).length),had=a.filter(x=>x[2]),from=had.length>1&&new Set(had.map(x=>x[2].of)).size===1?['من '+many(had[0][2].of,'account')]:had.map(([,t,s])=>t+' من '+many(s.of,'account')),span=a.slice(1).map(x=>x[2]).find(Boolean),last=seen.map(x=>readOf(x).at(-1)).sort((x,y)=>when(y.at)-when(x.at))[0];
+  return h`${figures(a.map(([,t,s])=>gauge(t,s?.n,s?.up,'',s?.least)))}<p class="fine">${seen.length?h`${from.join('، ')}${span?'. المشاهدات والإعجابات '+spanOf(span.days):''}. آخر قراءة ${last.source==='csv'?dayName(last.at):stamp(last.at)}.`:'لم تصل قراءة بعد.'}</p>`
 }
 /* خط المتابعين حين تكون القراءات ثلاثاً فأكثر، وكل نقطة مكتوبة في الجدول تحته */
 function fanLine(x){
   const a=readOf(x).filter(r=>Number.isFinite(r.followers));if(a.length<3)return'';
   const at=r=>+when(r.at),from=at(a[0]),to=at(a.at(-1)),v=a.map(r=>r.followers),lo=Math.min(...v),hi=Math.max(...v),dot=r=>[(8+284*(at(r)-from)/(to-from||1)).toFixed(1),(hi===lo?32:56-48*(r.followers-lo)/(hi-lo)).toFixed(1)];
-  return h`<figure class="trend"><svg viewBox="0 0 300 64" role="img" aria-label="المتابعون من ${nice(v[0])} إلى ${nice(v.at(-1))}"><path d="M${a.map(r=>dot(r).join(' ')).join('L')}"/>${a.map(r=>h`<circle cx="${dot(r)[0]}" cy="${dot(r)[1]}" r="4"><title>${stamp(r.at)}: ${nice(r.followers)}</title></circle>`)}</svg><figcaption><span dir="rtl">${dayName(a[0].at)}: ${nice(v[0])}</span><span dir="rtl">${dayName(a.at(-1).at)}: ${nice(v.at(-1))}</span></figcaption></figure>`
+  return h`<figure class="trend"><svg viewBox="0 0 300 64" role="img" aria-label="المتابعون من ${nice(v[0])} إلى ${nice(v.at(-1))}"><path d="M${a.map(r=>dot(r).join(' ')).join('L')}"/>${a.filter((r,i)=>a.length<13||!i||i===a.length-1).map(r=>h`<circle cx="${dot(r)[0]}" cy="${dot(r)[1]}" r="4"><title>${stamp(r.at)}: ${nice(r.followers)}</title></circle>`)}</svg><figcaption><span dir="rtl">${dayName(a[0].at)}: ${nice(v[0])}</span><span dir="rtl">${dayName(a.at(-1).at)}: ${nice(v.at(-1))}</span></figcaption></figure>`
+}
+/* بلاد المتابعين: نصيب أكثرها، ثم بلاد السوق ولو غابت. المنصّة تعيد أكثر الدول وحدها، فالغائب يُقال غائباً لا صفراً */
+const land=c=>{try{return new Intl.DisplayNames('ar',{type:'region'}).of(c)||c}catch{return String(c)}};
+function fanLands(x){
+  const w=x.where,top=arr(w?.top).filter(y=>Array.isArray(y)&&Number.isFinite(y[1]));if(!top.length||!(w.sum>0&&w.of>0))return'';
+  const home=arr(w.home).filter(Array.isArray),near=home.reduce((s,[,n])=>s+(Number.isFinite(n)?n:0),0),few=near/w.sum<.1,pct=n=>n/w.sum<.01?'أقل من ١':ar(share(n,w.sum));
+  const said=!home.length?'':home.length===1?(near?`من ${land(home[0][0])} ${pct(near)}٪.`:`${land(home[0][0])} ليست بين هذه الدول.`):near?`من بلاد السوق كلها ${pct(near)}٪.`:'لا بلد من بلاد السوق بينها.';
+  return h`<h4 style="margin-top:14px">بلاد المتابعين</h4><ul class="prog" style="padding:0">${top.map(([c,n])=>h`<li><div class="bar2"><span>${land(c)}</span><b>${nice(n)}<small>${pct(n)}٪</small></b><span class="meter" aria-hidden="true"><i style="width:${share(n,w.sum)}%"></i></span></div></li>`)}</ul><p class="fine">أكثر ${many(top.length,'land')} من ${ar(w.of)} في الملف. ${said}${home.length&&few?' فعدد المتابعين هنا لا يقيس جمهور المشروع.':''}</p>`
 }
 function fanCard(x){
   const a=readOf(x),r=a.at(-1),on=gauges.filter(([k])=>a.some(r=>Number.isFinite(r[k]))),name=h`<bdi>${x.handle||'افتح الحساب'}</bdi>`;
-  return h`<div class="panel"><div class="tags"><h3>${netName(x.platform)}</h3>${!D.demo&&safe(x.url,name,'')||name}</div>${figures(gauges.map(([k,t])=>{const w=lately(x,k);return gauge(t,w?.[k],moved(x,k),w&&w!==r?w.at:'')}))}<p class="fine">${lines2(Number.isFinite(r.posts)&&'المنشورات '+nice(r.posts),(lately(x,'views')||lately(x,'likes'))&&'المشاهدات والإعجابات '+spanOf((lately(x,'views')||lately(x,'likes')).days))}. ${h`قُرئت ${stamp(r.at)}${readFrom[r.source]?' '+readFrom[r.source]:''}.`}${a.length<2?' هذه أول قراءة، ويظهر النمو من الثانية.':''}</p>${fanLine(x)}${a.length>1?h`<details><summary>كل القراءات (${ar(a.length)})</summary><div class="scroll" tabindex="0" role="region" aria-label="قراءات ${x.handle}"><table><thead><tr><th>اليوم</th>${on.map(c=>h`<th>${c[1]}</th>`)}</tr></thead><tbody>${[...a].reverse().map(r=>h`<tr><th>${dayName(r.at)}</th>${on.map(([k])=>h`<td>${num(r[k])}</td>`)}</tr>`)}</tbody></table></div></details>`:''}</div>`
+  return h`<div class="panel"><div class="tags"><h3>${netName(x.platform)}</h3>${!D.demo&&safe(x.url,name,'')||name}</div>${figures(gauges.map(([k,t])=>{const w=lately(x,k);return gauge(t,w?.[k],w&&moved(x,k),w&&w!==r?w.at:'',k==='followers'&&w?.least)}))}<p class="fine">${[Number.isFinite(r.posts)&&'المنشورات '+nice(r.posts),(lately(x,'views')||lately(x,'likes'))&&'المشاهدات والإعجابات '+spanOf((lately(x,'views')||lately(x,'likes')).days)].filter(Boolean).map(t=>h`${t}. `)}${h`${r.source==='csv'?'أرقام '+dayName(r.at):'قُرئت '+stamp(r.at)}${readFrom[r.source]?' '+readFrom[r.source]:''}.`}${lately(x,'followers')?.least?' عدد المتابعين مجموع أكثر الدول وحدها، فالكلّي قد يزيد قليلاً.':''}${a.length<2?' هذه أول قراءة، ويظهر النمو من الثانية.':''}</p>${fanLine(x)}${fanLands(x)}${a.length>1?h`<details><summary>كل القراءات (${ar(a.length)})</summary><div class="scroll" tabindex="0" role="region" aria-label="قراءات ${x.handle}"><table><thead><tr><th>اليوم</th>${on.map(c=>h`<th>${c[1]}</th>`)}</tr></thead><tbody>${[...a].reverse().map(r=>h`<tr><th>${dayName(r.at)}</th>${on.map(([k])=>h`<td>${num(r[k])}</td>`)}</tr>`)}</tbody></table></div></details>`:''}</div>`
 }
 function fansPage(p){
   const l=fansOf(p),seen=l.filter(x=>readOf(x).length),rest=l.filter(x=>!readOf(x).length);if(!l.length)return none('لا حسابات مؤكّدة بعد. أرسل روابطها في المحادثة.');
