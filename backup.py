@@ -57,14 +57,21 @@ def files(root, keep):
     return sorted(p for p in root.rglob('*') if p.is_file() and not p.is_symlink() and '__pycache__' not in p.parts and (LOCAL / 'vault') not in p.parents and keep(p)) if root.is_dir() else []
 
 
+def here(p): return p.relative_to(R).as_posix()
+def edits(want): return [p for v in sorted((LOCAL / 'projects').glob('*/videos/*/edit')) for p in files(v, want)]
+
+
+def memory():
+    """ذاكرة الاستوديو النصّية: [(الاسم, الملف)]. منها أرشيف state، وهي نفسها ما يتشاركه العمّال (together.py)."""
+    state = [p for p in files(STATE, lambda p: p.suffix in TEXT) if p.relative_to(STATE).parts[0] not in TOYS and p.name != REGISTER]
+    for d in ('studio-overview/lab/out', 'studio-overview/plans', 'voice/tools'): state += files(STATE / d, lambda p: p.suffix in PICS - TEXT | {'.mp4', '.npz'} and p.stat().st_size < 3_000_000)      # نماذج التجارب، ومراجع الشكل المعتمدة، وقياسات نطق الأسماء: لا تُعاد بأمر
+    state += [p for p in (LOCAL / 'studio' / 'cycle.json',) if p.is_file()]                                                   # الطابور وكلمة التوقف: كانا خارج النسخة حتى ٢٠٢٦-١٢-٢٤
+    return [(here(p), p) for p in state + edits(lambda p: p.suffix in ('.json', '.srt'))]
+
+
 def parts(also=(), whole=()):
     """{اسم الأرشيف: [(الاسم داخله, الملف)]}"""
-    here = lambda p: p.relative_to(R).as_posix()
-    state = [p for p in files(STATE, lambda p: p.suffix in TEXT) if p.relative_to(STATE).parts[0] not in TOYS and p.name != REGISTER]
-    state += files(STATE / 'studio-overview' / 'lab' / 'out', lambda p: p.suffix in PICS | {'.mp4'} and p.stat().st_size < 3_000_000)      # نماذج التجارب: لا تُعاد بأمر
-    state += [p for p in (LOCAL / 'studio' / 'cycle.json',) if p.is_file()]                                                   # الطابور وكلمة التوقف: كانا خارج النسخة حتى ٢٠٢٦-١٢-٢٤
-    edits = lambda want: [p for v in sorted((LOCAL / 'projects').glob('*/videos/*/edit')) for p in files(v, want)]
-    out = {'state': [(here(p), p) for p in state + edits(lambda p: p.suffix in ('.json', '.srt'))],
+    out = {'state': memory(),
            'voice': [(here(p), p) for p in edits(lambda p: p.suffix == '.mp3' and p.parent.name.startswith('take-')) + files(STATE / 'voice', lambda p: p.suffix == '.mp3')],
            'brand': [(here(p), p) for d in sorted((LOCAL / 'projects').glob('*/library')) for p in files(d, lambda p: p.suffix in PICS | {'.ttf', '.otf', '.woff2', '.mp3', '.json', '.srt'} and 'shots' not in p.parts)],
            'goods': [(here(p), p) for p in files(LOCAL / 'products', lambda p: p.suffix in PICS and 'cut' in p.parts)]}
@@ -134,23 +141,30 @@ def fetch(names, into, get=from_drive):
     """من Drive نفسه لا من الجهاز: أحدث أرشيف لكل جزء، ببصمته المكتوبة في اسمه."""
     into = Path(into); vacant(into); api = 'https://www.googleapis.com/drive/v3/files'; count = {}; log = []
     for name in names:
-        ask = {'q': f"name contains 'studio-{name}-' and trashed=false", 'orderBy': 'createdTime desc', 'pageSize': 50, 'fields': 'files(id,name,size,createdTime)'}
-        rows = [f for f in json.loads(get(api + '?' + urllib.parse.urlencode(ask)).read())['files'] if re.fullmatch(rf'studio-{re.escape(name)}-[0-9a-f]{{12}}\.zip', f['name'])]
+        ask = {'q': f"name contains 'studio-{name}' and trashed=false", 'orderBy': 'createdTime desc', 'pageSize': 100, 'fields': 'files(id,name,size,createdTime)'}
+        rows = [f for f in json.loads(get(api + '?' + urllib.parse.urlencode(ask)).read())['files'] if re.fullmatch(rf'studio-{re.escape(name)}(@[a-z0-9-]+)?-[0-9a-f]{{12}}\.zip', f['name'])]
         if not rows:
             sys.exit(f'لا نسخة من «{name}» على Drive.')
-        with tempfile.TemporaryDirectory(dir=into.parent if into.parent.is_dir() else None) as t:
-            file, sha = Path(t) / rows[0]['name'], hashlib.sha256()
-            with get(f"{api}/{rows[0]['id']}?alt=media") as r, file.open('wb') as w:
-                for b in iter(lambda: r.read(1 << 20), b''):
-                    sha.update(b); w.write(b)
-            if sha.hexdigest()[:12] != rows[0]['name'][-16:-4]:
-                sys.exit('بصمة ما نزل لا تطابق اسمه: ' + rows[0]['name'] + '. أعد المحاولة.')
-            count[name] = spread(file, into)
-            log.append({'part': name, 'name': rows[0]['name'], 'files': count[name], 'bytes': file.stat().st_size, 'sha256': sha.hexdigest(), 'fileId': rows[0]['id'], 'at': rows[0]['createdTime'].replace('Z', '+00:00')})
-        print(f"{name}: {count[name]} ملفاً من {rows[0]['name']} ({rows[0]['createdTime'][:16]}) وبصمته مطابقة", flush=True)
+        newest = {}
+        for f in rows: newest.setdefault(f['name'][:-17], f)          # لكل عامل أرشيفه (together.py): أحدث كلٍّ منها، والأحدث فوق الأقدم، فلا يغطّي عامل ما عند الآخر
+        for f in sorted(newest.values(), key=lambda f: f['createdTime']): layer(name, f, into, get, api, count, log)
     reg = into / 'studio-state' / REGISTER          # سجل النسخ ليس داخل النسخة: يُكتب هنا بما نزل، وإلا قالت الصحة إنه لا نسخة
     if not reg.exists(): reg.parent.mkdir(parents=True, exist_ok=True); put(reg, log)
     return count
+
+
+def layer(name, row, into, get, api, count, log):
+    """أرشيف واحد: ينزل، وتُطابق بصمته، ويُفكّ فوق ما سبقه."""
+    with tempfile.TemporaryDirectory(dir=into.parent if into.parent.is_dir() else None) as t:
+        file, sha = Path(t) / row['name'], hashlib.sha256()
+        with get(f"{api}/{row['id']}?alt=media") as r, file.open('wb') as w:
+            for b in iter(lambda: r.read(1 << 20), b''):
+                sha.update(b); w.write(b)
+        if sha.hexdigest()[:12] != row['name'][-16:-4]:
+            sys.exit('بصمة ما نزل لا تطابق اسمه: ' + row['name'] + '. أعد المحاولة.')
+        n = spread(file, into); count[name] = count.get(name, 0) + n
+        log.append({'part': name, 'name': row['name'], 'files': n, 'bytes': file.stat().st_size, 'sha256': sha.hexdigest(), 'fileId': row['id'], 'at': row['createdTime'].replace('Z', '+00:00')})
+    print(f"{name}: {n} ملفاً من {row['name']} ({row['createdTime'][:16]}) وبصمته مطابقة", flush=True)
 
 
 def place(src, root=R):
@@ -179,11 +193,11 @@ def main():
     if a.fetch:
         return print('المجموع:', sum(fetch(a.fetch[0].split(','), a.fetch[1]).values()))
     also, whole = ([tuple(x.split('=', 1)) for x in v] for v in (a.also, a.whole)); register = STATE / REGISTER
-    log = json.loads(register.read_text(encoding='utf-8')) if register.is_file() else []; done = {r['sha256'] for r in log}; values = hidden(); bad = 0
+    log = json.loads(register.read_text(encoding='utf-8')) if register.is_file() else []; done = {r['sha256'] for r in log}; values = hidden(); bad = 0; who = __import__('together').me()
     for name, rows in parts(also, whole).items():
         if a.only and name not in a.only.split(','):
             continue
-        out, n, skipped = build(name, rows, LOCAL / 'backup', values); sha = hashlib.sha256(out.read_bytes()).hexdigest()
+        out, n, skipped = build(name if name == 'state' or not who else f'{name}@{who}', rows, LOCAL / 'backup', values); sha = hashlib.sha256(out.read_bytes()).hexdigest()
         print(f'{name}: {n} ملفاً · {out.stat().st_size / 1e6:.1f} م.ب · {out.name}' + (f' · تُرك {len(skipped)}' if skipped else ''))
         for s in skipped:
             print('  تُرك (فيه ما يشبه مفتاحاً):', s)

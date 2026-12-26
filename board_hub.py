@@ -186,13 +186,17 @@ def fans(pids):
 
 
 def made(pid):
-    """محاولات كل عمل وسبب إعادته، والدروس السابقة التي طُبّقت عليه، واستهلاك كلود إن كان له وكيل يخصّه."""
+    """محاولات كل عمل وسبب إعادته، والدروس السابقة التي طُبّقت عليه، واستهلاكه: ما صرفه من صنعه على كلود وعلى Codex، وnear حصّته من وقت المدير."""
+    import together
     from tools import claude_use, learn
-    out = learn.works(pid); used = claude_use.per_work(load(home() / 'claude.json', {}))
-    for k, n in used.items():
-        p, w = k.split('/', 1)
-        if p == pid: out.setdefault(w, dict(tries=[], lessons=[]))['claude'] = n
-    return {w: {**({'claude': x['claude']} if x.get('claude') else {}), 'tries': [{**{k: r[k] for k in ('at', 'step', 'n', 'ok', 'lang') if k in r}, **pick(r, why=300)} for r in x['tries']], 'lessons': [pick(r, id=60, text=300, how=240, at=40) for r in x['lessons']]} for w, x in out.items()}
+    out = learn.works(pid); of = lambda k: k.split('/', 1) if k.startswith(pid + '/') else ('', ''); shown_ = [v['id'] for v in rows(load(home().parent / pid / 'board.json', {}).get('videos')) if v.get('id')]
+    for who in ('claude', 'codex'):
+        d = load(home() / (who + '.json'), {})
+        for k, n in claude_use.per_work(d).items():
+            if w := of(k)[1]: out.setdefault(w, dict(tries=[], lessons=[]))[who] = n
+        for k, n in (d.get('near') or {}).items():                                  # الحجز للعمل بلغتيه: حصّته على أول لغة منه، ولا تتكرّر
+            if w := of(k)[1]: out.setdefault(next((v for v in shown_ if together.base(v) == w), w), dict(tries=[], lessons=[]))['near'] = dict(calls=round(n['calls']), total=round(claude_use.total(n)), read=round(n['read']))
+    return {w: {**{k: x[k] for k in ('claude', 'codex', 'near') if x.get(k)}, 'tries': [{**{k: r[k] for k in ('at', 'step', 'n', 'ok', 'lang') if k in r}, **pick(r, why=300)} for r in x['tries']], 'lessons': [pick(r, id=60, text=300, how=240, at=40) for r in x['lessons']]} for w, x in out.items()}
 
 
 def project(pid):
@@ -334,7 +338,7 @@ def staff(pids):
         for f in (board.state() / p / 'work').glob('*.json') if (board.state() / p / 'work').is_dir() else []:
             e = load(f, {})
             if isinstance(e, dict) and e.get('role') and e.get('at'): book.setdefault(e['role'], []).append({**e, 'project': p})
-    now_ = rows(load(home() / 'now.json', {}).get('doing'))
+    now_ = rows(__import__('cycle').desks()['doing'])
     for role in ROLES:
         f = Path(__file__).resolve().parent / '.claude' / 'agents' / f'studio-{role}.md'; text = f.read_text(encoding='utf-8') if f.is_file() else ''
         head = dict(re.findall(r'^(description|tools): *"?(.*?)"?$', text, re.M)); mine = sorted(book.get(role, []), key=lambda e: str(e['at']), reverse=True); x = exam.get(role) if isinstance(exam.get(role), dict) else {}
@@ -351,14 +355,14 @@ def ops(pids, stages=None):
     """ماذا يجري، ومن، وبماذا، وما التالي، ولماذا توقف. من now.json (يكتبه `cycle.py doing`) والطابور ومراحل الأعمال، لا من تقدير."""
     import cycle, board
     from tools import due
-    d = load(home() / 'now.json', {}); q = cycle.load(); wait = [x for x in q['queue'] if x['status'] == 'queued']
+    d = cycle.desks(); q = cycle.load(); wait = [x for x in q['queue'] if x['status'] == 'queued']
     order = sorted(wait, key=lambda x: (x['priority'] != 'urgent', x.get('seq', 0)))
     done = {}; total = {}
     for r in stages or life(pids) or []:
         n = r['count']; total[r['project']] = sum(v for k, v in n.items() if k != 'مؤرشف'); done[r['project']] = total[r['project']] - n.get('مخطَّط', 0) - n.get('موقوف', 0)
-    return {'at': say(d.get('at'), 40), 'stopped': bool(q['stopped']), 'scope': due.scope(q), 'why': say(d.get('why'), 240), 'doing': [pick(x, what=200, who=30, tool=100, project=60, since=40) for x in rows(d.get('doing'))][:20], 'finished': [pick(x, what=200, who=30, project=60, at=40, result=240) for x in rows(d.get('finished'))][-20:][::-1],
+    return {'at': say(d.get('at'), 40), 'stopped': bool(q['stopped']), 'scope': due.scope(q), 'why': say(d.get('why'), 240), 'doing': [pick(x, what=200, who=30, tool=100, project=60, since=40, worker=20) for x in rows(d.get('doing'))][:20], 'finished': [pick(x, what=200, who=30, project=60, at=40, result=240) for x in rows(d.get('finished'))][-20:][::-1],
             'halted': [pick(x, what=200, why=260, project=60) for x in rows(d.get('halted'))][:20] + [{'what': say(x['task'], 200), 'why': say(x.get('why') or 'محجوبة', 260), 'project': x['project']} for x in q['queue'] if x['status'] == 'blocked'][:10],
-            'next': [{'what': say(x['task'], 200), 'project': x['project'], 'why': say(x.get('why'), 200), 'urgent': x['priority'] == 'urgent'} for x in order[:12]], 'waiting': len(wait), 'closed': sum(x['status'] == 'done' for x in q['queue']),
+            'next': [{'what': say(x['task'], 200), 'project': x['project'], 'why': say(x.get('why'), 200), 'urgent': x['priority'] == 'urgent', **({'for': say(x['for'], 20)} if x.get('for') else {})} for x in order[:12]], 'waiting': len(wait), 'closed': sum(x['status'] == 'done' for x in q['queue']),
             'progress': [{'project': p, 'done': done[p], 'total': total[p]} for p in pids if total.get(p)]}
 
 
@@ -428,6 +432,24 @@ def claude():
     return claude_use.data()
 
 
+def codex():
+    from tools import codex_use
+    return codex_use.data()
+
+
+def crew():
+    """من يعمل على الاستوديو: كل عامل ومنصّته، وهل هو حاضر، ومهمته، وما حجزه. لا شيء حين لا شغل مشترك."""
+    import cycle, together
+    t = together.read(home() / 'together.json'); q = cycle.raw(); names = {x['id']: x for x in q['queue']}; lock = {n: x['lock'] for n, x in (q.get('at') or {}).items() if x.get('lock')}; out = []
+    for n, w in t['workers'].items():
+        held = [(k, c) for k, c in t['claims'].items() if c['by'] == n]; job = lock.get(n)
+        if w.get('left') and not held and not job: continue
+        out.append({'id': say(n, 20), 'platform': say(w.get('platform'), 20), 'state': 'left' if w.get('left') else 'away' if together.gone(t, n) else 'here', 'at': say(w.get('at'), 40), 'done': sum(x['by'] == n for x in t['done']),
+                    **({'job': {'what': say(names.get(job['task'], job)['task'], 200), 'project': job.get('project', ''), 'since': say(job.get('since'), 40)}} if job else {}),
+                    'works': [{'project': k.split('/')[0], 'work': say(k.split('/', 1)[1], 80), 'what': say(c.get('what'), 120), 'since': say(c['at'], 40)} for k, c in held][:12]})
+    return out or None
+
+
 def checks():
     """الفحص الخفيف قبل كلود، والرفع الذي يعيده السكربت، ومطابقة Drive، واختبارات الاستئناف كما سُجّلت أوقاتها."""
     from tools import due, uploads
@@ -437,7 +459,7 @@ def checks():
 
 def hub(pids):
     once = part('دورة الحياة', life, pids)      # تحتاجها صفحتان، وتُحسب مرة
-    out = dict(services=part('الخدمات', services, pids), bridges=part('الجاهزية', bridges, pids), lab=part('المختبر', lab), craft=part('المراجع', craft), tools=part('الأدوات', tools), calendar=part('التقويم', calendar, pids), notes=part('الملاحظات', notes), quality=part('الجودة', quality), cost=part('التكلفة', money), runs=part('سجل التشغيل', used, pids), health=part('الصحة', health), learn=part('التعلّم', learning, pids), claude=part('استهلاك كلود', claude), checks=part('الفحص الخفيف', checks), life=once, roi=part('العائد', returns, pids), fans=part('نمو الحسابات', fans, pids), staff=part('الموظفون', staff, pids), ops=part('غرفة العمليات', ops, pids, once), kit=part('مركز المهارات', kit), memory=part('الذاكرة', memory, pids), rules=part('الالتزام', rules, pids), growth=part('التطوير', growth))
+    out = dict(services=part('الخدمات', services, pids), bridges=part('الجاهزية', bridges, pids), lab=part('المختبر', lab), craft=part('المراجع', craft), tools=part('الأدوات', tools), calendar=part('التقويم', calendar, pids), notes=part('الملاحظات', notes), quality=part('الجودة', quality), cost=part('التكلفة', money), runs=part('سجل التشغيل', used, pids), health=part('الصحة', health), learn=part('التعلّم', learning, pids), claude=part('استهلاك كلود', claude), codex=part('استهلاك Codex', codex), crew=part('العمّال', crew), checks=part('الفحص الخفيف', checks), life=once, roi=part('العائد', returns, pids), fans=part('نمو الحسابات', fans, pids), staff=part('الموظفون', staff, pids), ops=part('غرفة العمليات', ops, pids, once), kit=part('مركز المهارات', kit), memory=part('الذاكرة', memory, pids), rules=part('الالتزام', rules, pids), growth=part('التطوير', growth))
     return {k: v for k, v in out.items() if v}
 
 

@@ -1,5 +1,5 @@
 """لقطات اللوحة وحال أفلامها. كل البيانات هنا مخترعة لمقهى تجريبي."""
-import base64, datetime as dt, hashlib, io, json, os, random, re, shutil, subprocess, tempfile, unittest
+import base64, datetime as dt, hashlib, io, json, os, random, re, shutil, subprocess, tempfile, unittest, zlib
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
@@ -371,6 +371,29 @@ class Pictures(Case):
         self.assertEqual(m.Shelf(9).get("picture","k",self.r/"deleted.png",make),second)
         gone=self.r/"thumb-1-1.webp"   # حذفها بناء آخر بين الفهرسة والقراءة
         self.assertEqual((m.uri(gone),m.area(gone),m.ground(gone,{})),(None,(None,None),None))
+    def test_a_film_rendered_on_another_machine_is_not_sent_back_to_recording(self):
+        """الفيلم على جهاز من صدّره، ولا يصل غيره إلا لقطته وتوقيت كلامه: بلاهما كانت لوحته تقول «تسجيل الصوت» لفيلم جاهز."""
+        film=self.script("tables-01")
+        self.assertEqual(m.progress("menu","tables-01")[0],"script")
+        f=film/"edit"/"take-01"/"timings.json"
+        board.write(f,{})
+        self.age(f,dt.timedelta(minutes=30))
+        self.assertEqual(m.progress("menu","tables-01"),("voice",m.clock((NOW-dt.timedelta(minutes=30)).timestamp())))
+        head="film-"+hashlib.sha256(b"menu/tables-01").hexdigest()[:16]
+        (meter.STATE/"thumbs").mkdir(parents=True)
+        (meter.STATE/"thumbs"/f"{head}-500-{int(NOW.timestamp())}.2.webp").write_bytes(b"x")
+        self.assertEqual(m.progress("menu","tables-01"),("rendered",m.clock(NOW.timestamp())))
+        self.assertEqual(m.progress("menu","chairs-01")[0],"")
+    def test_one_logo_on_two_machines_is_one_thumbnail(self):
+        """وقت الملف يختلف بين جهازين، فكان كل منهما يعيد صنع لقطة الآخر في كل بناء."""
+        f=self.r/"logo.png"
+        self.art().save(f)
+        crc=lambda x:zlib.crc32(x.read_bytes())
+        first=m.Shelf(9).get("logo","menu",f,m.emblem,mark=crc)
+        os.utime(f,(1,1))
+        self.assertEqual(m.Shelf(0).get("logo","menu",f,m.emblem,mark=crc),first)
+        self.art(grain=7).save(f)
+        self.assertNotEqual(m.Shelf(9).get("logo","menu",f,m.emblem,mark=crc),first)
     def test_a_new_cutting_rule_remakes_what_was_kept(self):
         f=self.r/"a.png"
         self.art().save(f)

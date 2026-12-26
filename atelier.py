@@ -291,8 +291,10 @@ def public_view(d):
     """A private dashboard projection with no file names, digests or raw media."""
     def keep(r,keys):return {k:r[k] for k in keys.split() if k in r}
     b=d['brand']
+    import together
+    here=lambda s:'away' if s=='missing' and together.on() else s      # الملف على جهاز العامل الذي صوّره، لا ضائع
     return dict(brand=dict(keep(b,'name build audience dialect fontName colors settings voiceReason voiceLocked voiceAt voiceProfile voiceDialect voiceSample'),provider=voice.PROVIDER,voice=b.get('voiceLabel',''),model=b.get('model') or voice.model_id(),logo=bool(b.get('logo'))),
-        shots=[dict(keep(x,'id feature build seen focus proof'),status=shot_status(d,x)) for x in d['shots'].values()],
+        shots=[dict(keep(x,'id feature build seen focus proof'),status=here(shot_status(d,x))) for x in d['shots'].values()],
         ideas=[dict(keep(x,'id kind title angle evidence market seen until url rival reference'),expired=expired(x)) for x in d['ideas'].values()],
         references=[keep(x,'id seconds cuts median pace motion pauses reading') for x in d['references'].values()],
         feedback=[keep(x,'id video run decision scope note second apply at') for x in d['feedback'].values()],
@@ -310,6 +312,6 @@ def report(p):
     if not v:return ''
     b=v['brand']
     return ('\n## غرفة الإنتاج V3\n\n'+
-        f"اللقطات الصالحة {sum(x['status']=='ready' for x in v['shots'])} من {len(v['shots'])} · "+
+        f"اللقطات الصالحة {sum(x['status'] in ('ready','away') for x in v['shots'])} من {len(v['shots'])} · "+
         f"الأفكار {len(v['ideas'])} · المراجع {len(v['references'])} · نسخ المونتاج {len(v['runs'])} · التجارب {len(v['tests'])}\n\n"+
         f"مراجعات تقنية {len(v['reviews'])} · ملاحظات المالك {len(v['feedback'])}. افتح تقرير HTML الخاص للتفاصيل.\n")

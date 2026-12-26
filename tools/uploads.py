@@ -22,6 +22,10 @@ STATES = {'sending': 'يُرفع الآن', 'waiting': 'ينتظر إعادة ا
 
 def home(): return board.state() / 'studio-overview' / 'uploads.json'
 def rows(): return board.read(home(), {}).get('rows', [])
+def ours(all_=None):
+    """ما سُلّم من هذا الجهاز: ملفه هنا. ورفع تعثّر عند عامل آخر يعيده هو."""
+    import together
+    who = together.me(); return [r for r in (rows() if all_ is None else all_) if not who or r.get('by', who) == who]
 def find(key): return next((r for r in rows() if r['id'] == key), None)
 def later(minutes): return (board.now() + dt.timedelta(minutes=minutes)).isoformat()
 
@@ -52,11 +56,12 @@ def keep(file, name):
 
 def begin(kind, project, name, file, sha, facts, work=''):
     """قبل أول بايت: الملف المعتمد وما قيس عنه في الدفتر. يعيد معرّف سطره."""
-    key = f'{sha[:12]}-{name}'
+    import together
+    key = f'{sha[:12]}-{name}'; together.fence(project, together.base(work or name), 'تسليم'); who = together.me()          # عمل بيد عامل آخر لا يُسلَّم من هنا
     with book() as all_:
         r = next((x for x in all_ if x['id'] == key), None)
         if not r: r = dict(id=key, kind=kind, project=project, work=work or name, name=name, file=str(Path(file).resolve()), held=keep(file, name), sha256=sha, size=os.path.getsize(file), at=board.now().isoformat(), tries=[]); all_.append(r)
-        r.update(facts=facts, state='sending', next=later(BUSY))
+        r.update(facts=facts, state='sending', next=later(BUSY), **({'by': who} if who else {}))
     return key
 
 
@@ -90,9 +95,9 @@ def settle(key, file_id):
         r = next((x for x in all_ if x['id'] == key), None)
         if not r: return
         if r.get('held'): Path(r['held']).unlink(missing_ok=True); r['held'] = ''
-        if not r['tries']: all_.remove(r); return
-        r['tries'].append(dict(at=board.now().isoformat(), ok=True)); r.update(state='done', next='', why='', fileId=file_id, doneAt=board.now().isoformat())
-    logged(r, True)
+        if not r['tries']: all_.remove(r); r = None
+        else: r['tries'].append(dict(at=board.now().isoformat(), ok=True)); r.update(state='done', next='', why='', fileId=file_id, doneAt=board.now().isoformat())
+    if r: logged(r, True)
 
 
 def rename(key, name):
@@ -116,7 +121,7 @@ def retry(now=False):
     with guard.open('w') as h:
         try: fcntl.flock(h, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError: return out                                     # إعادة أخرى تعمل الآن
-        for r in rows():
+        for r in ours():
             late = str(r.get('next')) <= board.now().isoformat()
             if r['state'] not in ('waiting', 'sending') or not (late or now and r['state'] == 'waiting'): continue
             if r['state'] == 'sending': r = failed(r['id'], 'انقطعت العملية أثناء الرفع قبل جوابه')

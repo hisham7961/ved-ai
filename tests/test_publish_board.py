@@ -59,5 +59,22 @@ class Room(unittest.TestCase):
         self.assertEqual(re.search(r'f\.size>(\d+)', page).group(1), re.search(r'getSize\(\)>(\d+)', code).group(1))
 
 
+class Pictures(unittest.TestCase):
+    """جهاز ثانٍ بلا لقطات الأعمال يبني لوحة سليمة الشكل: لا تحلّ محلّ لوحة كاملة عند المالك."""
+    def test_a_board_that_lost_its_pictures_is_not_sent(self):
+        d = lambda n: {'projects': [{'videos': [{'thumb': 'x'}] * n + [{'thumb': None}], 'pictures': [{'thumb': 'x'}, {}]}]}
+        with tempfile.TemporaryDirectory() as t, mock.patch.object(pb, 'PUBLISHED', Path(t) / 'published.json'), mock.patch('builtins.print'):
+            self.assertEqual((pb.pictures(d(9)), pb.before(), pb.poorer(d(0))), (10, 0, ''))                 # أول رفع لا سابق له
+            pb.told(ok=True, name='a', seen=pb.pictures(d(9))); self.assertEqual((pb.before(), pb.poorer(d(8))), (10, '')); self.assertIn('زامن الذاكرة أولاً', pb.poorer(d(2)))
+            pb.fail('انقطع الرفع'); self.assertEqual(pb.before(), 10); self.assertIs(json.loads(pb.PUBLISHED.read_text(encoding='utf-8'))['ok'], False)      # الفشل لا يمحو عدد ما عند المالك
+
+    def test_the_guard_stands_before_the_upload(self):
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t); (t / 'studio-20261227-0a0b0c0d.json').write_text(json.dumps({'schema': 2, 'demo': False, 'projects': [{'id': 'p', 'videos': [{'id': 'v', 'stage': 'ready', 'drive': 'x', 'thumb': None}]}]}), encoding='utf-8'); (t / 'published.json').write_text('{"seen": 100}')
+            with mock.patch.object(pb, 'EXPORT', t), mock.patch.object(pb, 'PUBLISHED', t / 'published.json'), mock.patch.object(pb, 'fresh'), mock.patch.object(pb, 'build', return_value=mock.Mock(returncode=0)), mock.patch.object(pb, 'look', side_effect=AssertionError('رُفع شيء')), mock.patch('builtins.print'), mock.patch.object(sys, 'argv', ['publish_board.py']):
+                self.assertEqual(pb.ship(), 1)
+                with mock.patch.object(sys, 'argv', ['publish_board.py', '--fewer']), self.assertRaisesRegex(AssertionError, 'رُفع شيء'): pb.ship()
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -658,6 +658,9 @@ def bank():
         if f.parts[-2] in SKIP: continue
         for k, v in ((load(f, {}) or {}).get('ideas') or {}).items():
             if isinstance(v, dict): out.append(Box(project=f.parts[-2], id=k, title=str(v.get('title') or k), text=' . '.join(str(v.get(x) or '') for x in ('title', 'angle')), date=str(v.get('at') or '')[:10]))
+    import together
+    for k, c in (together.table()['claims'].items() if together.on() else ()):      # ما يعمل عليه عامل آخر الآن ولم يصل إلى البنك بعد
+        if c['by'] != together.me() and c.get('what'): out.append(Box(project=k.split('/')[0], id=k.split('/')[1], title=f"{c['what'][:60]} (بيد {c['by']} الآن)", text=c['what'], date=c['at'][:10]))
     return out
 
 

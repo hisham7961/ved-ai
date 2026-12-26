@@ -113,5 +113,11 @@ def add(subs):
 
 def run(a):
     project = studio.slug(a.project)
-    if a.cmd == 'card': print(card(project, a.role, a.task, studio.slug(a.work) if a.work else '', a.files), end=''); return 0
-    row = handoff(project, a.work, a.stage, a.by, a.out, a.decision, a.next, a.waits) if a.stage else last(project, a.work); learn.need(row, 'لا تسليم مسجّلاً لهذا العمل'); print(told(row)); return 0
+    import together
+    if a.cmd == 'card':
+        if a.work and not together.on(): together.lone()
+        if a.work and together.on(): together.fence(project, together.base(studio.slug(a.work)), ' '.join(a.task.split())[:120], ((__import__('cycle').load().get('lock')) or {}).get('task', ''))          # أول بطاقة تحجز العمل لهذا العامل. وما هو بيد غيره لا تُصنع له بطاقة
+        print(card(project, a.role, a.task, studio.slug(a.work) if a.work else '', a.files), end=''); return 0
+    row = handoff(project, a.work, a.stage, a.by, a.out, a.decision, a.next, a.waits) if a.stage else last(project, a.work); learn.need(row, 'لا تسليم مسجّلاً لهذا العمل'); print(told(row))
+    if a.stage: together.sync('handoff', note=f'{project}/{a.work}')
+    return 0

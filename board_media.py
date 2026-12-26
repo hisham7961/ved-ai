@@ -6,7 +6,7 @@
 
     python3 board_media.py --seconds 30     يجهّز اللقطات الناقصة دفعةً بعد دفعة
 """
-import argparse, base64, datetime as dt, hashlib, io, json, os, pathlib, re, subprocess, sys, time
+import argparse, base64, datetime as dt, hashlib, io, json, os, pathlib, re, subprocess, sys, time, zlib
 import board, studio
 from tools import meter
 try: from PIL import Image, ImageChops, ImageFilter, ImageOps
@@ -115,11 +115,17 @@ def opening(pid,vid):
     """المشهد الأول من نصّ الفيلم المحلي."""
     s=stored(home(pid,vid)/"edit"/"creative.json",{}).get("scenes")
     return s[0] if isinstance(s,list) and s and isinstance(s[0],dict) else {}
+def exported(pid,vid):
+    """وقت آخر تصدير من اسم لقطته: الفيلم على جهاز من صدّره وحده، ولقطته تصل كل جهاز مع الذاكرة."""
+    head="film-"+hashlib.sha256((pid+"/"+vid).encode()).hexdigest()[:16]
+    return [int(m[1]) for f in (meter.STATE/"thumbs").glob(head+"-*.webp") if (m:=re.search(r"-\d+-(\d+)(?:\.\d+)?\.webp$",f.name))]
 def progress(pid,vid):
-    """أين وصل فيلم لم يُسلَّم: صُدِّر، أو سُجّل صوته، أو كُتب نصّه. والوقت وقت آخر ملف من تلك الخطوة."""
+    """أين وصل فيلم لم يُسلَّم: صُدِّر، أو سُجّل صوته، أو كُتب نصّه. والوقت وقت آخر ملف من تلك الخطوة.
+
+    وتوقيت الكلمات يُكتب مع كل تسجيل ويسافر مع الذاكرة، فيدلّ عليه وملفه على جهاز عامل آخر."""
     d=home(pid,vid)
-    for step,found in (("rendered","export/*.mp4"),("voice","edit/*/voice.mp3"),("script","edit/creative.json")):
-        times=[changed(f) for f in d.glob(found) if "silent" not in f.name]
+    for step,found in (("rendered","export/*.mp4"),("voice","edit/*/voice.mp3"),("voice","edit/*/timings.json"),("script","edit/creative.json")):
+        times=[changed(f) for f in d.glob(found) if "silent" not in f.name] or (exported(pid,vid) if step=="rendered" else [])
         if times: return step,clock(max(times))
     return "",None
 def halted(p):
@@ -276,13 +282,14 @@ class Shelf:
     def kept(self,kind,key):
         rows=self.have.get(kind+"-"+hashlib.sha256(key.encode()).hexdigest()[:16])
         return rows[-1] if rows else None
-    def get(self,kind,key,source,make,cut=""):
+    def get(self,kind,key,source,make,cut="",mark=None):
+        """mark: بصمة الأصل مكان وقته، لملف منه نسخة على كل جهاز (الشعار): وقته يختلف بينها، فيعيد كل جهاز صنع لقطة غيره."""
         old=self.kept(kind,key)
         if source is None or Image is None: return old   # الأصل غاب عن الجهاز: آخر ما صُنع منه يكفي للعرض
         try: st=source.stat()
         except OSError: return old
         head=kind+"-"+hashlib.sha256(key.encode()).hexdigest()[:16]
-        f=self.dir/f"{head}-{st.st_size}-{int(st.st_mtime)}{cut}.webp"
+        f=self.dir/f"{head}-{st.st_size}-{mark(source) if mark else int(st.st_mtime)}{cut}.webp"
         if f in self.have.get(head,[]): return f
         if time.monotonic()>=self.end:
             self.left+=1
@@ -584,7 +591,7 @@ def finish(data,seconds=9):
         ident=identity(p["id"])
         f=studio.project_dir(p["id"])/"library"/str(ident.get("logo") or "-")
         safe=re.fullmatch(r"[\w.-]+\.(?:png|webp|jpe?g)",f.name) and f.is_file() and not f.is_symlink()
-        f=shelf.get("logo",p["id"],f if safe else None,emblem)
+        f=shelf.get("logo",p["id"],f if safe else None,emblem,mark=lambda x:zlib.crc32(x.read_bytes()))
         p.update(logo=uri(f),logoGround=ground(f,ident))
     films=[(p["id"],v) for p in projects for v in p["videos"]]
     runs={(p["id"],vid):rows[-1]["run"] for p in projects for vid,rows in receipts(p["id"]).items()}

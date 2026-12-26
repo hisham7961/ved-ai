@@ -75,6 +75,25 @@ class Use(Base):
         self.log([said(1)], 's/subagents/agent-old.jsonl'); self.assertEqual((C.one('old', self.r)['level'], C.one('old', self.r)['think']), ('غير مكتوب', 0))      # سجل لا يذكر المستوى لا يُخمَّن له
         with self.assertRaises(ValueError): C.one('ghost', self.r)
 
+    def ran(self, cmd): return dict(type='assistant', timestamp='2026-12-24T10:00:00.000Z', message=dict(id='msg_c', content=[dict(type='tool_use', name='Bash', input=dict(command=cmd))]))
+    def ties(self): import board; return board.read(board.state() / 'studio-overview/claude.json', {}).get('works', {})
+
+    def test_an_agent_is_tied_to_its_work_by_its_own_card(self):
+        self.log([OWNER, self.ran('python3 lab.py card demo --role maker --work other --task x'), said(1)])                                                                        # بطاقة يكتبها المدير لغيره لا تربط أحداً
+        self.log([self.ran('python3 lab.py card demo --role maker --work scan --task "مشهد"'), said(2)], 's/subagents/agent-a1.jsonl')
+        self.log([self.ran('python3 lab.py handoff demo menu --stage edit --by maker --out x'), said(3)], 's/subagents/agent-a2.jsonl')
+        self.log([dict(type='user', message=dict(role='user', content='`python3 lab.py card demo --role reviewer --work scan --task y`')), said(4)], 's/subagents/agent-a3.jsonl')       # مراجع بلا أوامر: من البطاقة التي وصلته
+        self.log([self.ran('python3 lab.py card ghost --role maker --work scan --task x'), said(5)], 's/subagents/agent-a4.jsonl')                                                   # مشروع غير موجود
+        C.update(self.r); self.assertEqual(self.ties(), dict(a1=['demo/scan'], a2=['demo/menu'], a3=['demo/scan']))
+        self.log([self.ran('python3 lab.py card demo --role maker --work film --task x'), said(6)], 's/subagents/agent-a1.jsonl', 'a'); C.update(self.r); self.assertEqual(self.ties()['a1'], ['demo/film', 'demo/scan'])          # وأكمل عملاً ثانياً
+
+    def test_the_manager_share_goes_by_what_was_in_hand(self):
+        import board, together
+        held = [('demo/scan', '2026-12-24T10:00:00', '2026-12-24T11:00:00'), ('demo/menu', '2026-12-24T10:30:00', '')]
+        with patch.object(together, 'me', lambda: 'claude-1'), patch.object(together, 'spans', lambda: held):
+            self.log([OWNER, *(said(i, (0, 0, 100, 0), t) for i, t in enumerate(('2026-12-24T09:00:00.000Z', '2026-12-24T10:10:00.000Z', '2026-12-24T10:40:00.000Z', '2026-12-24T12:00:00.000Z')))]); C.update(self.r)
+        d = board.read(board.state() / 'studio-overview/claude.json', {}); self.assertEqual({k: (v['calls'], v['read']) for k, v in d['near'].items()}, {'demo/scan': (1.5, 150), 'demo/menu': (1.5, 150)}); self.assertEqual(d['days']['2026-12-24']['by']['claude-1']['calls'], 4)
+
     def test_no_word_leaves_the_log(self):
         self.log([OWNER, said(1), AGENT, said(2)]); C.update(self.r); kept = ''.join(f.read_text(encoding='utf-8') for f in (*(self.r / 'studio-state').rglob('*.json'), *(self.r / '.studio-local').rglob('*.json'))); self.assertIn('msg_1', kept); self.assertNotIn('السرّي', kept); self.assertNotIn('999999', kept); self.assertNotIn(SECRET, json.dumps(C.data(), ensure_ascii=False))
 

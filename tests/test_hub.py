@@ -109,5 +109,40 @@ class Hub(unittest.TestCase):
         got = hub.hub([])['craft'][0]; self.assertEqual((got['medium'], got['principle'], got['fits']), ('فيلم', 'مبدأ', ['product'])); self.assertNotIn('seen', got)
 
 
+class Crew(unittest.TestCase):
+    """عمّال على ذاكرة واحدة: من حاضر، وما بيده، وما صرفه كل عمل على كل منصّة."""
+    put = Hub.put
+
+    def setUp(self):
+        Hub.setUp(self); import cycle
+        p = mock.patch.object(cycle, 'STATE', self.r / '.studio-local/studio/cycle.json'); p.start(); self.addCleanup(p.stop)
+
+    def at(self, **k): import board; from datetime import timedelta; return (board.now() - timedelta(**k)).isoformat()
+
+    def shared(self):
+        w = lambda platform, **k: dict(platform=platform, token='t' * 12, since=self.at(days=1), **k)
+        self.put('studio-overview/together.json', dict(version=1, holds={}, done=[dict(key='one/old', by='claude-1', at=self.at(hours=9), end=self.at(hours=8))],
+                 workers={'claude-1': w('claude', at=self.at(minutes=1)), 'codex-1': w('codex', at=self.at(hours=20)), 'claude-2': w('claude', at=self.at(hours=30), left=self.at(hours=30))},
+                 claims={'one/menu': dict(by='claude-1', at=self.at(hours=1), what='مشهد', task='t-1'), 'two/film': dict(by='codex-1', at=self.at(hours=21))}))
+        task = dict(id='t-1', project='one', task='صورة: المنيو', priority='normal', status='active', seq=1)
+        self.put('../.studio-local/studio/cycle.json', dict(version=2, stopped=False, queue=[task, dict(id='t-2', project='two', task='فيلم', priority='normal', status='queued', seq=2, **{'for': 'codex'})], at={'claude-1': dict(lock=dict(task='t-1', project='one', since=self.at(hours=1)))}, cycles=[]))
+
+    def test_alone_there_is_no_crew(self): self.assertIsNone(hub.crew()); self.assertNotIn('crew', hub.hub(['one', 'two'])); self.assertNotIn('codex', hub.hub(['one', 'two']))
+
+    def test_who_works_on_what(self):
+        self.shared(); got = {x['id']: x for x in hub.crew()}; self.assertEqual({k: x['state'] for k, x in got.items()}, {'claude-1': 'here', 'codex-1': 'away'})          # من خرج وليس بيده شيء لا يُعرض
+        self.assertEqual((got['claude-1']['job']['what'], got['claude-1']['done'], [w['work'] for w in got['claude-1']['works']]), ('صورة: المنيو', 1, ['menu'])); self.assertEqual([w['project'] for w in got['codex-1']['works']], ['two']); self.assertNotIn('job', got['codex-1'])
+        self.assertNotIn('t' * 12, json.dumps(hub.crew()))                                                                                                              # رمز الجلسة لا يصل إلى اللوحة
+
+    def test_a_task_given_by_name_says_so(self): self.shared(); self.assertEqual([x.get('for') for x in hub.ops(['one', 'two'])['next']], ['codex'])
+
+    def test_each_video_shows_what_each_platform_spent(self):
+        n = lambda calls, **k: dict(calls=calls, fresh=100, write=0, read=900, out=10, **k); self.put('one/board.json', dict(videos=[dict(id='menu-ar', title='المنيو'), dict(id='menu-en', title='Menu')]))
+        self.put('studio-overview/claude.json', dict(days={}, agents=dict(a1=n(4), a2=n(6)), works=dict(a1=['one/menu-ar'], a2=['one/menu-ar', 'one/menu-en']), near={'one/menu': n(2.4), 'two/x': n(1)}))
+        self.put('studio-overview/codex.json', dict(days={}, agents={'c1#menu-en': n(5)}, works={'c1#menu-en': ['one/menu-en']}))
+        got = hub.made('one'); self.assertEqual({k: [x for x in ('claude', 'codex', 'near') if x in v] for k, v in got.items()}, {'menu-ar': ['claude', 'near'], 'menu-en': ['claude', 'codex']})          # حصّة المدير مرة واحدة، لا مرة لكل لغة
+        self.assertEqual((got['menu-ar']['claude']['calls'], got['menu-en']['claude']['calls'], got['menu-en']['codex']['calls'], got['menu-ar']['near']['calls']), (7, 3, 5, 2)); self.assertNotIn('codex', hub.made('two').get('x', {}))
+
+
 if __name__ == '__main__':
     unittest.main()

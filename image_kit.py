@@ -62,7 +62,7 @@ def send(file, sha, name, f):
     pack = board.state() / f['project'] / 'posts' / f"{f['topic']}-{f['kind']}-{f['lang']}.json"
     if pack.is_file() and f['slide'] <= 1:
         d = board.read(pack, {}); d['asset'] = {**(d.get('asset') or {}), 'name': name, 'fileId': g['id'], 'url': f"https://drive.google.com/file/d/{g['id']}/view"}; board.write(pack, d)
-    uploads.settle(key, g['id'])
+    uploads.settle(key, g['id']); __import__('together').sync('deliver', note=name)
     print(f'{name} · {sha[:12]} · {g["id"]}'); return 0
 
 
@@ -83,6 +83,9 @@ def main(argv=None):
     p.add_argument('project'); p.add_argument('topic'); p.add_argument('kind', choices=SIZE); p.add_argument('file', type=Path)
     p.add_argument('--title', required=True); p.add_argument('--products', default=''); p.add_argument('--slide', type=int, default=0); p.add_argument('--of', type=int, default=0); p.add_argument('--lang', choices=('ar', 'en'), default='ar'); p.add_argument('--folder', default=''); p.add_argument('--dry', action='store_true'); a = p.parse_args(argv)
     need(a.kind != 'carousel' or 0 < a.slide <= a.of, 'الكاروسيل يحتاج --slide و--of')
+    import together
+    try: a.dry or together.fence(a.project, together.base(a.topic), 'تسليم')          # عمل بيد عامل آخر لا يُسلَّم من هنا
+    except ValueError as e: need(False, str(e))
     pair = ready(a.project, a.kind, a.file, a.slide == a.of); rows = badges.load(board.state() / 'images.json', []); sha = hashlib.sha256(a.file.read_bytes()).hexdigest()
     need(all(r.get('sha256') != sha for r in rows), 'الملف نفسه مسلَّم من قبل'); name = name_for(rows, a.project, a.topic, a.kind, a.slide, a.lang)
     if a.dry: print('جاهز:', name); return 0

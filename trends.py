@@ -141,7 +141,10 @@ def due(today, state=STATE):
 if __name__ == '__main__':
     from tools import runs; runs.start(__file__)
     if len(sys.argv) == 3 and sys.argv[1] == 'save':
-        try: print('حُفظ:', '، '.join(f'{k} {v}' for k, v in save(json.loads(Path(sys.argv[2]).read_text(encoding='utf-8'))).items()))
+        import together
+        try:
+            with together.holding('trends', 'حفظ رصد اليوم', 5): got = save(json.loads(Path(sys.argv[2]).read_text(encoding='utf-8')))          # في الشغل المشترك: حافظ واحد للرصد، وما حفظه يصل إلى الباقين
+            print('حُفظ:', '، '.join(f'{k} {v}' for k, v in got.items()))
         except ValueError as e: sys.exit('توقف: ' + str(e))
     elif len(sys.argv) >= 2 and sys.argv[1] == 'due':
         a, b = due(sys.argv[2] if len(sys.argv) > 2 else date.today().isoformat()); print('يُعاد فحصه الآن:', len(a)); [print(' ', *x, sep=' · ') for x in a]; print('سارٍ:', len(b)); [print(' ', *x, sep=' · ') for x in b]

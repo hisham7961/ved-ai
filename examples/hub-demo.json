@@ -756,6 +756,85 @@
         "url": "https://www.facebook.com/relay.demo",
         "rows": []
       }
+    ],
+    "codex": {
+      "at": "2026-12-18T01:50:00+03:00",
+      "since": "2026-12-17T09:00:00+03:00",
+      "main": {
+        "calls": 42,
+        "fresh": 900000,
+        "write": 0,
+        "read": 5200000,
+        "out": 60000,
+        "total": 6160000
+      },
+      "agents": {
+        "calls": 18,
+        "fresh": 300000,
+        "write": 0,
+        "read": 1500000,
+        "out": 40000,
+        "total": 1840000
+      },
+      "share": {
+        "at": "2026-12-17T22:40:00Z",
+        "windows": [
+          {
+            "used": 12.5,
+            "minutes": 300,
+            "resets": 1797552000
+          },
+          {
+            "used": 40,
+            "minutes": 10080,
+            "resets": 1797984000
+          }
+        ]
+      },
+      "days": [
+        {
+          "day": "2026-12-17",
+          "main": 6160000,
+          "agents": 1840000
+        }
+      ]
+    },
+    "crew": [
+      {
+        "id": "claude-1",
+        "platform": "claude",
+        "state": "here",
+        "at": "2026-12-18T02:10:00+03:00",
+        "done": 12,
+        "job": {
+          "what": "كاروسيل المنيو الشتوي",
+          "project": "menu",
+          "since": "2026-12-18T01:30:00+03:00"
+        },
+        "works": [
+          {
+            "project": "menu",
+            "work": "winter",
+            "what": "كاروسيل المنيو الشتوي",
+            "since": "2026-12-18T01:30:00+03:00"
+          }
+        ]
+      },
+      {
+        "id": "codex-1",
+        "platform": "codex",
+        "state": "away",
+        "at": "2026-12-17T16:00:00+03:00",
+        "done": 3,
+        "works": [
+          {
+            "project": "relay",
+            "work": "queue-time",
+            "what": "",
+            "since": "2026-12-17T15:20:00+03:00"
+          }
+        ]
+      }
     ]
   },
   "project": {
@@ -1036,6 +1115,17 @@
           "total": 48000000,
           "read": 44000000,
           "of": 2
+        },
+        "codex": {
+          "calls": 14,
+          "total": 2600000,
+          "read": 1300000,
+          "of": 1
+        },
+        "near": {
+          "calls": 9,
+          "total": 5100000,
+          "read": 5000000
         }
       },
       "winter": {

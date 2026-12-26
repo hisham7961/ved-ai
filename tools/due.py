@@ -47,7 +47,7 @@ def facts(home):
     """ما يُقرأ من الذاكرة الخاصة (مجلد studio-overview) للفحص. ملف غائب أو معطوب لا يوقفه."""
     home = Path(home)
     last = max((f.stem for f in (home / 'trends').glob('20*.json')), default='')
-    return dict(trends=last, ideas=ideas(home), uploads=[r for r in (read(home / 'uploads.json', {}) or {}).get('rows', []) if isinstance(r, dict) and r.get('state') != 'done'])
+    return dict(trends=last, ideas=ideas(home), uploads=[r for r in __import__('tools.uploads', fromlist=['ours']).ours((read(home / 'uploads.json', {}) or {}).get('rows', [])) if isinstance(r, dict) and r.get('state') != 'done'])
 
 
 def scope(d):

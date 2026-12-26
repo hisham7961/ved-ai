@@ -404,6 +404,10 @@ def guard(sig,model,characters):
     rows=history()
     old=next((r for r in rows if r['fingerprint']==sig),None)
     if old:
+        if not old['file'] and old['kind']=='film':      # سجّله عامل آخر: يُجلب ملفه إلى مكانه نفسه بدل أن يُدفع ثمنه مرتين
+            import together
+            from tools import meter
+            old['file']=together.bring(old['digest'],meter.STATE/'projects'/old['project']/'videos'/old['video']/'edit'/old['take']/'voice.mp3')
         where=old['file'] or f"{old['project']}/{old['video']}/{old['take']} وملفه غير موجود هنا، فاستعده من النسخة الاحتياطية"
         raise Held('توقف قبل الإرسال: هذا النصّ مسجّل سابقاً بالراوي والمحرّك والتوجيه نفسها. أعد استعماله بلا رصيد: '+where)
     for folder,*_ in takes():
@@ -464,10 +468,13 @@ def generate(folder,lines,vid,model,approved=False,fps=60,say=None,settings=None
     if not all(shutil.which(k) for k in ('ffmpeg','ffprobe')):raise ValueError('Install ffmpeg and ffprobe before synthesis')
     if folder.exists():raise FileExistsError('Take already exists. Reuse it or inspect before trying another take.')
     near(text)
-    with turn():                                     # الحكم وكتابة الطلب معاً: أصوات متزامنة لا تتجاوز السقف معاً
-        guard(sig,model,len(text))
-        folder.mkdir(parents=True)
-        write_json(folder/'request.json',dict(meta,lines=lines,said=said) if said else meta)
+    import together
+    def ask():
+        with turn():                                 # الحكم وكتابة الطلب معاً: أصوات متزامنة لا تتجاوز السقف معاً
+            guard(sig,model,len(text))
+            folder.mkdir(parents=True,exist_ok=True)
+            write_json(folder/'request.json',dict(meta,lines=lines,said=said) if said else meta)
+    together.deal(ask,'voice',[folder/'request.json'],must=True)      # وفي الشغل المشترك يراه العمّال كلهم قبل أن يُصرف: لا يُسجَّل نصّ واحد مرتين
     extra={}
     if settings:extra['settings']=settings
     if said:extra['both']=True
@@ -483,6 +490,7 @@ def generate(folder,lines,vid,model,approved=False,fps=60,say=None,settings=None
     write_json(folder/'receipt.json',meta)
     from tools import runs
     runs.note(credits=cost)                          # الكلفة في سطر هذا التشغيل من السجل
+    together.store(media);together.sync('voice')     # ما دُفع ثمنه يصل بملفه إلى العامل الآخر
     if said:
         write_json(folder/'raw-timing.said.json',align)
         try:align=realign(lines,align,said)

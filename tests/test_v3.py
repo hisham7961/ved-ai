@@ -79,6 +79,7 @@ class Production(unittest.TestCase):
         with self.assertRaises(ValueError):self.plan()
         self.file.unlink()
         self.assertEqual(lab.dashboard('menu')['shots'][0]['status'],'missing')
+        with patch('together.on',lambda:True):self.assertEqual(lab.dashboard('menu')['shots'][0]['status'],'away')      # محفوظة على جهاز من صوّرها
         lab.update('menu',[dict(self.brand,build='two')])
         self.assertEqual(lab.dashboard('menu')['shots'][0]['status'],'outdated')
     def test_unsafe_paths_and_unreviewed(self):

@@ -39,6 +39,8 @@ def looks(plan):
 def main(video, cut, name, note='', lang='ar', bleed='', kit=''):
     src = ROOT / '.studio-local/projects' / P / 'videos' / video / 'export' / f'{cut}.mp4'
     if not src.is_file(): print('لا ملف:', src); return 1
+    import together
+    together.fence(P, together.base(video), 'تسليم')          # قبل أول فحص: عمل بيد عامل آخر لا يُفحص هنا ولا يُرفع
 
     # اسم الملف يُفحص **قبل الرفع**، بقاعدة اللوحة نفسها: `board.receipt` يرفض
     # كل اسم خارج [a-z0-9_-]، فاسمٌ عربي يُرفع بنجاح ثم تنهار اللوحة عليه،
@@ -263,4 +265,6 @@ if __name__ == '__main__':
     argv, kit = sys.argv[1:], ''
     if '--kit' in argv: i = argv.index('--kit'); kit = argv[i + 1]; del argv[i:i + 2]
     if len(argv) < 3: print(__doc__); sys.exit(2)
-    sys.exit(main(*argv, **({'kit': kit} if kit else {})))
+    try: code = main(*argv, **({'kit': kit} if kit else {}))
+    except ValueError as e: sys.exit(f'توقف: {e}')
+    __import__('together').sync('deliver', note=argv[0]); sys.exit(code)

@@ -2,6 +2,7 @@
 
     python3 tools/claude_use.py              يقرأ ما جدّ منذ آخر مرة ويطبع الملخّص
     python3 tools/claude_use.py link AGENT PROJECT/VIDEO… [--card]   أي أعمال صنعها وكيل بعينه، و--card إن بدأ من بطاقة وتسليم، فتُقارن الطريقتان
+    python3 tools/claude_use.py links        يربط من سبق بأعماله من أمر بطاقته، والجديد يُربط وحده
     python3 tools/claude_use.py heads        يقيّد ما وصل كل وكيل سابق في أول نداء، من رأس سجله
     python3 tools/claude_use.py compare اسم=AGENT…   موظفون جنباً إلى جنب: مستوى التفكير الذي عملوا به فعلاً كما كتبه السجل، وكلفتهم، ودقائق تفكيرهم
 
@@ -32,6 +33,7 @@ AT = re.compile(rb'"timestamp":"([0-9T:.-]+Z?)"')
 NUM = {k: re.compile(rb'"%s":(\d+)' % f) for k, f in dict(fresh=b'input_tokens', write=b'cache_creation_input_tokens', read=b'cache_read_input_tokens', out=b'output_tokens').items()}
 ORIGIN = re.compile(rb'"origin":\{"kind":"([a-z-]+)"(.{0,200})', re.S)
 TURN = re.compile(rb'"turnOrigin":"([a-z_]+)"')
+CARD = re.compile(rb'lab\.py card ([a-z0-9-]+) (?:(?!lab\.py)[^\n]){0,1500}?--work ([a-z0-9][a-z0-9_-]+)|lab\.py handoff ([a-z0-9-]+) ([a-z0-9][a-z0-9_-]+) --stage')      # أمر البطاقة أو التسليم: لأي عمل
 LEVEL, THINK = re.compile(rb'"perTurnEffort":"([a-z]+)"'), re.compile(rb'"thinkingDurationMs":(\d+)')
 
 
@@ -49,6 +51,38 @@ def cause(line, was):
     if t == 'peer': return 'agent'
     if t == 'task_notification': return ('background' if b'"producer"' in o[2] else 'schedule') if o else was if was in ('background', 'schedule') else 'background'      # بعد ضغط المحادثة يبقى الدور على سببه الأول
     return 'other'
+
+
+def cards(line):
+    """الأعمال التي فُتحت لها بطاقة أو سُجّل تسليم في هذا السطر، من نصّ الأمر وحده."""
+    return [f'{a or c}/{b or e}' for a, b, c, e in ((x.decode() for x in m) for m in CARD.findall(line))]
+
+
+def linked(f, at=0, most=8_000_000):
+    """عمل الوكيل من سجله: ما فتح بطاقته أو سجّل تسليمه بنفسه. ومن لا يشغّل أوامر (المراجع) فمن البطاقة التي وصلته في تكليفه.
+    يُقرأ ما جدّ بعد at وحده، وأول السجل عند ربط من سبق: البطاقة أول ما يفعله الوكيل، والسجل قد يبلغ مئة ميغابايت."""
+    own, given = [], []
+    with open(f, 'rb') as h:
+        h.seek(at)
+        for line in h:
+            if h.tell() - at > most: break
+            if b'lab.py ' not in line: continue
+            if b'"type":"tool_use"' in line: own += cards(line)
+            elif not at and b'"type":"user"' in line and b'"tool_result"' not in line: given += cards(line)
+    return [w for w in dict.fromkeys(own or given) if (board.state() / w.split('/')[0] / 'board.json').is_file()]
+
+
+def put(d, t, n, sub, who=''):
+    """نداء واحد في يومه: للمدير أو للوكلاء، وللعامل الذي أجراه حين يعمل أكثر من عامل."""
+    x = d['days'].setdefault(day(t), {}); add(x.setdefault('agents' if sub else 'main', {}), n)
+    if who: add(x.setdefault('by', {}).setdefault(who, {}), n)
+    return x
+
+
+def shared(d, t, n, open_):
+    """حصّة المدير من أعمال كانت محجوزة له لحظة النداء، بالتساوي بينها. تقدير بالوقت، ويُقال كذلك."""
+    now_ = [w for w, a, b in open_ if a <= t[:19] and (not b or t[:19] <= b)]
+    for w in now_: x = d.setdefault('near', {}).setdefault(w, dict.fromkeys(KEYS, 0)); [x.__setitem__(k, round(x[k] + (1 if k == 'calls' else n[k]) / len(now_), 3)) for k in KEYS]
 
 
 def scan(path, at, seen, was=''):
@@ -82,6 +116,8 @@ def update(root=None):
     """يضيف ما جدّ إلى المجموع. المواضع والمعرّفات في .studio-local، فجهاز آخر يبدأ سجله ولا يمحو سابقه."""
     home = folder(root); keep = meter.STATE / 'claude-use.json'; out = board.state() / 'studio-overview' / 'claude.json'
     if not home.is_dir(): return board.read(out, {})
+    import together
+    who = together.me(); mine = together.spans() if who else []
     with board.locked('claude-use'):
         d = board.read(out, {}) or dict(days={}, agents={}, works={}, since=''); k = board.read(keep, {}) or dict(files={}, seen=[]); seen = {x.encode() for x in k['seen']}
         for f in sorted(home.rglob('*.jsonl')):
@@ -89,20 +125,22 @@ def update(root=None):
             if f.stat().st_size <= s['at']: continue
             sub = 'subagents' in f.parts; at, calls, turns, was = scan(f, s['at'], seen, s.get('was', '')); ctx = s.get('ctx', 0); seen |= set(calls)
             for t, c, n in calls.values():
-                x = d['days'].setdefault(day(t), {}); add(x.setdefault('agents' if sub else 'main', {}), n)
+                x = put(d, t, n, sub, who)
                 if not sub:
+                    shared(d, t, n, mine)
                     add(x.setdefault('why', {}).setdefault(c or 'other', {}), n)
                     if n['write'] > COLD: x['cold'] = x.get('cold', 0) + 1; x['coldWrite'] = x.get('coldWrite', 0) + n['write']
                     d['context'] = n['read'] + n['write'] + n['fresh']
                 else:
                     a = d['agents'].setdefault(re.sub(r'^agent-', '', f.stem), {})
-                    if 'parts' not in a: a.update(head(f))      # ما وصله قبل أن يفتح شيئاً
+                    if 'parts' not in a: a.update(head(f), **({'by': who} if who else {}))      # ما وصله قبل أن يفتح شيئاً
                     add(a, n)
                     if late(n, ctx):
                         for y in (x, a): y['late'] = y.get('late', 0) + 1; y['lateWrite'] = y.get('lateWrite', 0) + n['write']
                 ctx = n['fresh'] + n['write'] + n['read']
                 if not d['since'] or t < d['since']: d['since'] = t
             k['files'][name] = dict(at=at, was=was, ctx=ctx)
+            if sub and (w := linked(f, s['at'])): tie(d, re.sub(r'^agent-', '', f.stem), w, True)
             if not sub:
                 for t, c in turns:
                     if t: x = d['days'].setdefault(day(t), {}).setdefault('turns', {}); x[c] = x.get(c, 0) + 1
@@ -110,12 +148,17 @@ def update(root=None):
     return d
 
 
+def tie(d, agent, works, card):
+    d.setdefault('works', {})[agent] = sorted({*d['works'].get(agent, []), *works})
+    if card: d['carded'] = sorted({*d.get('carded', []), agent})
+
+
 def link(agent, works, card=False):
     """يقيّد أعمال وكيل. استهلاكه يُقسم عليها بالتساوي حين تتعدّد، ويُقال ذلك."""
     out = board.state() / 'studio-overview' / 'claude.json'
     for w in works:
         if not re.fullmatch(r'[a-z0-9-]+/[a-z0-9_-]+', w) or not (board.state() / w.split('/')[0] / 'board.json').is_file(): raise ValueError(f'العمل بصيغة PROJECT/VIDEO: {w}')
-    with board.locked('claude-use'): d = board.read(out, {}) or dict(days={}, agents={}, works={}, since=''); d.setdefault('works', {})[agent] = sorted({*d.get('works', {}).get(agent, []), *works}); d['carded'] = sorted({*d.get('carded', []), *([agent] if card else [])}); board.write(out, d)
+    with board.locked('claude-use'): d = board.read(out, {}) or dict(days={}, agents={}, works={}, since=''); tie(d, agent, works, card); board.write(out, d)
     return d['works'][agent]
 
 
@@ -226,7 +269,19 @@ def data(days=14):
                 days=[dict(day=k, main=total(x.get('main') or {}), agents=total(x.get('agents') or {}), cost=cost(x.get('main') or {}, True) + cost(x.get('agents') or {}), calls=(x.get('main') or {}).get('calls', 0) + (x.get('agents') or {}).get('calls', 0)) for k, x in last.items()], share=None, first=firsts(d), compare=campaigns(d))
 
 
+def links():
+    """من سبق ولم يُربط بعمله: يُربط من أمر بطاقته في سجله. وما رُبط باليد يبقى كما هو."""
+    out = board.state() / 'studio-overview' / 'claude.json'; d = board.read(out, {}) or {}; new = {}
+    for f in folder().rglob('subagents/**/agent-*.jsonl') if d.get('agents') else ():
+        if f.stem[6:] in d['agents'] and not (d.get('works') or {}).get(f.stem[6:]) and (w := linked(f)): new[f.stem[6:]] = w
+    with board.locked('claude-use'):
+        d = board.read(out, {}) or {}; [tie(d, a, w, True) for a, w in new.items()]
+        if new: board.write(out, d)
+    return len(new)
+
+
 def main(argv):
+    if argv[:1] == ['links']: print(f'رُبط {links()} وكيلاً بأعماله من بطاقاتهم'); return 0
     if argv[:1] == ['heads']:
         out = board.state() / 'studio-overview' / 'claude.json'; n = 0
         with board.locked('claude-use'):

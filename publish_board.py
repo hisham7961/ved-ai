@@ -12,6 +12,7 @@
 
     python3 publish_board.py [--dry]
     python3 publish_board.py --installed   # بعد أن ينسخ المالك القالب الجديد إلى مشروعه
+    python3 publish_board.py --fewer       # لوحة صورها أقل من السابقة بالخُمس، والنقص مقصود
     python3 publish_board.py --installed --code   # ونسخ معه ملف Code الجديد: يتّسع التقرير لما يقبله
 """
 import contextlib, datetime, hashlib, io, json, pathlib, re, subprocess, sys, urllib.request
@@ -21,14 +22,30 @@ REPORTS = '1uqxH-MrilD9EpfrB5lIBYbj72ekgNLcI'   # مجلد التقارير ال
 NAME = re.compile(r'^studio-[0-9]{8}-[0-9a-f]{8}\.json$')
 EXPORT = ROOT / '.studio-local/projects/studio-overview/videos/dashboard/export'
 DEPLOYED = ROOT / 'google-app' / 'deployed.json'
+PUBLISHED = ROOT / 'studio-state/studio-overview/published.json'
 DICTS = ('roles', 'stat', 'mode', 'stage')
 
 
+def before():
+    """كم صورة مصغّرة كانت في آخر لوحة وصلت إلى المالك."""
+    try: return int(json.loads(PUBLISHED.read_text(encoding='utf-8')).get('seen') or 0)
+    except (OSError, ValueError, TypeError): return 0
+
+
+def pictures(d): return sum(bool(x.get('thumb')) for p in d['projects'] for x in (*p.get('videos', []), *p.get('pictures', [])))
+
+
+def poorer(d):
+    """جهاز بلا أصول الصور ولا لقطاتها يبني لوحة سليمة الشكل وفارغة الصور: لا تحلّ محلّ لوحة كاملة عند المالك."""
+    seen, was = pictures(d), before()
+    return f'{seen} صورة في هذه اللوحة، وفي التي عند المالك {was}: لقطات الأعمال ليست على هذا الجهاز. زامن الذاكرة أولاً: together.py sync. وإن كان النقص مقصوداً: --fewer' if seen < was * .8 else ''
+
+
 def told(**row):
-    """حال آخر رفع في الذاكرة: تقوله صفحة الصحة، فلا يمرّ فشل ولا تأخر صامتاً."""
+    """حال آخر رفع في الذاكرة: تقوله صفحة الصحة، فلا يمرّ فشل ولا تأخر صامتاً. وعدد صوره (seen) يبقى حتى الرفع الذي يليه."""
     try:
         import board
-        board.write(ROOT / 'studio-state/studio-overview/published.json', dict(at=board.now().isoformat(), **row))
+        board.write(PUBLISHED, dict({'seen': n} if (n := before()) else {}, at=board.now().isoformat(), **row))
     except (OSError, ValueError) as e: print('  لم تُكتب حال الرفع:', e)
 
 
@@ -137,13 +154,22 @@ def fresh():
     """سكربتات قبل البناء، بلا كلود: يُعاد الرفع المتعثّر من ملفه، وتُقرأ أعداد كلود الجديدة، ويُطابَق ما على Drive مرة في اليوم. وتعذّر أيّها يُذكر ولا يوقف اللوحة."""
     try: old = (datetime.datetime.now(datetime.timezone.utc) - datetime.datetime.fromisoformat(json.loads((ROOT / 'studio-state/studio-overview/drive-check.json').read_text(encoding='utf-8'))['at'])).total_seconds() > 72000
     except (OSError, ValueError, KeyError): old = True
-    for cmd in (['deliver.py', '--retry'], ['tools/claude_use.py'], *([['deliver.py', '--verify']] if old else [])):
+    for cmd in (['deliver.py', '--retry'], ['tools/claude_use.py'], ['tools/codex_use.py'], *([['deliver.py', '--verify']] if old else [])):
         try: r = subprocess.run(['python3', *cmd], capture_output=True, text=True, cwd=ROOT, timeout=900)
         except subprocess.TimeoutExpired: print('تنبيه: طال ولم يكتمل:', *cmd); continue
         if r.returncode: print('تنبيه:', *cmd, '·', (r.stdout.strip() or r.stderr.strip())[-300:])
 
 
 def main(dry=False):
+    """عامل واحد يرفع اللوحة في كل لحظة، بعد أن يقرأ ما فعله غيره: لا تسبق لوحة قديمة لوحة أحدث منها."""
+    import together
+    if dry: return ship(dry)
+    try:
+        with together.holding('board', 'رفع اللوحة'): return ship()
+    except ValueError as e: return fail(str(e))
+
+
+def ship(dry=False):
     if not dry: fresh()
     r = build()
     if r.returncode:
@@ -173,6 +199,9 @@ def main(dry=False):
           f'{len(vids)} فيديو · {len(linked)} برابط Drive')
     if not linked:
         return fail('لا رابط Drive في أي فيديو — راجع الإيصالات')
+
+    if (why := poorer(d)) and '--fewer' not in sys.argv:
+        return fail(why)
 
     why = None if dry else look()          # الشكل قبل البيانات: تقرير فيه قيم جديدة لا يسبق القالب الذي يعرفها
     if why:
@@ -220,7 +249,7 @@ def main(dry=False):
         back = resp.read()
     if hashlib.sha256(back).hexdigest() != hashlib.sha256(src.read_bytes()).hexdigest():
         return fail('الملف على Drive لا يطابق المبنيّ محلياً')
-    told(ok=True, name=src.name, data=d.get('at'))
+    told(ok=True, name=src.name, data=d.get('at'), seen=pictures(d))
     print(f'✓ اللوحة محدَّثة · {src.name} · {fid}')
     print(f'  الوقت الذي يظهر للمالك: {d.get("at")}')
     # اللوحة لا تتوقّف على صورة، لكن الناقص يُذكر باسمه في آخر كل دورة (المالك ٢٠٢٦-١٢-٢٣)

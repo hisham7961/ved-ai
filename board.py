@@ -1,7 +1,7 @@
 """Content Studio V2. Build mobile HTML + JSON + a private repository summary.
 Creates no OAuth session, never calls the network and never commits a file.
 """
-import argparse, datetime as dt, hashlib, json, math, re, sys
+import argparse, datetime as dt, hashlib, json, math, re, sys, threading
 from pathlib import Path
 from tools import meter
 import studio,team
@@ -32,12 +32,33 @@ def write(path,data):
         tmp.replace(path)
     finally: tmp.unlink(missing_ok=True)
 import contextlib
+_inside=threading.local()          # هل هذا الخيط داخل قفل كتابة الآن؟
 @contextlib.contextmanager
 def locked(name):
     """كاتب واحد لملف مشترك في كل لحظة: القراءة والتعديل والكتابة داخل القفل."""
     import fcntl
     f=meter.STATE/"locks"/f"{studio.slug(name)}.lock"; f.parent.mkdir(parents=True,exist_ok=True)
-    with f.open("w") as h: fcntl.flock(h,fcntl.LOCK_EX); yield
+    with f.open("w") as h:
+        fcntl.flock(h,fcntl.LOCK_EX)
+        with gate(): yield
+@contextlib.contextmanager
+def gate(alone=False,wait=60):
+    """باب الذاكرة: كل كاتب بقفله يمرّ مع غيره، ودمج ما وصل من عامل آخر (together.py) يمرّ وحده. فلا تقع قراءة قبل الدمج وكتابتها بعده."""
+    import fcntl,time
+    if alone and getattr(_inside,"n",0): raise ValueError("لا مزامنة من داخل كتابة مفتوحة: يكمل الكاتب أولاً")          # وإلا انتظر نفسه دقيقة
+    f=meter.STATE/"locks"/"memory.gate"; f.parent.mkdir(parents=True,exist_ok=True)
+    with f.open("w") as h:
+        if not alone: fcntl.flock(h,fcntl.LOCK_SH)
+        else:
+            end=time.time()+wait
+            while True:
+                try: fcntl.flock(h,fcntl.LOCK_EX|fcntl.LOCK_NB); break
+                except BlockingIOError:
+                    if time.time()>end: raise ValueError("ملفات الذاكرة مشغولة بكاتب آخر على هذا الجهاز. أعد الأمر بعد دقيقة، ولم يضع شيء")
+                    time.sleep(.05)
+        _inside.n=getattr(_inside,"n",0)+(not alone)
+        try: yield
+        finally: _inside.n-=not alone
 def clean(v,n=200):
     if v is None: return ""
     if not isinstance(v,str): raise ValueError("Expected short text, got "+type(v).__name__)
@@ -192,10 +213,12 @@ def cycle_state(at=None):
     f=meter.STATE/"studio"/"cycle.json"
     if not f.is_file(): return None
     c=read(f,{})
-    if c.get("version")!=1: raise ValueError("Unknown cycle state")
+    if c.get("version") not in (1,2): raise ValueError("Unknown cycle state")
     keep=lambda r,ks:{k:r[k] for k in ks.split() if k in r} if r else None
+    locks=sorted([{**x["lock"],"worker":n} for n,x in (c.get("at") or {}).items() if x.get("lock")],key=lambda x:x["since"],reverse=True) if c["version"]==2 else [c["lock"]] if c.get("lock") else []      # في الشغل المشترك (together.py) لكل عامل قفله
+    if c["version"]==2: c["resumeAt"]=min((x["resumeAt"] for x in c.get("at",{}).values() if x.get("resumeAt")),default=None)
     out=dict(stopped=bool(c.get("stopped")),cycles=num(c.get("cycles")) or 0,
-        running=keep(c.get("lock"),"task project since plannedAt driftSec trigger"),
+        running=keep(locks[0] if locks else None,"task project since plannedAt driftSec trigger worker"),
         last=keep(c.get("lastCycle"),"id project startedAt plannedAt driftSec trigger endedAt status result"),
         resumeAt=clean(c.get("resumeAt"),40),
         nextChoice=keep(c.get("nextChoice"),"project reason chosenBy at"),
@@ -205,13 +228,13 @@ def cycle_state(at=None):
     def ago(s):
         try: return at-dt.datetime.fromisoformat(iso(s))
         except (ValueError,AttributeError): return None
-    since=ago((out["running"] or {}).get("since"))
-    live=since is not None and dt.timedelta(0)<=since<dt.timedelta(hours=6)
+    fresh=lambda x:(lambda s:s is not None and dt.timedelta(0)<=s<dt.timedelta(hours=6))(ago((x or {}).get("since")))
+    live=fresh(out["running"]); out["also"]=[keep(x,"task project since worker") for x in locks[1:] if fresh(x)]; alive={x["task"] for x in locks if fresh(x)}
     if out["running"] and not live:
         out["stale"]={**out["running"],"nextChoice":out["nextChoice"]}
         out.update(running=None,nextChoice=None)
     for x in out["queue"]:
-        if x["status"]=="running" and not live: x["status"]="blocked"
+        if x["status"]=="running" and x["id"] not in alive: x["status"]="blocked"
     due=ago(out["resumeAt"])
     out["mode"]="cycles" if not out["stopped"] and (live or due is not None and due<dt.timedelta(0)) else "conversation"
     return out

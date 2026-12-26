@@ -133,7 +133,10 @@ def start(file):
     fd, path = tempfile.mkstemp(prefix='run-', suffix='.json'); os.close(fd)
     pid = os.fork()
     if not pid:
-        os.environ.update(STUDIO_RUN_NOTE=path, STUDIO_RUN_VIA=name)
+        first = not os.environ.get('STUDIO_RUN_VIA'); os.environ.update(STUDIO_RUN_NOTE=path, STUDIO_RUN_VIA=name)
+        if first and name not in ('together.py', 'cycle.py') and (ROOT / '.studio-local/shared/me.json').is_file():          # شغل مشترك: ما وصل من عامل آخر يُقرأ قبل العمل، وكلمة «وقّف» أولها
+            try: import together; together.beat()
+            except Exception as e: print('لم تُقرأ الذاكرة المشتركة:', type(e).__name__, file=sys.stderr)
         old = sys.excepthook; sys.excepthook = lambda *a: (note(crash=1), old(*a))          # انهيار لا رفض: رمز الاثنين ١
         if need: os.setpgid(0, 0)          # عملية ثقيلة: تُوقف هي وما ولّدته معاً
         return
