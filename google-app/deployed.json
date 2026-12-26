@@ -1,5 +1,5 @@
 {
- "since": "2026-12-25",
+ "since": "2026-12-26",
  "note": "القالب المركّب خلف الرابط الدائم في حساب المالك. لا يتغيّر بتعديل Dashboard.html هنا، بل حين ينسخ المالك القالب الجديد إلى مشروعه؛ عندها شغّل: python3 publish_board.py --installed",
  "roles": [
   "analyst",
@@ -42,5 +42,5 @@
  ],
  "drive": true,
  "limit": 12000000,
- "sha256": "1c49b15bacd5de0ab6f100af28d30ef1c270556c19b75731db6239ab7a11ec84"
+ "sha256": "95deae9dfb74849421ca051c137e4647e37ed981b6ff7e18992a0480ec688151"
 }
