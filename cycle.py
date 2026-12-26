@@ -114,8 +114,8 @@ def watch(minutes, every, sleep=time.sleep):
         sleep(min(every, max(1, (t - now()).total_seconds())))
 
 def shape(key):
-    """صيغة المهمة من معرّفها: صور، كاروسيل، فيلم، ستوري، حملة."""
-    return next((k for k in ('img', 'car', 'film', 'sty', 'camp', 'motion') if f'-{k}-' in key), 'other')
+    """صيغة المهمة من معرّفها: عريض ليوتيوب، صور، كاروسيل، فيلم، ستوري، حملة. العريض أولاً: ‎-film-wide- ليس ريلاً."""
+    return next((k for k in ('wide', 'img', 'car', 'film', 'sty', 'camp', 'motion') if f'-{k}-' in key), 'other')
 
 def lane(d, x):
     """قديم أو جديد بحسب تاريخ دخول المهمة الطابور."""

@@ -131,6 +131,9 @@ class Turns(Base):
         for _ in range(4): x = cycle.turn(d); got.append(x['id']); d.setdefault('served', []).append([x['project'], cycle.shape(x['id'])]); x['status'] = 'done'
         self.assertEqual(got, ['a-img-1', 'b-film-4', 'a-film-2', 'b-img-3']); self.assertIsNone(cycle.turn(d)); d['queue'].append(row('b-car-5', 'urgent')); d['queue'].append(row('a-sty-6', 'normal')); self.assertEqual(cycle.turn(d)['id'], 'b-car-5')
 
+    def test_a_wide_film_is_not_a_reel(self):
+        self.assertEqual([cycle.shape(k) for k in ('demo-wide-01', 'demo-film-wide-01', 'demo-film-01')], ['wide', 'wide', 'film'])
+
 
 class Rates(Base):
     def rate(self, score=5, work='w1', by='reviewer', name='designer', **k): return learn.rate(name, 'staff', work, score, by, project='demo', **k)
