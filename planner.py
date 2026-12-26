@@ -32,6 +32,7 @@ SENT = ('scheduled', 'published')                                           # خ
 METRICS = ('views', 'reach', 'likes', 'comments', 'shares', 'saves', 'watch3s', 'avgWatch', 'clicks', 'conversions')
 WINDOWS = {'24h': (18, 36), '72h': (60, 96), '7d': (144, 216), '28d': (600, 744)}     # عمر القراءة بالساعات. ما بينها لا يُقارن
 SOURCES = ('api', 'csv', 'screenshot')
+EASTERN = str.maketrans('0123456789', '٠١٢٣٤٥٦٧٨٩')
 GAUGES = ('followers', 'posts', 'views', 'likes', 'comments', 'reach')                  # أرقام الحساب كله، لا منشور واحد
 SEEN = (*SOURCES, 'page')                                                              # page: صفحة الحساب العامة كما تظهر بلا دخول
 # ملف تقرير لنوميا سوشال: اسم المقياس عند المنصّة ومقابله عندنا، للحساب ثم للمنشور. ما سواها يُذكر ولا يُخمَّن. والوقت في الملف بلا منطقة، ونحسبه UTC
@@ -401,10 +402,11 @@ def clashes(st, pids, plan, books):
     for p in sorted(pids & set(books)):
         data = books[p]
         held = sorted((s for s in data['slots'] if s.get('state') in HELD), key=lambda s: moment(s['at']))
-        days, ahead = collections.defaultdict(list), {s['item'] for s in held if s['state'] not in SENT}      # ما أُرسل لا يُبدَّل هنا، فلا يُنبَّه إلى اثنين منه
+        days, free = collections.defaultdict(list), {(s['platform'], s['item']) for s in held if s['state'] in ('planned', 'approved')}      # ما أُرسل أو تعثّر لا يُبدَّل هنا، فلا يُنبَّه إلى اثنين منه
+        ahead = {i for _, i in free}
         for s in held: days[s['platform'], local_day(st, p, s['at'])].append(s['item'])
         for (platform, day), items in days.items():
-            if ahead & set(items) and len({theme.topic({}, i, p) for i in items}) > 1: out.append(('يوم', p, f'عملان في اليوم والمنصّة نفسيهما: {day} على {platform}: {"، ".join(items)}'))
+            if any((platform, i) in free for i in items) and len({theme.topic({}, i, p) for i in items}) > 1: out.append(('يوم', p, f'عملان في اليوم والمنصّة نفسيهما: {day} على {platform}: {"، ".join(items)}'))
         line = list(dict.fromkeys((s['item'], template_of(st, p, s['item'])) for s in held)) if ahead else []
         for (a, x), (b, y) in zip(line, line[1:]):
             if x and x == y and ahead & {a, b} and not same_work(p, a, b): out.append(('قالب', p, f'القالب «{x}» في موعدين متتاليين: {a} ثم {b}'))
@@ -480,20 +482,30 @@ def status_line(r):
     return {'delivered': f"سُلّم: {r.get('file')}", 'old': f"تسجيله موجود ({r.get('file')})، ولم يُسلَّم بالشكل الجديد", 'made': 'مكتوب في الرصد أنه نُفّذ'}.get(r.get('state')) or STATES.get(r.get('state')) or ('لم يُسلَّم' if r['type'] == 'work' else '')
 
 
+def spoken(st, pid, text, plan=()):
+    """السطر كما يقرؤه المالك: المعرّف يصير عنوانه، والمنصّة اسمها بالعربية، والعدد بأرقامها. وما لا عنوان له يبقى كما هو."""
+    arabic = lambda lines: next((s if '«' in s else f'«{s}»' for s in (publish.excerpt(t, 40) for t in lines) if re.search('[ء-ي]', s)), '')
+    names = {p: txt(v.get('name')) for p, v in st.limits.items()} | {p: st.context(p).name for p in st.projects()} | {i: arabic(lines) for i, lines in _titles(st, pid).items()}
+    names |= {w['id']: arabic([w['line']]) for w in sorted(plan, key=lambda w: w['project'] == pid)}      # رقم العمل في خطته، ولصاحب السطر الكلمة الأخيرة
+    text = re.sub(r'[A-Za-z][\w./-]*', lambda m: names.get(m[0]) or m[0], text)
+    return re.sub(r'(?<![\w-])\d+(?![\w-])', lambda m: m[0].translate(EASTERN), text)
+
+
 def board_data(pids=None, st=None, now=None):
     """للوحة: {items, campaigns, clashes}. ما يُعاد رصده يبقى في قسم الترندات، و«يفوت قريباً» عمل لم يُسلَّم وبقي له أسبوعان."""
     st = st or publish.Studio(board.state().parent)
     got, day = calendar(st, now=now), lambda d: d.isoformat() if d else ''
+    plan = works(st, got['today'], [])
     keep = set(pids if pids is not None else st.projects())
     mine = lambda r: not r['projects'] or keep & set(r['projects'])
     kind = lambda r: {'moment': 'trend' if r['where'].startswith('رصد') else 'season', 'work': 'film' if r.get('kind') == 'video' else 'work'}.get(r['type'], r['type'])
-    items = [dict(title=r['title'], project='' if len(r.get('of') or ()) > 1 else next((p for p in r['projects'] if p in keep), ''), kind=kind(r), **({'of': {p: n for p, n in r['of'].items() if p in keep}} if r.get('of') else {}), start=day(r['from']), end=day(r['last']), state=txt(r.get('state')), item=txt(r.get('file')) or txt(r.get('id')),
+    items = [dict(title=spoken(st, r['projects'][0], r['title']) if r['type'] == 'slot' and r['id'] else r['title'], project='' if len(r.get('of') or ()) > 1 else next((p for p in r['projects'] if p in keep), ''), kind=kind(r), **({'of': {p: n for p, n in r['of'].items() if p in keep}} if r.get('of') else {}), start=day(r['from']), end=day(r['last']), state=txt(r.get('state')), item=txt(r.get('file')) or txt(r.get('id')),
                   why='، '.join(filter(None, (status_line(r), f"ينتظر: {r['hold']}" if r.get('hold') else '', 'تاريخ تقريبي' if r['rough'] else ''))),
                   late=bool(r['type'] == 'slot' and r['last'] and r['last'] < got['today'] or r['type'] == 'work' and r['last'] and r.get('state') != 'delivered' and r['last'] - got['today'] <= dt.timedelta(14)))
              for r in got['rows'] if r['type'] not in ('signal', 'campaign') and mine(r)]
     camps = [dict(id=c['id'], title=c['title'], project=p, message=c['message'], goal=txt(c.get('goal')), start=c['from'], end=c['to'], status=c['status'], steps=[{**s, 'title': s['item']} for s in c['steps']])
              for p in sorted(keep & set(st.projects())) for c in _campaigns(st, p) if c.get('status') != 'cancelled']
-    return dict(items=items, campaigns=camps, clashes=[f'{st.context(p).name}: {why}' for _, p, why in got['clashes'] if p in keep], trouble=got['trouble'])
+    return dict(items=items, campaigns=camps, clashes=[f'{st.context(p).name}: {spoken(st, p, why, plan)}' for _, p, why in got['clashes'] if p in keep], trouble=got['trouble'])
 
 
 def _campaigns(st, pid):

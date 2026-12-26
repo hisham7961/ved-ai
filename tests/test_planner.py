@@ -493,6 +493,16 @@ class Sent(Case):
         items = L.board_data(['rayhan'], self.st, NOW)['items']; self.assertEqual([(x['title'], x['project'], x['of'], x['late'], x['state']) for x in items], [('منشورات مجدولة: 2', 'rayhan', {'rayhan': 2}, False, 'scheduled')])
         self.slot('frost-poster', at=day + '12:00:00+03:00'); self.assertEqual({k for k, _, _ in L.calendar(self.st, None, NOW)['clashes']}, {'قالب', 'يوم'})
 
+    def test_board_speaks_arabic_and_a_failed_post_does_not_quarrel(self):
+        self.image('rayhan-leaf-poster-ar-v1.png'); day = '2026-12-30T'
+        self.put(self.row(at=day + '10:00:00+03:00'), self.row(2, item='leaf-poster', at=day + '20:00:00+03:00'))
+        with L.editing(self.st, 'rayhan') as data: data['slots'][0].update(state='failed')
+        st = self.st; st._planner_titles = {'rayhan': {'which-pot': ['Which pot?', 'أي أصيص؟'], 'leaf-poster': ['«ورقة» وحدة'], 'frost': []}}
+        got = L.board_data(['rayhan'], st, NOW); self.assertEqual(got['clashes'], [])
+        self.assertEqual([x['title'] for x in got['items'] if x['kind'] == 'slot' and not x.get('of')], ['«أي أصيص؟» · إنستغرام · ١٠:٠٠'])
+        plan = [{'project': 'neighbour', 'id': 'n-1', 'line': 'سطر الجيران'}, {'project': 'rayhan', 'id': 'n-1', 'line': 'سطرنا'}]
+        self.assertEqual(L.spoken(st, 'rayhan', 'n-1 (ترتيبه 21) ثم leaf-poster وfrost على instagram: 2026-12-30', plan), '«سطرنا» (ترتيبه ٢١) ثم «ورقة» وحدة وfrost على إنستغرام: 2026-12-30')
+
     def test_board_trail_and_cli(self):
         log = self.root / 'log.json'; self.write('log.json', [self.row(at='2026-01-05T10:00:00+03:00')])
         self.assertEqual(self.run_cli('sent', str(log)), (0, 'rayhan: قُيّد 1 ومكرّر 0\n')); self.assertEqual(self.run_cli('sent')[0], 1)
