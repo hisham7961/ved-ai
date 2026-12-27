@@ -138,6 +138,11 @@ class Turns(Base):
 class Rates(Base):
     def rate(self, score=5, work='w1', by='reviewer', name='designer', **k): return learn.rate(name, 'staff', work, score, by, project='demo', **k)
 
+    def test_one_look_by_the_manager_closes_a_work(self):
+        """المالك ٢٧ ديسمبر: «قلل كميه المراجعات الموضوع صار بطيئ»."""
+        self.assertFalse(learn.passed('demo', 'one', 'designer')[0]); learn.rate('designer', 'staff', 'one', 5, 'manager', project='demo')
+        self.assertTrue(learn.passed('demo', 'one', 'designer')[0]); self.assertFalse(learn.passed('demo', 'one', 'designer editor')[0])
+
     def test_nobody_judges_their_own_work(self):
         self.no('بنفسه', self.rate, by='designer'); self.no('بلا سبب', self.rate, 3); self.assertFalse(learn.passed('demo', 'w1', 'designer')[0]); self.rate(by='editor'); self.assertFalse(learn.passed('demo', 'w1', 'designer')[0])
         self.rate(3, bad=['الختام سريع']); self.assertIn('الختام سريع', learn.passed('demo', 'w1', 'designer')[1]); self.assertEqual(learn.recall('', 'demo', 'designer')['weak'], ['الختام سريع']); self.assertEqual(learn.recall('', 'other', 'designer')['weak'], [])

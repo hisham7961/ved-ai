@@ -339,7 +339,7 @@ def improve(op, key, **a):
 def rate(name, as_, work, score, by, project='', good=(), bad=(), setting='', maker=''):
     name, by, maker = who(name) if as_ == 'staff' else name, who(by), who(maker); need(as_ in ('skill', 'staff'), 'skill أو staff'); need(as_ != 'skill' or maker and maker != by, 'من استعمل المهارة في --maker، ولا يقيّمها هو')
     if not project: general(dict(work=work, good=good, bad=bad, setting=setting))
-    need(as_ != 'staff' or name in ROLES, 'لا موظف بهذا الاسم'); need(by and work, '--by و--work واجبان'); need(1 <= score <= 5, 'الدرجة من ١ إلى ٥'); need(as_ != 'staff' or by != name, 'لا يقيّم موظف عمله بنفسه'); need(by in (*ROLES, 'manager', 'owner', 'human'), 'المقيّم موظف أو manager أو owner أو human')
+    need(as_ != 'staff' or name in ROLES, 'لا موظف بهذا الاسم'); need(by and work, '--by و--work واجبان'); need(1 <= score <= 5, 'الدرجة من ١ إلى ٥'); need(as_ != 'staff' or by != name, 'لا يقيّم موظف عمله بنفسه'); need(by in (*ROLES, 'المدير', 'owner', 'human'), 'المقيّم موظف أو manager أو owner أو human')
     need(score >= PASS or any(bad), 'درجة تحت ٤ بلا سبب لا تعلّم أحداً: --bad')
     with edit(project) as d:
         need(not any((r['name'], r['work'], r['by']) == (name, work, by) and r['score'] >= PASS for r in d['rates'] if r['at'][:10] == now()[:10]), 'قُيّم هذا العمل اليوم من المراجع نفسه')
@@ -347,10 +347,10 @@ def rate(name, as_, work, score, by, project='', good=(), bad=(), setting='', ma
 
 
 def passed(project, work, makers, since=''):
-    """هل راجع كلَّ صانع غيرُه ومرّ؟ آخر مراجعة من مراجع الجودة أو إنسان هي الحكم."""
+    """هل راجع كلَّ صانع غيرُه ومرّ؟ آخر مراجعة من مراجع الجودة أو المدير أو إنسان هي الحكم. المالك ٢٧ ديسمبر ٢٠٢٦: نظرة واحدة لكل عمل."""
     makers = [who(m) for m in re.split(r'[،,\s]+', makers or '') if m]
     if not makers or set(makers) - set(ROLES): return False, 'سمِّ من صنع العمل: --maker من أسماء الموظفين'
-    last = {r['name']: r for r in load(project)['rates'] if r['work'] == work and r['as'] == 'staff' and r['by'] in ('reviewer', 'owner', 'human') and r['at'] >= since[:19]}
+    last = {r['name']: r for r in load(project)['rates'] if r['work'] == work and r['as'] == 'staff' and r['by'] in ('reviewer', 'المدير', 'owner', 'human') and r['at'] >= since[:19]}
     lost = [m for m in makers if m not in last]
     if lost: return False, 'لا مراجعة مستقلة لما صنعه: ' + '، '.join(lost)
     low = [last[m] for m in makers if last[m]['score'] < PASS]
