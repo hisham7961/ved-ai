@@ -157,7 +157,7 @@ img{display:block}
 .tools{display:flex;align-items:center;margin-inline-start:auto;gap:2px;min-width:0}
 .tool{display:grid;place-items:center;min-width:44px;height:44px;border-radius:4px}
 .tool .wd{display:none}
-.nav{position:fixed;z-index:6;inset:auto 0 0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;background:var(--black);color:var(--dimblack);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
+.nav{position:fixed;z-index:6;inset:auto 0 0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px;background:var(--black);color:var(--dimblack);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
 .nav a{position:relative;display:grid;justify-items:center;align-content:center;gap:1px;min-height:54px;border-radius:3px;font-size:.9rem;font-weight:600;line-height:1.3;text-decoration:none}
 .nav a[aria-current]{background:var(--strip);color:var(--ink);font-weight:700}
 .nav a[aria-current]:focus-visible{outline-offset:-6px;outline-color:var(--ink)}
@@ -334,8 +334,9 @@ section{margin-bottom:30px;scroll-margin-top:10px}
 .acts{display:flex;flex-wrap:wrap;gap:8px}
 .acts .b{flex:1 1 auto}
 .seg{display:flex;flex-wrap:wrap;background:var(--strip);border-radius:4px;padding:2px;gap:2px}
-.seg button{flex:1 0 auto;max-width:100%;min-height:44px;padding:3px 11px 4px;border-radius:2px;font-weight:600;text-align:center;line-height:1.3}
-.seg button[aria-pressed=true]{background:var(--ink);color:var(--board)}
+.seg button,.seg a{flex:1 0 auto;max-width:100%;min-height:44px;padding:3px 11px 4px;border-radius:2px;font-weight:600;text-align:center;line-height:1.3}
+.seg a{display:grid;place-items:center;text-decoration:none}
+.seg button[aria-pressed=true],.seg a[aria-current]{background:var(--ink);color:var(--board)}
 input:not([type=range],[type=radio],[type=checkbox]),textarea{width:100%;min-height:46px;background:var(--strip);border:1.5px solid var(--field);border-radius:4px;padding:8px 12px;line-height:1.5}
 textarea{min-height:92px;resize:vertical;display:block}
 input:focus-visible,textarea:focus-visible{outline:3px solid var(--ink);outline-offset:0;border-color:transparent}
@@ -500,6 +501,11 @@ details[open]>summary .cut{display:none}
 .hubs a{display:block;height:100%;min-height:58px;padding:8px 14px 9px;background:var(--strip);border-radius:3px;text-decoration:none}
 .hubs b,.hubs small{display:block;line-height:1.35}
 .hubs small{color:var(--soft);font-size:.92rem}
+/* الأبحاث والأفكار: أبوابها، والشريط الذي يجمع صفحاتها، والعناوين المقترحة تحت كل فكرة */
+.sibs{margin-bottom:14px}
+.topic ol{counter-reset:n;display:grid;gap:7px;margin-top:4px}
+.topic ol li{counter-increment:n;display:grid;grid-template-columns:1.5em minmax(0,1fr);line-height:1.5}
+.topic ol li::before{content:counter(n,arabic-indic);font-weight:800}
 .prog{display:grid;gap:1px;background:var(--strip);border-radius:3px;padding:6px 16px 10px}
 .bar2{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;align-items:baseline;min-height:50px;padding:7px 0 8px;text-decoration:none}
 .bar2 b{font-weight:600}
@@ -782,7 +788,7 @@ dialog::backdrop{background:#000a}
   .desk .reel{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:12px;overflow:visible;padding:2px 0 0}
   .desk .pic{width:auto}
   .desk .pic:nth-child(n+9){display:none}
-  a.row:hover,button.row:hover,.more:hover,.topics button:hover,.seg button:not([aria-pressed=true]):hover{background:var(--press)}
+  a.row:hover,button.row:hover,.more:hover,.topics button:hover,.seg button:not([aria-pressed=true]):hover,.seg a:not([aria-current]):hover{background:var(--press)}
   .head{padding:26px 0 18px}
   .head h1{font-size:2.9rem}
   main .seg{width:fit-content}
@@ -851,7 +857,7 @@ dialog::backdrop{background:#000a}
 
 /* ── حركة أقل لمن طلبها ── */
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
-@media (forced-colors:active){.day,.nav,.b,.pill,.band,.seg button[aria-pressed=true]{border:1px solid}.fr,.logo,.band,.tx.wet{forced-color-adjust:none}}
+@media (forced-colors:active){.day,.nav,.b,.pill,.band,.seg button[aria-pressed=true],.seg a[aria-current]{border:1px solid}.fr,.logo,.band,.tx.wet{forced-color-adjust:none}}
 
 /* ── الطباعة: ورقة بيضاء بحبر أسود مهما كان مظهر الشاشة ── */
 @media print{
@@ -932,7 +938,7 @@ const nice=n=>Number.isFinite(n)?ar((Math.round(n*100)/100).toLocaleString('en-U
 /* مفرد، مثنى، من ٣ إلى ١٠، من ١١ إلى ٩٩، مئات */
 const forms={
   film:['فيديو واحد','فيديوهان','فيديوهات','فيديو','فيديو'],pic:['صورة واحدة','صورتان','صور','صورة','صورة'],project:['مشروع واحد','مشروعان','مشاريع','مشروعاً','مشروع'],
-  choice:['قرار واحد','قراران','قرارات','قراراً','قرار'],idea:['فكرة واحدة','فكرتان','أفكار','فكرة','فكرة'],sign:['إشارة واحدة','إشارتان','إشارات','إشارة','إشارة'],log:['سجل واحد','سجلان','سجلات','سجلاً','سجل'],hit:['نتيجة واحدة','نتيجتان','نتائج','نتيجة','نتيجة'],
+  choice:['قرار واحد','قراران','قرارات','قراراً','قرار'],idea:['فكرة واحدة','فكرتان','أفكار','فكرة','فكرة'],sign:['إشارة واحدة','إشارتان','إشارات','إشارة','إشارة'],log:['سجل واحد','سجلان','سجلات','سجلاً','سجل'],seek:['بحث واحد','بحثان','أبحاث','بحثاً','بحث'],hit:['نتيجة واحدة','نتيجتان','نتائج','نتيجة','نتيجة'],
   round:['دورة عمل واحدة','دورتا عمل','دورات عمل','دورة عمل','دورة عمل'],job:['مهمة واحدة','مهمتان','مهام','مهمة','مهمة'],
   take:['تسجيل واحد','تسجيلان','تسجيلات','تسجيلاً','تسجيل'],run:['تشغيل واحد','تشغيلان','تشغيلات','تشغيلاً','تشغيل'],second:['ثانية','ثانيتين','ثوانٍ','ثانية','ثانية'],cut:['نسخة مونتاج','نسختا مونتاج','نسخ مونتاج','نسخة مونتاج','نسخة مونتاج'],shotn:['لقطة واحدة','لقطتان','لقطات','لقطة','لقطة'],test:['تجربة واحدة','تجربتان','تجارب','تجربة','تجربة'],study:['مرجع واحد','مرجعان','مراجع','مرجعاً','مرجع'],
   agent:['وكيل واحد','وكيلان','وكلاء','وكيلاً','وكيل'],attempt:['محاولة واحدة','محاولتان','محاولات','محاولة','محاولة'],call:['نداء واحد','نداءان','نداءات','نداءً','نداء'],check:['فحص واحد','فحصان','فحوص','فحصاً','فحص'],times:['مرة واحدة','مرتان','مرات','مرة','مرة'],
@@ -1026,7 +1032,56 @@ function tidy(o,year,names,name=''){
    D التقرير، P المشاريع، E السجلات، V الفيديوهات كما وردت، R المنافسون، N الخطط والدروس.
    FX وPX: الفيديوهات والصور مجموعةً، فالنسختان العربية والإنجليزية عمل واحد.
    بنية مكسورة تُرفض كلها فيبقى التقرير السابق. أما كلمة لا نعرفها فتُقبل وتُعرض بكلمة محايدة. */
-let D,P=[],E=[],V=[],R=[],N=[],FX=new Map(),PX=new Map(),since,limits={},index=null;
+let D,P=[],E=[],V=[],R=[],N=[],FX=new Map(),PX=new Map(),since,limits={},index=null,bank=null;
+/* ── التقرير المضغوط ──
+   النصّ في z مضغوط (gzip)، واللقطات في t كما هي، ورقم كل لقطة مكانها في النصّ: الملف أصغر واللقطة بدقّتها. يُفكّ هنا بلا مكتبة ولا طلب شبكة، والتقرير العادي يُقرأ كما هو */
+function unzip(b64){
+  const raw=atob(b64),end=raw.length,src=new Uint8Array(end);for(let i=0;i<end;i++)src[i]=raw.charCodeAt(i);
+  const size=(src[end-4]|src[end-3]<<8|src[end-2]<<16|src[end-1]<<24)>>>0;if(end<18||src[0]!==31||src[1]!==139||src[3]||size>2e8)throw Error('zip');
+  const out=new Uint8Array(size);
+  let p=10,o=0,b=0,k=0;
+  const bits=n=>{while(k<n){b|=src[p++]<<k;k+=8}const v=b&(1<<n)-1;b>>>=n;k-=n;return v};
+  const tree=l=>{
+    const c=new Uint16Array(16),at=new Uint16Array(17),next=new Uint16Array(17),sym=new Uint16Array(l.length),fast=new Uint16Array(1024);
+    for(const w of l)c[w]++;c[0]=0;for(let w=1;w<16;w++){at[w+1]=at[w]+c[w];next[w+1]=next[w]+c[w]<<1}
+    l.forEach((w,i)=>{if(!w)return;sym[at[w]++]=i;const q=next[w]++;if(w<11){let r=0;for(let j=0;j<w;j++)r|=(q>>j&1)<<w-1-j;for(;r<1024;r+=1<<w)fast[r]=i<<4|w}});
+    return{c,sym,fast}
+  };
+  const read=t=>{
+    while(k<15&&p<end){b|=src[p++]<<k;k+=8}
+    const f=t.fast[b&1023];if(f){b>>>=f&15;k-=f&15;return f>>4}
+    for(let w=1,code=0,first=0,i=0;w<16;w++){code|=b>>w-1&1;const c=t.c[w];if(code-c<first){b>>>=w;k-=w;return t.sym[i+code-first]}i+=c;first=first+c<<1;code<<=1}
+    throw Error('zip')
+  };
+  const LE=[0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0],LB=[],DE=[],DB=[];
+  for(let i=0,v=3;i<28;i++){LB[i]=v;v+=1<<LE[i]}LB[28]=258;for(let i=0,v=1;i<30;i++){DE[i]=i>>1?(i>>1)-1:0;DB[i]=v;v+=1<<DE[i]}
+  for(let last=0;!last;){
+    if(p>end)throw Error('zip');
+    last=bits(1);const kind=bits(2);
+    if(!kind){p-=k>>3;b=k=0;const n=src[p]|src[p+1]<<8;p+=4;out.set(src.subarray(p,p+n),o);o+=n;p+=n;continue}
+    let lit,far;
+    if(kind===1){lit=tree(Uint8Array.from({length:288},(_,i)=>i<144?8:i<256?9:i<280?7:8));far=tree(new Uint8Array(30).fill(5))}
+    else{
+      const hl=bits(5)+257,hd=bits(5)+1,hc=bits(4)+4,l=new Uint8Array(19),all=new Uint8Array(hl+hd);for(let i=0;i<hc;i++)l[[16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15][i]]=bits(3);
+      const t=tree(l);for(let i=0;i<hl+hd;){const s=read(t);if(s<16){all[i++]=s;continue}const v=s===16?all[i-1]:0;for(let n=s===16?3+bits(2):s===17?3+bits(3):11+bits(7);n--;)all[i++]=v}
+      lit=tree(all.subarray(0,hl));far=tree(all.subarray(hl))
+    }
+    for(let s;(s=read(lit))!==256;){
+      if(o>=out.length||p>end)throw Error('zip');   // ملف مقطوع: يقف هنا، ولا يدور بلا نهاية
+      if(s<256){out[o++]=s;continue}
+      const n=LB[s-=257]+bits(LE[s]),q=read(far),d=DB[q]+bits(DE[q]);for(let j=0;j<n;j++,o++)out[o]=out[o-d]
+    }
+  }
+  if(o!==out.length)throw Error('zip');
+  return new TextDecoder().decode(out)
+}
+function unpack(d){
+  if(!d||typeof d.z!=='string')return d;
+  const r=JSON.parse(unzip(d.z)),t=arr(d.t),put=x=>{if(x&&Number.isInteger(x.thumb))x.thumb=t[x.thumb]??null};
+  for(const p of arr(r.projects))for(const x of [...arr(p?.videos),...arr(p?.pictures)]){put(x);arr(x?.slides).forEach(put)}
+  return r
+}
+
 function assign(d){
   const bad=x=>{throw Error(x)};
   const time=x=>typeof x==='string'&&Number.isFinite(Date.parse(x));
@@ -1050,7 +1105,7 @@ function assign(d){
   for(const p of d.projects)tidy(p,year,new Map([...known,...p.videos.filter(v=>v.title&&v.title!==v.id).map(v=>[v.id,'«'+v.title+'»'])]));
   for(const x of [d.waiting,d.cycle])if(x)tidy(x,year,new Map(known));
   if(d.hub&&typeof d.hub==='object')tidy(d.hub,year,new Map(known));
-  D=d;FX=new Map();PX=new Map();index=null;
+  D=d;FX=new Map();PX=new Map();index=bank=null;
   P=d.projects.map((x,i)=>dress({...x,i}));takePosts(d.publish);
   const join=f=>P.flatMap(p=>p[f].map(x=>({...x,p})));
   E=join('events').sort((a,b)=>b.at.localeCompare(a.at)).map((x,i)=>({...x,i}));
@@ -1189,7 +1244,7 @@ function catalogue(){
     for(const [l,k] of [[p.facts,'نقوله'],[p.avoid,'لا نقوله'],[p.mind,'للانتباه']])for(const f of l)add('fact',p,f,[k],{text:f});
   }
   for(const r of R)add('rival',r.p,r.name,['منافس',r.type,r.goal,r.strength],r,earOf(r.name));
-  for(const n of N)n.kind==='trend'?add('trend',n.p,n.title,['ترند إشارة',n.text],n):add('plan',n.p,n.title,['خطة درس',n.text],n);
+  for(const n of N)if(n.kind==='trend')add('trend',n.p,n.title,['ترند إشارة',n.text],n);else{const x=topicOf(n);add(x.heads.length?'idea':'plan',n.p,x.title,[x.heads.length?'فكرة خطة':'خطة درس',n.text],n)}
   /* المهارة والموظف لا مشروع لهما: مشروع فارغ يكفي البحث */
   const nobody={name:'',id:'',tone:'',about:''};
   for(const x of kitRows())add('skill',nobody,x.title||x.name,['مهارة أداة',x.name,x.does,x.source,kitWord(x.state),word(kitKinds,x.kind),...arr(x.fields)],{row:x},earOf([x.title,x.name].join(' ')));
@@ -1205,7 +1260,7 @@ function find(text,only){
 }
 
 /* ── قطع الواجهة ── */
-const glyph={pulse:'M3 12.5h4L10 5l4 14.5 3-7h4',sheet:'M5 3h14v18H5zM5 8h14M9 12.4h6M9 16.4h6',strips:'M3 4.6h18v3.8H3zM3 10.1h18v3.8H3zM3 15.6h18v3.8H3z',frames:'M3.5 4h7.3v16H3.5zM13.2 4h7.3v16h-7.3z',clap:'M4 10.5h16V20H4zM4 10.5l-1-3.8L18.6 3l1 3.7zM8.4 5.4l2.4 3.4M13.2 4.3l2.4 3.4',find:'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.4 15.4 20.5 20.5',close:'M6 6l12 12M18 6 6 18',play:'M8 5l11 7-11 7z',pen:'M4 20l1-4.6L16.4 4 20 7.6 8.6 19zM14 6.4 17.6 10',back:'M9 5l7 7-7 7',next:'M15 5l-7 7 7 7',down:'M5 9l7 7 7-7',check:'M5 12.6l4.6 4.6L19 7',copy:'M9 9h11v11H9zM5 15H4V4h11v1',stop:'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM8 12h8',half:'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 3.5v17M12 8l5-2M12 12.4l8-2.6M12 16.8l6.6-2',plus:'M12 5v14M5 12h14',folder:'M3.5 5.5h6l2 2.5h9V19h-17z',phone:'M7.5 3h9v18h-9zM11 18h2',globe:'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM3.7 12h16.6M12 3.5c-4.8 4.8-4.8 12.2 0 17M12 3.5c4.8 4.8 4.8 12.2 0 17'};
+const glyph={bulb:'M9.4 17.6h5.2M10.2 21h3.6M12 3a6 6 0 0 0-3.7 10.7c.8.7 1.2 1.5 1.2 2.4v1.5h5v-1.5c0-.9.4-1.7 1.2-2.4A6 6 0 0 0 12 3z',pulse:'M3 12.5h4L10 5l4 14.5 3-7h4',sheet:'M5 3h14v18H5zM5 8h14M9 12.4h6M9 16.4h6',strips:'M3 4.6h18v3.8H3zM3 10.1h18v3.8H3zM3 15.6h18v3.8H3z',frames:'M3.5 4h7.3v16H3.5zM13.2 4h7.3v16h-7.3z',clap:'M4 10.5h16V20H4zM4 10.5l-1-3.8L18.6 3l1 3.7zM8.4 5.4l2.4 3.4M13.2 4.3l2.4 3.4',find:'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.4 15.4 20.5 20.5',close:'M6 6l12 12M18 6 6 18',play:'M8 5l11 7-11 7z',pen:'M4 20l1-4.6L16.4 4 20 7.6 8.6 19zM14 6.4 17.6 10',back:'M9 5l7 7-7 7',next:'M15 5l-7 7 7 7',down:'M5 9l7 7 7-7',check:'M5 12.6l4.6 4.6L19 7',copy:'M9 9h11v11H9zM5 15H4V4h11v1',stop:'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM8 12h8',half:'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 3.5v17M12 8l5-2M12 12.4l8-2.6M12 16.8l6.6-2',plus:'M12 5v14M5 12h14',folder:'M3.5 5.5h6l2 2.5h9V19h-17z',phone:'M7.5 3h9v18h-9zM11 18h2',globe:'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM3.7 12h16.6M12 3.5c-4.8 4.8-4.8 12.2 0 17M12 3.5c4.8 4.8 4.8 12.2 0 17'};
 const ic=(k,c='')=>h`<svg class="${c}" viewBox="0 0 24 24" aria-hidden="true"><path d="${glyph[k]}"/></svg>`;
 const mark=new Safe('<svg viewBox="0 0 15 25" aria-hidden="true"><path d="M2 0h11a2 2 0 0 1 2 2v21a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2zm.2 2.2v10h10.6v-10z" fill-rule="evenodd"/></svg>');
 const btn=(op,t,o={})=>h`<button type="button" class="${o.cl??'b'}" data-op="${op}" data-id="${o.id??''}">${o.ic?ic(o.ic):''}${t}</button>`;
@@ -1291,7 +1346,7 @@ function bands(list){
 const ui={},rings=new Map();
 /* «اعرض» فعل للشاشة. في الورقة المطبوعة يبقى العدد وحده ليُعرف ما لم يُطبع */
 const show=t=>h`<span class="do">اعرض </span>${t}`;
-const others=(n,k)=>{const he=k==='film'||k==='log';return show(many(n,k)+(n===1?he?' آخر':' أخرى':n===2?he?' آخرين':' أخريين':' غيرها'))};
+const others=(n,k)=>{const he=k==='film'||k==='log'||k==='seek';return show(many(n,k)+(n===1?he?' آخر':' أخرى':n===2?he?' آخرين':' أخريين':' غيرها'))};
 const list=(a,k,first,f,next)=>{const n=ui[k]||first;if(a[0]?.vs)rings.set(k,a.map(x=>x.id));return h`<div data-list="${k}">${f(a.slice(0,n))}</div>${a.length>n?btn('grow',next(a.length-n,a.slice(n)),{cl:'more',id:k+'|'+n+'|'+(n+Math.max(first,48))}):''}`};
 const field=(id,t,v)=>h`<label class="find">${ic('find')}<span class="vh">${t}</span><input type="search" id="${id}" placeholder="${t}" value="${v}" autocomplete="off" enterkeyhint="search"></label>`;
 const seg=(k,opts,cur)=>h`<div class="seg" role="group">${opts.map(([v,t])=>h`<button type="button" data-op="set" data-id="${k}|${v}" aria-pressed="${String(v===cur)}">${t}</button>`)}</div>`;
@@ -1317,11 +1372,11 @@ const decisions=w=>{const n=w.length,t=w[0].title||'سؤال مفتوح';return 
 function home(){
   const {l,first,news,mixed}=arrivals(),pics=P.flatMap(p=>p.pics).filter(fresh).sort(byDate),work=P.flatMap(p=>p.work).sort((a,b)=>a.paused-b.paused||b.did-a.did||byDate(a,b)),w=waiting();
   const d=dayName(D.at),span=since.how==='visit'?'منذ زيارتك السابقة':since.how==='last'?'يوم '+dayLong(since.from):d==='اليوم'||d==='أمس'?d:'يوم '+dayLong(D.at);
-  const sets=P.map(p=>[p,p.pics.filter(fresh)]).filter(s=>s[1].length).sort((a,b)=>byDate(a[1][0],b[1][0])).slice(0,24),sent=P.flatMap(p=>[...p.ready,...p.pics]).map(went).filter(Boolean),on=k=>sent.filter(w=>w.k===k).length,posts=sent.length?0:P.reduce((s,p)=>s+(p.posts?.ready||0),0),now=cycleNow(D.cycle||{}),n=amount(pics);
+  const sets=P.map(p=>[p,p.pics.filter(fresh)]).filter(s=>s[1].length).sort((a,b)=>byDate(a[1][0],b[1][0])).slice(0,24),sent=P.flatMap(p=>[...p.ready,...p.pics]).map(went).filter(Boolean),on=k=>sent.filter(w=>w.k===k).length,posts=sent.length?0:P.reduce((s,p)=>s+(p.posts?.ready||0),0),now=cycleNow(D.cycle||{}),n=amount(pics),mind=[[newIn(store()).length,'idea'],[newIn(studied()).length,'seek']].filter(x=>x[0]).map(([a,k])=>many(a,k)).join(' و');
   return h`<div class="desk"><div><header class="lead"><h1 tabindex="-1">${dayLong(D.at)}</h1><p class="asof">حُدّث التقرير ${clock(D.at)} بتوقيت الكويت، ${ago(D.at)}</p>
-<p class="say">${news.length||n?h`وصل ${span} ${step('jump',news.length?'arrived':'pictures',both(news.length,n))}`:h`لم يصل جديد ${span}.`} ${work.length?h`قيد العمل ${step('jump','table',many(work.length,'film'))}`:'لا فيديو قيد العمل الآن.'} ${posts?h`${step('goto','posts',many(posts,'post'),'')} ${posts===1?'جاهز':posts===2?'جاهزان':'جاهزة'} لتنسخه.`:''}${sent.length?h`${step('goto','posts','النشر','')}: ${[on('out')&&'تم نشر '+many(on('out'),'work'),on('gone')&&'أُرسل '+many(on('gone'),'work'),on('next')&&many(on('next'),'work')+' بموعد',on('bad')&&'لم ينزل '+many(on('bad'),'work')].filter(Boolean).join('، ')}.`:''} ${w.length?h`<button type="button" class="hl" data-op="${w.length===1?'answer':'jump'}" data-id="${w.length===1?0:'ask'}">${decisions(w)}</button>`:P.length?'لا قرار ينتظرك.':''}</p>
+<p class="say">${news.length||n?h`وصل ${span} ${step('jump',news.length?'arrived':'pictures',both(news.length,n))}`:h`لم يصل جديد ${span}.`} ${work.length?h`قيد العمل ${step('jump','table',many(work.length,'film'))}`:'لا فيديو قيد العمل الآن.'} ${posts?h`${step('goto','posts',many(posts,'post'),'')} ${posts===1?'جاهز':posts===2?'جاهزان':'جاهزة'} لتنسخه.`:''}${sent.length?h`${step('goto','posts','النشر','')}: ${[on('out')&&'تم نشر '+many(on('out'),'work'),on('gone')&&'أُرسل '+many(on('gone'),'work'),on('next')&&many(on('next'),'work')+' بموعد',on('bad')&&'لم ينزل '+many(on('bad'),'work')].filter(Boolean).join('، ')}.`:''} ${mind?h`الأبحاث والأفكار: ${step('goto','studies',mind+' '+dayName(D.at))}`:''} ${w.length?h`<button type="button" class="hl" data-op="${w.length===1?'answer':'jump'}" data-id="${w.length===1?0:'ask'}">${decisions(w)}</button>`:P.length?'لا قرار ينتظرك.':''}</p>
 ${since.newer?h`<p class="alert">فتحتَ من قبل تقريراً أحدث من هذا (${stamp(since.newer)}). افتح آخر ملف وصلك في المحادثة.</p>`:daysOld(D.at)>0&&!D.demo?h`<p class="alert">مضى على هذا التقرير ${many(daysOld(D.at),'day')}. اطلب تقريراً أحدث في المحادثة.</p>`:''}${D.demo?h`<p class="alert">بيانات تجريبية لتوضيح الشكل، لا عمل حقيقي.</p>`:''}</header>
-<section>${day(news.length&&!mixed?'وصل '+span:'آخر ما وصل','',l.length?h`<a href="#gallery?what=films">كل الفيديوهات</a>`:'','arrived')}${l.length?list(l,'in',first,a=>sheet(a,{news:mixed}),n=>others(n,'film')):none('تظهر الفيديوهات والصور هنا فور تسليمها.')}${sets.length?h`<div class="pair"><p class="sub" id="pictures" tabindex="-1">${many(n,'pic')} ${n===1?'جديدة':n===2?'جديدتان':'جديدة'}${sets.length===1?' لمشروع '+sets[0][0].name:' لـ'+(sets.length===2?'مشروعين':many(sets.length,'project'))}</p><a href="#gallery?what=pictures">كل الصور</a></div><div class="reel">${sets.map(([p,a])=>h`<a class="pic" href="#gallery?what=pictures&p=${p.id}">${cover(p,a)}<b>${p.name}</b></a>`)}</div>`:''}</section></div>
+<section>${day(news.length&&!mixed?'وصل '+span:'آخر ما وصل','',l.length?h`<a href="#gallery?what=films">كل الفيديوهات</a>`:'','arrived')}${l.length?list(l,'in',first,a=>sheet(a,{news:mixed}),n=>others(n,'film')):none('تظهر الفيديوهات والصور هنا فور تسليمها.')}${sets.length?h`<div class="pair"><p class="sub" id="pictures" tabindex="-1">${many(n,'pic')} ${n===1?'جديدة':n===2?'جديدتان':'جديدة'}${sets.length===1?' لمشروع '+sets[0][0].name:' لـ'+(sets.length===2?'مشروعين':many(sets.length,'project'))}</p><a href="#gallery?what=pictures">كل الصور</a></div><div class="reel">${sets.map(([p,a])=>h`<a class="pic" href="#gallery?what=pictures&p=${p.id}">${cover(p,a)}<b>${p.name}</b></a>`)}</div>`:''}</section>${gates().length?h`<section>${cap('الأبحاث والأفكار','',h`<a href="#studies">كلها</a>`)}${gateList(gates())}</section>`:''}</div>
 <div class="aside">${w.length?h`<section>${cap(w.length===1?'قرار ينتظرك':'قرارات تنتظرك',w.length>1?ar(w.length):'','','ask')}<div class="strips">${w.map(asking)}</div></section>`:''}<section>${cap('قيد العمل',work.length?many(work.length,'film'):'','','table')}${now?h`<p class="sub">${now}</p>`:''}${work.length?h`${legend()}${list(work,'table',first,a=>table(a),n=>others(n,'film'))}`:none('لا فيديو قيد العمل الآن. اطلب واحداً من صفحة أي مشروع.')}</section>${fansStrip()}</div>${market()}</div>
 ${P.length?h`${bands(P.length>40?[...P].sort((a,b)=>b.last.localeCompare(a.last)).slice(0,40):P)}${P.length>40?h`<a class="more" href="#projects">كل المشاريع (${nice(P.length)})</a>`:''}`:none('لا مشاريع مسجّلة بعد. أضف أول مشروع من محادثة الاستوديو.',h`<br>${btn('intake','عرّف مشروعاً',{cl:'b k'})}`)}`
 }
@@ -1390,11 +1445,11 @@ const subs={
   studio:['غرفة الإنتاج',p=>p.studio?.runs?.length?many(p.studio.runs.length,'cut')+'، ونتائج فحصها':'الهوية والراوي ونسخ المونتاج',()=>false,p=>production(p)],
   vault:['مكتبة المشروع',p=>{const s=p.studio||{};return[s.shots?.length&&many(s.shots.length,'shotn'),s.ideas?.length&&many(s.ideas.length,'idea')].filter(Boolean).join('، ')||'اللقطات والأفكار والمراجع'},p=>!(arr(p.studio?.shots).length+arr(p.studio?.ideas).length+arr(p.studio?.references).length),p=>vault(p)],
   work:['سجل العمل',p=>many(p.events.length,'log'),p=>!p.events.length,p=>log(p)],
-  research:['الأبحاث',p=>many(p.events.filter(isResearch).length,'log')+' بمصادرها',p=>!p.events.some(isResearch),p=>log(p,true)],
+  research:['الأبحاث',p=>many(p.events.filter(isResearch).length,'seek')+' بمصادرها',p=>!p.events.some(isResearch),p=>log(p,true)],
   team:['فريق المشروع',()=>'من عمل على ماذا',p=>!p.events.length,p=>team(p)],
   rivals:['المنافسون',p=>many(p.competitors.length,'rival')+' نتابعهم',p=>!p.competitors.length,p=>rivals(p)],
   trends:['الترندات',p=>many(signalsOf(p).length,'sign'),p=>!signalsOf(p).length,p=>signalList(signalsOf(p),'st'+p.id,12)],
-  plan:['الخطط والدروس',p=>many(lessons(p).length,'log'),p=>!lessons(p).length,p=>plans(p)],
+  plan:['الأفكار والخطط',p=>ideaLine(p),p=>!store().some(b=>b.p===p)&&!lessons(p).length,p=>plans(p)],
   lab:['التجارب والذوق',p=>p.studio?.tests?.length?many(p.studio.tests.length,'test'):'ملاحظات قلتها',p=>!(arr(p.studio?.tests).length+arr(p.studio?.feedback).length),p=>lab(p)],
   accounts:['حسابات التواصل',p=>{const n=p.accounts.filter(a=>a.status==='verified').length;return n?ar(n)+' مؤكّدة':'بانتظار روابطها'},()=>false,p=>accounts(p)],
   usage:['الاستهلاك',p=>costIn(voiceUse(p)),p=>!voiceUse(p).n,p=>usage(p)],
@@ -1404,15 +1459,15 @@ const subs={
 };
 /* الفصل الفارغ لا يأخذ مكاناً: تُجمع أسماء الفارغة في سطر واحد آخر الصفحة */
 function chapters(p){
-  const s=p.studio||{},ideas=arr(s.ideas),first=wide()?18:12,places=p.accounts.length+p.apps.length+p.appsMissing.length,full=Object.entries(subs).filter(([,x])=>!x[2](p)),bare=Object.entries(subs).filter(([,x])=>x[2](p)),old=[...p.past,...p.stopped];
+  const ideas=store().filter(b=>b.p===p),near=gates(p).filter(x=>x[0]!=='trends'),first=wide()?18:12,places=p.accounts.length+p.apps.length+p.appsMissing.length,full=Object.entries(subs).filter(([,x])=>!x[2](p)),bare=Object.entries(subs).filter(([,x])=>x[2](p)),old=[...p.past,...p.stopped];
   return[
     ['films','الفيديوهات',p.ready.length,(p.ready.length||old.length)&&h`${p.ready.length?list(p.ready,'pf'+p.id,first,a=>wall(a,{one:true,when:true,news:mixed(p.ready)}),n=>others(n,'film')):none('لم يجهز فيديو لهذا المشروع بعد.')}${old.length?h`<details class="panel" style="margin-top:12px"><summary>نسخ سابقة وموقوفة (${ar(old.length)})</summary>${wall(old,{one:true})}</details>`:''}`],
     ['work','قيد العمل',p.work.length,p.work.length&&list(p.work,'pw'+p.id,24,a=>table([...a].sort((x,y)=>x.paused-y.paused||y.did-x.did),{one:true,hook:true,three:true}),n=>others(n,'film'))],
     ['pics','الصور',amount(p.pics),p.pics.length&&list(p.pics,'pp'+p.id,18,a=>wall(a,{one:true,news:mixed(p.pics)}),(n,m)=>others(amount(m),'pic'))],
+    ['ideas','الأفكار والأبحاث',ideas.length,near.length&&h`${ideas.length?h`<div class="strips cols2" style="margin-bottom:var(--gap)">${ideas.slice(0,6).map(b=>ideaCard(b,true))}</div>`:''}${gateList(near,p)}`],
     ['trends','الترندات',signalsOf(p).length,signalsOf(p).length&&signalList(signalsOf(p),'pt'+p.id,6)],
     ['voice','الراوي','',h`<div class="cols2">${narrators(p)}</div>`],
     ['says','ما نقوله','',(p.facts.length||p.avoid.length||p.mind.length)&&says(p)],
-    ['ideas','الأفكار',ideas.length,ideas.length&&h`<div class="strips cols2">${ideas.slice(0,6).map(x=>ideaBox(p,x,true))}</div>${ideas.length>6?h`<a class="more" href="#project/${p.id}/vault">كل الأفكار (${nice(ideas.length)})</a>`:''}`],
     ['posts','النشر',p.packs.size||'',p.posts&&postsOf(p)],
     ['acc','الحسابات','',places&&h`<div class="strips">${accountsShort(p)}</div>`],
     ['behind','الكواليس','',h`<div class="strips cols2">${full.map(([k,[t,f]])=>h`<a class="row" href="#project/${p.id}/${k}"><span><b>${t}</b><small>${f(p)}</small></span></a>`)}</div>${bare.length?h`<p class="quiet">لا شيء بعد في ${bare.map(([k,[t]],i)=>{const last=i===bare.length-1;return h`${i?last?' ':'، ':''}<span class="nb">${i&&last?'و':''}<a href="#project/${p.id}/${k}">${t}</a>${last?'.':''}</span>`})}</p>`:''}`]
@@ -1435,7 +1490,7 @@ ${ch.map(([id,t,n,x])=>h`<section data-part="${id}">${cap(t,n?ar(n):'',id==='fil
 ${no.length?h`<p class="quiet">لا ${no.join(' ولا ')} لهذا المشروع بعد.</p>`:''}
 ${near.length?h`<nav class="turn" aria-label="مشاريع أخرى">${near.map((q,j)=>h`<a href="#project/${q.id}" style="${q.tone}">${ic(j?'next':'back')}<span><small>${j?'المشروع التالي':'المشروع السابق'}</small><b>${q.name}</b></span></a>`)}</nav>`:''}`)
 }
-function inner(p,k){return shell(p,chapters(p).filter(x=>x[3]),h`<header class="head"><h1 tabindex="-1">${subs[k][0]}</h1></header>${subs[k][3](p)}`,true)}
+function inner(p,k){return shell(p,chapters(p).filter(x=>x[3]),h`<header class="head"><h1 tabindex="-1">${subs[k][0]}</h1></header>${kin.some(x=>x[1]===k)?siblings(k,p):''}${subs[k][3](p)}`,true)}
 function says(p){
   const facts=p.facts.filter(x=>!mostlyLatin(String(x))),menus=p.facts.filter(x=>mostlyLatin(String(x)));
   return h`${p.factsNote?h`<p class="sub" style="padding-top:0">${p.factsNote}</p>`:''}<div class="cols2">${facts.length?h`<div class="panel"><h3>نقوله</h3>${bullets(facts,6)}</div>`:''}${p.avoid.length?h`<div class="panel"><h3>لا نقوله</h3>${bullets(p.avoid,6,' no')}</div>`:''}${p.mind.length?h`<div class="panel"><h3>للانتباه</h3>${bullets(p.mind,6)}</div>`:''}</div>${menus.length?h`<details class="panel" style="margin-top:3px"><summary>أسماء صفحات النظام بالإنجليزية</summary><ul class="says">${menus.map(x=>h`<li>${x}</li>`)}</ul></details>`:''}${ok(p.factsAt)?h`<p class="fine" style="padding:6px 4px 0">قُرئت من مصادرها ${dayName(p.factsAt,true)}</p>`:''}`
@@ -1465,9 +1520,9 @@ function production(p){
 <section style="margin-top:26px">${cap('نسخ المونتاج',runs.length?ar(runs.length):'')}<div class="strips">${runs.length?list([...byFilm],'runs'+p.id,20,a=>a.map(([id,l])=>h`<details class="panel"><summary><span class="t" dir="auto">${title(id)}</span> <span class="dim">(${ar(l.length)})</span></summary><div class="in">${l.map(cut)}</div></details>`),n=>others(n,'film')):none('تظهر هنا خطط المشاهد ونسخ المونتاج ونتائج الفحص حين تُسجَّل لهذا المشروع.')}</div></section>`
 }
 /* فكرة تُفتح في مكانها. brief: في صفحة المشروع تظهر زاويتها تحت عنوانها وهي مطوية */
-function ideaBox(p,x,brief){
+function ideaBox(p,x,brief,named){
   const r=x.rival&&p.competitors.find(k=>k.id===x.rival);
-  return h`<details class="panel"><summary><span>${x.title}${brief&&x.angle?h`<small class="cut">${x.angle}</small>`:''}</span></summary><div class="in">${duo('زاويتنا',x.angle)}${duo('الدليل',x.evidence)}<div class="tags">${tag(x.expired?'حان وقت إعادة البحث':word(ideaKinds,x.kind),x.expired)}${tag(r&&'من متابعة '+r.name)}${tag(x.reference&&'من فيديو درسناه')}<span class="fine">${[x.market,ok(x.seen)&&dayName(x.seen,true)].filter(Boolean).join('، ')}</span>${safe(x.url,'المصدر')}</div>${ok(x.until)?h`<p class="fine">تُراجَع ${dayName(x.until,true)}</p>`:''}</div></details>`
+  return h`<details class="panel"><summary><span>${x.title}${brief&&(named||x.angle)?h`<small class="cut">${named?h`<b>${p.name}</b> `:''}${x.angle}</small>`:''}</span></summary><div class="in">${duo('زاويتنا',x.angle)}${duo('الدليل',x.evidence)}<div class="tags">${tag(x.expired?'حان وقت إعادة البحث':word(ideaKinds,x.kind),x.expired)}${tag(r&&'من متابعة '+r.name)}${tag(x.reference&&'من فيديو درسناه')}<span class="fine">${[x.market,ok(x.seen)&&dayName(x.seen,true)].filter(Boolean).join('، ')}</span>${safe(x.url,'المصدر')}</div>${ok(x.until)?h`<p class="fine">تُراجَع ${dayName(x.until,true)}</p>`:''}</div></details>`
 }
 function vault(p){
   const v=p.studio||{},shots=arr(v.shots),ideas=arr(v.ideas),refs=arr(v.references),st={ready:'صالحة',changed:'تغيّر الملف',missing:'تحتاج استعادة',away:'محفوظة على جهاز عامل آخر',outdated:'تحتاج تصويراً جديداً'};
@@ -1488,16 +1543,17 @@ function accounts(p){
 
 /* ── سجل العمل والأبحاث والفريق والمنافسون ── */
 /* own: السجل داخل صفحة مشروعه، فلا يتكرر اسمه ولا لونه */
-const row=(e,own)=>staffRows().some(x=>x.id===e.role)?h`<div class="row${own?'':' tone'}" style="${e.p.tone}"><span><b><button type="button" class="hit" data-op="event" data-id="${e.i}">${e.title}</button></b><small>${roleLink(e.role)}${own?'':'، '+e.p.name}</small>${e.result?h`<small class="cut">${e.result}</small>`:''}</span><span class="end">${e.status==='done'?'':tag(word(stat,e.status))}${clock(e.at)}</span></div>`:h`<button type="button" class="row${own?'':' tone'}" style="${e.p.tone}" data-op="event" data-id="${e.i}"><span><b>${e.title}</b><small>${roleName(e.role)}${own?'':'، '+e.p.name}</small>${e.result?h`<small class="cut">${e.result}</small>`:''}</span><span class="end">${e.status==='done'?'':tag(word(stat,e.status))}${clock(e.at)}</span></button>`;
+const row=(e,own,at=clock)=>staffRows().some(x=>x.id===e.role)?h`<div class="row${own?'':' tone'}" style="${e.p.tone}"><span><b><button type="button" class="hit" data-op="event" data-id="${e.i}">${e.title}</button></b><small>${roleLink(e.role)}${own?'':'، '+e.p.name}</small>${e.result?h`<small class="cut">${e.result}</small>`:''}</span><span class="end">${e.status==='done'?'':tag(word(stat,e.status))}${at(e.at)}</span></div>`:h`<button type="button" class="row${own?'':' tone'}" style="${e.p.tone}" data-op="event" data-id="${e.i}"><span><b>${e.title}</b><small>${roleName(e.role)}${own?'':'، '+e.p.name}</small>${e.result?h`<small class="cut">${e.result}</small>`:''}</span><span class="end">${e.status==='done'?'':tag(word(stat,e.status))}${at(e.at)}</span></button>`;
 const L={role:'',p:'',q:''};
 function log(p,only){
   const own=P.find(x=>x.id===L.p);
-  return h`<div class="filters find-log">${field('lq','ابحث في السجل',L.q)}${pill('lr','الدور',L.role,roleName(L.role),h`${option('','كل الأدوار',L.role)}${Object.entries(roles).map(([k,t])=>option(k,t,L.role))}`)}${p?'':pill('lp','المشروع',L.p,own?.name,h`${option('','كل المشاريع',L.p)}${projectOptions(L.p)}`)}</div><div id="result">${logRows(p,only)}</div>`
+  return h`<div class="filters find-log">${field('lq',only?'ابحث في الأبحاث':'ابحث في السجل',L.q)}${pill('lr','الدور',L.role,roleName(L.role),h`${option('','كل الأدوار',L.role)}${Object.entries(roles).map(([k,t])=>option(k,t,L.role))}`)}${p?'':pill('lp','المشروع',L.p,own?.name,h`${option('','كل المشاريع',L.p)}${projectOptions(L.p)}`)}</div><div id="result">${logRows(p,only)}</div>`
 }
 function logRows(p,only){
   const hit=L.q.trim()?new Set(find(L.q,['log']).map(x=>x.ref)):null,l=E.filter(e=>(!p||e.p===p)&&(p||!L.p||e.p.id===L.p)&&(!only||isResearch(e))&&(!L.role||e.role===L.role)&&(!hit||hit.has(e)));
-  if(!l.length)return none(L.q||L.role||L.p?'لا سجل بهذا الاختيار.':'لا سجلات بعد. يظهر هنا كل عمل يوثّقه الفريق.');
-  return list(l,'log',50,a=>{const d=new Map();a.forEach(e=>{const k=dayKey(e.at);if(!d.has(k))d.set(k,[]);d.get(k).push(e)});return[...d].map(([k,s])=>h`<section>${day(dayName(k,true),many(l.filter(e=>dayKey(e.at)===k).length,'log'))}<div class="strips">${s.map(e=>row(e,!!p))}</div></section>`)},n=>others(n,'log'))
+  if(!l.length)return none(L.q||L.role||L.p?only?'لا بحث بهذا الاختيار.':'لا سجل بهذا الاختيار.':'لا سجلات بعد. يظهر هنا كل عمل يوثّقه الفريق.');
+  const unit=only?'seek':'log';
+  return list(l,'log',50,a=>{const d=new Map();a.forEach(e=>{const k=dayKey(e.at);if(!d.has(k))d.set(k,[]);d.get(k).push(e)});return[...d].map(([k,s])=>h`<section>${day(dayName(k,true),many(l.filter(e=>dayKey(e.at)===k).length,unit))}<div class="strips">${s.map(e=>row(e,!!p))}</div></section>`)},n=>others(n,unit))
 }
 function team(p){
   const ev=E.filter(e=>!p||e.p===p),all=Object.keys(roles).map(k=>[k,ev.filter(e=>e.role===k)]),odd=ev.filter(e=>!Object.hasOwn(roles,e.role)),idle=all.filter(([,m])=>!m.length);
@@ -1529,9 +1585,54 @@ function market(){
   return now.length?h`<section class="mkt">${cap(dayName(d)==='اليوم'?'ترندات اليوم':'آخر الترندات',ar(now.length),h`<a href="#trends">كل الترندات</a>`,'market')}<div class="strips cols2">${now.slice(0,6).map(signalBox)}</div></section>`:''
 }
 
+/* ── الأبحاث والأفكار ──
+   الفكرة من أحد مصدرين: موضوع في خطة المشروع (موقف، ثم عناوينه المقترحة مرقّمة في نصّه «١) … • ٢) …»)، أو بند في بنك أفكاره. تُعرضان قائمة واحدة */
+const digits=x=>+String(x).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)),plainly=x=>String(x||'').replace(/\s*•\s*[0-9٠-٩]+ من [0-9٠-٩]+\s*$/,'').replace(/\s*[•|]\s*/g,': ').trim();
+function topicOf(n){
+  const a=n.kind==='plan'?String(n.text||'').split(/(?:^|\s)(?:•\s*)?([0-9٠-٩]{1,2})\)\s+/):[],heads=a.filter((_,i)=>i&&!(i%2)).map(plainly),good=heads.length>2&&heads.every((x,i)=>x&&digits(a[i*2+1])===i+1);
+  return{title:plainly(n.title),say:good?a[0].trim():String(n.text||''),heads:good?heads:[]}
+}
+/* الأحدث أولاً، وفكرة من كل مشروع ثم التي تليها: لا يملأ مشروع واحد أول الصفحة */
+const byTurn=l=>{const n=new Map();return l.map(x=>{const k=(n.get(x.p)||0)+1;n.set(x.p,k);return[k,x]}).sort((a,b)=>a[0]-b[0]).map(x=>x[1])};
+function store(){
+  if(bank)return bank;const day=x=>String(x||'').slice(0,10);
+  bank=[...N.filter(n=>n.kind==='plan').map(n=>({p:n.p,n,at:n.date,...topicOf(n)})).filter(x=>x.heads.length),...P.flatMap(p=>arr(p.studio?.ideas).map(x=>({p,x,at:x.seen,title:x.title})))].sort((a,b)=>day(b.at).localeCompare(day(a.at)));
+  const g=new Map();for(const x of bank){const k=day(x.at);if(!g.has(k))g.set(k,[]);g.get(k).push(x)}
+  return bank=[...g.values()].flatMap(byTurn)
+}
+const studied=p=>E.filter(e=>isResearch(e)&&(!p||e.p===p)),newIn=l=>{const k=dayKey(D.at);return l.filter(x=>{const d=x.at||x.date;return ok(d)&&dayKey(d)===k})};
+const ideaCard=(b,own)=>b.x?ideaBox(b.p,b.x,true,!own):h`<details class="panel topic"><summary><span>${b.title}<small class="cut">${own?'':h`<b>${b.p.name}</b> `}${b.heads[0]}</small></span></summary><div class="in">${duo('الفكرة',b.say)}<div><p class="dim">عناوين مقترحة</p><ol>${b.heads.map(x=>h`<li>${x}</li>`)}</ol></div><div class="tags"><span class="fine">${ok(b.at)?'كُتبت '+dayName(b.at,true):''}</span>${safe(b.n.url,'المرجع')}</div></div></details>`;
+const ideaLine=p=>{const n=p?store().filter(b=>b.p===p).length:store().length,m=lessons(p).length;return n?many(n,'idea'):m?many(m,'log'):'لا أفكار بعد'};
+/* أبواب الصفحات الأربع: ما فيها، وكم أُضيف منه في يوم التقرير. الباب الفارغ لا يظهر */
+const kin=[['plans','plan','الأفكار'],['research','research','الأبحاث'],['rivals','rivals','المنافسون'],['trends','trends','الترندات']];
+function gates(p){
+  const t=store().filter(b=>!p||b.p===p),e=studied(p),r=R.filter(x=>!p||x.p===p),s=p?signalsOf(p):signals(),d=dayName(D.at);
+  const say=(l,k,x='')=>{const n=newIn(l).length;return l.length?many(l.length,k)+x+(n?n===l.length?'، من '+d:'، '+ar(n)+' منها '+d:''):''};
+  return[['plans',say(t,'idea')||lessons(p).length&&many(lessons(p).length,'log')],['research',say(e,'seek')],['rivals',r.length&&many(r.length,'rival')],['trends',say(s,'sign')]].filter(x=>x[1])
+}
+const gateList=(l,p)=>h`<div class="hubs"><ul>${l.map(([k,t])=>{const x=kin.find(x=>x[0]===k);return h`<li><a href="#${p?'project/'+p.id+'/'+x[1]:k}"><b>${p&&k==='plans'?'كل الأفكار':x[2]}</b><small>${t}</small></a></li>`})}</ul></div>`;
+/* شريط الصفحات الأربع فوق كل واحدة منها: من البحث إلى الفكرة بضغطة */
+const siblings=(k,p)=>{const have=gates(p).map(x=>x[0]),l=kin.filter(x=>have.includes(x[0])||x[p?1:0]===k);return l.length>1?h`<nav class="seg sibs" aria-label="الأبحاث والأفكار">${l.map(([a,b,t])=>h`<a href="#${p?'project/'+p.id+'/'+b:a}"${(p?b:a)===k?new Safe(' aria-current="page"'):''}>${t}</a>`)}</nav>`:''};
+function studies(){
+  const t=store(),e=studied(),l=gates(),of=p=>[[t.filter(b=>b.p===p).length,'idea'],[e.filter(x=>x.p===p).length,'seek'],[R.filter(r=>r.p===p).length,'rival']].filter(x=>x[0]),per=families(P).flatMap(s=>s[1]).map(p=>[p,of(p)]).filter(x=>x[1].length);
+  return h`<header class="head"><h1 tabindex="-1">الأبحاث والأفكار</h1><p>ما يبحثه الفريق لمشاريعك وما يخطّط له، وكل بحث بمصادره.</p></header>
+${l.length?gateList(l):none('لا أبحاث ولا أفكار مسجّلة بعد. تظهر هنا فور تسجيلها.')}
+${t.length?h`<section style="margin-top:26px">${cap('أحدث الأفكار','',h`<a href="#plans">كل الأفكار</a>`)}<div class="strips cols2">${t.slice(0,8).map(b=>ideaCard(b))}</div></section>`:''}
+${e.length?h`<section>${cap('آخر الأبحاث','',h`<a href="#research">كل الأبحاث</a>`)}<div class="strips">${byTurn(e).slice(0,6).map(x=>row(x,false,k=>dayName(k)))}</div></section>`:''}
+${per.length?h`<section>${cap('حسب المشروع',ar(per.length))}<div class="strips cols2">${per.map(([p,n])=>h`<a class="row tone" style="${p.tone}" href="#project/${p.id}/${{idea:'plan',seek:'research',rival:'rivals'}[n[0][1]]}"><span><b>${p.name}</b><small>${n.map(([a,k])=>many(a,k)).join('، ')}</small></span></a>`)}</div></section>`:''}`
+}
+/* فكرة تُفتح في مكانها، ثم خطة كل مشروع ودروسه. في صفحة المشروع خطته أولاً */
+const noteBox=(n,own)=>h`<div class="panel"><div class="tags"><h3>${plainly(n.title)}</h3>${tag(word(noteKinds,n.kind))}</div><p>${n.text}</p><p class="fine">${[own?'':n.p.name,ok(n.date)?dayName(n.date,true):''].filter(Boolean).join('، ')} ${safe(n.url,'المرجع')}</p></div>`;
 function plans(p){
-  const l=lessons(p);
-  return h`<div class="strips">${l.length?l.map(n=>h`<div class="panel"><div class="tags"><h3>${n.title}</h3>${tag(word(noteKinds,n.kind))}</div><p>${n.text}</p><p class="fine">${[p?'':n.p.name,ok(n.date)?dayName(n.date,true):''].filter(Boolean).join('، ')} ${safe(n.url,'المرجع')}</p></div>`):none('لا خطط ولا دروس مسجّلة بعد.')}</div>`
+  const own=P.find(x=>x.id===L.p);
+  return h`<div class="filters find-log">${field('lq','ابحث في الأفكار',L.q)}${p?'':pill('lp','المشروع',L.p,own?.name,h`${option('','كل المشاريع',L.p)}${projectOptions(L.p)}`)}</div><div id="result">${planRows(p)}</div>`
+}
+function planRows(p){
+  const q=p||P.find(x=>x.id===L.p),mine=b=>b.n||b.p.id+'/'+b.x.id,hit=L.q.trim()?new Set(find(L.q,['plan','idea']).map(x=>N.includes(x.ref)?x.ref:x.p.id+'/'+x.ref.id)):null;
+  const l=store().filter(b=>(!q||b.p===q)&&(!hit||hit.has(mine(b)))),rest=lessons(q).filter(n=>!topicOf(n).heads.length&&(!hit||hit.has(n))),plan=rest.filter(n=>n.kind==='plan'),other=rest.filter(n=>n.kind!=='plan');
+  if(!l.length&&!rest.length)return none(L.q||L.p?'لا فكرة بهذا الاختيار.':'لا أفكار ولا خطط مسجّلة بعد.');
+  const boxes=(t,a)=>a.length?h`<section>${cap(t,ar(a.length))}<div class="strips">${a.map(n=>noteBox(n,!!p))}</div></section>`:'',long=(t,a)=>a.length?h`<section>${cap(t,ar(a.length))}<div class="strips">${a.map(n=>h`<details class="panel"><summary><span>${n.p.name}<small class="cut">${plainly(n.title)}</small></span></summary><div class="in"><p>${n.text}</p><p class="fine">${ok(n.date)?dayName(n.date,true):''} ${safe(n.url,'المرجع')}</p></div></details>`)}</div></section>`:'';
+  return h`${q?boxes(plan.length===1?'الخطة':'الخطط',plan):''}${l.length?h`<section>${cap('الأفكار',nice(l.length))}${list(l,'log',24,a=>h`<div class="strips cols2">${a.map(b=>ideaCard(b,!!p))}</div>`,n=>others(n,'idea'))}</section>`:''}${q?'':long('خطط المشاريع',plan)}${boxes('ملاحظات ودروس',other)}`
 }
 
 /* ── الاستهلاك ── */
@@ -1987,18 +2088,18 @@ function healthPage(){
 ${checksBox()}
 <section style="margin-top:26px">${cap('عمر البيانات')}<div class="strips cols2">${ages.map(([t,x])=>h`<div class="row"><span><b>${t}</b><small>${stamp(x)}</small></span><span class="end">${ago(x)}${daysOld(x)>0?tag('قديمة',1):''}</span></div>`)}</div></section>${H().cost?h`<a class="more" href="#usage">التكلفة ورصيد الصوت</a>`:''}`
 }
-const pageLine=k=>({work:()=>E.length?many(E.length,'log'):'لا سجلات بعد',research:()=>{const n=E.filter(isResearch).length;return n?many(n,'log'):'لا أبحاث بعد'},plans:()=>lessons().length?many(lessons().length,'log'):'لا خطط بعد',rivals:()=>R.length?many(R.length,'rival'):'لا منافسين بعد',trends:()=>many(signals().length,'sign'),posts:()=>{const n=P.reduce((s,p)=>s+(p.posts?.ready||0),0);return n?ar(n)+' جاهز للنسخ':'قيد التجهيز'},usage:()=>Number.isFinite(H().cost?.balance)?'الباقي '+nice(H().cost.balance):'رصيد الصوت',
+const pageLine=k=>({work:()=>E.length?many(E.length,'log'):'لا سجلات بعد',research:()=>{const n=studied().length;return n?many(n,'seek'):'لا أبحاث بعد'},plans:()=>ideaLine(),rivals:()=>R.length?many(R.length,'rival'):'لا منافسين بعد',trends:()=>many(signals().length,'sign'),posts:()=>{const n=P.reduce((s,p)=>s+(p.posts?.ready||0),0);return n?ar(n)+' جاهز للنسخ':'قيد التجهيز'},usage:()=>Number.isFinite(H().cost?.balance)?'الباقي '+nice(H().cost.balance):'رصيد الصوت',
   tools:()=>kitRows().length?'المحرّكات وبيئة العمل':hubLine.tools(),staff:()=>many(staffRows().length,'member'),kit:()=>{const l=kitRows(),n=l.filter(x=>x.state==='production').length;return ar(n)+' من '+ar(l.length)+' في الإنتاج'},memory:()=>many(arr(H().memory?.projects).length,'project'),runs:()=>H().runs?.total?many(H().runs.total,'run'):'لا تشغيل بعد',learn:()=>{const c=H().learn?.counts;return c?ar(c.closed||0)+' من '+ar(c.found||0)+' خطأ أُغلق بدليل':''},roi:()=>arr(H().roi).some(x=>x?.measured)?'نتائج مقيسة':'بانتظار أول أرقام',fans:()=>{const l=fansOf();return l.length?ar(l.filter(x=>readOf(x).length).length)+' من '+ar(l.length)+' مقروءة':''},life:()=>{const n=arr(H().life).reduce((s,x)=>s+arr(x?.refresh).length,0);return n?ar(n)+' يحتاج تحديثاً':'مراحل الأعمال'},
   rules:()=>{const n=arr(H().rules).reduce((s,x)=>s+(x?.refused||0),0);return n?ar(n)+' مرفوضة':'بلا مرفوض'},health:()=>{const l=arr(H().health?.rows),b=l.filter(x=>x&&x.state!=='ok').length;return b?ar(b)+' للانتباه':'كلها سليمة'}}[k]||hubLine[k]||(()=>''))();
 
 /* ── الكواليس ── */
-const pages={work:['سجل العمل',()=>log()],research:['الأبحاث',()=>log(null,true)],posts:['النشر',()=>posts(),()=>P.some(p=>p.posts)],team:['الفريق',()=>team(),()=>!staffRows().length],rivals:['المنافسون',()=>rivals()],trends:['الترندات',()=>signalList(signals(),'sg',24),()=>N.some(n=>n.kind==='trend')],plans:['الخطط والدروس',()=>plans()],usage:['الاستهلاك',()=>usage()],
+const pages={work:['سجل العمل',()=>log()],research:['الأبحاث',()=>log(null,true),null,'studies'],posts:['النشر',()=>posts(),()=>P.some(p=>p.posts)],team:['الفريق',()=>team(),()=>!staffRows().length],rivals:['المنافسون',()=>rivals(),null,'studies'],trends:['الترندات',()=>signalList(signals(),'sg',24),()=>N.some(n=>n.kind==='trend'),'studies'],plans:['الأفكار والخطط',()=>plans(),null,'studies'],usage:['الاستهلاك',()=>usage()],
   calendar:['التقويم والحملات',()=>calendar(),()=>!!H().calendar,1],services:['الخدمات والوصول',()=>services(),()=>!!(H().services||P.some(p=>p.hub?.access)),1],tools:['الأدوات والمهارات',()=>toolbox(),()=>!!H().tools,1],labs:['المختبر',()=>labs(),()=>!!(H().lab||H().craft),1],quality:['مراجعات الجودة',()=>quality(),()=>!!H().quality,1],notes:['ملاحظاتك وفحوصها',()=>notes(),()=>!!H().notes,1],growth:['تطوير الاستوديو',()=>growth(),()=>!!H().growth,1],
   runs:['سجل التشغيل',()=>runsPage(),()=>!!H().runs,1],staff:['الموظفون',id=>staffPage(id),()=>!!staffRows().length,1],kit:['المهارات والمحركات',n=>kitPage(n),()=>!!kitRows().length,1],memory:['الذاكرة',()=>memoryPage(),()=>!!H().memory,1],roi:['العائد',()=>roiPage(),()=>!!H().roi,1],fans:['نمو الحسابات',()=>fansPage(),()=>fansOf().length>0,1],life:['دورة حياة المحتوى',()=>lifePage(),()=>!!H().life,1],rules:['الالتزام التسويقي',()=>rulesPage(),()=>!!H().rules,1],health:['صحة النظام',()=>healthPage(),()=>!!H().health,1],
   learn:['التحسين الذاتي',()=>learnPage(),()=>!!H().learn,1]};
 function backstage(){
-  const n=k=>P.reduce((s,p)=>s+(p.posts?.[k]||0),0),sum={work:many(E.length,'log'),research:many(E.filter(isResearch).length,'log')+' بمصادرها',posts:n('ready')?nice(n('ready'))+' جاهز للنسخ':nice(n('draft')+n('reviewed'))+' قيد المراجعة',team:'من عمل على ماذا',rivals:R.length?many(R.length,'rival')+' نتابعهم':'لا منافسين مسجّلين',trends:many(signals().length,'sign'),plans:lessons().length?many(lessons().length,'log'):'لا خطط مسجّلة',usage:nice(P.reduce((s,p)=>s+voiceUse(p).sum,0))+' من رصيد الصوت'},m=mem.read();
-  return h`<header class="head"><h1 tabindex="-1">الكواليس</h1><p>كيف صُنع العمل، ومن عمله، وكم استهلك. وما يجري الآن في <a href="#ops">العمليات</a>.</p></header><section><div class="strips cols2">${Object.entries(pages).filter(([,x])=>!x[3]&&(!x[2]||x[2]())).map(([k,[t]])=>h`<a class="row" href="#${k}"><b>${t}</b><span class="end">${sum[k]}</span></a>`)}</div></section>
+  const n=k=>P.reduce((s,p)=>s+(p.posts?.[k]||0),0),sum={work:many(E.length,'log'),research:many(studied().length,'seek')+' بمصادرها',posts:n('ready')?nice(n('ready'))+' جاهز للنسخ':nice(n('draft')+n('reviewed'))+' قيد المراجعة',team:'من عمل على ماذا',rivals:R.length?many(R.length,'rival')+' نتابعهم':'لا منافسين مسجّلين',trends:many(signals().length,'sign'),plans:ideaLine(),usage:nice(P.reduce((s,p)=>s+voiceUse(p).sum,0))+' من رصيد الصوت'},m=mem.read();
+  return h`<header class="head"><h1 tabindex="-1">الكواليس</h1><p>كيف صُنع العمل، ومن عمله، وكم استهلك. وما يجري الآن في <a href="#ops">العمليات</a>.</p></header><section><div class="strips cols2">${Object.entries(pages).filter(([,x])=>x[3]!==1&&(!x[2]||x[2]())).map(([k,[t]])=>h`<a class="row" href="#${k}"><b>${t}</b><span class="end">${sum[k]}</span></a>`)}</div></section>
 ${engineRoom()}
 <section>${cap('أدوات')}<div class="strips cols2">${[['intake','عرّف مشروعاً جديداً','جهّز رسالة التعريف وانسخها إلى المحادثة'],['import','افتح تقريراً آخر','ملف التقرير من المحادثة، يُقرأ على جهازك وحده'],['print','اطبع هذه الصفحة أو احفظها ملفاً','تقرير اليوم على ورق أبيض'],['about','عن هذا التقرير','من أين بياناته وماذا يُحفظ على جهازك']].map(([o,t,s])=>h`<button type="button" class="row" data-op="${o}"><span><b>${t}</b><small>${s}</small></span></button>`)}</div></section>
 <section>${cap('المظهر')}<div>${seg('theme',[['','حسب الجهاز'],['light','فاتح'],['dark','داكن']],m.theme||'')}</div></section>`
@@ -2134,7 +2235,7 @@ function searchRows(){
   const l=find(S),of=k=>l.filter(x=>x.kind===k),line=(x,href,small)=>h`<a class="row tone" style="${x.p.tone}" href="${href}"><span><b>${x.title}</b><small>${small||x.p.name}</small></span></a>`;
   const tiles=k=>a=>sheet(a,{three:true}),rows=(k,f)=>a=>h`<div class="strips">${a.map(f)}</div>`;
   const parts=[['project','مشاريع',4,a=>h`<ul class="bands thin">${a.map(p=>h`<li><a class="band" href="#project/${p.id}" style="${p.tone}">${logo(p)}<span class="who"><b>${p.name}</b><small>${voiceLine(p)}</small></span></a></li>`)}</ul>`,x=>x.ref],['film','فيديوهات',9,tiles('film'),x=>x.ref],['pic','صور',6,tiles('pic'),x=>x.ref],
-    ['idea','أفكار',4,rows('idea',x=>line(x,'#project/'+x.p.id+'/vault'))],['fact','حقائق مسجّلة',4,rows('fact',x=>line(x,'#project/'+x.p.id))],['trend','ترندات',4,rows('trend',x=>line(x,'#project/'+x.p.id+'/trends'))],['plan','خطط ودروس',3,rows('plan',x=>line(x,'#project/'+x.p.id+'/plan'))],['rival','منافسون',4,rows('rival',x=>h`<button type="button" class="row tone" style="${x.p.tone}" data-op="rival" data-id="${x.ref.i}"><span><b class="t" dir="auto">${x.title}</b><small>${x.p.name}</small></span></button>`)],['staff','موظفون',4,rows('staff',x=>h`<a class="row" href="#staff/${x.ref.row.id}"><span><b>${x.title}</b><small class="cut">${craftOf(x.ref.row)}</small></span></a>`)],['skill','مهارات ومحركات',5,rows('skill',x=>h`<a class="row" href="#kit/${inUrl(x.ref.row.name)}"><span><b class="t" dir="auto">${x.title}</b><small class="cut">${x.ref.row.does}</small></span><span class="end">${kitWord(x.ref.row.state)}</span></a>`)],['log','سجل العمل',4,rows('log',x=>row(x.ref))]].map(([k,t,n,f,g])=>[k,t,n,f,g?of(k).map(g):of(k)]).filter(x=>x[4].length);
+    ['idea','أفكار',4,rows('idea',x=>line(x,'#project/'+x.p.id+'/plan'))],['fact','حقائق مسجّلة',4,rows('fact',x=>line(x,'#project/'+x.p.id))],['trend','ترندات',4,rows('trend',x=>line(x,'#project/'+x.p.id+'/trends'))],['plan','خطط ودروس',3,rows('plan',x=>line(x,'#project/'+x.p.id+'/plan'))],['rival','منافسون',4,rows('rival',x=>h`<button type="button" class="row tone" style="${x.p.tone}" data-op="rival" data-id="${x.ref.i}"><span><b class="t" dir="auto">${x.title}</b><small>${x.p.name}</small></span></button>`)],['staff','موظفون',4,rows('staff',x=>h`<a class="row" href="#staff/${x.ref.row.id}"><span><b>${x.title}</b><small class="cut">${craftOf(x.ref.row)}</small></span></a>`)],['skill','مهارات ومحركات',5,rows('skill',x=>h`<a class="row" href="#kit/${inUrl(x.ref.row.name)}"><span><b class="t" dir="auto">${x.title}</b><small class="cut">${x.ref.row.does}</small></span><span class="end">${kitWord(x.ref.row.state)}</span></a>`)],['log','سجل العمل',4,rows('log',x=>row(x.ref))]].map(([k,t,n,f,g])=>[k,t,n,f,g?of(k).map(g):of(k)]).filter(x=>x[4].length);
   return parts.length?h`<div class="hits">${parts.map(([k,t,n,f,a])=>h`<div>${cap(t,nice(a.length))}${list(a,'s-'+k,n,f,m=>show(ar(m)+' غيرها'))}</div>`)}</div>`:none('لا نتيجة. جرّب كلمة واحدة أقصر من اسم المشروع أو عنوان الفيديو.')
 }
 
@@ -2336,7 +2437,7 @@ window.addEventListener('hashchange',()=>{if(!framed&&hashOf()!==here)go(hashOf(
 
 /* ── الرسم ── */
 let timer;const toast=t=>{const e=$('msg');e.textContent=t;e.hidden=false;clearTimeout(timer);timer=setTimeout(()=>{e.hidden=true},3600)};
-const nav=[['home','اليوم','sheet'],['projects','المشاريع','strips'],['ops','العمليات','pulse'],['gallery','المعرض','frames'],['backstage','الكواليس','clap']];
+const nav=[['home','اليوم','sheet'],['projects','المشاريع','strips'],['studies','الأبحاث','bulb'],['ops','العمليات','pulse'],['gallery','المعرض','frames'],['backstage','الكواليس','clap']];
 function chrome(cur,p){
   const w=broken?0:waiting().length,l=trail[at-1];
   $('nav').innerHTML=String(h`${nav.map(([k,t,g])=>h`<a href="#${k}"${k===cur?new Safe(' aria-current="page"'):''}>${ic(g)}${t}${k==='home'&&w?h`<span class="due">${ar(w)}<span class="vh"> بانتظارك</span></span>`:''}</a>`)}`);
@@ -2353,12 +2454,14 @@ function paint(keepScroll){
   else if(p){cur='projects';const t=a[2];if(t&&Object.hasOwn(subs,t)){name=subs[t][0];html=inner(p,t)}else{name=p.name;html=project(p)}}
   else if(k==='projects'){name='المشاريع';html=projects()}
   else if(k==='gallery'){name='المعرض';readGallery(query);html=gallery()}
+  else if(k==='studies'){name='الأبحاث والأفكار';html=studies()}
   else if(k==='backstage'){name='الكواليس';html=backstage()}
   else if(k==='ops'){name='العمليات';html=opsRoom()}
   else if(Object.hasOwn(pages,k)){
     /* صفحة موظف أو مهارة: #staff/ID و#kit/NAME */
     const own=(k==='kit'||k==='staff')&&path.slice(k.length+1),one=own&&(k==='kit'?skillOf(own)?.title||skillOf(own)?.name:staffRows().some(x=>x.id===own)&&roles[own]);
-    cur=pages[k][3]?'ops':'backstage';name=one||pages[k][0];const up=backTo(own?[k,pages[k][0]]:pages[k][3]?['ops','العمليات']:['backstage','الكواليس']);html=h`<header class="head"><a class="back" href="#${up[0]}" data-back>${ic('back')}${up[1]}</a><h1 class="t" tabindex="-1" dir="auto">${name}</h1></header>${pages[k][1](own)}`}
+    const above=pages[k][3]==='studies'?['studies','الأبحاث والأفكار']:pages[k][3]?['ops','العمليات']:['backstage','الكواليس'];
+    cur=above[0];name=one||pages[k][0];const up=backTo(own?[k,pages[k][0]]:above);html=h`<header class="head"><a class="back" href="#${up[0]}" data-back>${ic('back')}${up[1]}</a><h1 class="t" tabindex="-1" dir="auto">${name}</h1></header>${kin.some(x=>x[0]===k)?siblings(k):''}${pages[k][1](own)}`}
   else{cur='home';name='';html=home()}
   if(trail[at])trail[at].name=name||'اليوم';
   $('page').innerHTML=String(html);chrome(cur,p);
@@ -2456,7 +2559,7 @@ document.addEventListener('input',ev=>{
   const e=ev.target,v=e.value;
   if(e.id==='gq'){G.q=v;delete ui.gal;soon(refound)}
   else if(e.id==='bq'){B.q=v;soon(()=>{$('result').innerHTML=String(projectRows())})}
-  else if(e.id==='lq'){L.q=v;delete ui.log;soon(()=>{$('result').innerHTML=String(logRows(curP(),only()))})}
+  else if(e.id==='lq'){L.q=v;delete ui.log;soon(()=>{$('result').innerHTML=String(/^(?:plans|project\/[^/]+\/plan)$/.test(here)?planRows(curP()):logRows(curP(),only()))})}
   else if(e.id==='kq'){K.q=v;soon(()=>{$('result').innerHTML=String(kitList())})}
   else if(e.id==='sq'){S=v;for(const k in ui)if(k.startsWith('s-'))delete ui[k];soon(()=>{if($('sr')){$('sr').innerHTML=String(searchRows());$('sn').textContent=tally()}})}
   else if(e.id==='nr'){W.t=+v;syncNote()}
@@ -2481,8 +2584,8 @@ document.addEventListener('keydown',ev=>{
 let resized;window.addEventListener('resize',()=>{clearTimeout(resized);resized=setTimeout(()=>{if(Math.abs(room()-seenRoom)<3)return;if($('dlg').open)stale=true;else paint(true)},140)});
 $('file').onchange=async ev=>{
   const f=ev.target.files[0];if(!f)return;const old=D,was=broken;
-  try{if(f.size>12000000)throw Error('size');assign(JSON.parse(await f.text()));broken=false;go('home',{replace:true});toast('فُتح التقرير على جهازك')}
-  catch{if(old)assign(old);broken=was;paint(true);toast('تعذّر فتح الملف. اختر ملف التقرير كما وصلك في المحادثة، حتى ٥ ميغابايت.')}
+  try{if(f.size>12000000)throw Error('size');assign(unpack(JSON.parse(await f.text())));broken=false;go('home',{replace:true});toast('فُتح التقرير على جهازك')}
+  catch{if(old)assign(old);broken=was;paint(true);toast('تعذّر فتح الملف. اختر ملف التقرير كما وصلك في المحادثة، حتى ١٢ ميغابايت.')}
 };
 $('dlg').addEventListener('close',()=>{if($('dlg').open)return;layers=[];$('dtext').replaceChildren();$('dfoot').replaceChildren();W=M=null;if(stale)paint(true)});
 /* زر الهروب ورجوع أندرويد يعيدان طبقة. ولا تُغلق النافذة إلا بضغطة بدأت خارجها: من يحدّد نصاً ويفلت خارجها لا يفقدها */
@@ -2507,7 +2610,7 @@ function unstow(k){
 /* ── البداية ── */
 theme(mem.read().theme);
 /* تقرير تالف لا يترك صفحة بيضاء: تُقال المشكلة وما يُفعل */
-try{assign(JSON.parse($('payload').textContent))}catch{broken='تعذّرت قراءة هذا التقرير. اطلب نسخة جديدة في المحادثة، أو افتح ملف تقرير آخر عندك.'}
+try{assign(unpack(JSON.parse($('payload').textContent)))}catch{broken='تعذّرت قراءة هذا التقرير. اطلب نسخة جديدة في المحادثة، أو افتح ملف تقرير آخر عندك.'}
 let kept=null;
 if(!framed){
   try{history.scrollRestoration='manual'}catch{}
