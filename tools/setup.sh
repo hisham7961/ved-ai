@@ -82,6 +82,7 @@ engine() {
 }
 [ "$want" != all ] || "$PY" -c 'import cv2, fontTools, scipy, segno, shapely, zxingcpp' 2>/dev/null || pip opencv-python-headless fonttools scipy segno shapely zxing-cpp || miss "حزم القياس لبايثون"
 case "$want" in scenes|all) engine || miss "محرّك المشاهد: لا صور ولا أفلام من هذا الجهاز قبله";; esac
+[ "$want" != all ] || "$PY" tools/sfx.py setup || miss "مؤثرات الأفلام (tools/sfx.py)"
 if [ "$want" = all ]; then
   for v in GDRIVE_CLIENT_ID GDRIVE_CLIENT_SECRET GDRIVE_REFRESH_TOKEN; do [ -n "${!v:-}" ] || miss "$v في متغيّرات بيئة هذا الجهاز (docs/Together.md، والقيمة لا تُكتب في المحادثة)"; done
   if [ -n "${GDRIVE_CLIENT_ID:-}" ] && [ -n "${GDRIVE_CLIENT_SECRET:-}" ] && [ -n "${GDRIVE_REFRESH_TOKEN:-}" ]; then
