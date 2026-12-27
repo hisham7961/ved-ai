@@ -1,15 +1,15 @@
 """يسلّم بوستاً أو ستوري: يفحص الملف، ويرفعه إلى مجلد مشروعه، ويطابق بصمته، ويقيّده في سجل الصور وحزمة نشره.
 
-    python3 image_kit.py PROJECT TOPIC poster|story|carousel FILE.png --title "…" --products a,b [--lang en] [--slide 3 --of 6] [--dry]
+    python3 image_kit.py PROJECT TOPIC poster|story|carousel|pinned FILE.png --title "…" --products a,b [--lang en] [--slide 3 --of 6] [--dry]
 
-المقاس ٢١٦٠ عرضاً (بوست ٢٧٠٠، وستوري ٣٨٤٠). والشارتان إلزام لمن له تطبيق، ومصدرهما صفحة التركيب HTML بجانب الصورة لا الظنّ.
+المقاس ٢١٦٠ عرضاً (بوست ٢٧٠٠، وستوري ٣٨٤٠، ومثبّتة ٢٨٨٠). والشارتان إلزام لمن له تطبيق، ومصدرهما صفحة التركيب HTML بجانب الصورة لا الظنّ.
 النسخة رقم جديد دائماً: ما سُلّم لا يُستبدل. ولا ينشر شيئاً."""
 import argparse, fcntl, hashlib, json, re, shutil, sys
 from pathlib import Path
 import badges, board
 
 ROOT = Path(__file__).resolve().parent
-SIZE = {'poster': (2160, 2700), 'carousel': (2160, 2700), 'story': (2160, 3840)}
+SIZE = {'poster': (2160, 2700), 'carousel': (2160, 2700), 'story': (2160, 3840), 'pinned': (2160, 2880)}
 
 
 def need(ok, why):
@@ -49,7 +49,7 @@ def send(file, sha, name, f):
     try:
         import drive_upload as D
         t = D.access_token(); home = json.loads((board.state() / 'drive.json').read_text(encoding='utf-8'))[f['project']]
-        box = D.ensure_folder(t, D.ensure_folder(t, home, 'كاروسيل'), f['topic']) if f['kind'] == 'carousel' else D.ensure_folder(t, home, f['folder'] or 'بوستات وستوريات')
+        box = D.ensure_folder(t, D.ensure_folder(t, home, 'كاروسيل'), f['topic']) if f['kind'] == 'carousel' else D.ensure_folder(t, home, f['folder'] or ('الصور المثبته' if f['kind'] == 'pinned' else 'بوستات وستوريات'))
         q = D.upload(Path(file), box, name, D.kind(file)); g = q.get('drive') or q['files'][0]; need(q.get('match'), 'البصمة لم تطابق، ولم يُقيَّد شيء')
     except (SystemExit, OSError, ValueError, KeyError) as e:
         r = uploads.failed(key, f'{type(e).__name__}: {e}'); print(f"فشل الرفع: {r['why']}\n  الصورة محفوظة للإعادة (محاولة {len(r['tries'])}): python3 deliver.py --retry", file=sys.stderr); return 1
