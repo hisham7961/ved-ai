@@ -1298,9 +1298,8 @@ class Check(Report):
         if FOLLOW.search(plain(said)): self.warn(path, 'طلب متابعة: لا يُكتب في كل بوست.')
         if BAIT.search(plain(said)): self.warn(path, 'طلب تفاعل مصطنع: ميتا تُنزل وصوله. اسأل سؤالاً يهمّ الزبون.')
         if ctx.soon:
-            n = len(SOON.findall(plain(whole)))
-            if not n: self.no(path, 'المنتج غير متاح بعد والبوست لا يقول ذلك: اكتب «قريباً» مرة واحدة.')
-            elif n > 1: self.warn(path, f'«قريباً» {n} مرات: تكفي واحدة.')
+            # المالك ٢٠٢٦-١٢-٢٧: «شيل قريبا». الشرط يبقى في الفعل المطلوب: لا تسجيل ولا سعر، فوق
+            if SOON.search(plain(whole)): self.warn(path, 'كلمة «قريباً»: المالك طلب شيلها. لا موعد ولا توافر مفترض.')
         joined = ''.join(words(whole))
         if ctx.brand and not any(''.join(words(b)) in joined for b in ctx.brand.values()) and not links(whole) and not post.get('link'):
             self.warn(path, 'لا اسم العلامة ولا رابطها في البوست: من يقرأ لا يعرف منتج مَن.')

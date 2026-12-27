@@ -382,7 +382,7 @@ class Refuses(Case):
         self.refuses('facebook.caption', ['الحزمة عربية وهذا النصّ إنجليزي'], {'facebook.caption': 'The neighbour watered the basil twice this week.'})
 
     def test_upcoming_product(self):
-        """منتج «قريباً»: لا تسجيل ولا سعر، و«قريباً» مرة واحدة."""
+        """منتج «قريباً»: لا تسجيل ولا سعر، والكلمة نفسها تُشال."""
         self.ready('rayhan-soon', SOON)
         for text in ('سجّل الآن', 'سجل اسمك', 'اشترك معنا', 'جرّبها مجاناً', 'افتح حسابك'):
             with self.subTest(text):
@@ -398,9 +398,9 @@ class Refuses(Case):
                 self.refuses('facebook.caption', ['لا سعر له بعد'], {'facebook.caption': f'سقي الزرع وقت السفر قريباً عند مشتل ريحان، {text}.'}, pid='rayhan-soon')
         for text in ('اللي سجّل في موقعك', 'سجّل دخوله من جوال غريب', 'اشترك بنطاق ونسي يجدده', 'خالد سجّل بالموقع أمس', 'سجل الطلبات قدامك'):
             with self.subTest(text): self.assertIsNone(P.signup(text))
-        self.refuses('facebook.caption', ['اكتب «قريباً» مرة واحدة'], pid='rayhan-soon')
-        self.warns('facebook.caption', ['«قريباً» 2 مرات'], {'facebook.title': 'الزرع عند الجار قريباً',
-                                                             'facebook.caption': 'سقي الزرع وقت السفر قريباً عند مشتل ريحان.'}, pid='rayhan-soon')
+        # المالك ٢٠٢٦-١٢-٢٧: «شيل قريبا». غيابها لا يُرفض، ووجودها يُنبَّه إليه
+        self.assertNotIn('اكتب «قريباً»', pathlib.Path(P.__file__).read_text(encoding='utf-8'))
+        self.warns('facebook.caption', ['المالك طلب شيلها'], {'facebook.caption': 'سقي الزرع وقت السفر قريباً عند مشتل ريحان.'}, pid='rayhan-soon')
         self.refuses('instagram.caption', ['كلمة مطلقة «دائما»'], {'instagram.caption': 'سقي الزرع وقت السفر دائماً. قريباً عند مشتل ريحان.'}, pid='rayhan-soon')
 
     def test_price_needs_a_recorded_claim(self):
