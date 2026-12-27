@@ -5,7 +5,7 @@ from pathlib import Path
 from types import SimpleNamespace as NS
 from unittest import mock
 import backup, board, cycle, together as T
-from tools import card, codex_files, learn, meter, uploads, vault
+from tools import card, codex_files, due, learn, meter, uploads, vault
 from tests.test_together import Fake
 
 NS_START = NS(id='', trigger='')
@@ -16,6 +16,7 @@ class Tools(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp()).resolve(); self.addCleanup(shutil.rmtree, self.tmp); self.drive = Fake(); self.shift = timedelta(0); real = board.now
         for p in (mock.patch.dict(os.environ, STUDIO_RUN='test'), mock.patch.object(T, 'Drive', lambda box='': self.drive), mock.patch.object(backup, 'memory', self.files), mock.patch.object(board, 'now', lambda: real() + self.shift), mock.patch.object(learn, 'recall', lambda *a, **k: {}), mock.patch.object(learn, 'passed', lambda *a, **k: (True, ''))): p.start(); self.addCleanup(p.stop)
         os.environ.pop('STUDIO_OWNER_SAID', None); os.environ.pop('STUDIO_CHAIN', None)
+        facts = due.facts; p = mock.patch.object(due, 'facts', lambda home: {**facts(home), 'trends': board.now().date().isoformat()}); p.start(); self.addCleanup(p.stop)   # رصد اليوم محفوظ: وإلا سقط الفحص كل يوم بعد ٨:٢٧ صباحاً
         for w in ('a', 'b'): (self.tmp / w / 'studio-state/studio-overview').mkdir(parents=True); (self.tmp / w / '.studio-local/studio').mkdir(parents=True); self.can(w)
         with self.on('a'):
             for p in ('rayhan', 'warda'): (board.state() / p).mkdir(); board.write(board.state() / p / 'board.json', dict(name=p, videos=[]))

@@ -1,5 +1,5 @@
 """مؤثرات الأفلام: القائمة تُفحص قبل الصوت، والتخمين يُرفض، والراوي يبقى بعلوّه."""
-import json, math, pathlib, struct, subprocess, sys, tempfile, unittest, wave
+import hashlib, json, math, pathlib, struct, subprocess, sys, tempfile, unittest, wave
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / 'tools'))
 import sfx
@@ -52,6 +52,33 @@ class Sound(unittest.TestCase):
         base, now = sfx.mix(v, [dict(at=1, say='x', kind='object'), dict(at=.02, say='y', kind='move', pan=-.5)], o, False)
         self.assertLess(abs(now - base), 1); self.assertAlmostEqual(sfx.length(o), 4, delta=.1)
         with self.assertRaisesRegex(sfx.Bad, 'الأصل'): sfx.mix(v, [dict(at=1, say='x')], v, False)
+
+
+class Shelf(unittest.TestCase):
+    def setUp(self):
+        self.d = pathlib.Path(tempfile.mkdtemp()); self.old = sfx.HOME; sfx.HOME = self.d; k = self.d / 'kit'; k.mkdir()
+        row = lambda i, tags, text: (tone(k / f'{i}.wav', .5, 900, .3), dict(id=i, name=i, file=f'{i}.wav', tags=tags, description=text, use_for=['x'], duration=.5, sync=dict(at=.09), sha256=hashlib.sha256((k / f'{i}.wav').read_bytes()).hexdigest()))[1]
+        (k / 'sounds.json').write_text(json.dumps(dict(sounds=[row('coin-drop', ['money'], 'A coin'), row('page', ['paper'], 'Like money notes')])))
+        (k / 'analysis.json').write_text(json.dumps(dict(sounds={i: dict(loudness=dict(momentary_400ms_max_lufs=-15)) for i in ('coin-drop', 'page')})))
+
+    def tearDown(self): sfx.HOME = self.old
+
+    def test_find_puts_names_and_tags_first(self):
+        self.assertEqual([r['id'] for r in sfx.find(['money'])], ['coin-drop', 'page']); self.assertEqual(sfx.find(['money', 'car']), [])
+
+    def test_sound_comes_with_its_sync_and_level(self):
+        self.assertEqual(sfx.sound(dict(kit='page'), 1)[1:], (.09, -18, 'page'))
+        with self.assertRaisesRegex(sfx.Bad, 'ليس في الرفّ'): sfx.sound(dict(kit='nope'), 1)
+
+    def test_changed_file_and_missing_shelf_are_refused(self):
+        tone(self.d / 'kit/page.wav', .2)
+        with self.assertRaisesRegex(sfx.Bad, 'بصمته'): sfx.sound(dict(kit='page'), 1)
+        sfx.HOME = self.d / 'none'
+        with self.assertRaisesRegex(sfx.Bad, 'setup'): sfx.sound(dict(kit='page'), 1)
+
+    def test_mix_and_cue_rules(self):
+        self.assertTrue(sfx.check([dict(at=1, kit='page', say='x')], 5)); v, o = self.d / 'v.wav', self.d / 'o.wav'; tone(v, 4)
+        base, now = sfx.mix(v, [dict(at=1, kit='page')], o, False); self.assertLess(abs(now - base), 1)
 
 
 if __name__ == '__main__': unittest.main()

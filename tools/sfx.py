@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """مؤثرات الفيلم: كل غرض يتحرّك وكل انتقال له صوته، والراوي لا يُمسّ. اعتمدها المالك ٢٠٢٦-١٢-٢٧ («الموثرات احلا بكثير اعتمد الاداه بالانتاج»).
 
-    python3 tools/sfx.py setup [--listen]          يركّب earshot (MIT) في بيئة وحده، ومعه السامع (نحو ٢٫٢ غ.ب) بـ--listen
+    python3 tools/sfx.py setup [--listen]          يركّب earshot (MIT) في بيئة وحده ومعه الرفّ الثاني، والسامع (نحو ٢٫٢ غ.ب) بـ--listen
+    python3 tools/sfx.py find cash register        يبحث في الرفّ الثاني: ٣٢٠ صوتاً ثابتاً، ملك عام (CC0)
     python3 tools/sfx.py film IN.mp4 CUES.json OUT.mp4    يضيفها لفيلم جاهز: الصورة تُنسخ كما هي
     python3 tools/sfx.py wav VOICE.wav CUES.json OUT.wav  يضيفها لصوت قبل المونتاج
     python3 tools/sfx.py gaps FILM.mp4             لحظات تتبدّل فيها الصورة بلا صوت (يلزمه السامع)
@@ -9,15 +10,18 @@
 CUES.json قائمة. `at` ثانية ذروة الصوت على الشاشة، لا بدايته:
     [{"at": 2.2, "say": "soft whoosh", "kind": "move", "pan": -0.3},
      {"at": 5.2, "say": "pencil writing on paper", "kind": "bed"},
+     {"at": 12.0, "kit": "money-register", "kind": "object"},
      {"at": 16.0, "say": "wooden knock on wood", "kind": "object", "pan": 0.3}]
 `kind`: انتقال move، أو غرض object، أو علامة mark، أو صوت ممتدّ bed. ولكل نوع علوّه تحت الراوي، و`level` يغيّره (وحدة LU).
-حين لا يعرف المكتبة صوتاً تعطي أقرب ما عندها: نرفضه هنا، لأن لا أحد منا يسمع. اختر كلمات أخرى، أو سمِّ الصوت بـ`sound`.
+حين لا يعرف المكتبة صوتاً تعطي أقرب ما عندها: نرفضه هنا، لأن لا أحد منا يسمع. اختر كلمات أخرى، أو سمِّ الصوت بـ`sound`، أو خذه من الرفّ الثاني بـ`kit`.
+الأول أقرب إلى الواقع لأن فيه تسجيلات، والثاني لما ينقصه: كاشير ونقود وجرس محل وهاتف ولوحة مفاتيح. اعتمده المالك ٢٠٢٦-١٢-٢٧ («طيب نستخدمو»).
 """
 import argparse, hashlib, json, math, os, pathlib, re, subprocess, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 HOME = ROOT / '.studio-local/sfx'
 PIN = '613c86743cc912c1dbbbf7a8c54ac472184b5b05'
+KIT = 'https://github.com/wyzowl/sfx-kit', '92780e7ab0cdfb557497a988089c47f46e8c7412'
 LEVEL = {'move': -12, 'object': -16, 'mark': -20, 'bed': -20}   # تحت الراوي، من التجربة التي سمعها المالك واعتمدها
 CLOSE = 12    # أكثر من هذا العدد في عشر ثوانٍ زحمة
 RATE = 48000
@@ -44,6 +48,9 @@ def setup(listen=False):
     pip = [py, '-m', 'pip', 'install', '--quiet', '--disable-pip-version-check']; have = HOME / 'pin.txt'
     if not have.exists() or have.read_text() != PIN:
         run(*pip, f'earshot @ git+https://github.com/Leonxlnx/earshot@{PIN}'); have.write_text(PIN)
+    box = HOME / 'kit'
+    if not (box / 'sounds.json').exists():
+        run('git', 'init', '-q', box); run('git', '-C', box, 'fetch', '-q', '--depth', '1', *KIT); run('git', '-C', box, 'checkout', '-q', 'FETCH_HEAD')
     if listen:
         if subprocess.run([str(py), '-c', 'import torch, transformers, librosa'], capture_output=True).returncode:
             run(*pip, 'torch', '--index-url', 'https://download.pytorch.org/whl/cpu'); run(*pip, 'transformers>=4.40', 'librosa>=0.10')
@@ -70,7 +77,8 @@ def check(cues, end):
         at = c.get('at') if isinstance(c, dict) else None
         if not isinstance(at, (int, float)) or isinstance(at, bool) or not math.isfinite(at): bad.append(f'{n}: بلا وقت'); continue
         if not 0 <= at < end: bad.append(f'{n}: الوقت {at} خارج الفيلم ({end:.1f} ث)')
-        if not (c.get('say') or c.get('sound')): bad.append(f'{n}: بلا وصف للصوت')
+        if not (c.get('say') or c.get('sound') or c.get('kit')): bad.append(f'{n}: بلا وصف للصوت')
+        if c.get('kit') and (c.get('say') or c.get('sound')): bad.append(f'{n}: kit وحده، بلا say ولا sound')
         if c.get('kind', 'object') not in LEVEL: bad.append(f"{n}: نوع مجهول «{c['kind']}»")
         if not -1 <= c.get('pan', 0) <= 1: bad.append(f'{n}: pan بين -1 و1')
         if c.get('level', -12) > -6: bad.append(f'{n}: أعلى من اللازم، يغطّي الراوي')
@@ -85,8 +93,34 @@ def pan(p):
     return round(min(1, 1 - p), 3), round(min(1, 1 + p), 3)
 
 
+def shelf():
+    f = HOME / 'kit/sounds.json'
+    if not f.exists(): raise Bad('الرفّ الثاني غير منزَّل: python3 tools/sfx.py setup')
+    return {r['id']: r for r in json.loads(f.read_text(encoding='utf-8'))['sounds']}
+
+
+def find(words):
+    """أصوات الرفّ الثاني التي فيها كل الكلمات، والاسم والوسم قبل الشرح."""
+    out = []
+    for i, r in shelf().items():
+        near, far = ' '.join([i, r['name'], *r['tags']]).lower(), ' '.join([r['description'], *r['use_for']]).lower()
+        if all(w.lower() in near + ' ' + far for w in words): out.append((-sum(w.lower() in near for w in words), i, r))
+    return [r for _, _, r in sorted(out, key=lambda x: x[:2])]
+
+
+def shelved(i):
+    """صوت ثابت من الرفّ الثاني: ملفه ولحظة مزامنته وعلوّه بمقياس الأداة نفسه."""
+    every = shelf(); r = every.get(i)
+    if not r: raise Bad(f"«{i}» ليس في الرفّ الثاني. ابحث: python3 tools/sfx.py find {i.split('-')[-1]}")
+    f = HOME / 'kit' / r['file']
+    if hashlib.sha256(f.read_bytes()).hexdigest() != r['sha256']: raise Bad(f'ملف {i} تغيّر عن بصمته: احذف .studio-local/sfx/kit وأعد setup')
+    loud = json.loads((HOME / 'kit/analysis.json').read_text(encoding='utf-8'))['sounds'][i]['loudness']['momentary_400ms_max_lufs']
+    return f, float(r['sync']['at']), loud - 3, i    # هو يقيس الأحادي على سماعتين، والأداة على واحدة: قيس الفرق على الـ٣٢٠ كلها
+
+
 def sound(c, n):
     """ملف الصوت ووقت ذروته وعلوّه، ويُرفض ما هو تخمين."""
+    if c.get('kit'): return shelved(c['kit'])
     key = json.dumps([PIN, c.get('say'), c.get('sound'), c.get('dur'), c.get('seed', n)], ensure_ascii=False); box = HOME / 'takes'; box.mkdir(parents=True, exist_ok=True)
     f = box / (hashlib.sha256(key.encode()).hexdigest()[:16] + '.wav'); meta = f.with_suffix('.json')
     if not (f.exists() and meta.exists()):
@@ -133,10 +167,12 @@ def main(argv=None):
     p = argparse.ArgumentParser(description='مؤثرات الأفلام'); s = p.add_subparsers(dest='op', required=True)
     s.add_parser('setup').add_argument('--listen', action='store_true')
     for op in ('film', 'wav'): q = s.add_parser(op); [q.add_argument(x) for x in ('src', 'cues', 'out')]
-    s.add_parser('gaps').add_argument('film'); a = p.parse_args(argv)
+    s.add_parser('gaps').add_argument('film'); s.add_parser('find').add_argument('words', nargs='+'); a = p.parse_args(argv)
     try:
         if a.op == 'setup': setup(a.listen)
         elif a.op == 'gaps': gaps(a.film)
+        elif a.op == 'find':
+            for r in find(a.words)[:12]: print(f"{r['id']} · {r['duration']:.1f} ث · {r['description']}")
         else: mix(a.src, json.loads(pathlib.Path(a.cues).read_text(encoding='utf-8')), a.out, a.op == 'film')
     except (Bad, OSError, ValueError) as e: print(f'رفض: {e}', file=sys.stderr); return 1
     return 0
