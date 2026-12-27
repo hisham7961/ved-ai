@@ -18,7 +18,7 @@
 1. `python3 together.py join` أول أمر: يجلب الذاكرة المشتركة ويعطيك اسماً (جهاز جديد: `bash tools/setup.sh all` قبله). ثم اقرأ `studio-state/studio-overview/plans/START.md`: الحال والخطوة التالية. وإن غابت الذاكرة فاستعدها من Drive قبل إنشاء أي حالة فارغة (`docs/Continuity.md`).
 2. عند «كمّل» أو أي عمل لمشروع: `MEMORY.md` و`STYLE.md` و`channels.json` و`board.json` الخاصة به، بلا إعادة سؤال محسوم. ولمشروع جديد: `START-HERE.md`، ثم «كيف تبدأ» و«الراوي الخاص بكل مشروع» في `docs/Rulebook.md`.
 3. التفويض دائم (`docs/Autonomy.md` و`docs/Roles-Standing.md`): لا تسأل المالك عن المهمة التالية، و`cycle.py start` يختار بالدور.
-4. آخر كل دورة: حدّث `START.md`، ثم `python3 board.py build` و`python3 publish_board.py`، ثم `python3 tools/equip.py save` و`python3 backup.py`. الرابط الدائم يعرض أحدث ملف مرفوع، ففشل الرفع يُعلَن صراحةً. ولا تشغّل Apps Script ولا GitHub Pages.
+4. آخر كل دورة: حدّث `START.md` (بدّل سطر الحال ولا تُضف قسماً فوقه، وحدّه ١٢ ألف حرف)، ثم `python3 board.py build` و`python3 publish_board.py`، ثم `python3 tools/equip.py save` و`python3 backup.py`. الرابط الدائم يعرض أحدث ملف مرفوع، ففشل الرفع يُعلَن صراحةً، ولا صفحة مستقلة بدله. ولا تشغّل Apps Script ولا GitHub Pages.
 
 ## أكثر من عامل: Claude وCodex
 «واهم شي عدم تداخل او تكرار العمل» (المالك، ٢٦ ديسمبر). ذاكرة واحدة على Drive الخاص، والحجز قبل العمل، ومن سبق أخذ (`docs/Together.md`).
