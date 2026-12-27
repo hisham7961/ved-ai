@@ -13,7 +13,7 @@ SCORE.json أقسام على مواعيد الفيلم. كل قسم يبدأ ع�
 `lead` صوت اللحن، ولكل مشروع صوته. و`seed` يبدّل اللحن: لا فيلمان بقطعة واحدة.
 تأتي بعد المؤثرات (`tools/sfx.py`) وقبل المراجعة. وليس لأحد منا أذن: ما هو خارج القائمة يُرفض، ولا يُقال إنها جميلة قبل أن يسمعها إنسان.
 """
-import argparse, json, math, os, pathlib, random, re, sys
+import argparse, json, math, os, pathlib, random, re, subprocess, sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import sfx
@@ -129,6 +129,22 @@ def _under(voice, music, out, base, own):
     sf.write(out, v + m * 10 ** ((float(base) + UNDER - float(own) + SPEECH * on) / 20)[:, None], sr, subtype='FLOAT')
 
 
+def _speech(src, out):
+    """فرق علوّ الراوي وحده (دسيبل) بين الأصل والناتج: المعدّل العام ينزل حين تدخل الموسيقى سكتات طويلة، ولو لم يتغيّر الراوي."""
+    import numpy as np, soundfile as sf
+    from scipy.ndimage import uniform_filter1d as smooth
+    a, sr = sf.read(src, always_2d=True); b, _ = sf.read(out, always_2d=True); n = min(len(a), len(b)); p, q = (smooth((x[:n] ** 2).mean(1), int(.25 * sr)) + 1e-12 for x in (a, b))
+    on = 10 * np.log10(p) > -26; print(round(float(10 * np.log10(q[on].mean() / p[on].mean())), 2) if on.any() else 99)
+
+
+def _voice_kept(src, out):
+    tmp = [pathlib.Path(f'{out}.{k}.wav') for k in ('a', 'b')]
+    try:
+        for f, t in zip((src, out), tmp): run('ffmpeg', '-v', 'error', '-y', '-i', f, '-vn', '-ac', '2', '-ar', sfx.RATE, '-c:a', 'pcm_f32le', t)
+        r = subprocess.run([str(sfx.HOME / 'env/bin/python'), __file__, '_speech', *map(str, tmp)], capture_output=True, text=True); return abs(float(r.stdout.strip() or 99)) <= .5
+    finally: [t.unlink(missing_ok=True) for t in tmp]
+
+
 def film(src, score, out):
     if pathlib.Path(out).resolve() == pathlib.Path(src).resolve(): raise Bad('الخارج هو الأصل: اكتب نسخة ثانية')
     end = sfx.length(src); base, _ = sfx.loudness(src); tmp = [pathlib.Path(f'{out}.{k}.wav') for k in ('voice', 'music', 'mix')]; py = sfx.HOME / 'env/bin/python'
@@ -139,7 +155,8 @@ def film(src, score, out):
     except Bad: pathlib.Path(out).unlink(missing_ok=True); raise
     finally: [t.unlink(missing_ok=True) for t in tmp]
     now, peak = sfx.loudness(out); print(f'العلوّ {base:.1f} ثم {now:.1f} LUFS، والذروة {peak:.1f}')
-    if abs(now - base) > 1 or peak > -1 or abs(sfx.length(out) - end) > .1:
+    quiet = abs(now - base) > 1 and not (0 < base - now <= 2 and _voice_kept(src, out))      # نزل المعدّل والراوي كما هو: مقبول
+    if quiet or peak > -1 or abs(sfx.length(out) - end) > .1:
         pathlib.Path(out).unlink(missing_ok=True); raise Bad('الموسيقى غيّرت علوّ الفيلم أو طوله أو ذروته أكثر من المسموح. لم يُحفظ الملف')
     return base, now
 
@@ -148,6 +165,7 @@ def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if argv[:1] == ['_play']: _play(*argv[1:]); return 0
     if argv[:1] == ['_under']: _under(*argv[1:]); return 0
+    if argv[:1] == ['_speech']: _speech(*argv[1:]); return 0
     p = argparse.ArgumentParser(description='موسيقى الأفلام'); s = p.add_subparsers(dest='op', required=True); s.add_parser('setup')
     q = s.add_parser('film'); [q.add_argument(x) for x in ('src', 'score', 'out')]; q = s.add_parser('wav'); q.add_argument('score'); q.add_argument('seconds', type=float); q.add_argument('out'); a = p.parse_args(argv)
     try:
