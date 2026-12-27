@@ -88,6 +88,7 @@ if [ "$want" = all ]; then
     "$PY" together.py join && "$PY" tools/equip.py || bad=1
   fi
 fi
-[ -z "$path" ] || say "أضف هذا في أول كل جلسة: export PATH=\"$path:\$PATH\""
+# node وُضع في مجلد المستخدم: يُكتب مساره في ملفّي بدء الصدفة، فتجده كل جلسة ومهمة بعدها
+[ -z "$path" ] || for f in "$HOME/.profile" "$HOME/.bashrc"; do grep -qsF "$path:" "$f" || printf '\nexport PATH="%s:$PATH"\n' "$path" >> "$f"; done
 if [ $bad != 0 ]; then say "الباقي يعمل. راجع الناقص أعلاه، ثم أعد الأمر نفسه."; elif [ "$want" = all ]; then say "الجهاز جاهز لكل شيء. الخطوة التالية: اقرأ studio-state/studio-overview/plans/START.md"; else say "الجهاز جاهز. الخطوة التالية: $PY together.py join"; fi
 exit $bad
