@@ -226,13 +226,13 @@
     },
     "hashtags": {
      "max": 5,
-     "recommended": 3,
+     "recommended": 5,
      "unit": "count",
      "source": "https://searchengineland.com/tiktok-limits-hashtags-460894",
      "official": false,
      "opened": false,
      "seen": "2026-12-22",
-     "note": "رسالة داخل التطبيق منذ 2025-08 بلا صفحة رسمية. الموصى به رسمياً 2 إلى 3.",
+     "note": "رسالة داخل التطبيق منذ 2025-08 بلا صفحة رسمية. الموصى به رسمياً 2 إلى 3. رُفع الموصى به إلى 5 بطلب المالك (2026-12-27) لوصول أوسع.",
      "sources": {
       "recommended": {"source": "https://www.tiktok.com/creator-academy/en/article/elements-of-tiktok-video?lang=en", "official": true, "opened": false, "seen": "2026-12-22", "note": "دليل رسمي آخر للأعمال يقترح 5."}
      }
@@ -374,7 +374,7 @@
      }
     },
     "tags": {"max": 500, "maxEach": 100, "unit": "chars", "total": true, "source": "https://developers.google.com/youtube/v3/docs/videos", "official": true, "opened": false, "seen": "2026-12-22", "note": "مجموع العلامات مع الفواصل، والعلامة التي فيها مسافة تزيد حرفين. الأطول من 100 والمكرّر يسقطان بصمت. دورها ضئيل."},
-    "hashtags": {"max": 60, "visible": 3, "recommended": 3, "unit": "count", "source": "https://support.google.com/youtube/answer/6390658?hl=en", "official": true, "opened": true, "seen": "2026-12-22", "note": "فوق 60 تُتجاهل كلها. سقف 3 قرارنا لأن الظاهر عند العنوان ثلاثة."},
+    "hashtags": {"max": 60, "visible": 3, "recommended": 8, "unit": "count", "source": "https://support.google.com/youtube/answer/6390658?hl=en", "official": true, "opened": true, "seen": "2026-12-22", "note": "فوق 60 تُتجاهل كلها، ويظهر منها ثلاثة عند العنوان. رُفع الموصى به من 3 إلى 8 بطلب المالك (2026-12-27)."},
     "playlist": {"max": 150, "unit": "chars", "source": "https://support.google.com/youtube/answer/10232933?hl=en", "official": true, "opened": true, "seen": "2026-12-22", "note": "عنوان القائمة، بلا < و >."},
     "chapters": {"min": 3, "minSeconds": 10, "first": "00:00", "source": "https://support.google.com/youtube/answer/9884579?hl=en", "official": true, "opened": true, "seen": "2026-12-22", "note": "تصاعدية وبأرقام لاتينية، وتُكتب في الوصف. شرط ناقص يلغيها كلها. تحتاج الميزات المتقدّمة."},
     "pinnedComment": {"max": null, "source": "https://support.google.com/youtube/answer/6000964?hl=en", "official": true, "opened": true, "seen": "2026-12-22", "note": "تعليق مثبّت واحد. لم نجد حدّ طول. على الجوال لا يُرى قبل فتح التعليقات."},
