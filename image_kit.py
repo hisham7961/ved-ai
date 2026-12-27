@@ -86,6 +86,7 @@ def main(argv=None):
     import together
     try: a.dry or together.fence(a.project, together.base(a.topic), 'تسليم')          # عمل بيد عامل آخر لا يُسلَّم من هنا
     except ValueError as e: need(False, str(e))
+    need(not badges.booked(a.project, f'{a.topic}-{a.kind}', a.lang, board.state()), 'هذا العمل مجدول، والمجدول لا يُعدَّل (المالك ٢٧ ديسمبر)')
     pair = ready(a.project, a.kind, a.file, a.slide == a.of); rows = badges.load(board.state() / 'images.json', []); sha = hashlib.sha256(a.file.read_bytes()).hexdigest()
     need(all(r.get('sha256') != sha for r in rows), 'الملف نفسه مسلَّم من قبل'); name = name_for(rows, a.project, a.topic, a.kind, a.slide, a.lang)
     if a.dry: print('جاهز:', name); return 0

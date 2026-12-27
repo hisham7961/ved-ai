@@ -24,6 +24,13 @@ class Kit(unittest.TestCase):
         for kind in ('pre', 'pbg', 'ptall'): page.write_text(pair + f'<div style="background:url(file:///x/b/car.rb.k5.{kind}.png)">'); self.no('معاينة', 'p', 'story', self.f)
         page.write_text(pair + '<div style="background:url(file:///x/b/car.rb.k5.tall.png)">'); self.assertTrue(K.ready('p', 'story', self.f))
 
+    def test_a_scheduled_work_is_not_changed(self):
+        home = self.f.parent / 'p'; home.mkdir(); (home / 'calendar.json').write_text('{"slots": [{"item": "x-story", "lang": "ar", "state": "scheduled"}, {"item": "y-story", "lang": "ar", "state": "planned"}]}')
+        ask = lambda item, lang: K.badges.booked('p', item, lang, self.f.parent)
+        self.assertTrue(ask('x-story', 'ar')); self.assertFalse(ask('x-story', 'en')); self.assertFalse(ask('y-story', 'ar')); self.assertFalse(K.badges.booked('none', 'x-story', 'ar', self.f.parent))
+        with patch.object(K.board, 'state', lambda: self.f.parent), self.assertRaises(SystemExit) as e: K.main(['p', 'x', 'story', str(self.f), '--title', 't', '--dry'])
+        self.assertIn('المجدول لا يُعدَّل', str(e.exception))
+
     def test_a_delivered_version_is_never_reused(self):
         rows = [{'name': 'p-x-story-ar-v1.png'}, {'name': 'p-x-story-ar-v3.png'}]; self.assertEqual(K.name_for(rows, 'p', 'x', 'story', 0), 'p-x-story-ar-v4.png'); self.assertEqual(K.name_for(rows, 'p', 'x', 'carousel', 2), 'p-x-carousel-ar-02-v1.png')
 

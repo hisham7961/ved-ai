@@ -52,6 +52,8 @@ def main(video, cut, name, note='', lang='ar', bleed='', kit=''):
 
     # العريض والعمودي نسختان من فيلم واحد، والاسم هو ما يميّزهما عند من يفتح المجلد
     land = (lambda w, h: w > h)(*shape(src))
+    import badges, board
+    if not land and badges.booked(P, video.removesuffix('-en'), lang, board.state()): print('توقف: هذا الفيلم مجدول، والمجدول لا يُعدَّل (المالك ٢٧ ديسمبر)'); return 1
     if land != ('-wide-' in name):
         print(f"توقف: الفيديو {'عريض واسمه يحتاج' if land else 'عمودي واسمه لا يحمل'} ‎-wide-، مثل {P}-slug-{'wide-' if land else ''}{lang}-v1.mp4."); return 1
 

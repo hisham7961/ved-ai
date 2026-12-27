@@ -16,6 +16,12 @@ def load(path, empty):
     return json.loads(path.read_text(encoding='utf-8')) if path.is_file() else empty
 
 
+def booked(project, item, lang, state):
+    """هل أُرسل هذا العمل إلى خدمة النشر؟ المجدول لا يُعدَّل ولو كانت عليه ملاحظة سابقة (المالك ٢٠٢٦-١٢-٢٧)."""
+    slots = load(Path(state) / project / 'calendar.json', {}).get('slots') or []
+    return any(s.get('item') == item and s.get('lang') == lang and s.get('state') in ('scheduled', 'published') for s in slots)
+
+
 def has_app(project, state):
     return bool(load(state / project / 'family.json', {}).get('app'))
 
