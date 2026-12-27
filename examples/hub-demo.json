@@ -806,6 +806,13 @@
         "state": "here",
         "at": "2026-12-18T02:10:00+03:00",
         "done": 12,
+        "can": [
+          "text",
+          "image",
+          "film",
+          "voice",
+          "publish"
+        ],
         "job": {
           "what": "كاروسيل المنيو الشتوي",
           "project": "menu",
@@ -826,6 +833,10 @@
         "state": "away",
         "at": "2026-12-17T16:00:00+03:00",
         "done": 3,
+        "can": [
+          "text",
+          "image"
+        ],
         "works": [
           {
             "project": "relay",

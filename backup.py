@@ -99,10 +99,12 @@ def put(path, data):
 
 def build(name, rows, folder, values=()):
     """يكتب الأرشيف ويرجّع (مساره، عدد ملفاته، ما تُرك)."""
-    skipped, body = [], io.BytesIO()
+    skipped, body, f = [], io.BytesIO(), LOCAL / 'equip/swap.json'; paths = [(b.encode(), a.encode()) for a, b in json.loads(f.read_text(encoding='utf-8'))] if f.is_file() else []
     with zipfile.ZipFile(body, 'w') as z:
         for inner, p in rows:
             raw = p.read_bytes()
+            if p.suffix in TEXT:
+                for real, named in paths: raw = raw.replace(real, named)          # جهاز بُدّلت فيه المسارات عند التجهيز (tools/equip.py): تعود كما هي عند الجميع
             if RISKY.search(inner) or raw.startswith((b'age-encryption.org/', b'-----' + b'BEGIN AGE ')) or b'\0' not in raw[:8192] and leaks(raw.decode('utf-8', 'replace'), values):
                 skipped.append(inner); continue
             z.writestr(zipfile.ZipInfo(inner, (2026, 1, 1, 0, 0, 0)), raw, zipfile.ZIP_DEFLATED if p.suffix in TEXT else zipfile.ZIP_STORED)
@@ -132,9 +134,9 @@ def spread(file, into):
         into.mkdir(parents=True, exist_ok=True); z.extractall(into); return len(z.namelist())
 
 
-def from_drive(url):
+def from_drive(url, headers=None):
     import drive_upload as d
-    return urllib.request.urlopen(urllib.request.Request(url, headers={'Authorization': 'Bearer ' + d.access_token()}), timeout=120)
+    return urllib.request.urlopen(urllib.request.Request(url, headers={'Authorization': 'Bearer ' + d.access_token(), **(headers or {})}), timeout=120)
 
 
 def fetch(names, into, get=from_drive):

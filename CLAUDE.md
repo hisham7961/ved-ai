@@ -15,14 +15,15 @@
 - قواعد العمل تعمّ كل المشاريع. أما الهوية والراوي والأصول والجلسات فلكل مشروع وحده، ولا تتغيّر هوية جوهرياً بلا موافقة المالك.
 
 ## أول كل جلسة وآخرها
-1. `python3 together.py join` أول أمر: يجلب الذاكرة المشتركة ويعطيك اسماً (جهاز جديد: `bash tools/setup.sh` قبله). ثم اقرأ `studio-state/studio-overview/plans/START.md`: الحال والخطوة التالية. وإن غابت الذاكرة فاستعدها من Drive قبل إنشاء أي حالة فارغة (`docs/Continuity.md`).
+1. `python3 together.py join` أول أمر: يجلب الذاكرة المشتركة ويعطيك اسماً (جهاز جديد: `bash tools/setup.sh all` قبله). ثم اقرأ `studio-state/studio-overview/plans/START.md`: الحال والخطوة التالية. وإن غابت الذاكرة فاستعدها من Drive قبل إنشاء أي حالة فارغة (`docs/Continuity.md`).
 2. عند «كمّل» أو أي عمل لمشروع: `MEMORY.md` و`STYLE.md` و`channels.json` و`board.json` الخاصة به، بلا إعادة سؤال محسوم. ولمشروع جديد: `START-HERE.md`، ثم «كيف تبدأ» و«الراوي الخاص بكل مشروع» في `docs/Rulebook.md`.
 3. التفويض دائم (`docs/Autonomy.md` و`docs/Roles-Standing.md`): لا تسأل المالك عن المهمة التالية، و`cycle.py start` يختار بالدور.
-4. آخر كل دورة: حدّث `START.md`، ثم `python3 board.py build` و`python3 publish_board.py`، ثم `python3 backup.py`. الرابط الدائم يعرض أحدث ملف مرفوع، ففشل الرفع يُعلَن صراحةً. ولا تشغّل Apps Script ولا GitHub Pages.
+4. آخر كل دورة: حدّث `START.md`، ثم `python3 board.py build` و`python3 publish_board.py`، ثم `python3 tools/equip.py save` و`python3 backup.py`. الرابط الدائم يعرض أحدث ملف مرفوع، ففشل الرفع يُعلَن صراحةً. ولا تشغّل Apps Script ولا GitHub Pages.
 
 ## أكثر من عامل: Claude وCodex
 «واهم شي عدم تداخل او تكرار العمل» (المالك، ٢٦ ديسمبر). ذاكرة واحدة على Drive الخاص، والحجز قبل العمل، ومن سبق أخذ (`docs/Together.md`).
 - لا تبدأ عملاً بلا `cycle.py start` أو `lab.py card`: كلاهما يحجزه. وما هو بيد غيرك لا تلمسه: خذ غيره.
+- **Codex مثل Claude تماماً** («اعطيه كل شي كانه انت»، ٢٧ ديسمبر): صور وأفلام وصوت ونشر، بالقواعد والموافقات نفسها. الجهاز الجديد: `bash tools/setup.sh all`، والطابور يعطي كل عامل ما يستطيعه جهازه.
 - عمل واحد لصاحب واحد من الكتابة إلى التسليم. ومهمة لعامل بعينه: `cycle.py add --for codex` أو `give`.
 - قبل تعديل أداة: `together.py hold code --why "…"`، وبعد الرفع `free code`. ولكل عامل فرعه، وعمل Codex بـPull Request يُدمج بكلام المالك.
 - النشر بيد عامل واحد. وآخر الجلسة `together.py leave`.

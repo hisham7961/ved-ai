@@ -21,7 +21,7 @@
  * والإخفاء يُعاد بعد كل نقرة، لأن الواجهة تعيد بناء القائمة فتعود البيانات.
  * ولا يُكتب في الخطة اسمُ عميل ولا رقمٌ ولا بريد: الأداة لا تعرفهم ولا تحتاجهم.
  */
-const {chromium} = require('/opt/node-tools/node_modules/playwright');
+const {chromium} = require('playwright');
 const fs = require('fs');
 
 const MASK = () => {

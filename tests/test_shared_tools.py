@@ -1,5 +1,5 @@
 """عاملان على أدوات الاستوديو نفسها: الطابور والبطاقة والتسليم والصوت والرصد. لكل عامل مجلده وذاكرته، وبينهما Drive وهمي."""
-import contextlib, io, os, shutil, tempfile, unittest
+import contextlib, io, json, os, shutil, tempfile, unittest
 from datetime import timedelta
 from pathlib import Path
 from types import SimpleNamespace as NS
@@ -16,12 +16,17 @@ class Tools(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp()).resolve(); self.addCleanup(shutil.rmtree, self.tmp); self.drive = Fake(); self.shift = timedelta(0); real = board.now
         for p in (mock.patch.dict(os.environ, STUDIO_RUN='test'), mock.patch.object(T, 'Drive', lambda box='': self.drive), mock.patch.object(backup, 'memory', self.files), mock.patch.object(board, 'now', lambda: real() + self.shift), mock.patch.object(learn, 'recall', lambda *a, **k: {}), mock.patch.object(learn, 'passed', lambda *a, **k: (True, ''))): p.start(); self.addCleanup(p.stop)
         os.environ.pop('STUDIO_OWNER_SAID', None); os.environ.pop('STUDIO_CHAIN', None)
-        for w in ('a', 'b'): (self.tmp / w / 'studio-state/studio-overview').mkdir(parents=True); (self.tmp / w / '.studio-local/studio').mkdir(parents=True)
+        for w in ('a', 'b'): (self.tmp / w / 'studio-state/studio-overview').mkdir(parents=True); (self.tmp / w / '.studio-local/studio').mkdir(parents=True); self.can(w)
         with self.on('a'):
             for p in ('rayhan', 'warda'): (board.state() / p).mkdir(); board.write(board.state() / p / 'board.json', dict(name=p, videos=[]))
             d = cycle.blank(); d['stopped'] = False; cycle.save(d); [cycle.add(cycle.load(), NS(project=p, task=t, id=i, why='', priority='normal', at='', to='')) for p, i, t in (('rayhan', 'r-img-1', 'بوست أول'), ('warda', 'w-img-1', 'بوست ثانٍ'), ('rayhan', 'r-img-2', 'بوست ثالث'))]
             T.Shared().first('claude-1', 'claude')
         with self.on('b'): T.Shared().enter('', 'codex')
+
+    def can(self, w, *lack, why='المحرّك غير مركّب'):
+        """ما يستطيعه جهاز هذا العامل، كما يكتبه tools/equip.py بعد فحصه."""
+        from tools import equip
+        f = self.tmp / w / '.studio-local/equip/ready.json'; f.parent.mkdir(parents=True, exist_ok=True); f.write_text(json.dumps(dict(at=board.now().isoformat(), can={k: k not in lack for k in equip.ABLE}, rows=[dict(able=k, name='فحص', ok=k not in lack, note=why if k in lack else 'يعمل') for k in equip.ABLE])), encoding='utf-8')
 
     def files(self): root = meter.ROOT; return [(p.relative_to(root).as_posix(), p) for p in sorted(root.rglob('*')) if p.is_file() and not p.name.endswith('.tmp') and (p.relative_to(root).parts[0] == 'studio-state' or p.name == 'cycle.json' or 'edit' in p.parts and p.suffix == '.json')]
 
@@ -65,7 +70,7 @@ class Tools(unittest.TestCase):
     def test_a_task_given_to_one_is_not_taken_by_the_other(self):
         self.do('a', cycle.give, NS(id='r-img-1', to='codex')); self.do('a', cycle.give, NS(id='r-img-2', to='codex-1'))
         self.assertEqual(self.start('a')['started'], 'w-img-1'); self.assertEqual(self.start('b')['started'], 'r-img-1'); self.end('a')                 # المخصّص له قبل غيره، ولو كان مشروعه أكثر إنتاجاً
-        with self.assertRaisesRegex(ValueError, r'مخصّص لغيرنا: codex-1'): self.start('a')
+        with self.assertRaisesRegex(ValueError, r'1 مخصّصة لغيرنا: codex-1'): self.start('a')
         with self.assertRaisesRegex(ValueError, 'مخصّصة لـcodex-1'): self.start('a', id='r-img-2')
         with self.on('a'): self.assertEqual(cycle.check(cycle.load(), quiet=True)['schedule'], '')                                                     # ولا يُجدوَل استئناف لمهمة ليست لنا
         self.do('a', cycle.give, NS(id='r-img-2', to='')); self.assertEqual(self.start('a')['started'], 'r-img-2')
@@ -73,6 +78,23 @@ class Tools(unittest.TestCase):
     def test_a_task_goes_only_to_a_name_we_know(self):
         with self.assertRaisesRegex(ValueError, 'لا عامل ولا منصّة'): self.do('a', cycle.give, NS(id='r-img-1', to='gemini'))
         self.do('a', cycle.add, NS(project='warda', task='كاروسيل', id='w-car-9', why='', priority='normal', at='', to='codex')); self.assertEqual(self.start('b')['started'], 'w-car-9')
+
+    def test_a_machine_takes_only_what_it_can_make(self):
+        """المالك ٢٠٢٦-١٢-٢٧ «اعطيه كل شي كانه انت»: الجهازان سواء حين يستطيعان. وجهاز ينقصه شيء لا يقف على مهمة لا يقدرها، ويقول ما ينقصه."""
+        self.do('a', cycle.add, NS(project='warda', task='فيلم', id='w-film-1', why='', priority='urgent', at='', to='')); self.do('a', cycle.add, NS(project='warda', task='بحث في الأدوات', id='dev-1', why='', priority='normal', at='', to=''))
+        self.can('b', 'voice', why='المفتاح ناقص'); self.assertNotEqual(self.start('b')['started'], 'w-film-1'); self.end('b')                        # عاجلة، لكن بلا صوت لا فيلم: يأخذ صورة
+        with self.assertRaisesRegex(ValueError, r'لا يستطيع بعد: توليد صوت.*المفتاح ناقص.*equip\.py check'): self.start('b', id='w-film-1')
+        self.can('b', 'image', 'film'); self.assertEqual(self.start('b')['started'], 'dev-1'); self.end('b')                                          # بلا محرّك: النصّ والأدوات وحدها
+        with self.assertRaisesRegex(ValueError, r'3 لا يستطيعها هذا الجهاز'): self.start('b')
+        with self.on('b'): self.assertFalse(cycle.check(cycle.load(), quiet=True)['due'])                                                          # ولا تُجدوَل له جلسة على ما لا يقدره
+        self.assertEqual(self.start('a')['started'], 'w-film-1')                                                                                      # ومن يستطيع يأخذها
+        with self.on('b'): (meter.STATE / 'equip/ready.json').unlink()
+        with self.assertRaisesRegex(ValueError, r'لم يُجهَّز للإنتاج بعد: bash tools/setup\.sh all'): self.start('b')
+
+    def test_everyone_sees_what_each_machine_can_do(self):
+        self.can('b', 'publish')
+        with self.on('b'): s = T.Shared(); s.deal(lambda: T.edit(s.table, lambda d: T.mine(d, s.me)), 'look', [s.table])
+        with self.on('a'): T.sync(); self.assertEqual(T.table()['workers']['codex-1']['can'], ['text', 'image', 'film', 'voice']); self.assertIn('لا يستطيع بعد: نشر', T.status(T.Shared()))
 
     def test_alone_nothing_changes(self):
         with self.on('a'), mock.patch.dict(os.environ, STUDIO_SHARED='off'):
@@ -126,7 +148,7 @@ class Tools(unittest.TestCase):
         with contextlib.redirect_stderr(said): self.do('c', cycle.stop, NS(scope='production', words='وقّف'))                                          # كلمة المالك لا تُردّ، ويُقال إنها بقيت هنا
         self.assertIn('ادخل ثم أعد الأمر', said.getvalue())
         with self.on('c'): self.assertTrue(cycle.load()['stopped']); T.Shared().enter('', 'claude')
-        self.assertTrue(self.start('c')['started'])
+        self.can('c'); self.assertTrue(self.start('c')['started'])
         with self.on('d'): board.write(board.state() / 'drive.json', dict(root='r')); T.lone(); self.assertIsNone(T.fence('rayhan', 'scan'))              # ذاكرة لم تصبح مشتركة: عامل وحيد كما كان
 
     def test_code_is_not_saved_while_the_other_is_editing_the_tools(self):

@@ -167,6 +167,28 @@ class Two(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'صار لجلسة أحدث'): self.claim(self.a, 'mid2')
         self.assertNotIn('rayhan/mid2', T.read(self.b.table)['claims'])
 
+    def test_a_copied_machine_takes_its_own_name(self):
+        """بيئة Codex المحفوظة تُنسخ لكل مهمة جديدة ومعها الاسم والرمز: نسختان باسم واحد تعملان العمل مرتين (٢٧ ديسمبر ٢٠٢٦)."""
+        self.sync(self.b); shutil.copytree(self.b.root, self.tmp / 'twin'); c = self.worker('twin-files'); c.__init__(self.tmp / 'twin', self.drive, lambda r=self.tmp / 'twin': [(p.relative_to(r).as_posix(), p) for p in sorted(r.rglob('*')) if p.is_file() and p.relative_to(r).parts[0] == 'studio-state' and not p.name.endswith('.tmp')], 'test', nogate)
+        self.assertEqual(c.me['name'], 'codex-1'); self.claim(self.b, 'mine')
+        with self.assertRaises(T.Twin): self.claim(c, 'mine')
+        with self.assertRaises(T.Twin): self.sync(c)                                                       # ولا يُنسى بعد أول مرة
+        self.assertEqual(c.fork(), 'codex-1'); self.assertEqual(c.me['name'], 'codex-2'); self.claim(c, 'other')
+        with self.assertRaisesRegex(ValueError, 'بيد codex-1'): self.claim(c, 'mine')
+        self.claim(self.b, 'third'); self.sync(self.a); self.assertEqual({k: x['by'] for k, x in T.read(self.a.table)['claims'].items()}, {'rayhan/mine': 'codex-1', 'rayhan/other': 'codex-2', 'rayhan/third': 'codex-1'}); self.assertFalse((c.home / 'aside').exists())
+
+    def test_two_copies_never_write_with_one_reserved_number(self):
+        """النسختان ومعهما أرقام Drive المحجوزة نفسها: ملف من إحداهما كان يقع في مكان القيد التالي فتقف السلسلة على الجميع."""
+        self.claim(self.b, 'first'); ids = self.b.kept('ids.json'); self.assertTrue(ids['ids']); mine = self.b.spare(); self.b.keep('ids.json', ids)
+        with mock.patch.object(T, 'hardware', lambda: 'other'): self.assertNotEqual(self.b.spare(), mine)
+        self.assertEqual(len(T.hardware()), 16); self.assertEqual(T.hardware(), T.hardware())
+
+    def test_its_own_unanswered_entry_is_not_a_twin(self):
+        real = self.drive.create
+        def cut(*a): real(*a); raise T.Away('انقطع بعد أن وصل')
+        with mock.patch.object(self.drive, 'create', cut), self.assertRaisesRegex(ValueError, 'لم يبدأ شيء'): self.claim(self.a, 'far')
+        self.claim(self.a, 'far'); self.assertEqual(T.read(self.a.table)['claims']['rayhan/far']['by'], 'claude-1')
+
     def test_joining_with_an_older_memory_moves_it_aside(self):
         c = self.worker('c'); self.put(c, 'rayhan/MEMORY.md', 'قديم\n'); self.put(c, 'rayhan/ghost.json', {'g': 1}); r = c.enter('', 'claude'); self.assertEqual((r['name'], r['aside']), ('claude-2', 2)); self.assertEqual(self.get(c, 'rayhan/MEMORY.md'), 'سطر أول\n'); self.assertIsNone(self.get(c, 'rayhan/ghost.json'))
         self.assertEqual(sorted(p.name for p in (c.home / 'aside').rglob('*') if p.is_file()), ['MEMORY.md', 'ghost.json']); self.sync(self.a); self.assertIsNone(self.get(self.a, 'rayhan/ghost.json'))

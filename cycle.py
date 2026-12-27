@@ -72,10 +72,24 @@ def known(project):
     try: return studio.slug(project) == project and (board.state() / project).is_dir()
     except Exception: return False
 
+def lacks(x):
+    """لماذا لا يستطيع هذا الجهاز هذه المهمة؟ لا شيء يعني يستطيع. يُسأل حين تعمل أجهزة عدّة: جهاز بلا محرّك مشاهد لا يأخذ صورة فيقف عليها."""
+    if not me(): return ''
+    from tools import equip
+    return equip.able(shape(x['id']))
+
 def ours(x):
-    """هل تصلح هذه المهمة لهذا العامل؟ المخصّصة لغيره (add --for، أو give) ليست في دوره."""
+    """هل تصلح هذه المهمة لهذا العامل؟ لا المخصّصة لغيره (add --for، أو give)، ولا ما لا يستطيعه جهازه (tools/equip.py)."""
     import together
-    return together.fits(x.get('for'))
+    return together.fits(x.get('for')) and not lacks(x)
+
+def blocked(rest):
+    """لا مهمة لهذا العامل مع أن في الطابور مهاماً: السبب بكلام يُفعل به شيء."""
+    import together
+    kept = [x for x in rest if not together.fits(x.get('for'))]; weak = [x for x in rest if together.fits(x.get('for')) and lacks(x)]; out = []
+    if kept: out.append(f"{len(kept)} مخصّصة لغيرنا: " + '، '.join(sorted({x['for'] for x in kept})) + ' (لتغييره: cycle.py give --id … --to …)')
+    if weak: out.append(f"{len(weak)} لا يستطيعها هذا الجهاز. {lacks(weak[0])}")
+    return 'لا مهمة لهذا العامل. ' + '. و'.join(out)
 
 def give(d, a):
     """يخصّص مهمة منتظرة لعامل باسمه، أو لمنصّة (claude أو codex) فيأخذها أول عامل منها. وبلا --to تعود لمن سبق."""
@@ -201,8 +215,8 @@ def start(d, a):
     row = next((x for x in d['queue'] if x['id'] == a.id), None) if a.id else \
           turn(d)
     other = [x for x in d['queue'] if x['status'] == 'queued' and not ours(x)]
-    need(row, 'لا مهمة بهذا المعرّف' if a.id else f"كل ما بقي ({len(other)}) مخصّص لغيرنا: " + '، '.join(sorted({x['for'] for x in other})) + '. لتغييره: cycle.py give --id … --to …' if other else 'لا مهمة في الطابور')
-    need(row['status'] == 'queued', 'المهمة ليست في الانتظار: ' + row['status']); need(ours(row), f"المهمة مخصّصة لـ{row.get('for')}. لتغييره: cycle.py give --id {row['id']} --to …")
+    need(row, 'لا مهمة بهذا المعرّف' if a.id else blocked(other) if other else 'لا مهمة في الطابور')
+    need(row['status'] == 'queued', 'المهمة ليست في الانتظار: ' + row['status']); need(ours(row), lacks(row) or f"المهمة مخصّصة لـ{row.get('for')}. لتغييره: cycle.py give --id {row['id']} --to …")
     need(not row.get('needs'), 'المهمة تنتظر مادة: ' + str(row.get('needs')) + '. بعد وصولها: cycle.py hold --id ' + row['id'])
     from tools import learn                # ما تعلّمناه من أعمال تشبهه، قبل أول خطوة. ويُقرأ قبل القفل: مشروع بلا ذاكرة يُرفض والطابور كما هو (اختبار الاستئناف ٢٥ ديسمبر ترك قفلاً على مهمة لم تبدأ)
     if not known(row['project']):          # تترك دورها لغيرها بسببها المكتوب: كانت تُختار كل مرة فيقف الطابور عليها
@@ -326,9 +340,10 @@ def health():
         ok, why = __import__('access').browser()
         say('المحرّكات', 'bad' if lost or not ok else 'ok', ('ناقص: ' + '، '.join(lost)) if lost else f'ffmpeg وnode والمتصفّح تعمل' if ok else why)
     def look():
-        files = [Path('.studio-local'), board.state()]; scene = Path(json.loads((board.state() / 'studio-overview/health.json').read_text()).get('scenes', '')) if (board.state() / 'studio-overview/health.json').is_file() else Path('')
-        here = scene.is_dir() and str(scene) != '.'
-        say('محرّك المشاهد', 'ok' if here else 'warn', 'مجلده موجود هنا' if here else 'ليس في هذه الحاوية: `python3 backup.py --fetch work,assets,scenes DIR` يعيده من Drive')
+        from tools import equip
+        r = equip.read(equip.home() / 'ready.json')
+        if not r: return say('قدرات هذا الجهاز', 'warn', 'لم تُفحص بعد: bash tools/setup.sh all')
+        off = [equip.ABLE[k] for k, v in r['can'].items() if not v]; say('قدرات هذا الجهاز', 'warn' if off else 'ok', ('لا يعمل بعد: ' + '، '.join(off) + '. ' + '، '.join(f"{x['name']} ({x['note']})" for x in r['rows'] if not x['ok'])[:200]) if off else 'صور وأفلام وصوت ونشر، آخر فحص ' + r['at'][:16].replace('T', ' '))
     def code():
         dirty = subprocess.run(['git', 'status', '--porcelain'], capture_output=True, text=True).stdout.strip().splitlines(); ahead = subprocess.run(['git', 'rev-list', '--count', '@{u}..HEAD'], capture_output=True, text=True).stdout.strip()
         say('الكود', 'warn' if dirty or ahead not in ('0', '') else 'ok', f'{len(dirty)} ملفاً غير محفوظ، و{ahead or "؟"} حفظاً لم يُرفع' if dirty or ahead not in ('0', '') else 'محفوظ ومرفوع')
@@ -360,7 +375,7 @@ def health():
         d, u = due.data(board.state() / 'studio-overview'), uploads.data() or {}; bad = (u.get('check') or {}).get('n', 0)
         if d: say('الفحص قبل كلود', 'warn' if d['empty'] else 'ok', f"{d['light']} فحصاً خفيفاً في أسبوع، وفتح المجدوِل كلود {d['wakes']} مرة" + (f"، منها {d['empty']} بلا شغل" if d['empty'] else ''))
         if u: say('التسليم على Drive', 'bad' if u['stuck'] else 'warn' if bad or u['waiting'] else 'ok', f"{u['waiting']} رفع يُعاد وحده، و{u['stuck']} يحتاج نظرة" + (f"، و{bad} ملف لا يطابق إيصاله" if bad else '، وما سُلّم يطابق إيصالاته'))
-    for name, fn in (('الفحص قبل كلود', called), ('التعلّم', learnt), ('رصيد الصوت', credit), ('اللوحة', shown), ('التشغيلات', ran), ('المساحة', disk), ('ملفات الذاكرة', memory), ('النسخة الاحتياطية', saved), ('الطابور', queue), ('رصد الترندات', trend), ('المحرّكات', engines), ('محرّك المشاهد', look), ('معرفة المشاريع', know), ('الكود', code)): tried(name, fn)
+    for name, fn in (('الفحص قبل كلود', called), ('التعلّم', learnt), ('رصيد الصوت', credit), ('اللوحة', shown), ('التشغيلات', ran), ('المساحة', disk), ('ملفات الذاكرة', memory), ('النسخة الاحتياطية', saved), ('الطابور', queue), ('رصد الترندات', trend), ('المحرّكات', engines), ('قدرات هذا الجهاز', look), ('معرفة المشاريع', know), ('الكود', code)): tried(name, fn)
     board.write(f, {**old, 'disk': (old.get('disk', []) + seen)[-200:], 'at': day.isoformat(), 'rows': out}); return out
 
 def doing(a):

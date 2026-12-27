@@ -33,6 +33,10 @@ EMPTY = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'
 META, UPLOAD = 'https://www.googleapis.com/drive/v3/files', 'https://www.googleapis.com/upload/drive/v3/files'
 
 
+class Twin(ValueError):
+    """هذا الجهاز نسخة عن جهاز دخل من قبل (بيئة Codex المحفوظة تُنسخ لكل مهمة)، والاسم الذي فيه يعمل من مكان آخر."""
+
+
 class Away(ValueError):
     """Drive لا يُوصل الآن. ما كُتب هنا محفوظ ويُرفع عند أول مزامنة."""
 
@@ -191,9 +195,15 @@ class Shared:
                 with contextlib.suppress(Away): self.near = self.drive.ahead(self.chain, e['at'])
 
     def receive(self, e):
+        if e.get('kind') == 'step' and self.me.get('token') and e.get('tok') == self.me['token'][:12] and not self.has(e['head']): raise Twin(f"الاسم {self.me['name']} يعمل من جهاز آخر، وهذا الجهاز نسخة عنه. خذ اسماً لهذه الجلسة: python3 together.py join")
         raw = e.pop('raw', None) or self.drive.body(e['id']); need(hashlib.sha256(raw).hexdigest() == e['sum'], f"القيد {e['seq']} نزل ناقصاً. أعد الأمر")
         if e['kind'] == 'full': (self.dir / 'shallow').write_text(e['head'] + '\n')
         self.git('index-pack', '--stdin', '--fix-thin', data=raw, raw=True); self.git('rev-list', '--objects', '--no-walk', '--quiet', e['head']); self.git('update-ref', 'refs/heads/main', e['head'])
+
+    def has(self, head):
+        """هل كُتب هذا القيد من هذا الجهاز؟ ما انقطع ردّه مكتوب هنا قبل أن يُرسل، فلا يُظنّ من غيرنا."""
+        try: self.git('cat-file', '-e', head + '^{commit}'); return True
+        except ValueError: return False
 
     def pull(self):
         """كل قيد كُتب بعد ما عندنا، بترتيبه، ثم دمج واحد. يرجع (القيود، التقرير)."""
@@ -277,7 +287,7 @@ class Shared:
         if held or back:
             tree = self.git('write-tree')
             if tree == self.git('rev-parse', c['head'] + '^{tree}'): return True
-        head = self.git('commit-tree', tree, '-p', c['head'], '-m', f'{what} {note}'.strip()); pack = self.git('pack-objects', '--revs', '--thin', '--stdout', '--delta-base-offset', '-q', data=f"{head}\n^{c['head']}\n".encode(), raw=True)
+        head = self.git('commit-tree', tree, '-p', c['head'], '-m', f'{what} {note} {secrets.token_hex(4)}'); pack = self.git('pack-objects', '--revs', '--thin', '--stdout', '--delta-base-offset', '-q', data=f"{head}\n^{c['head']}\n".encode(), raw=True)
         entry = self.write(c, 'step', what, head, pack)
         if not entry: return False
         self.git('update-ref', 'refs/heads/main', head); c = self.keep('chain.json', {**c, **entry, 'at': board.now().isoformat(), 'mine': board.now().isoformat()})
@@ -285,7 +295,8 @@ class Shared:
         return True
 
     def spare(self):
-        ids = self.kept('ids.json') or self.drive.ids(); key = ids.pop(); self.keep('ids.json', ids); return key
+        """رقم محجوز لنا على Drive. وما حُجز على جهاز آخر لا يُستعمل هنا: نسختان من قرص واحد كانتا تكتبان بالأرقام نفسها."""
+        k, here = self.kept('ids.json'), hardware(); ids = (k['ids'] if isinstance(k, dict) and k.get('box') == here else []) or self.drive.ids(); key = ids.pop(); self.keep('ids.json', dict(box=here, ids=ids)); return key
 
     def write(self, c, kind, what, head, pack):
         me, nxt, seq = self.me, self.spare(), int(c['seq']) + 1
@@ -391,6 +402,14 @@ class Shared:
         except ValueError: (self.home / 'me.json').unlink(); raise
         return dict(name=self.me['name'], files=len(tree), new=new, aside=moved, seq=self.kept('chain.json')['seq'])
 
+    def fork(self):
+        """نسخة عن جهاز آخر: تأخذ اسماً لها وتكمل من حيث وصلت ذاكرتها، ويبقى ما بيد الأول له."""
+        old = self.me; self.keep('me.json', dict(name=old['name'], platform=old['platform'], token=secrets.token_hex(12), at=board.now().isoformat())); (self.home / 'ids.json').unlink(missing_ok=True)
+        def named(d): self.keep('me.json', {**self.me, 'name': free_name(d, old['platform'])}); enter(d, self.me)
+        try: self.deal(lambda: edit(self.table, named), 'join', keep=[self.table], must=True)
+        except ValueError: self.keep('me.json', old); raise
+        return old['name']
+
     @property
     def table(self): return self.root / 'studio-state/studio-overview/together.json'
 
@@ -402,13 +421,20 @@ def read(f): return {**dict(version=1, workers={}, claims={}, holds={}, done=[])
 def edit(f, fn): d = read(f); out = fn(d); f.parent.mkdir(parents=True, exist_ok=True); board.write(f, d); return out
 
 
+def hardware():
+    """بصمة الجهاز وهو يعمل. نسخة عن قرصه تقلع وحدها، فبصمتها غيرها."""
+    out = [os.uname().nodename]
+    with contextlib.suppress(OSError, IndexError): out += [Path('/proc/sys/kernel/random/boot_id').read_text().strip(), Path('/proc/1/stat').read_text().rsplit(')', 1)[1].split()[19]]
+    return hashlib.sha256('|'.join(out).encode()).hexdigest()[:16]
+
+
 def stamp(): return board.now().isoformat()
 def ago(at): return (board.now() - datetime.fromisoformat(at)).total_seconds() / 60
 def since(at): m = ago(at); return 'قبل لحظات' if m < 2 else f'قبل {m:.0f} دقيقة' if m < 90 else f'قبل {m / 60:.0f} ساعة' if m < 2880 else f'قبل {m / 1440:.0f} يوم'
 def gone(d, name): w = d['workers'].get(name); return not w or w.get('left') or ago(w['at']) > AWAY * 60
 
 
-def free_name(d, platform): return next(f'{platform}-{n}' for n in range(1, 99) if f'{platform}-{n}' not in d['workers'])
+def free_name(d, platform): return next(f'{platform}-{n}' for n in range(1, 9999) if f'{platform}-{n}' not in d['workers'])
 
 
 def enter(d, me, again='', why=''):
@@ -420,7 +446,8 @@ def enter(d, me, again='', why=''):
 
 def mine(d, me):
     w = d['workers'].get(me['name'], {}); need(w.get('token') == me['token'][:12], f"الاسم {me['name']} صار لجلسة أحدث، فهذه الجلسة لا تكتب بعد الآن. لتعمل من هنا: together.py join --again {me['name']} --why \"…\"، أو باسم جديد: together.py join --new")
-    w['at'] = stamp(); w.pop('left', None)
+    w['at'] = stamp(); w.pop('left', None); can = read(meter.STATE / 'equip/ready.json') if (meter.STATE / 'equip/ready.json').is_file() else None
+    if can: w['can'] = [k for k, v in can['can'].items() if v]          # ما يستطيعه جهازه بفحصه (tools/equip.py)، ليراه المالك والبقية
 
 
 def key_of(project, work):
@@ -610,12 +637,25 @@ def box():
 def status(s):
     d, c, who = read(s.table), s.kept('chain.json'), s.me['name']; out = [f"أنا {who} ({PLATFORMS.get(s.me['platform'], s.me['platform'])}) · القيد {c['seq']} · ذاكرتي على آخر ما وصل"]
     import cycle
+    from tools import equip
     run = {n: x['lock'] for n, x in (cycle.raw().get('at') or {}).items() if x.get('lock')}
     for n, w in d['workers'].items():
         if w.get('left') and n not in run and not any(c['by'] == n for c in d['claims'].values()): continue
+        off = [v for k, v in equip.ABLE.items() if k not in w['can']] if 'can' in w else ['لم يُفحص: tools/equip.py check']
         work = [k + (f" ({c['what']})" if c.get('what') else '') for k, c in d['claims'].items() if c['by'] == n]; state = 'خرج' if w.get('left') else 'غاب' if gone(d, n) else 'حاضر'
-        out.append(f"  {n} · {PLATFORMS.get(w['platform'], w['platform'])} · {state}، آخر أثر {since(w['at'])}" + (f" · دورة: {run[n]['task']}" if n in run else '') + (' · بيده: ' + '، '.join(work) if work else ''))
+        out.append(f"  {n} · {PLATFORMS.get(w['platform'], w['platform'])} · {state}، آخر أثر {since(w['at'])}" + (f" · دورة: {run[n]['task']}" if n in run else '') + (' · بيده: ' + '، '.join(work) if work else '') + (' · لا يستطيع بعد: ' + '، '.join(off) if off else ' · يعمل كل شيء'))
     out += [f"  محجوز: {n} بيد {h['by']} حتى {h['until'][11:16]}" + (f" · {h['why']}" if h.get('why') else '') for n, h in d['holds'].items() if h['until'] > stamp()]; return '\n'.join(out)
+
+
+def join(a, s):
+    if s.me and not a.again and not a.new:          # يُكتب دائماً: جهازان بالاسم نفسه يظهران من أول أمر، لا في وسط الشغل
+        try: s.deal(lambda: edit(s.table, lambda d: mine(d, s.me)), 'join', [s.table], must=True); seen(s); return status(s)
+        except Twin: was = s.fork(); return f"هذا الجهاز نسخة عن {was}، وهو يعمل من مكان آخر. صار اسم هذه الجلسة {s.me['name']}\n" + status(s)
+    plat = a.platform or platform(); need(plat, 'على أي منصّة تعمل هذه الجلسة؟ --platform claude أو codex')
+    rules = [(ROOT / n).read_text(encoding='utf-8') if (ROOT / n).is_file() else '' for n in ('AGENTS.md', 'CLAUDE.md')]; need(plat != 'codex' or rules[0] == rules[1], 'AGENTS.md على هذا الجهاز ليس ملف القواعد نفسه، فلم يقرأ Codex قواعد الاستوديو. اقرأ CLAUDE.md الآن، ثم: git config core.symlinks true && git checkout AGENTS.md')
+    if a.new or a.again: (s.home / 'me.json').unlink(missing_ok=True)
+    r = s.enter(a.name, plat, a.again, a.why)
+    return f"دخلت باسم {r['name']} · {r['files']} ملفاً في الذاكرة، وصل منها الآن {r['new']}" + (f" · و{r['aside']} كانت هنا مختلفة، نُقلت إلى .studio-local/shared/aside ولم تُحذف" if r['aside'] else '') + '\n' + status(s)
 
 
 def main():
@@ -629,15 +669,12 @@ def main():
     for n in ('hold', 'free'): g = sub.add_parser(n); g.add_argument('name', choices=tuple(HOLDS)); g.add_argument('--why', default=''); g.add_argument('--minutes', type=int, default=0)
     a = p.parse_args(); s = Shared()
     if getattr(a, 'work', ''): a.work = base(a.work)
+    if a.op == 'join':
+        said = join(a, s)
+        from tools import equip
+        equip.again(); return said
     if a.op == 'init':
         s.drive.box = box(); c = s.first(a.name or f"{a.platform or platform() or 'claude'}-1", a.platform or platform() or 'claude'); return f"صارت الذاكرة مشتركة · أنا {s.me['name']} · القيد {c['seq']}\n" + status(s)
-    if a.op == 'join':
-        if s.me and not a.again and not a.new: sync(quiet=False); return status(s)
-        plat = a.platform or platform(); need(plat, 'على أي منصّة تعمل هذه الجلسة؟ --platform claude أو codex')
-        rules = [(ROOT / n).read_text(encoding='utf-8') if (ROOT / n).is_file() else '' for n in ('AGENTS.md', 'CLAUDE.md')]; need(plat != 'codex' or rules[0] == rules[1], 'AGENTS.md على هذا الجهاز ليس ملف القواعد نفسه، فلم يقرأ Codex قواعد الاستوديو. اقرأ CLAUDE.md الآن، ثم: git config core.symlinks true && git checkout AGENTS.md')
-        if a.new or a.again: (s.home / 'me.json').unlink(missing_ok=True)
-        r = s.enter(a.name, plat, a.again, a.why)
-        return f"دخلت باسم {r['name']} · {r['files']} ملفاً في الذاكرة، وصل منها الآن {r['new']}" + (f" · و{r['aside']} كانت هنا مختلفة، نُقلت إلى .studio-local/shared/aside ولم تُحذف" if r['aside'] else '') + '\n' + status(s)
     need(s.me, 'هذه الجلسة ليست في الشغل المشترك بعد: together.py join'); do = lambda fn, what, must=True: s.deal(lambda: edit(s.table, fn), what, [s.table], must)
     if a.op in ('status', 'sync'):
         sync(quiet=a.op == 'status', really=getattr(a, 'really', False)); return status(s)
