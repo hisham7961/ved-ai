@@ -1,6 +1,6 @@
 /* لوحة الاستوديو. يشغّل القالب google-app/Dashboard.html في صفحة مصغّرة بلا شاشة، ثم في Chromium إن كان Playwright مثبّتاً.
    كل البيانات هنا مخترعة. لا يُقرأ أي مشروع حقيقي.   node tests/board.cjs */
-const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),{execFileSync}=require('node:child_process');
 const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8'),copy=x=>JSON.parse(JSON.stringify(x));
 const template=read('google-app/Dashboard.html'),scriptOf=html=>html.split('<script>')[1].split('</script>')[0];
 
@@ -31,7 +31,7 @@ function boot(data,o={}){
   if(o.viewer)window.google={script:{history:{push(state){log.viewer.push('push');seen.length=++spot;seen.push(state)},replace(state){log.viewer.push('replace');seen[spot]=state},setChangeHandler(f){heard=f}}}};
   const Clock=o.now?class extends Date{constructor(...a){a.length?super(...a):super(o.now)}static now(){return Date.parse(o.now)}}:Date;
   const navigator={clipboard:o.clipboard===null?undefined:{writeText:async t=>{if(o.clipboard&&o.clipboard!=='ok')throw Error('NotAllowedError');log.copied=t}}};
-  const ctx=vm.createContext({URL,URLSearchParams,document,window,history,navigator,atob,console,getSelection:()=>null,Date:Clock,location:{hash:o.hash||''},
+  const ctx=vm.createContext({URL,URLSearchParams,TextDecoder,document,window,history,navigator,atob,console,getSelection:()=>null,Date:Clock,location:{hash:o.hash||''},
     setTimeout:f=>timers.push(f),clearTimeout(){},localStorage:{getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=String(v)},removeItem:k=>{delete store[k]}}});
   /* إطار يمنع الحفظ على الجهاز: مجرد ذكر localStorage يرمي خطأً كما في المتصفح */
   if(o.storage===false)Object.defineProperty(ctx,'localStorage',{get(){throw Error('SecurityError')}});
@@ -48,7 +48,7 @@ function boot(data,o={}){
     type(id,v){el(id).value=v;on.input.forEach(f=>f({target:Object.assign(el(id),{id})}));while(timers.length)timers.shift()()},
     pick(id,v){el(id).value=v;on.change.forEach(f=>f({target:Object.assign(el(id),{id})}))},
     open:body=>el('file').onchange({target:{files:[{size:body.length,text:async()=>body}]}}),
-    routes:()=>['home','projects','gallery','gallery?what=pictures','gallery?state=work','gallery?state=past','ops','backstage',...run('Object.keys(pages)'),...run('P.map(p=>p.id)').flatMap(id=>['project/'+id,...run('Object.keys(subs)').map(k=>'project/'+id+'/'+k)])]}
+    routes:()=>['home','projects','gallery','gallery?what=pictures','gallery?state=work','gallery?state=past','studies','ops','backstage',...run('Object.keys(pages)'),...run('P.map(p=>p.id)').flatMap(id=>['project/'+id,...run('Object.keys(subs)').map(k=>'project/'+id+'/'+k)])]}
 }
 /* النص كما يُقرأ: بلا وسوم ولا رسوم */
 const plain=s=>String(s).replace(/<svg[\s\S]*?<\/svg>/g,'').replace(/<[^>]+>/g,' ').replace(/&#39;/g,"'").replace(/&quot;/g,'"').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&').replace(/[\s\u00a0]+/g,' ').trim();
@@ -96,7 +96,7 @@ const packs=(status='ready')=>({schema:1,checked:'2026-12-18',platforms:{instagr
   pages:{platforms:{instagram:{name:'عطور الشام',bio:'عطور توصل لبابك'}},strategy:'الزائر يفهم من أول نظرة.'},
   items:[{item:'umbrella',kind:'video',lang:'ar',asset:{fileId:did('umbrella')},message:'لا تنسَ شيئاً',cover:{title:'نسيت المظلة؟',scene:0},status,problems:[],warnings:[],platforms:{instagram:{format:'reel',caption:'نسيت المظلة عندنا',hashtags:['#عطور','#شام'],alt:'رجل ومظلة'},tiktok:{format:'video',caption:'مين نسي؟',hashtags:['#عطور']}}},
     {item:'late',kind:'video',lang:'ar',asset:{fileId:did('late')},message:'',cover:null,status:'missing',problems:[],warnings:[],platforms:{}}]}]});
-module.exports={boot,plain,count,has,lacks,sound,report,rich,room,packs,film,base,template,scriptOf,AT};
+module.exports={packed,boot,plain,count,has,lacks,sound,report,rich,room,packs,film,base,template,scriptOf,AT};
 if(require.main===module)main().catch(e=>{console.error(e);process.exitCode=1});
 
 /* ── ١. ملف القالب نفسه ── */
@@ -113,6 +113,8 @@ function checkFile(){
   assert.equal(count(template,' .book{--line:var(--ud)}'),2);has(template,/@media \(prefers-color-scheme:dark\)\{:root:not\(\[data-theme=light\]\) \.book\{--line:var\(--ud\)\}\}/);
   lacks(template,/letter-spacing/,'الحروف العربية لا تُباعَد');has(template,/prefers-reduced-motion/);has(template,/:focus-visible/);
   lacks(template,/>\s*(انشر|جدول النشر|أرسل الآن)/,'الصفحة لا تنشر ولا ترسل');
+  /* دالّة باسم موجود تلغي الأولى بلا خطأ. ولا صيغة لا يعرفها هاتف قديم: خطأ واحد في القراءة يوقف الصفحة كلها */
+  const code=scriptOf(template),names=[...code.matchAll(/^(?:async )?function (\w+)/gm)].map(m=>m[1]);assert.deepEqual(names.filter((n,i)=>names.indexOf(n)!==i),[],'دالّة باسم مكرّر');lacks(code,/\(\?<[=!]/);
   /* القواميس الأربعة كما يقرؤها publish_board.py، وفيها كل دور ومرحلة تقبلها الأدوات */
   const dict=name=>{const m=template.match(new RegExp('\\bconst '+name+'=\\{([^}]*)\\}'));assert.ok(m,name);return new Set([...m[1].matchAll(/([A-Za-z_][A-Za-z0-9_]*)\s*:/g)].map(x=>x[1]))};
   const known=(file,name)=>[...read(file).match(new RegExp('\\b'+name+'\\s*=\\s*\\{([^}]*)\\}'))[1].matchAll(/"([a-z_]+)"\s*:/g)].map(x=>x[1]);
@@ -418,6 +420,53 @@ function checkTrends(){
   const none=boot(report(),{now:AT});lacks(none.html(),/class="mkt"/);lacks(none.page('project/micro-mart'),/data-part="trends"|data-chapter="trends"/);lacks(plain(none.page('backstage')),/الترندات/);
 }
 
+/* ── الأبحاث والأفكار: ما يخطّط له الفريق وما يبحثه، من أول صفحة، ومن صفحة المشروع ── */
+const topic=(title,n,say,heads,date=AT.slice(0,10))=>({kind:'plan',title:title+' • '+n+' من ١٠',text:say+' '+heads.map((x,i)=>(i?'• ':'')+(i+1).toLocaleString('ar-EG')+') '+x).join(' '),date,url:''});
+function planned(){
+  const d=report(),day=AT.slice(0,10),look=(id,title,at)=>({id,supersedes:'',at,role:'research',mode:'agent',status:'done',title,executor:'',question:'ماذا يسأل الزبون؟',action:'',queries:['سؤال'],result:'نتيجة '+title,decision:'',next:'',limit:'',rivals:[],sources:[{url:'https://news.example/s',title:'مصدر'}],video:'',research:true,channel:'',owner:''});
+  d.projects[0].notes=[{kind:'plan',title:'خطة المحتوى • عطور الشام',text:'نبدأ بالموقف ثم الدليل.',date:day,url:''},topic('زجاجة على الشباك',1,'الشمس تصل الرف. أين تضعها؟',['مكانها ليس الشباك','الزجاجة | والشمس','ثلاثة رفوف • ورفّ واحد','ما الذي يتغيّر؟']),topic('هدية بلا اسم',2,'وصلت الهدية ولم يُكتب ممّن.',['ممّن وصلت؟','سطر على البطاقة','قبل أن تُغلق العلبة']),
+    {kind:'plan',title:'ملاحظة مرقّمة',text:'قاعدتان فقط: ١) اسأل • ٢) انتظر',date:day,url:''},{kind:'lesson',title:'درس الافتتاح',text:'السؤال أولاً.',date:day,url:''}];
+  d.projects[1].notes=[topic('رسالة بعد الدوام',1,'وصل الطلب ليلاً.',['من يردّ الآن؟','الردّ الأول','صباح بلا طابور'])];
+  d.projects[0].studio.ideas=[{id:'bank-1',title:'صندوق المواسم',angle:'الهدية تُجهَّز قبل الموسم',evidence:'صفحة المتجر',market:'العراق',kind:'editorial',seen:ago(6).slice(0,10),url:'https://scent.example/box',until:'',expired:false,reference:'',rival:''}];
+  d.projects[0].events.push(look('look-1','سؤال الثبات',ago(.1)),look('look-2','سؤال الشحن',ago(2)));d.projects[2].events.push(look('look-3','سؤال الردّ',ago(.2)));
+  return d
+}
+function checkStudies(){
+  const b=boot(planned(),{now:AT}),read=r=>plain(b.page(r)),order=(t,...x)=>x.reduce((at,w)=>{const i=t.indexOf(w,at);assert.ok(i>=0,'«'+w+'» ليس في مكانه: '+t.slice(0,500));return i},0);
+  /* من أول صفحة: جملة وبابان، وتبويب في الشريط */
+  let v=b.page('home'),t=plain(v);has(t,/الأبحاث والأفكار: ٣ أفكار وبحثان اليوم/);has(v,/data-op="goto"[^>]*data-id="studies"/);has(t,/الأبحاث والأفكار كلها الأفكار ٤ أفكار، ٣ منها اليوم الأبحاث ٣ أبحاث، ٢ منها اليوم/);has(b.el('nav').innerHTML,/href="#studies"/);
+  /* الباب: فكرة من كل مشروع ثم التي تليها، والأحدث أولاً، وكل مشروع بأعداده */
+  v=b.page('studies');t=plain(v);has(b.el('nav').innerHTML,/href="#studies" aria-current="page"/);order(t,'زجاجة على الشباك','رسالة بعد الدوام','هدية بلا اسم','صندوق المواسم');order(t,'سؤال الثبات','سؤال الردّ','سؤال الشحن');lacks(t,/من ١٠|درس الافتتاح|خطة المحتوى/);
+  has(t,/حسب المشروع ٣/);has(t,/عطور الشام كوزمتكس ٣ أفكار، بحثان/);has(v,/href="#project\/zenotak\/research"/);
+  /* الفكرة تُفتح في مكانها: موقفها ثم عناوينها كلها بترتيبها، بلا رمز بين جزأي العنوان ولا رقم متبقٍّ من النصّ */
+  v=b.page('plans');t=plain(v);has(t,/الأفكار ٤/);has(t,/الفكرة الشمس تصل الرف\. أين تضعها؟ عناوين مقترحة مكانها ليس الشباك الزجاجة: والشمس ثلاثة رفوف: ورفّ واحد ما الذي يتغيّر؟/);assert.equal(count(v,'<ol>'),3);assert.equal(count(v,'<li>'),10+count(v.split('<ol>')[0],'<li>'));
+  has(t,/خطط المشاريع ٢ .*قاعدتان فقط: ١\) اسأل • ٢\) انتظر/,'نصّ مرقّم ليس فكرة بعناوين');has(t,/ملاحظات ودروس ١ درس الافتتاح/);has(t,/زاويتنا الهدية تُجهَّز قبل الموسم/);
+  /* البحث داخلها، والتصفية بالمشروع: خطته أولاً ثم أفكاره */
+  b.type('lq','الشباك');has(plain(b.el('result').innerHTML),/الأفكار ١ زجاجة على الشباك/);b.type('lq','زرافة');has(plain(b.el('result').innerHTML),/لا فكرة بهذا الاختيار/);b.page('home');b.page('plans');b.pick('lp','sham-scent');t=plain(b.html());order(t,'نبدأ بالموقف ثم الدليل','زجاجة على الشباك');lacks(t.split('الأفكار ٣')[1],/رسالة بعد الدوام/);
+  /* الصفحات الأربع بشريط واحد، ومنها إلى الباب رجوعاً، وفي صفحة المشروع بشريطه هو */
+  for(const k of ['plans','research','rivals','trends']){v=b.page(k);assert.equal(count(v,'class="seg sibs"'),1,k);has(v,new RegExp('href="#'+k+'" aria-current="page"'));has(b.el('nav').innerHTML,/href="#studies" aria-current="page"/,k)}
+  has(plain(boot(planned(),{now:AT,hash:'#plans'}).html()),/^الأبحاث والأفكار الأفكار والخطط/);
+  v=b.page('project/sham-scent');has(v,/data-part="ideas"/);const part=v.split('data-part="ideas"')[1].split('<section data-part=')[0];has(plain(part),/الأفكار والأبحاث ٣/);has(part,/href="#project\/sham-scent\/plan"/);has(part,/href="#project\/sham-scent\/research"/);lacks(plain(part),/رسالة بعد الدوام/);
+  v=b.page('project/sham-scent/plan');has(v,/class="seg sibs"/);has(v,/href="#project\/sham-scent\/plan" aria-current="page"/);order(plain(v),'الخطط ٢','نبدأ بالموقف ثم الدليل','زجاجة على الشباك','درس الافتتاح');lacks(plain(v),/رسالة بعد الدوام/);
+  /* والبحث العام يجد الفكرة بعنوان من عناوينها، ويذهب إلى صفحتها */
+  b.op('find');b.type('sq','ورفّ واحد');has(b.el('sr').innerHTML,/href="#project\/sham-scent\/plan"[^]*زجاجة على الشباك/);
+  /* لا أفكار ولا أبحاث: لا جملة ولا قسم في أول صفحة، والباب يقول ما سيظهر */
+  const none=boot(report(),{now:AT});lacks(plain(none.html()),/الأبحاث والأفكار/);has(plain(none.page('studies')),/لا أبحاث ولا أفكار مسجّلة بعد/);lacks(none.page('project/micro-mart'),/data-part="ideas"/);has(plain(none.page('plans')),/لا أفكار ولا خطط مسجّلة بعد/);
+  /* تقرير آخر يُفتح على الجهاز: أفكاره هو لا أفكار الأول */
+  return b.open(JSON.stringify(report())).then(()=>lacks(plain(b.page('studies')),/زجاجة على الشباك/))
+}
+/* ── التقرير المضغوط: ما يكتبه board_media.py يقرؤه القالب كأصله، والعادي يبقى مقروءاً ── */
+function packed(d){return execFileSync('python3',['-c','import json,sys;sys.path.insert(0,".");import board_media as m;sys.stdout.write(m.line(m.pack(json.load(sys.stdin))))'],{cwd:path.join(__dirname,'..'),input:JSON.stringify(d),encoding:'utf8',maxBuffer:1e9})}
+async function checkPacked(){
+  const d=rich();d.projects[1].notes=planned().projects[1].notes;d.projects[2].goal='نصّ طويل يتكرّر ثم يتغيّر، '.repeat(6000)+Array.from({length:20000},(_,i)=>String.fromCharCode(33+i*7919%90)).join('');
+  const text=packed(d),form=JSON.parse(text),plainly=boot(d,{now:AT}),b=boot(text,{now:AT});
+  assert.deepEqual([form.schema,form.demo,form.at,form.projects],[2,false,d.at,[]]);assert.ok(text.length<JSON.stringify(d).length*.6,'لم يصغر');assert.equal(new Set(form.t).size,form.t.length,'لقطة مكرّرة تُكتب مرة');
+  for(const r of ['home','projects','gallery','studies','plans','project/sham-scent'])assert.equal(b.page(r),plainly.page(r),r);assert.equal(b.run('JSON.stringify(D)'),plainly.run('JSON.stringify(D)'));sound(b);
+  /* يُفتح من الجهاز أيضاً، والملف الناقص أو المقطوع كلام وزر، ولا يمحو ما كان مفتوحاً */
+  const z=boot(report(),{now:AT});await z.open(text);has(plain(z.page('plans')),/رسالة بعد الدوام/);
+  for(const bad of [{...form,z:form.z.slice(0,200)},{...form,z:'x'},{...form,z:Buffer.from('ليس مضغوطاً').toString('base64')}]){has(boot(JSON.stringify(bad)).html(),/تعذّرت قراءة هذا التقرير/);await z.open(JSON.stringify(bad));has(plain(z.page('plans')),/رسالة بعد الدوام/)}
+}
+
 /* ── ١٢. شريط اللحظة: التمرير فوقه لا يغيّر اللحظة، واللمسة والسحب على طوله يختارانها ── */
 function checkRail(){
   const b=boot(report());b.op('note','sham-scent/ready/umbrella');
@@ -455,7 +504,7 @@ function checkHard(){
   /* ٢٠٠ مشروع: كلها في صفحتها، والرئيسية والمعرض لا يرسمان كل شيء دفعة واحدة */
   const big=report();big.projects=Array.from({length:200},(_,i)=>({...copy(big.projects[i%3]),id:'p-'+i,name:['عطور','مايكرو','توك'][i%3]+' '+i}));big.waiting=[];
   const g=boot(big);assert.equal(count(g.page('projects'),'class="band"'),200);assert.equal(count(g.page('home'),'class="band"'),40);has(plain(g.html()),/كل المشاريع \(٢٠٠\)/);assert.ok(count(g.page('gallery'),'data-op="film"')<=72);has(plain(g.html()),/اعرض ٧٢٨? .*غيرها|اعرض [٠-٩٬]+ .*غيرها/);
-  assert.equal(g.run("find('مايكرو 199').length>0||find('مايكرو 196').length>0"),true);sound(g,['home','projects','gallery','backstage','work','team','usage','plans','research','rivals','project/p-7']);
+  assert.equal(g.run("find('مايكرو 199').length>0||find('مايكرو 196').length>0"),true);sound(g,['home','projects','gallery','backstage','studies','work','team','usage','plans','research','rivals','project/p-7']);
   /* تقرير تالف: كلام وزر، لا صفحة بيضاء */
   for(const bad of ['','{','{"schema":1}','null']){const x=boot(bad);has(x.html(),/تعذّرت قراءة هذا التقرير/,bad);has(x.html(),/data-op="import"/)}
 }
@@ -506,7 +555,7 @@ async function checkScreen(){
         const out=[],d=document.documentElement;
         /* النقطة على سطر رقمها مهما كان العدد */
         for(const n of [1,2,7,11,31,100,433]){const s=document.querySelector('.say .nb');s.firstElementChild.textContent=many(n,'film');const r=document.createRange();r.setStart(s.lastChild,0);r.setEnd(s.lastChild,1);const a=r.getBoundingClientRect(),b=[...s.firstElementChild.getClientRects()].at(-1);if(Math.abs((a.top+a.bottom)/2-(b.top+b.bottom)/2)>14)out.push(width+': نقطة وحدها بعد '+n)}
-        for(const r of ['home','projects','gallery','gallery?state=work','ops','backstage',...Object.keys(pages),'kit/line-motion','kit/map-lines','staff/editor','staff/voice',...P.flatMap(p=>['project/'+p.id,...Object.keys(subs).map(k=>'project/'+p.id+'/'+k)])]){go(r);if(d.scrollWidth>d.clientWidth)out.push(width+': سحب جانبي في '+r+' '+d.scrollWidth)}
+        for(const r of ['home','projects','gallery','gallery?state=work','studies','ops','backstage',...Object.keys(pages),'kit/line-motion','kit/map-lines','staff/editor','staff/voice',...P.flatMap(p=>['project/'+p.id,...Object.keys(subs).map(k=>'project/'+p.id+'/'+k)])]){go(r);if(d.scrollWidth>d.clientWidth)out.push(width+': سحب جانبي في '+r+' '+d.scrollWidth)}
         go('home');for(const x of [...FX.values()].slice(0,4)){open(x.id);const t=document.querySelector('.db');if(t.scrollWidth>t.clientWidth)out.push(width+': سحب جانبي في بطاقة '+x.id);ops.note(x.id);if(t.scrollWidth>t.clientWidth)out.push(width+': سحب جانبي في ملاحظة '+x.id)}
         for(const id of PX.keys()){ops.close();ops.picture(id);const t=document.querySelector('.db');if(t.scrollWidth>t.clientWidth)out.push(width+': سحب جانبي في صورة '+id)}
         /* على الهاتف واللوح يصل كل صف في جدار الصور الحافة إلا الأخير، مهما اختلط القائم بالعريض */
@@ -514,7 +563,7 @@ async function checkScreen(){
         /* وعلى الشاشة الواسعة لا تُصغّر لقطةٌ خفيفة واحدة صفّها كله */
         if(width>=960){go('project/sham-scent');const n=rowsOf(Array.from({length:9},(_,i)=>({r:.8,h0:i?212:156,vs:[]})))[0][0].length;if(n>6)out.push(width+': لقطة خفيفة جمعت '+n+' صور في صف واحد')}
         /* ما يُضغط بالإبهام لا يقلّ عن ٤٠ بكسل */
-        ops.close();for(const r of ['home','projects','project/sham-scent','ops','kit','staff','memory']){go(r);for(const e of document.querySelectorAll('.nav a,.tools button,.band,.b,.pill,.toc a,.shot,.hubs a,.tally button,.bar2,a.row,summary')){const b=e.getBoundingClientRect();if(b.width&&(b.width<40||b.height<40))out.push(width+': هدف صغير في '+r+' '+(e.className||e.textContent)+' '+Math.round(b.width)+'×'+Math.round(b.height))}}
+        ops.close();for(const r of ['home','projects','project/sham-scent','studies','plans','ops','kit','staff','memory']){go(r);for(const e of document.querySelectorAll('.nav a,.seg a,.tools button,.band,.b,.pill,.toc a,.shot,.hubs a,.tally button,.bar2,a.row,summary')){const b=e.getBoundingClientRect();if(b.width&&(b.width<40||b.height<40))out.push(width+': هدف صغير في '+r+' '+(e.className||e.textContent)+' '+Math.round(b.width)+'×'+Math.round(b.height))}}
         return out
       },width);
       wrong.push(...bad);pages++;await ctx.close()
@@ -575,7 +624,7 @@ function room(d=report()){
 }
 async function checkRoom(){
   const b=boot(room(),{now:AT}),page=r=>{const v=b.page(r);return[v,plain(v)]},n=sound(b,[...b.routes(),'kit/line-motion','kit/scene-lab','kit/nothing','staff/editor','staff/voice','staff/nobody']);
-  assert.ok((b.el('nav').innerHTML.match(/<a /g)||[]).length<=5,'الشريط خمسة على الأكثر');
+  assert.ok((b.el('nav').innerHTML.match(/<a /g)||[]).length<=6,'الشريط ستة على الأكثر');
   /* العمليات: من، وبماذا، ومنذ متى، ولماذا توقف، والتالي بترتيبه، والنسبة من العدد الفعلي */
   let [v,t]=page('ops');has(b.el('nav').innerHTML,/href="#ops" aria-current="page"/);
   has(t,/حُدّثت قبل ٣ ساعات/);has(t,/الإنتاج موقوف حتى تقول «ابدا العمل» مهمتان في الطابور/);has(t,/من المونتير بماذا حركة السطر المشروع عطور الشام كوزمتكس منذ متى منذ ٣ ساعات/);has(v,/href="#staff\/editor"/);has(v,/href="#kit\/line-motion"/);
@@ -710,7 +759,7 @@ function checkWorked(){
 }
 
 async function main(){
-  checkFile();checkHub();const routes=await checkDemo(),b=checkHome();checkVisits();checkPages(b);await checkNote();await checkPacks();await checkRoom();checkTrail();checkKit();checkWords();checkLayers();await checkLetters();checkTrends();checkRail();checkCycles();checkLearn();checkTries();checkFans();checkWorked();checkOutside();checkHard();checkHostile();await checkFrame();
+  checkFile();checkHub();const routes=await checkDemo(),b=checkHome();checkVisits();checkPages(b);await checkNote();await checkPacks();await checkRoom();checkTrail();checkKit();checkWords();checkLayers();await checkLetters();checkTrends();await checkStudies();await checkPacked();checkRail();checkCycles();checkLearn();checkTries();checkFans();checkWorked();checkOutside();checkHard();checkHostile();await checkFrame();
   const screen=process.argv.includes('--no-screen')?'لم يُفحص على شاشة: --no-screen':await checkScreen();
   console.log('OK: '+routes+' project and global views of the old report, project isolation, narrator, intake, research, import and rollback; today, visits, chapters, gallery, search, notes, posts, trends, operations room, skills, staff, memory, unknown words, empty, old and 200-project reports, hostile text, frame without clipboard.\n    '+screen+'.')
 }

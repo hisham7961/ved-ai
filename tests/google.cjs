@@ -1,7 +1,7 @@
 /* محاكاة عارض المالك على Google دون أي اتصال به: من يقرأ، وأي ملف يُختار، ثم الصفحة نفسها داخل إطاره.  node tests/google.cjs */
 const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 process.chdir(path.join(__dirname,'..'));
-const {boot,plain,has,lacks,count,sound,rich}=require('./board.cjs');
+const {boot,plain,has,lacks,count,sound,rich,packed}=require('./board.cjs');
 const template=fs.readFileSync('google-app/Dashboard.html','utf8');
 const manifest=JSON.parse(fs.readFileSync('google-app/appsscript.json','utf8'));
 assert.equal(manifest.webapp.access,'MYSELF');
@@ -49,6 +49,8 @@ const shown=(data,o={})=>{files=[file(9,data)];const html=render();assert.equal(
 (async()=>{
  const full=rich();full.projects[0].name="اسم $& $' $` </script><b>جريء</b>";
  const b=shown(full);sound(b);assert.deepEqual(b.log.history,[]);
+ /* وكما يُرفع مضغوطاً: يقبله العارض المركّب، والصفحة نفسها حرفاً حرفاً */
+ const small=shown(JSON.parse(packed(full)));for(const r of ['home','projects','gallery','project/sham-scent'])assert.equal(small.page(r),b.page(r),r);
  /* المسار داخل الاسم معزول الاتجاه، فيقرؤه الفحص بمسافة حوله */
  has(plain(b.page('projects')),/اسم \$& \$' \$` < ?\/script ?><b>جريء< ?\/b ?>/);lacks(b.html(),/<b>جريء/);
  /* كل رابط إلى الخارج يفتح في نافذة مستقلة: الإطار لا يعرض درايف داخله */

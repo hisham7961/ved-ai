@@ -309,6 +309,39 @@ class Studio(Case):
         self.assertEqual([(x["id"],bool(x["thumb"]),[bool(s["thumb"]) for s in x.get("slides",[])]) for x in d["projects"][0]["pictures"]],
             [("p",True,[]),("late",True,[False]),("early",True,[False])])
         self.assertTrue(d["projects"][0]["videos"][0]["thumb"])
+    def test_the_packed_report_is_smaller_and_opens_as_the_same_report(self):
+        shot=lambda n:"data:image/webp;base64,"+n*400
+        d=dict(schema=2,demo=False,at=TODAY,hub=dict(note="نصّ يتكرّر "*900),projects=[
+            dict(id="menu",name="منيو </script>",videos=[dict(id="a",thumb=shot("A")),dict(id="b",thumb=None),dict(id="c",thumb="")],
+                pictures=[dict(id="p",thumb=shot("A"),slides=[dict(title="أولى",thumb=shot("B")),dict(title="ثانية",thumb=None)])]),
+            dict(id="empty")])
+        kept=json.dumps(d,ensure_ascii=False)
+        small=m.pack(d)
+        text=m.line(small)
+        self.assertEqual((small["schema"],small["demo"],small["at"],small["projects"]),(2,False,TODAY,[]))   # ما يفحصه العارض قبل أن يعرض
+        self.assertEqual(small["t"],[shot("A"),shot("B")])   # لقطة في موضعين تُكتب مرة
+        self.assertLess(len(text.encode()),len(m.line(d).encode())/3)
+        self.assertEqual(m.unpack(json.loads(text)),d)
+        self.assertEqual((json.dumps(d,ensure_ascii=False),m.line(m.pack(d))),(kept,text))   # الأصل لا يُمسّ، والضغط نفسه كل مرة
+        self.assertIs(m.unpack(d),d)
+    def test_words_never_push_the_pictures_out(self):
+        d=lambda:dict(schema=2,demo=False,at=TODAY,projects=[dict(id="menu",notes=[dict(text="موقف يتكرّر بكلمات قريبة. "*2000)],
+            videos=[dict(id=str(i),state="delivered",deliveredAt=ago(days=i),thumb=f"{i}"*3000) for i in range(9)],pictures=[])])
+        shown=lambda x:[v["id"] for v in x["projects"][0]["videos"] if v["thumb"]]
+        size=lambda x:len(m.line(m.pack(x)).encode())
+        with patch.object(m,"PACKED",True),patch.object(m,"REPORT",40_000):   # كله فوق مئة ألف، ومضغوطاً تحت الحدّ
+            x=d();self.assertGreater(len(m.line(x).encode()),110_000)
+            m.trim(x,lambda text:None)
+            self.assertEqual(x,d())
+        with patch.object(m,"PACKED",True),patch.object(m,"REPORT",20_000):   # وحين يزيد المضغوط نفسه: الأقدم أولاً، والباقي تحت الحدّ
+            x=d();m.trim(x,lambda text:None)
+            self.assertLessEqual(size(x),20_000)
+            self.assertEqual(shown(x),[str(i) for i in range(len(shown(x)))])
+            self.assertGreater(len(shown(x)),3)
+        with patch.object(m,"PACKED",False),patch.object(m,"REPORT",110_000):   # عارض لا يفكّ: الحدّ على التقرير كما هو
+            x=d();m.trim(x,lambda text:None)
+            self.assertLessEqual(len(m.line(x).encode()),110_000)
+            self.assertTrue(3<len(shown(x))<9,shown(x))
     def test_the_page_knows_every_role_of_the_team(self):
         import publish_board,team   # دور لا يعرفه القالب يوقف رفع التقرير كله
         self.assertEqual(publish_board.template_dicts()["roles"],set(team.ROLES))

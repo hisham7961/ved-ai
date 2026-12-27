@@ -15,11 +15,12 @@
     python3 publish_board.py --fewer       # لوحة صورها أقل من السابقة بالخُمس، والنقص مقصود
     python3 publish_board.py --installed --code   # ونسخ معه ملف Code الجديد: يتّسع التقرير لما يقبله
 """
-import contextlib, datetime, hashlib, io, json, pathlib, re, subprocess, sys, urllib.request
+import contextlib, datetime, hashlib, io, json, pathlib, re, subprocess, sys, urllib.parse, urllib.request
 
 ROOT = pathlib.Path(__file__).parent
 REPORTS = '1uqxH-MrilD9EpfrB5lIBYbj72ekgNLcI'   # مجلد التقارير الخاص بالمالك
 NAME = re.compile(r'^studio-[0-9]{8}-[0-9a-f]{8}\.json$')
+TEMPLATE = re.compile(r'^template-[0-9a-f]{12}\.html$')
 EXPORT = ROOT / '.studio-local/projects/studio-overview/videos/dashboard/export'
 DEPLOYED = ROOT / 'google-app' / 'deployed.json'
 PUBLISHED = ROOT / 'studio-state/studio-overview/published.json'
@@ -125,19 +126,84 @@ def check_vocab(d):
 
 
 def look():
-    """الشكل الجديد إلى المجلد نفسه، فيظهر على الرابط الدائم بلا نسخ يدوي. لا يُرفع قبل أن يركّب المالك ملف Code الذي يقرؤه."""
+    """الشكل الجديد إلى المجلد نفسه، فيظهر على الرابط الدائم بلا نسخ يدوي. لا يُرفع قبل أن يركّب المالك ملف Code الذي يقرؤه.
+    والرابط يفتح أحدث شكل في المجلد مهما كان رافعه: إن سبقه شكل من كود آخر أُعيد شكل الفرع الأساسي إلى الأول."""
     row = json.loads(DEPLOYED.read_text(encoding='utf-8')) if DEPLOYED.is_file() else {}
-    page = ROOT / 'google-app' / 'Dashboard.html'; sha = hashlib.sha256(page.read_bytes()).hexdigest()
-    if not row.get('drive') or row.get('sha256') == sha:
+    page = ROOT / 'google-app' / 'Dashboard.html'; sha = hashlib.sha256(page.read_bytes()).hexdigest(); name = f'template-{sha[:12]}.html'; new = row.get('sha256') != sha
+    if not row.get('drive'):
         return None
-    up = subprocess.run(['python3', 'drive_upload.py', str(page), '--parent', REPORTS, '--name', f'template-{sha[:12]}.html', '--mime', 'text/html'], capture_output=True, text=True, cwd=ROOT)
-    try: ok = up.returncode == 0 and json.loads(up.stdout).get('match') is True
-    except ValueError: ok = False
-    if not ok:
-        return 'رفع الشكل الجديد: ' + (up.stderr or up.stdout)[-200:]
-    with contextlib.redirect_stdout(io.StringIO()): installed(True)
-    print('✓ الشكل الجديد في المجلد، والرابط نفسه يأخذه عند أول فتح')
+    try:
+        if new and not hang(page, name): return 'رفع الشكل الجديد لم يتأكّد'
+        if (newest() or {}).get('name') != name:
+            if new or official(): front(page, name); print('✓ الرابط على شكل هذه النسخة، وكان عليه شكل آخر')
+            else: print('تنبيه: الشكل الظاهر على الرابط من كود آخر، والكود هنا ليس آخر المنشور على GitHub. خذ آخره ثم انشر.')
+    except (OSError, ValueError, SystemExit) as e:
+        return f'الشكل في مجلد التقارير: {e}'
+    if new:
+        with contextlib.redirect_stdout(io.StringIO()): installed(True)
+        print('✓ الشكل الجديد في المجلد، والرابط نفسه يأخذه عند أول فتح')
     return None
+
+
+def hang(page, name):
+    up = subprocess.run(['python3', 'drive_upload.py', str(page), '--parent', REPORTS, '--name', name, '--mime', 'text/html'], capture_output=True, text=True, cwd=ROOT)
+    if up.returncode: raise ValueError((up.stderr or up.stdout)[-200:])
+    return json.loads(up.stdout).get('match') is True
+
+
+def uploader():
+    import importlib.util
+    s = importlib.util.spec_from_file_location('du', ROOT / 'drive_upload.py'); du = importlib.util.module_from_spec(s); s.loader.exec_module(du)
+    return du
+
+
+def fetch(url, token, data=None):
+    req = urllib.request.Request(url, data, {'Authorization': 'Bearer ' + token, **({'Content-Type': 'application/json'} if data else {})}, method='PATCH' if data else 'GET')
+    with urllib.request.urlopen(req, timeout=300) as r: return r.read()
+
+
+def newest():
+    """أحدث شكل في المجلد: هو ما يفتحه الرابط الدائم."""
+    du = uploader(); q = urllib.parse.quote(f"'{REPORTS}' in parents and trashed=false and name contains 'template-'")
+    rows = json.loads(fetch(f'{du.META_URL}?q={q}&orderBy=modifiedTime%20desc&pageSize=20&fields=files(id,name)', du.access_token())).get('files', [])
+    return next((f for f in rows if TEMPLATE.match(f['name'])), None)
+
+
+def official():
+    """هل الشكل هنا هو شكل الفرع الأساسي على GitHub؟ نسخة كود متأخرة لا تُرجع الرابط إلى شكل أقدم. وما لا يُعرف: لا."""
+    git = lambda *a: subprocess.run(['git', *a], capture_output=True, text=True, cwd=ROOT, timeout=60)
+    try:
+        if git('fetch', '-q', 'origin', 'HEAD').returncode: return False
+        there = git('rev-parse', 'FETCH_HEAD:google-app/Dashboard.html').stdout.strip()
+        return bool(there) and there == git('hash-object', 'google-app/Dashboard.html').stdout.strip()
+    except (OSError, subprocess.TimeoutExpired): return False
+
+
+def front(page, name):
+    """الشكل نفسه في المجلد من قبل، ووراء غيره: يُجعل الأحدث بتاريخ الآن، بلا نسخة ثانية. وإن غاب يُرفع."""
+    du = uploader(); token = du.access_token(); row = next(iter(du.find_existing(token, REPORTS, name)), None)
+    if not row:
+        if not hang(page, name): raise ValueError('رفع الشكل لم يتأكّد')
+    else: fetch(f"{du.META_URL}/{row['id']}?fields=id", token, json.dumps({'modifiedTime': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')}).encode())
+
+
+def reader():
+    """هل يفكّ الشكل الظاهر على الرابط التقرير المضغوط؟ يُقرأ ولا يُفترض أنه شكلنا: ما لا يفكّه يصله التقرير كما هو."""
+    top = newest(); page = (ROOT / 'google-app' / 'Dashboard.html').read_bytes()
+    if top and top['name'] != f'template-{hashlib.sha256(page).hexdigest()[:12]}.html':
+        du = uploader(); page = fetch(f"{du.META_URL}/{top['id']}?alt=media", du.access_token())
+    return bool(top) and b'function unpack(' in page
+
+
+def parcel(src, d):
+    """ما يُرفع: التقرير مضغوط النصّ واللقطات بدقّتها، باسم بصمته، بعد أن يُفكّ ويطابق أصله حرفاً حرفاً. الأصل باقٍ في `export`، والمضغوط آخر واحد فقط."""
+    import board_media
+    raw = board_media.line(board_media.pack(d)).encode()
+    if board_media.unpack(json.loads(raw)) != d: raise ValueError('التقرير المضغوط لا يعود إلى أصله')
+    box = EXPORT / 'sent'; box.mkdir(parents=True, exist_ok=True)
+    for old in box.glob('studio-*.json'): old.unlink()
+    out = box / f'{src.name[:15]}-{hashlib.sha256(raw).hexdigest()[:8]}.json'; out.write_bytes(raw)
+    return out
 
 
 def build():
@@ -190,9 +256,6 @@ def ship(dry=False):
         return fail('schema ليس ٢ أو demo ليس false — العارض سيرفضه')
     if not isinstance(d.get('projects'), list) or len(d['projects']) > 500:
         return fail('projects ليست قائمة أو تتجاوز ٥٠٠')
-    size = src.stat().st_size
-    if not 2 <= size <= limit():
-        return fail(f'الحجم {size} خارج ما يقبله العارض')
     vids = [v for p in d['projects'] for v in p.get('videos', [])]
     linked = [v for v in vids if v.get('drive')]
     print(f'التقرير: {src.name} · at {d.get("at")} · '
@@ -214,6 +277,15 @@ def ship(dry=False):
     import backup
     if backup.leaks(src.read_text(encoding='utf-8'), backup.hidden()):
         return fail('في التقرير ما يشبه سرّاً. لم يُرفع. افحصه: python3 tools/vault.py scan ' + str(src))
+    plain = src.stat().st_size
+    try:
+        if dry or reader(): src = parcel(src, d)
+    except (OSError, ValueError, KeyError, SystemExit) as e:
+        return fail(f'تجهيز ملف الرفع: {e}')
+    size = src.stat().st_size
+    if not 2 <= size <= limit():
+        return fail(f'الحجم {size} خارج ما يقبله العارض')
+    print(f'الحجم {size / 1e6:.1f} من {limit() / 1e6:.0f} م.ب' + (f' (قبل الضغط {plain / 1e6:.1f})' if size != plain else ''))
     if dry:
         print('(تجربة) لم يُرفع.'); return 0
 
@@ -239,14 +311,7 @@ def ship(dry=False):
         print(f'  (موجود سلفاً بالبصمة نفسها: {out.get("reason")})')
 
     # القراءة بعد الرفع: لا يُعلَن النجاح بغير مطابقة بصمة كاملة
-    import importlib.util
-    s = importlib.util.spec_from_file_location('du', ROOT / 'drive_upload.py')
-    du = importlib.util.module_from_spec(s); s.loader.exec_module(du)
-    req = urllib.request.Request(
-        f'https://www.googleapis.com/drive/v3/files/{fid}?alt=media',
-        headers={'Authorization': 'Bearer ' + du.access_token()})
-    with urllib.request.urlopen(req, timeout=300) as resp:
-        back = resp.read()
+    du = uploader(); back = fetch(f'{du.META_URL}/{fid}?alt=media', du.access_token())
     if hashlib.sha256(back).hexdigest() != hashlib.sha256(src.read_bytes()).hexdigest():
         return fail('الملف على Drive لا يطابق المبنيّ محلياً')
     told(ok=True, name=src.name, data=d.get('at'), seen=pictures(d))

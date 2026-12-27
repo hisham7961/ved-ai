@@ -6,7 +6,7 @@
 
     python3 board_media.py --seconds 30     يجهّز اللقطات الناقصة دفعةً بعد دفعة
 """
-import argparse, base64, datetime as dt, hashlib, io, json, os, pathlib, re, subprocess, sys, time, zlib
+import argparse, base64, datetime as dt, gzip, hashlib, io, json, os, pathlib, re, subprocess, sys, time, zlib
 import board, studio
 from tools import meter
 try: from PIL import Image, ImageChops, ImageFilter, ImageOps
@@ -18,11 +18,14 @@ MOMENT=1.5
 SPARSE,CUT=.2,".2"
 # كتبت `deliver.py` هذا الوقت نفسه على كل رفع حتى 2026-12-21، فهو في الإيصال ثابت لا وقت تسليم
 STUCK="2026-12-19T17:00:00+03:00"
-# حدّ كل صورة وهي نصّ داخل التقرير، ثم حدّ التقرير كله (العارض يرفض ما فوق خمسة ملايين)
+# حدّ كل صورة وهي نصّ داخل التقرير
 FILM,PICTURE,PAGE,LOGO=5120,6144,2048,6144
 # سعة العارض المركّب عند المالك من سجلّه، وتحتها هامش. تكبر وحدها حين يركّب النسخة الجديدة ونسجّل ذلك.
 SEAT=pathlib.Path(__file__).resolve().parent/"google-app"/"deployed.json"   # بجانب الكود لا بجانب الحالة: الاختبار ينقل الحالة وحدها
-REPORT=int((json.loads(SEAT.read_text(encoding="utf-8")).get("limit",5_000_000) if SEAT.is_file() else 5_000_000)*.96)
+seat=json.loads(SEAT.read_text(encoding="utf-8")) if SEAT.is_file() else {}
+REPORT=int(seat.get("limit",5_000_000)*.96)
+# العارض الذي يأخذ شكله من المجلد يفكّ التقرير المضغوط، فالحدّ على المضغوط. وقبله على التقرير كما هو
+PACKED=bool(seat.get("drive"))
 # وحين يضيق التقرير يخفّ وزن الأقدم إلى نحو نصفه قبل أن تُترك لقطة: الحدّ، ثم العرض وأقلّ جودة له
 LIGHT=dict(page=(1100,((104,25),(92,12),(84,4),(72,1))),film=(2700,((140,40),(130,25),(120,12),(110,4))),picture=(2900,((150,40),(140,25),(125,12),(110,4))))
 KINDS={"explainer":"شرح","poster":"ملصق","story":"ستوري","carousel":"صور متتابعة","cover":"غلاف فيديو"}
@@ -565,6 +568,27 @@ def plans(projects):
     """خطط المونتاج بما يعرضه القالب، القديم منه والجديد: توقيت القصّ الداخلي ومناطق التكبير للمونتير لا للمالك."""
     for r in (r for p in projects for r in (p.get("studio") or {}).get("runs") or []):
         r["timeline"]=[dict({k:x[k] for k in ("shot","title","caption","feature","start","end") if k in x},**({"focus":True} if x.get("focus") else {})) for x in r.get("timeline") or [] if isinstance(x,dict)]
+line=lambda d:json.dumps(d,ensure_ascii=False,allow_nan=False,separators=(",",":"))
+def thumbed(data):
+    """كل ما له لقطة في التقرير: الأفلام والصور، وصفحات المتتابعة."""
+    for x in (x for p in data["projects"] for x in (*p.get("videos",[]),*p.get("pictures",[]))):
+        yield x
+        yield from x.get("slides") or []
+def pack(data):
+    """التقرير كما يُرفع: نصّه مضغوط في `z`، ولقطاته بدقّتها في `t`، مرة لكل لقطة ومكانها في النصّ رقمها. يفكّه القالب، و`unpack` هنا.
+    النصّ أكثر من نصف الحجم ويكبر كل يوم: بلا ضغط كان يأخذ مكان اللقطات حتى تُخفَّف ثم تُترك (٢٧ ديسمبر ٢٠٢٦)."""
+    slim,at=json.loads(line(data)),{}
+    for x in thumbed(slim):
+        if x.get("thumb"): x["thumb"]=at.setdefault(x["thumb"],len(at))
+    return dict(schema=data.get("schema"),demo=data.get("demo"),at=data.get("at"),projects=[],
+                z=base64.b64encode(gzip.compress(line(slim).encode(),9,mtime=0)).decode(),t=list(at))
+def unpack(data):
+    """أصل التقرير المضغوط، والعادي كما هو."""
+    if "z" not in data: return data
+    out=json.loads(gzip.decompress(base64.b64decode(data["z"])))
+    for x in thumbed(out):
+        if type(x.get("thumb")) is int: x["thumb"]=data["t"][x["thumb"]]
+    return out
 def fit(data,limit,light=lambda text:None):
     """يُبقي التقرير تحت حدّه بترتيب ما لا يفتقده المالك، والأقدم أولاً في كل خطوة: يخفّ وزن اللقطات كلها قبل أن تُترك
     واحدة، ثم تُترك لقطات النسخ المستبدلة، ثم صفحات الصور المتتابعة بعد الأولى، ثم ما بقي. النصوص والروابط لا تُمسّ."""
@@ -583,6 +607,12 @@ def fit(data,limit,light=lambda text:None):
             if not old or how and (not new or len(new)>=len(old)): continue
             x["thumb"]=new
             over-=len(old)-len(new or "")
+def trim(data,light):
+    """يقيس الملف كما يُرفع، ولا يمسّ لقطة ما دام تحت الحدّ. لقطة تتكرّر في موضعين لا توفّر إلا مرة، فيُعاد القياس."""
+    for _ in range(4):
+        over=len(line(pack(data) if PACKED else data).encode())-REPORT
+        if over<=0: return
+        fit(data,len(line(data).encode())-over,light)
 def finish(data,seconds=9):
     """يضيف الشعارات واللقطات والصور ونصوص النشر وما ينتظر المالك، ويعيد عدد ما بقي بلا لقطة لضيق الوقت."""
     shelf,projects=Shelf(seconds),data["projects"]
@@ -608,7 +638,7 @@ def finish(data,seconds=9):
     if text:=posts(): data["publish"]=text
     plans(projects)
     shelf.end=max(shelf.end,time.monotonic()+seconds*.6)   # للتخفيف وقته: يأتي أخيراً، وبدونه تُترك لقطات بلا حاجة
-    fit(data,REPORT,shelf.light)
+    trim(data,shelf.light)
     return shelf.left
 
 if __name__=="__main__":
