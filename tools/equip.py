@@ -136,6 +136,8 @@ def lay(file, at, p, g):
                     for a, b in swap: raw = raw.replace(a.encode(), b.encode())
                     w.write(raw)
                 else: shutil.copyfileobj(r, w, 1 << 20)
+            with tmp.open('rb') as r: runs = r.read(2) == b'#!'
+            if runs: tmp.chmod(0o755)          # الأرشيف لا يحمل إذن التشغيل، فملف الأوامر يستعيده من سطره الأول
             os.utime(tmp, (when, when)); os.replace(tmp, to); n['new'] += 1
     return n
 

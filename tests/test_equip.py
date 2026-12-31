@@ -61,6 +61,10 @@ class Equip(unittest.TestCase):
         n = len(self.d.asked); self.assertEqual(self.go(), []); self.assertEqual(len(self.d.asked), n)                                                                             # وثانية: لا ينزل شيء
         self.assertEqual({r['part'] for r in json.loads((self.r / 'studio-state' / backup.REGISTER).read_text())}, {'scenes', 'work', 'state'})                                     # وتُعرف النسخ الموجودة، فلا يُرفع مرفوع
 
+    def test_a_command_file_can_be_run_again(self):
+        self.d.put('work', NEW, {'work/crew/one.sh': '#!/bin/bash\necho ok\n', 'work/crew/note.md': 'ملاحظة'}); self.go(); crew = Path(self.p['desk']) / 'crew'
+        self.assertTrue(os.access(crew / 'one.sh', os.X_OK)); self.assertFalse((crew / 'note.md').stat().st_mode & 0o111)          # الأوامر تعمل، والنصوص لا
+
     def test_what_changed_here_after_the_copy_is_never_overwritten(self):
         self.d.cut = False; self.d.put('scenes', OLD, {'scenes/lux/a.py': 'قديم', 'scenes/lux/same.py': 'هو هو', 'scenes/lux/b.py': 'x'}); self.go(only=['scenes']); f = Path(self.p['desk']) / 'lux/a.py'; f.write_text('عملي الآن'); (self.r / '.studio-local/equip/placed.json').unlink()
         self.go(); self.assertEqual(f.read_text(), 'عملي الآن'); self.assertIn('وُضع 0، ومطابق 2، وعُدّل هنا بعد النسخة فبقي 1', ' '.join(self.said))
