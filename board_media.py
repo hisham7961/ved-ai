@@ -45,6 +45,7 @@ DRIVE=re.compile(r"[-_A-Za-z0-9]{6,200}")
 ARABIC=re.compile("[\u0621-\u064a]")
 # «بقرار المالك» قرارٌ صدر، و«قرار المالك» و«يؤكد المالك» سؤالٌ ينتظره
 ASKED=re.compile("(?<!ب)قرار المالك|يؤكّ?د المالك|ينتظر[^.]*المالك")
+EASTERN=str.maketrans("0123456789","٠١٢٣٤٥٦٧٨٩")
 
 def soft(v,n=200):
     """نصّ للعرض: يُقصّ عند آخر جملة ثم آخر كلمة بدل أن يوقف التقرير كله، ويُحجب ما يشبه سرّاً."""
@@ -522,11 +523,24 @@ def lacking(projects):
     text=[f"{said}: {names}." for said,names in (("بلا صفحة مؤكّدة على أي من المتجرين",named("play","apple")),
         ("على Google Play وحده",named("apple")),("على App Store وحده",named("play"))) if names]
     return [dict(project="",kind="apps",video="",title="روابط التطبيقات",text=" ".join(text),since="")] if text else []
+def asked(projects):
+    """أسئلة المدير للمالك من ملفها الواحد `studio-overview/asks.json`: بترقيمها وترتيبها لا بتاريخها، ولا يختفي سؤال
+    حتى يُكتب في `answer` جوابُه بكلامه. ومعها `covers`: أسئلة سُجّلت حدثاً في مشروعها ودخلت الملف، فلا تُعرض مرتين."""
+    book,known,out=stored(board.state()/"studio-overview"/"asks.json",{}),{p["id"] for p in projects},[]
+    rows=lambda v:v if isinstance(v,list) else []
+    for a in rows(book.get("asks")):
+        if not isinstance(a,dict) or a.get("answer") or type(a.get("n")) is not int: continue
+        says=f"{a.get('text') or ''}\n{'لحد ما تجاوب: '+a['until'] if a.get('until') else ''}".split("\n")
+        out.append(dict(project=a["project"] if a.get("project") in known else "",kind=a.get("kind") or f"question-{a['n']}",video=a.get("video") or "",
+            title=f"{a['n']}. ".translate(EASTERN)+soft(a.get("title"),120),text="\n".join(filter(None,(soft(x,700) for x in says))),since=a.get("since") or "",
+            part=soft(a.get("part"),60),films=[x for x in rows(a.get("films")) if isinstance(x,str)],
+            links=[dict(title=soft(x.get("title"),60),url=x["url"]) for x in rows(a.get("links")) if isinstance(x,dict) and str(x.get("url")).startswith("https://")]))
+    return out,set(filter(lambda x:isinstance(x,str),rows(book.get("covers"))))
 def waiting(projects):
-    """ما لا يأتي إلا من المالك: فيلم على لوحته بانتظار رأيه أو متوقف على شيء منه، أو صوت عُرضت عيّناته ولم يُختر، أو
-    حساب كُتب عليه أن قراره له، أو سؤال مسجَّل لم يتجاوزه عمل بعده، أو روابط تطبيقات لم نجدها. قائمة فارغة جواب
-    صحيح، ولا تُملأ بسجلات قديمة."""
-    out=[]
+    """ما لا يأتي إلا من المالك: أسئلة المدير المرقّمة أولاً، ثم فيلم على لوحته بانتظار رأيه أو متوقف على شيء منه، أو صوت
+    عُرضت عيّناته ولم يُختر، أو حساب كُتب عليه أن قراره له، أو سؤال مسجَّل لم يتجاوزه عمل بعده، أو روابط تطبيقات لم نجدها.
+    ما له سؤال مرقّم بنوعه وفيديوه لا تُعاد بطاقته. قائمة فارغة جواب صحيح، ولا تُملأ بسجلات قديمة."""
+    (asks,covered),out=asked(projects),[]
     for p in projects:
         out+=accounts(p)
         done=[v["deliveredAt"] for v in p["videos"] if v["deliveredAt"]]
@@ -539,9 +553,10 @@ def waiting(projects):
                 since=max(t["at"] for t in s["takes"])[:10]))
         old={e["supersedes"] for e in p["events"]}
         for e in p["events"]:
-            if e["status"]=="review" and e["id"] not in old and e["owner"].startswith("المالك") and not any(x>e["at"] for x in done):
+            if e["status"]=="review" and e["id"] not in old|covered and e["owner"].startswith("المالك") and not any(x>e["at"] for x in done):
                 out.append(dict(project=p["id"],kind="question",video=e["video"],title=soft(e["title"],120),text=soft(e["next"] or e["question"],300),since=e["at"][:10]))
-    return sorted(out,key=lambda x:x["since"] or "",reverse=True)+lacking(projects)
+    key=lambda x:(x["project"],x["kind"],x["video"]); taken={key(x) for x in asks}
+    return asks+[x for x in sorted(out,key=lambda x:x["since"] or "",reverse=True)+lacking(projects) if key(x) not in taken]
 
 # ---- نصوص النشر ----------------------------------------------------------
 def posts():
