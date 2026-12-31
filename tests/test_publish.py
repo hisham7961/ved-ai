@@ -456,6 +456,18 @@ class Refuses(Case):
         self.deliver('rayhan-which-pot-ar-v2.mp4', video='which-pot-v2')
         self.refuses('asset', ['which-pot-ar-v1.mp4', 'أحدث نسخة', 'which-pot-ar-v2.mp4', 'id-rayhan-which-pot-ar-v2'])
 
+    def test_wide_cut_is_youtube_only(self):
+        """النسخة العريضة: إيصالها في receipts-wide، ومنصّتها يوتيوب وحده، ولا تدخل قائمة المسلَّم ولا تغيّر فحص العمودية."""
+        only = {'item': 'which-pot-wide', 'platforms': {'youtube': copy.deepcopy(POSTS['youtube'])}}
+        self.refuses('asset', ['لا إيصال تسليم'], **only)
+        name = 'rayhan-which-pot-wide-ar-v1.mp4'
+        self.write(f'studio-state/rayhan/receipts-wide/which-pot/{name}.json', {'name': name, 'fileId': 'id-' + name[:-4], 'seconds': 40.0, 'video': 'which-pot',
+                                                                               'verifiedAt': '2026-01-02T00:00:00+03:00', 'run': 'r1', 'lang': 'ar', 'shape': 'wide'})
+        self.assertEqual([], [f'{f.path} · {f.why}' for f in self.found(**only) if f.level == P.NO])
+        self.refuses('youtube', ['المنصّة ناقصة'], item='which-pot-wide', platforms={'instagram': copy.deepcopy(POSTS['instagram'])})
+        self.assertNotIn(('which-pot-wide', 'ar'), P.Studio(self.root).delivered('rayhan'))
+        self.refuses('facebook', ['المنصّة ناقصة', 'reel'], {'facebook': None})
+
     def test_video_needs_the_four_platforms(self):
         """المنصّات الأربع واجبة للفيديو."""
         self.refuses('facebook', ['المنصّة ناقصة', 'reel'], {'facebook': None})

@@ -615,7 +615,7 @@ class Studio:
         self.limits = {k: v for k, v in obj(obj(data).get('platforms')).items() if isinstance(v, dict)}
         lost = [p for p in CORE if p not in self.limits]
         self.limits_error = f'skills/publish-kit/platforms.json: {why or "ينقصه " + "، ".join(lost)}' if why or lost else None
-        self._ctx, self._assets, self._shelf, self._plans, self._packs, self._twins = {}, {}, {}, {}, {}, None
+        self._ctx, self._assets, self._shelf, self._wide, self._plans, self._packs, self._twins = {}, {}, {}, {}, {}, {}, None
         self._images = [r for r in seq(read_json(self.state / 'images.json')[0]) if isinstance(r, dict)]
 
     # — المنصّات —
@@ -701,6 +701,22 @@ class Studio:
         """ما نقله المالك إلى «مؤجل غير صالح» ولا نسخة حيّة له: إيصاله أو صفّه يحمل `archived`. لا يُعرض ولا يُصدَّر، وحزمته تبقى في ملفها."""
         if pid not in self._shelf: self._shelf[pid] = set(self.collect(pid, True)) - set(self.delivered(pid))
         return self._shelf[pid]
+
+    def wide(self, pid):
+        """النسخة العريضة ليوتيوب (docs/Wide.md): {(الفيلم-wide، اللغة): ملفها}. إيصالها في receipts-wide، فتبقى خارج `delivered`
+        ولا تُعدّ فيلماً ثانياً في اللوحة ولا في الجدول. ويجدها هنا فحص حزمتها وحده: `planner.py` لا يحجزها بعد."""
+        if pid in self._wide: return self._wide[pid]
+        best = self._wide[pid] = {}
+        if not self.context(pid): return best
+        for f in sorted((self.state / pid / 'receipts-wide').glob('*/*.json')):
+            r = obj(read_json(f)[0])
+            m = re.search(r'-wide(?:-(ar|en))?(?:-v(\d+))?\.(?:mp4|mov)$', txt(r.get('name')))
+            if not m or not txt(r.get('fileId')) or r.get('archived'): continue
+            key, sec = (base_item(f.parent.name)[0] + '-wide', m[1] or (r['lang'] if txt(r.get('lang')) in LANGS else 'ar')), num(r.get('seconds'))
+            asset = dict(name=r['name'], fileId=r['fileId'], url=drive(r['fileId']), seconds=round(sec, 1) if sec else None, kind='video', version=int(m[2] or 0),
+                         at=txt(r.get('verifiedAt')), video=txt(r.get('video')) or f.parent.name, run=txt(r.get('run')))
+            if key not in best or (asset['version'], asset['at']) > (best[key]['version'], best[key]['at']): best[key] = asset
+        return best
 
     def collect(self, pid, shelf=False):
         """والإنجليزي القديم لمشروع عربي فقط لا حزمة له.
@@ -1057,7 +1073,8 @@ class Check(Report):
         super().__init__(studio, pid, seq(pack.get('claims')))
         self.stem, self.pack, self.kind = stem, pack, txt(pack.get('kind'))
         self.lang = pack['lang'] if txt(pack.get('lang')) in LANGS else 'ar'
-        self.asset, self.mine = studio.delivered(pid).get(split(stem)), obj(pack.get('asset'))
+        self.broad = split(stem)[0].endswith('-wide')            # نسخة يوتيوب العريضة: منصّتها يوتيوب وحده
+        self.asset, self.mine = (studio.wide(pid) if self.broad else studio.delivered(pid)).get(split(stem)), obj(pack.get('asset'))
         self.seconds = num((self.asset or self.mine).get('seconds'))
         self.scenes = studio.plan(pid, self.asset)
         self.cover = txt(obj(pack.get('cover')).get('title')).strip()
@@ -1068,7 +1085,7 @@ class Check(Report):
         self.identity(); self.latest(); self.state(self.pack); self.evidence(); self.front()
         posts = obj(self.pack.get('platforms'))
         if not posts: self.no('platforms', 'لا منصّة في الحزمة.')
-        for p in self.studio.core():
+        for p in ['youtube'] if self.broad else self.studio.core():
             fmt = self.studio.fitting(p, self.kind, self.seconds, txt(self.mine.get('ratio')))
             if fmt and p not in posts: (self.no if self.kind == 'video' else self.warn)(p, f'المنصّة ناقصة: مادة نوعها «{KINDS[self.kind]}» لها حزمة هنا بشكل {fmt}.')
         for p, post in posts.items():
