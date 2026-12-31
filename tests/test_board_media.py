@@ -281,6 +281,20 @@ class Studio(Case):
         self.assertEqual([(x["project"],x["kind"],x["title"],x["text"]) for x in self.collect()["waiting"]],
             [("menu","film","الطاولة","ينتظر طاولة للتصوير — قرار المالك"),
              ("","apps","روابط التطبيقات","بلا صفحة مؤكّدة على أي من المتجرين: فرن. على Google Play وحده: منيو.")])
+    def test_numbered_asks_come_first_and_stay_until_he_answers(self):
+        self.card(dict(id="table",title="الطاولة",stage="hold",date="2026-12-19",next="ينتظر طاولة للتصوير — قرار المالك"))
+        self.event("ask","سؤال قديم",at=ago(hours=4),status="review",owner="المالك",action="",result="",next="أي لون؟")
+        book=dict(at=TODAY,covers=["ask"],asks=[dict(n=1,part="يوقف شغلاً",project="menu",title="الأسعار",text="متى تُصحَّح؟\nأ) اليوم؟",until="لا ننشر.",films=["table",3],
+                links=[dict(title="القرار",url="https://example.org/a"),dict(title="مكسور",url="javascript:alert(1)")]),
+            dict(n=2,project="menu",title="الطاولة",text="وين الطاولة؟",kind="film",video="table"),dict(n=3,project="غريب",title="عام",text="سؤال",since="2027-01-06"),
+            dict(n=4,project="menu",title="مجاب",text="سؤال",answer="نعم"),dict(title="بلا رقم",text="سؤال"),"نصّ شارد"])
+        file=board.state()/"studio-overview"/"asks.json"; board.write(file,book); got=self.collect()["waiting"]
+        self.assertEqual([(x["project"],x["kind"],x["video"],x["title"],x["text"],x["since"]) for x in got],[("menu","question-1","","١. الأسعار","متى تُصحَّح؟\nأ) اليوم؟\nلحد ما تجاوب: لا ننشر.",""),
+            ("menu","film","table","٢. الطاولة","وين الطاولة؟",""),("","question-3","","٣. عام","سؤال","2027-01-06")])
+        self.assertEqual((got[0]["part"],got[0]["films"],got[0]["links"]),("يوقف شغلاً",["table"],[dict(title="القرار",url="https://example.org/a")]))
+        book["asks"][1]["answer"]="هذه صورتها"; book["covers"]=[]; board.write(file,book)
+        self.assertEqual([x["title"] for x in self.collect()["waiting"]],["١. الأسعار","٣. عام","سؤال قديم","الطاولة"])
+        file.write_text("تالف",encoding="utf-8"); self.assertEqual([x["title"] for x in self.collect()["waiting"]],["سؤال قديم","الطاولة"])
     def test_empty_studio_and_round_trip(self):
         shutil.rmtree(self.p)
         d=self.collect()

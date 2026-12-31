@@ -312,7 +312,7 @@ section{margin-bottom:30px;scroll-margin-top:10px}
 /* ── ما ينتظر المالك ── */
 .ask{display:grid;gap:4px;background:var(--mark);color:var(--onmark);border-radius:3px;padding:13px 16px 15px}
 .ask h3{font-size:1.14rem;font-weight:700;line-height:1.35}
-.ask p{line-height:1.55;overflow-wrap:anywhere}
+.ask p{line-height:1.55;overflow-wrap:anywhere;white-space:pre-line}
 .ask small{font-size:.92rem}
 .ask .acts{margin-top:8px}
 .ask .acts .b{flex:0 1 auto;background:#fff;color:#000}
@@ -1377,12 +1377,15 @@ function home(){
 <p class="say">${news.length||n?h`وصل ${span} ${step('jump',news.length?'arrived':'pictures',both(news.length,n))}`:h`لم يصل جديد ${span}.`} ${work.length?h`قيد العمل ${step('jump','table',many(work.length,'film'))}`:'لا فيديو قيد العمل الآن.'} ${posts?h`${step('goto','posts',many(posts,'post'),'')} ${posts===1?'جاهز':posts===2?'جاهزان':'جاهزة'} لتنسخه.`:''}${sent.length?h`${step('goto','posts','النشر','')}: ${[on('out')&&'تم نشر '+many(on('out'),'work'),on('gone')&&'أُرسل '+many(on('gone'),'work'),on('next')&&many(on('next'),'work')+' بموعد',on('bad')&&'لم ينزل '+many(on('bad'),'work')].filter(Boolean).join('، ')}.`:''} ${mind?h`الأبحاث والأفكار: ${step('goto','studies',mind+' '+dayName(D.at))}`:''} ${w.length?h`<button type="button" class="hl" data-op="${w.length===1?'answer':'jump'}" data-id="${w.length===1?0:'ask'}">${decisions(w)}</button>`:P.length?'لا قرار ينتظرك.':''}</p>
 ${since.newer?h`<p class="alert">فتحتَ من قبل تقريراً أحدث من هذا (${stamp(since.newer)}). افتح آخر ملف وصلك في المحادثة.</p>`:daysOld(D.at)>0&&!D.demo?h`<p class="alert">مضى على هذا التقرير ${many(daysOld(D.at),'day')}. اطلب تقريراً أحدث في المحادثة.</p>`:''}${D.demo?h`<p class="alert">بيانات تجريبية لتوضيح الشكل، لا عمل حقيقي.</p>`:''}</header>
 <section>${day(news.length&&!mixed?'وصل '+span:'آخر ما وصل','',l.length?h`<a href="#gallery?what=films">كل الفيديوهات</a>`:'','arrived')}${l.length?list(l,'in',first,a=>sheet(a,{news:mixed}),n=>others(n,'film')):none('تظهر الفيديوهات والصور هنا فور تسليمها.')}${sets.length?h`<div class="pair"><p class="sub" id="pictures" tabindex="-1">${many(n,'pic')} ${n===1?'جديدة':n===2?'جديدتان':'جديدة'}${sets.length===1?' لمشروع '+sets[0][0].name:' لـ'+(sets.length===2?'مشروعين':many(sets.length,'project'))}</p><a href="#gallery?what=pictures">كل الصور</a></div><div class="reel">${sets.map(([p,a])=>h`<a class="pic" href="#gallery?what=pictures&p=${p.id}">${cover(p,a)}<b>${p.name}</b></a>`)}</div>`:''}</section>${gates().length?h`<section>${cap('الأبحاث والأفكار','',h`<a href="#studies">كلها</a>`)}${gateList(gates())}</section>`:''}</div>
-<div class="aside">${w.length?h`<section>${cap(w.length===1?'قرار ينتظرك':'قرارات تنتظرك',w.length>1?ar(w.length):'','','ask')}<div class="strips">${w.map(asking)}</div></section>`:''}<section>${cap('قيد العمل',work.length?many(work.length,'film'):'','','table')}${now?h`<p class="sub">${now}</p>`:''}${work.length?h`${legend()}${list(work,'table',first,a=>table(a),n=>others(n,'film'))}`:none('لا فيديو قيد العمل الآن. اطلب واحداً من صفحة أي مشروع.')}</section>${fansStrip()}</div>${market()}</div>
+<div class="aside">${w.length?h`<section>${cap(w.length===1?'قرار ينتظرك':'قرارات تنتظرك',w.length>1?ar(w.length):'','','ask')}${w.some(x=>x.part)?h`<p class="sub">جاوب وقت ما يناسبك: اكتب في المحادثة رقم السؤال وجوابه، أو استعمل زر «اكتب ردّك».</p>`:''}${list(w.map((x,i)=>[x,i]),'asks',8,decide,n=>n<3?show(n===1?'قراراً آخر':'قرارين آخرين'):others(n,'choice'))}</section>`:''}<section>${cap('قيد العمل',work.length?many(work.length,'film'):'','','table')}${now?h`<p class="sub">${now}</p>`:''}${work.length?h`${legend()}${list(work,'table',first,a=>table(a),n=>others(n,'film'))}`:none('لا فيديو قيد العمل الآن. اطلب واحداً من صفحة أي مشروع.')}</section>${fansStrip()}</div>${market()}</div>
 ${P.length?h`${bands(P.length>40?[...P].sort((a,b)=>b.last.localeCompare(a.last)).slice(0,40):P)}${P.length>40?h`<a class="more" href="#projects">كل المشاريع (${nice(P.length)})</a>`:''}`:none('لا مشاريع مسجّلة بعد. أضف أول مشروع من محادثة الاستوديو.',h`<br>${btn('intake','عرّف مشروعاً',{cl:'b k'})}`)}`
 }
 /* صورة المشروع في الشريط: أحدث صورة لها لقطة مصغّرة، وإلا فبلاطة بلونه وعنوانها */
 const cover=(p,a)=>{const s=a.flatMap(x=>x.vs).find(v=>v.thumb)?.thumb;return s?h`<img src="${s}" alt="" decoding="async">`:h`<span class="fr" style="${p.tone};aspect-ratio:4/5;background:var(--c)"><span class="tx" style="color:var(--t)"><b class="t" dir="auto">${a[0].title}</b></span></span>`};
-const asking=(w,i)=>{const f=w.p&&w.video&&filmOf(w.p,w.video);return h`<article class="ask"><h3>${w.title||'سؤال مفتوح'}${w.p?'، '+w.p.name:''}</h3><p>${w.text}</p>${sinceOf(w)?h`<small>${sinceOf(w)}</small>`:''}<div class="acts">${btn('answer','اكتب ردّك',{id:i,ic:'pen',cl:'b k'})}${f?btn('film','افتح الفيديو',{id:f.id,ic:'play'}):''}${w.kind==='voice'&&w.p?btn('voice','صِف الصوت الذي تريده',{id:w.p.id}):''}</div></article>`};
+/* الفيلم بلغتيه زر واحد، وما سمّاه السؤال من أكثر من فيلم يُكتب اسمه على زره */
+const asking=(w,i)=>{const f=[...new Set(w.p?[w.video,...arr(w.films)].map(id=>filmOf(w.p,id)).filter(Boolean):[])];return h`<article class="ask"><h3>${w.title||'سؤال مفتوح'}${w.p?'، '+w.p.name:''}</h3><p>${w.text}</p>${sinceOf(w)?h`<small>${sinceOf(w)}</small>`:''}<div class="acts">${btn('answer','اكتب ردّك',{id:i,ic:'pen',cl:'b k'})}${f.map(x=>btn('film',f.length>1?'افتح «'+String(x.title).replace(/\s*\/\s*/g,'، ').replace(/[:،\s]+$/,'')+'»':'افتح الفيديو',{id:x.id,ic:'play'}))}${arr(w.links).map(l=>safe(l?.url,l?.title||'افتح الرابط','b'))}${w.kind==='voice'&&w.p?btn('voice','صِف الصوت الذي تريده',{id:w.p.id}):''}</div></article>`};
+/* أسئلة المدير تحت أقسامها بترقيمها، ثم ما تجمعه اللوحة وحدها. رقم كل بطاقة مكانها في القائمة كلها */
+const decide=l=>grouped(l,([x])=>x.part||'').map(([t,a],i)=>h`${t||i?h`<p class="sub">${t||'وغيرها'}</p>`:''}<div class="strips">${a.map(([x,n])=>asking(x,n))}</div>`);
 
 /* ── المشاريع ── */
 const B={q:'',fam:''};
@@ -2330,7 +2333,7 @@ const checkLinks=(l=links7)=>{const b=l.find(([k])=>badLink(val('l-'+k)));return
 function answer(i){
   const w=waiting()[i];if(!w)return;
   const un=w.kind==='account'&&w.p?links7.filter(([,n])=>w.p.accounts.some(a=>a.platform===n&&!['verified','pending','restricted','none'].includes(a.status))):[],title=w.title||'سؤال مفتوح';
-  letter({id:['answer',w.project,w.kind,w.video].filter(Boolean).join('/'),ids:['a-text',...un.map(([k])=>'l-'+k)],title:'ردّك',lead:h`<b>${title}${w.p?'، '+w.p.name:''}</b><br>${w.text}${sinceOf(w)?h`<br><span class="fine">${sinceOf(w)}</span>`:''}`,body:h`${area('a-text','ردّك',w.kind==='apps'?'الصق روابط التطبيقات، كل رابط في سطر':'اكتبه كما تقوله في المحادثة')}${un.length?h`<p class="fine">إن وُجدت حسابات، الصق روابطها. واكتب «لا يوجد» لما ليس عندك.</p>${un.map(urlIn)}`:''}`,
+  letter({id:['answer',w.project,w.kind,w.video].filter(Boolean).join('/'),ids:['a-text',...un.map(([k])=>'l-'+k)],title:'ردّك',lead:h`<b>${title}${w.p?'، '+w.p.name:''}</b><br><span class="pre">${w.text}</span>${sinceOf(w)?h`<br><span class="fine">${sinceOf(w)}</span>`:''}`,body:h`${area('a-text','ردّك',w.kind==='apps'?'الصق روابط التطبيقات، كل رابط في سطر':'اكتبه كما تقوله في المحادثة')}${un.length?h`<p class="fine">إن وُجدت حسابات، الصق روابطها. واكتب «لا يوجد» لما ليس عندك.</p>${un.map(urlIn)}`:''}`,
     text:()=>['ردّي على «'+title+'»'+(w.p?' في مشروع '+w.p.name:'')+'.',val('a-text')||'[اكتب ردّك في الخانة أعلاه]',...linkLines(),'سجّلوه وأكملوا العمل عليه. لا تنشروا شيئاً.','للفريق: '+[w.p?.id,w.kind,w.video].filter(Boolean).join(' / ')].join('\n'),
     check:()=>checkLinks()||(!val('a-text')&&!linkLines().length?{field:'a-text',say:'اكتب ردّك أولاً.'}:null)})
 }
@@ -2509,7 +2512,7 @@ const ops={
   fresh(){if(M){dropLetter(M.id);layers.at(-1)?.draw();$(M.ids[0])?.focus()}},copy(){return copyNow()},take(id,b){return take(id,b)},about(id,b){layer('about','',()=>about(),b)},find(id,b){layer('find','',()=>finder(),b);$('sq')?.focus()},
   grow(id){
     const[k,from,to]=id.split('|');ui[k]=+to;if($('dlg').open&&$('sr'))$('sr').innerHTML=String(searchRows());else paint(true);
-    const e=document.querySelector('[data-list="'+k+'"]')?.querySelectorAll('.shot,.row,summary,.bar1,.bar2')[+from];(e?.matches('div,li')?e.querySelector('a,button'):e)?.focus({preventScroll:true})
+    const e=document.querySelector('[data-list="'+k+'"]')?.querySelectorAll('.shot,.row,summary,.bar1,.bar2,.ask')[+from];(e?.matches('div,li,article')?e.querySelector('a,button'):e)?.focus({preventScroll:true})
   },
   door(k){Object.assign(G,{what:'',p:'',lang:'',state:'ready'},k==='pictures'?{what:'pictures'}:k==='ready'?{what:'films'}:{state:k});refilter();window.scrollTo?.(0,0)},
   clear(){Object.assign(G,plain);if($('gq'))$('gq').value='';refilter('gp')},

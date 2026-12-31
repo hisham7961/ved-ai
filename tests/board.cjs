@@ -191,6 +191,16 @@ function checkHome(){
   lacks(say.replace(/<span class="nb"><button[^>]*>[^<]*<\/button>\.<\/span>/g,''),/<\/button>\s*\./);assert.equal(count(say,'class="nb"'),2);has(template,/\.nb\{[^}]*white-space:nowrap/);
   has(b.html(),/data-op="answer" data-id="0"/);b.op('answer','0');has(b.card(),/حساب مستقل أم حساب الشركة/);b.type('a-text','حساب مستقل');has(b.el('prompt').value,/ردّي على «حسابات التواصل» في مشروع مايكرو مارت\.\nحساب مستقل/);
   has(plain(boot(report({waiting:[]})).html()),/لا قرار ينتظرك/);
+  /* أسئلة المدير المرقّمة: تحت أقسامها، أولها ثمانية والباقي بضغطة، ثم ما تجمعه اللوحة وحدها. وأسطر السؤال تبقى أسطراً */
+  const asks=Array.from({length:10},(_,i)=>({project:i?'sham-scent':'',kind:'question-'+(i+1),video:'',title:(i+1)+'. سؤال',text:'أ) أول؟\nب) ثانٍ؟',since:'',part:i<4?'يوقف شغلاً جاهزاً':'معلومات',films:[],links:[]}));
+  asks[1].films=['umbrella','umbrella-en','box'];asks[2].films=['umbrella','umbrella-en'];asks[3].links=[{title:'نصّ القرار',url:'https://example.org/a'},{title:'مكسور',url:'javascript:alert(1)'}];
+  const q=boot(report({waiting:[...asks,...report().waiting]})),shown=()=>count(q.html(),'<article class="ask">');
+  assert.equal(shown(),8);has(plain(q.html()),/١١ قراراً تنتظرك، أولها: 1\. سؤال/);has(plain(q.html()),/يوقف شغلاً جاهزاً 1\. سؤال/);has(plain(q.html()),/اعرض ٣ قرارات غيرها/);lacks(q.html(),/javascript:/);
+  has(q.html(),/<a class="b" [^>]*href="https:\/\/example\.org\/a">نصّ القرار<\/a>/);has(plain(q.html()),/رقم السؤال وجوابه/);lacks(plain(b.html()),/رقم السؤال وجوابه/);
+  /* الفيلم بلغتيه زر واحد. وحين يسمّي السؤال فيلمين يحمل كل زر اسم فيلمه */
+  const cards=q.html().split('<article class="ask">').slice(1);assert.equal(count(cards[1],'data-op="film"'),2);has(plain(cards[1]),/افتح «المظلة نسيتها عندكم»/);assert.equal(count(cards[2],'data-op="film"'),1);has(plain(cards[2]),/افتح الفيديو/);
+  q.op('grow','asks|8|56');assert.equal(shown(),11);has(plain(q.html()),/وغيرها حسابات التواصل/);
+  q.op('answer','9');has(q.card(),/<span class="pre">أ\) أول؟\nب\) ثانٍ؟<\/span>/);q.type('a-text','نعم');has(q.el('prompt').value,/ردّي على «10\. سؤال» في مشروع عطور الشام كوزمتكس\.\nنعم/);
   /* عمر التقرير يُقرَّب إلى الأقل، وبعد يوم يُطلب تقرير أحدث */
   const late=plain(boot(report(),{now:'2026-12-22T01:00:00+03:00'}).html());has(late,/قبل ٣ أيام/);has(late,/مضى على هذا التقرير ٣ أيام\. اطلب تقريراً أحدث/);
   /* المدة كما تُقال، والنسختان في شارة */
