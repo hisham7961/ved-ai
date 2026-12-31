@@ -946,6 +946,7 @@ class Report:
     def __init__(self, studio, pid, claims=()):
         self.studio, self.ctx, self.found, self.app = studio, studio.context(pid), [], False
         self.filed = plain(' '.join(txt(obj(c).get('text')) for c in claims)).translate(_DIGITS)     # ما سُجّل بدليله
+        self.sourced = plain(' '.join(txt(obj(c).get('text')) for c in claims if re.search(r'https?://\S+\.\S', txt(obj(c).get('evidence'))))).translate(_DIGITS)     # وما دليله رابط يُفتح
 
     def no(self, path, why, text=''): self._add(NO, path, why, text)
     def warn(self, path, why, text=''): self._add(WARN, path, why, text)
@@ -1027,8 +1028,11 @@ class Report:
     def price(self, path, text):
         total = money(text)
         if self.ctx.soon:
-            free = FREE.search(plain(text))
-            if total or free: self.no(path, f'سعر أو عرض «{total or free[0].strip()}» لمنتج «قريباً»: لا سعر له بعد.', text)
+            free = FREE.search(plain(text)); word = free[0].strip() if free else ''
+            # الكلمة وحدها، بلا مبلغ ولا «مجاناً»، قد تصف رسالة العميل لا عرضنا: يفصل بينهما ادعاء مسجَّل بمصدره
+            told = word and not total and not GRATIS.search(plain(text)) and FREE.search(self.sourced)
+            if told: self.warn(path, f'كلمة «{word}» والمنتج «قريباً»: مقبولة لأن claims يسجّلها بمصدرها. تأكّد أنها لا تُقرأ عرضاً منّا.', text)
+            elif total or free: self.no(path, f'سعر أو عرض «{total or word}» لمنتج «قريباً»: لا سعر له بعد.', text)
         elif total and total in self.filed: self.warn(path, f'مبلغ في النصّ «{total}»: مقبول إن لم يكن سعر منتجنا.', text)
         elif total: self.no(path, f'سعر «{total}»: لا أسعار في البوستات. وإن كان المبلغ من خارج المنتج فسجّله في claims بدليله.', text)
         elif DISCOUNT.search(plain(text).translate(_DIGITS)): self.warn(path, 'خصم برقم: لا يُكتب بلا قرار من المالك.', text)

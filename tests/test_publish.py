@@ -396,6 +396,13 @@ class Refuses(Case):
         for text in ('بـ٢٠ دولار', 'مجاناً أول شهر', 'خصم للأوائل'):
             with self.subTest(text):
                 self.refuses('facebook.caption', ['لا سعر له بعد'], {'facebook.caption': f'سقي الزرع وقت السفر قريباً عند مشتل ريحان، {text}.'}, pid='rayhan-soon')
+        # «خصم» عن بطاقة يرسلها غيرنا: ادعاء مسجَّل برابط مصدره يجعله تنبيهاً، ولا يفتح باباً لسعر ولا لـ«مجاناً»
+        said = 'سقي الزرع وقت السفر: سطر خصم واحد على البطاقة صار إعلاناً.'
+        proof = {'text': 'سطر خصم واحد على البطاقة صار إعلاناً', 'evidence': 'دليل البطاقات: https://example.org/cards · قُرئ'}
+        self.warns('facebook.caption', ['كلمة «خصم»', 'claims'], {'facebook.caption': said}, pid='rayhan-soon', claims=[proof])
+        self.refuses('facebook.caption', ['لا سعر له بعد'], {'facebook.caption': said}, pid='rayhan-soon', claims=[{**proof, 'evidence': 'المشهد 2'}])
+        for text in ('سطر خصم واحد، والبطاقة بـ٢٠ دولار', 'سطر خصم واحد، وأول بطاقة مجاناً'):
+            with self.subTest(text): self.refuses('facebook.caption', ['لا سعر له بعد'], {'facebook.caption': f'سقي الزرع وقت السفر: {text}.'}, pid='rayhan-soon', claims=[proof])
         for text in ('اللي سجّل في موقعك', 'سجّل دخوله من جوال غريب', 'اشترك بنطاق ونسي يجدده', 'خالد سجّل بالموقع أمس', 'سجل الطلبات قدامك'):
             with self.subTest(text): self.assertIsNone(P.signup(text))
         # المالك ٢٠٢٦-١٢-٢٧: «شيل قريبا». غيابها لا يُرفض، ووجودها يُنبَّه إليه
