@@ -45,9 +45,10 @@ class Equip(unittest.TestCase):
 
     def test_a_missing_system_font_and_a_stale_lock(self):
         want = self.t / 'closed/dejavu.ttf'; here = self.t / 'has.ttf'; here.write_text('خط النظام'); self.p['system'] = [[str(want), 'system/dejavu.ttf'], [str(here), 'system/has.ttf']]; self.map(); (self.t / 'closed').write_text('ملف لا مجلد: فلا تُصنع فيه وصلة')
-        self.d.put('work', NEW, {'work/lux/a.py': f"f = '{want}'\n", 'fonts/system/dejavu.ttf': 'خطّنا', 'work/lux/render.peek.seat0': '', 'work/lux/render.pack.lock': ''}); self.go(); lux = Path(self.p['desk']) / 'lux'
+        self.d.put('work', NEW, {'work/lux/a.py': f"f = '{want}'\n", 'fonts/system/dejavu.ttf': 'خطّنا', 'work/lux/render.peek.seat0': '', 'work/lux/render.pack.lock': '', 'work/crew/rq.py': 'x', 'work/crew/q/1-a.json': '{}', 'work/crew/done/a.json': '{}'}); self.go(); lux = Path(self.p['desk']) / 'lux'
         self.assertEqual((lux / 'a.py').read_text(), f"f = '{self.home / '.fonts/system/dejavu.ttf'}'\n"); self.assertEqual((self.home / '.fonts/system/dejavu.ttf').read_text(), 'خطّنا'); self.assertEqual(here.read_text(), 'خط النظام')          # الموجود على الجهاز لا يُمسّ
         self.assertEqual([p.name for p in lux.iterdir()], ['a.py'])          # قفل تصيير من جهاز آخر لا ينتقل
+        self.assertEqual([p.name for p in (lux.parent / 'crew').iterdir()], ['rq.py']); self.assertNotIn('بلا مكان', ' '.join(self.said))          # ولا طابوره ولا نتائجه: تُصيَّر من جديد وتأخذ دور غيرها
 
     def test_everything_lands_where_the_tools_look_for_it(self):
         code = f"img = '{self.t}/old/repo/logo.png'\n"
@@ -91,7 +92,7 @@ class Equip(unittest.TestCase):
         self.go(); self.assertEqual((desk / 'lux/a.py').read_text(), 'الأصل'); self.assertEqual(self.d.asked, [])
 
     def test_only_what_was_made_here_is_saved_and_once(self):
-        self.d.cut = False; self.d.put('work', OLD, {'work/lux/a.py': 'قديم', 'work/lux/b.py': 'قديم'}); self.go(); desk = Path(self.p['desk']); (desk / 'lux/b.py').write_text('عُدّل'); (desk / 'lux/new.py').write_text('جديد'); (desk / 'old-trial').mkdir(); (desk / 'old-trial/x.py').write_text('تجربة'); (desk / 'lux/env').mkdir(); (desk / 'lux/env/y.py').write_text('حزمة')
+        self.d.cut = False; self.d.put('work', OLD, {'work/lux/a.py': 'قديم', 'work/lux/b.py': 'قديم'}); self.go(); desk = Path(self.p['desk']); (desk / 'lux/b.py').write_text('عُدّل'); (desk / 'lux/new.py').write_text('جديد'); (desk / 'old-trial').mkdir(); (desk / 'old-trial/x.py').write_text('تجربة'); (desk / 'lux/env').mkdir(); (desk / 'lux/env/y.py').write_text('حزمة'); (desk / 'crew/q').mkdir(parents=True); (desk / 'crew/q/1-a.json').write_text('{}')
         sent = []
 
         def run(cmd, **k):

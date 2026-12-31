@@ -20,6 +20,7 @@ API = 'https://www.googleapis.com/drive/v3/files'
 NAME = re.compile(r'studio-([a-z0-9]+)(@[a-z0-9-]+)?-([0-9a-f]{12})\.zip')
 PACK = 3.5e8                                    # أكبر جزء يُرفع مرة واحدة
 SPARE = 1.5e9                                   # بايت تبقى فارغة بعد كل أرشيف
+ALIVE = re.compile(r'(^|/)(render\.\w+\.(lock|seat\d+)$|crew/(q|done|claim)/)')          # حال جهاز بعينه: قفل تصييره وطابوره ونتائجه، فلا ينتقل إلى غيره
 ABLE = {'text': 'نصّ وبحث', 'image': 'صورة', 'film': 'فيلم', 'voice': 'توليد صوت', 'publish': 'نشر'}
 TASK = {'img': ('image',), 'car': ('image',), 'sty': ('image',), 'camp': ('image',), 'film': ('image', 'film', 'voice'), 'wide': ('image', 'film', 'voice'), 'motion': ('image', 'film', 'voice')}      # ما تحتاجه المهمة بحسب صيغتها (cycle.shape). وما عداها نصّ وأدوات
 SAME = 10                                       # أبعد ما يُقبل من ٢٥٥ بين إعادة العمل وأصله، في أسوأ جزء من عشرين
@@ -66,7 +67,7 @@ def target(inner, p, g):
     for a, b in sorted(p['map'], key=lambda x: -len(x[0])):
         if inner.startswith(a): return (g['repo'] / b[5:] if b.startswith('repo:') else g['desk'] / b) / inner[len(a):] if g['desk'] or b.startswith('repo:') else None
     if inner.startswith('fonts/'): return g['fonts'] / inner[6:]
-    if re.search(r'(^|/)render\.\w+\.(lock|seat\d+)$', inner): return None          # قفل تصيير من جهاز آخر
+    if ALIVE.search(inner): return None
     part, _, rest = inner.partition('/')
     return g['desk'] / rest if g['desk'] and (part == 'work' or part.startswith('new') or rest.startswith('lux/')) and rest else None
 
@@ -121,7 +122,7 @@ def lay(file, at, p, g):
     with zipfile.ZipFile(file) as z:
         for i in z.infolist():
             to = target(i.filename, p, g)
-            if i.is_dir(): continue
+            if i.is_dir() or ALIVE.search(i.filename): continue
             if to is None: n['lost'].append(i.filename); continue
             if g['desk'] and g['desk'] in to.parents: n['on'][to.relative_to(g['desk']).as_posix()] = [i.file_size, i.CRC, int(when)]
             swap = g['swap'] if to.suffix in backup.TEXT else []
@@ -169,7 +170,9 @@ def fresh(g, have):
         if at.parts[:1] in ((), ('lux',), ('crew',)): pick += [x for n in files if (x := Path(top) / n).suffix in backup.TEXT - {'.lock'} and not x.is_symlink() and x.stat().st_size < backup.BIG]
     out = []
     for x in sorted(set(pick)):
-        k = x.relative_to(desk).as_posix(); was = have.get(k); s = x.stat(); fit = was and (was[0] == s.st_size or g['swap'])
+        k = x.relative_to(desk).as_posix()
+        if ALIVE.search(k) or not x.exists(): continue          # ملف مؤقت اختفى بين العدّ والقراءة
+        was = have.get(k); s = x.stat(); fit = was and (was[0] == s.st_size or g['swap'])
         if not fit or int(s.st_mtime) > was[2] and was[1] != seal(x, g): out.append((k, x))          # لم يُمسّ منذ أُرشف: لا يُقرأ
     return out
 
