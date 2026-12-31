@@ -775,6 +775,32 @@ class Studio:
     images, ideas = functools.cached_property(lambda self: pictures()), functools.cached_property(lambda self: bank())      # تُقرأ الملفات مرة واحدة في كل أمر
 
     @functools.cached_property
+    def heads(self):
+        """عناوين الصور المسلَّمة: [(الصورة، عنوانها، كلماته بأصولها)]، ومعها ندرة الكلمة بينها. البوست وستوريه عنوان واحد."""
+        rows, at = {}, collections.defaultdict(set)
+        for x in self.images:
+            title = x.text.split(' . ')[0].strip(' «»')
+            if title: rows.setdefault((x.project, plain(title)), (x, title, self.stems(title)))
+        for i, (_, _, words) in enumerate(rows.values()):
+            for r in set().union(*words): at[r].add(i)
+        return list(rows.values()), lambda w: math.log((len(rows) + 1) / (len(set().union(*(at[r] for r in w if r in at))) + .5))
+
+    @staticmethod
+    def stems(text):
+        """كلمات النصّ، كل كلمة بكل ما قد يكون أصلها: «والأرنب» و«الأرنب» يلتقيان في «أرنب» وإن لم يردا في فيلم."""
+        return list({frozenset(r for _, r in roots(t) if len(r) > 2) or frozenset([t]) for t in tokens(text) if len(t) > 2 and not t[0].isdigit()})
+
+    def said(self, text, name=''):
+        """الصور التي سبق أن قال عنوانها هذه الفكرة: [(الدرجة، الصورة، العنوان)] من الأقرب. الدرجة: كم من العنوان في الفكرة، وكم من الفكرة في العنوان."""
+        rows, rare = self.heads; words = self.stems(text); mine, whole, out = set().union(*words), sum(map(rare, words)) or 1, []
+        for x, title, said in rows:
+            both = [w for w in said if w & mine]
+            if len(both) < 2 or name and x.name == name: continue
+            weight = sum(map(rare, both)); cover = weight / sum(map(rare, said))
+            out.append((cover if len(both) > 2 and weight >= HEAVY else math.sqrt(cover * min(1, weight / whole)), x, title))      # عنوان كامل داخل وصف طويل يبقى العنوان نفسه
+        return sorted(out, key=lambda r: -r[0])
+
+    @functools.cached_property
     def loose(self):
         """{رسمة لا يعرضها فيلم: كل ما كُتب عنها}"""
         linked = {s.art for f in self.films for s in f.scenes}; return {k: ' . '.join([a.doc, a.said, a.signs, self.split(k), *a.tools]) for k, a in self.art.items() if k not in linked}
@@ -862,6 +888,7 @@ class Studio:
 
 # ───────────────────────── الكلام مع الكاتب ─────────────────────────
 TIRED, SEEN = 6, 3      # بطل في ٦ أعمال فأكثر «متعب»، وفي ٣ «مألوف». نصف مفاهيمنا في عمل أو اثنين فقط
+SAID, NEARLY, HEAVY = .55, .38, 12      # عنوان صورة مسلَّمة تقوله الفكرة: فوق الأولى «سبق عملها»، وبينهما «افتحه قبل الكتابة». عُويرت على ٤٦٩ فكرة من قوائمنا القديمة
 CLOSE, KIN = .68, .5    # درجة الشبه: فوق الأولى «قريب»، وبينهما «قرابة». عُشر أعمالنا أقرب جارٍ له فوق ٠٫٦٨، ونصفها فوق ٠٫٥٣
 DIGITS = str.maketrans('0123456789.%', '٠١٢٣٤٥٦٧٨٩٫٪')
 COUNT = {'فيلم': ('فيلم واحد', 'فيلمان', 'أفلام', 'فيلماً', 'فيلم'), 'مشهد': ('مشهد واحد', 'مشهدان', 'مشاهد', 'مشهداً', 'مشهد'), 'صورة': ('صورة واحدة', 'صورتان', 'صور', 'صورة', 'صورة'),
@@ -1087,11 +1114,19 @@ def idea(studio, given, top=3):
         if len(scenes) == 1 and '؟' not in scenes[0].line[:90]: t.start = opening('')
         if len(scenes) == 1: t.titles, t.closes = {}, []
         near = [p for p in studio.near(t, project, guest=t.words) if not (project and name in [f.base for f in p[1].films] and project in p[1].projects)]; close = [p for p in near[:12] if p[0].score >= .3 and things(p[0]) > 1]; best = close[0][0].score if close else 0; close = close[:top if best >= KIN else 1]
+        # عنوان صورة مسلَّمة يقول الفكرة نفسها: للمشروع أو توأمه تكرار، ولغيرهما خبر
+        kin = lambda y: not project or y.project == project or any({y.project, project} <= z for z in studio.twins)
+        told = studio.said(f'{scenes[0].title} . {scenes[0].line}', name) if scenes else []; same = next((r for r in told if kin(r[1])), None); far = next((r for r in told if not kin(r[1]) and r[0] >= SAID), None)
+        cite = lambda r: f'«{short(r[2], 60)}» (' + ' · '.join(x for x in (called(r[1].project), '' if r[1].name.startswith('«') else short(r[1].name, 40), r[1].date) if x) + ')'
         if x.side:      # بوستر أو فكرة احتياط: سطر واحد إن كان قريباً، وإلا فلا شيء
-            if best >= KIN: aside.append((best, f'   {short(name, 40)} · {ar(round(100 * best))}% مع {close[0][1].base} · {(shares(studio, close[0][0], 5) or [""])[0]}'))
+            if same and same[0] >= SAID: aside.append((same[0], f'   {short(name, 40)} · سبق عملها: {cite(same)}'))
+            elif best >= KIN: aside.append((best, f'   {short(name, 40)} · {ar(round(100 * best))}% مع {close[0][1].base} · {(shares(studio, close[0][0], 5) or [""])[0]}'))
             continue
         out.append((f'{called(project)} · ' if project else '') + f'{name} · «{short(scenes[0].line or scenes[0].title, 80)}»')
-        out.append('الحكم: ' + (verdict(best) if near else 'لا أفلام بعد أقارنها بها. الفكرة جديدة عندنا.'))
+        done = same and same[0] >= SAID
+        out.append('الحكم: ' + (f'سبق عملها صورة: {cite(same)}. خذ فكرة غيرها، أو زاوية لا يقولها ذلك العنوان.' if done else verdict(best) if near else 'لا أفلام بعد أقارنها بها. الفكرة جديدة عندنا.'))
+        if same and not done and same[0] >= NEARLY: out.append(f'   عنوان صورة قريب، افتحه قبل الكتابة: {cite(same)}')
+        if far: out.append(f'   قيلت لمشروع آخر: {cite(far)}')
         # أبطالها: كم مرة كان كلٌّ منهم بطلاً عندنا
         count = [(c, sum(c in y.leads for y in studio.index.traits)) for c in t.leads if c in mine and c not in own]
         back = {c for y in studio.index.traits for c in y.tally}; say = lambda rows: '، '.join(f'{c.name} ({ar(n) if n else "خلفية فقط"})' for c, n in sorted(rows, key=lambda r: (-r[1], r[0].name)))
@@ -1108,7 +1143,7 @@ def idea(studio, given, top=3):
             got = [(y, both) for y in xs if not (y.project == project and getattr(y, key) == name) for both in [mine & set(studio.book.find(y.text))] if len(both) > 1 or both and max(map(studio.rare, both)) > 2.6]
             if got: out.append(f'   {label}: ' + '، '.join(f'{short(getattr(y, key), 30)} ({called(y.project)}: {"، ".join(c.name for c in both)})' for y, both in sorted(got, key=lambda g: -sum(map(studio.rare, g[1])))[:4]))
         out.append('')
-    if aside: out += [f'ومن البوسترات والأفكار الأخرى في الملف، {ar(len(aside))} تشبه فيلماً عندنا'] + [x for _, x in sorted(aside, reverse=True)[:6]] + ['']
+    if aside: out += [f'ومن البوسترات والأفكار الأخرى في الملف، {ar(len(aside))} تشبه عملاً عندنا'] + [x for _, x in sorted(aside, reverse=True)[:6]] + ['']
     met = meetings(studio, ideas)
     if met: out += ['أفكار هنا تلتقي فيما بينها'] + met
     return '\n'.join(out).rstrip()

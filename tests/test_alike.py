@@ -158,6 +158,20 @@ class Studio(unittest.TestCase):
         self.put('studio-state/shop-b/work/new-images-1.json', {'title': 'دفعة جديدة', 'action': 'بوستر فيه سلحفاة على درّاجة'}); self.put('studio-state/shop-b/work/note-1.json', {'title': 'بحث', 'action': 'أرنب في ملفّ لا صور فيه'})
         self.assertEqual([x.text for x in alike.pictures() if 'رنب' in x.text], ['الأرنب سبق الكل']); self.assertIn('في الصور · «الأرنب سبق الكل»', self.run_('used', 'أرنب')); self.assertIn('دفعة جديدة', self.run_('used', 'سلحفاة'))
 
+    def test_an_idea_already_told_by_a_delivered_picture_is_called_out(self):
+        """عنوان صورة مسلَّمة يقول الفكرة نفسها: للمشروع وتوأمه «سبق عملها»، ولغيرهما خبر، والقريب يُفتح قبل الكتابة."""
+        post = lambda project, name, title: self.put(f'studio-state/{project}/posts/{name}.json', {'kind': 'image', 'item': name, 'updatedAt': '2026-12-24', 'cover': {'title': title}, 'platforms': {'instagram': {'alt': 'أرض بلاط وفوقها خطّ أبيض'}}})
+        post('shop-a', 'rabbit-poster', 'الأرنب سبق السلحفاة، ووصل نايم'); post('shop-a', 'rabbit-story', 'الأرنب سبق السلحفاة، ووصل نايم'); post('storesyria', 'lantern-poster', 'الفانوس مطفي، والحارس صاحي')
+        for i, x in enumerate(('القنفذ يعدّ النجوم', 'البومة تقرأ الجريدة', 'السلّم أقصر من الشجرة', 'الجرس بلا صوت')): post('shop-z', f'z{i}', x)
+        ask = lambda project, line, **more: self.run_('idea', str(self.put('one.json', {'project': project, 'line': line, **more})))
+        same = ask('shop-a', 'الأرنب سبق السلحفاة ووصل نايم، تحت شجرة كبيرة وقمر أصفر'); self.assertIn('سبق عملها صورة: «الأرنب سبق السلحفاة، ووصل نايم»', same); self.assertIn('rabbit-poster · 2026-12-24', same)
+        other = ask('shop-b', 'الأرنب سبق السلحفاة ووصل نايم'); self.assertNotIn('سبق عملها', other); self.assertIn('قيلت لمشروع آخر: «الأرنب سبق السلحفاة', other)
+        self.assertIn('سبق عملها صورة: «الفانوس مطفي', ask('lynomia-stores', 'الفانوس مطفي والحارس صاحي'))      # توأما المتاجر نصّ واحد
+        near = ask('shop-a', 'السلحفاة سبقت، والأرنب نايم عند الباب'); self.assertNotIn('سبق عملها', near); self.assertIn('عنوان صورة قريب، افتحه قبل الكتابة: «الأرنب سبق السلحفاة', near)
+        new = ask('shop-a', 'القطار تأخّر، والمحطّة نايمة'); self.assertNotIn('سبق عملها', new); self.assertNotIn('عنوان صورة قريب', new)
+        side = self.run_('idea', str(self.put('wave.json', {'films': [{'project': 'shop-a', 'video': 'train', 'scenes': [{'title': 'القطار تأخّر', 'line': 'مين نسي المحطّة؟'}]}], 'posters': [{'project': 'shop-a', 'title': 'الأرنب سبق السلحفاة ووصل نايم'}]})))
+        self.assertIn('تشبه عملاً عندنا', side); self.assertIn('سبق عملها: «الأرنب سبق السلحفاة', side)
+
     def test_openings_that_name_the_same_person_and_first_titles_that_ask(self):
         self.film('shop-a', 'one', ('وين راح؟', 'وين راح الشرطي؟'), ('باب', 'الباب مفتوح.')); self.film('shop-b', 'two', ('مين دقّ؟', 'مين دقّ على الشرطي؟'), ('درب', 'الدرب طويل.')); self.film('shop-c', 'three', ('حتى الغيم تعب', 'ليش الغيم واقف؟'), ('سؤال؟', 'والريح نامت.'))
         say = self.run_('tired'); self.assertRegex(say.split('ما تذكره الجملة الأولى')[1].split('صيغ')[0], 'شرطي · ٢'); self.assertIn('وعنوان المشهد الأول سؤال في ٢ من ٣', say)
