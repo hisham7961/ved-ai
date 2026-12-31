@@ -134,6 +134,11 @@ class Crew(unittest.TestCase):
         self.assertEqual((got['claude-1']['job']['what'], got['claude-1']['done'], [w['work'] for w in got['claude-1']['works']]), ('صورة: المنيو', 1, ['menu'])); self.assertEqual([w['project'] for w in got['codex-1']['works']], ['two']); self.assertNotIn('job', got['codex-1'])
         self.assertNotIn('t' * 12, json.dumps(hub.crew()))                                                                                                              # رمز الجلسة لا يصل إلى اللوحة
 
+    def test_held_work_is_read_by_its_title_not_by_a_file_path(self):
+        self.shared(); t = json.loads((self.r / 'studio-state/studio-overview/together.json').read_text('utf-8')); t['claims']['one/menu']['what'] = 'التكليف: /tmp/a/hand/menu.md'; self.put('studio-overview/together.json', t)
+        self.put('images.json', [dict(project='one', topic='menu', lang='en', title='Winter menu'), dict(project='one', topic='menu', lang='ar', title='المنيو الشتوي'), dict(project='two', topic='menu', title='غيره')])
+        got = {w['work']: w for x in hub.crew() for w in x['works']}; self.assertEqual((got['menu']['title'], got['menu']['what'], got['film']['title']), ('المنيو الشتوي', '', '')); self.assertNotIn('/tmp/', json.dumps(hub.crew()))
+
     def test_a_task_given_by_name_says_so(self): self.shared(); self.assertEqual([x.get('for') for x in hub.ops(['one', 'two'])['next']], ['codex'])
 
     def test_each_video_shows_what_each_platform_spent(self):

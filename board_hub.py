@@ -442,12 +442,15 @@ def crew():
     import cycle, together
     from tools import equip
     t = together.read(home() / 'together.json'); q = cycle.raw(); names = {x['id']: x for x in q['queue']}; lock = {n: x['lock'] for n, x in (q.get('at') or {}).items() if x.get('lock')}; out = []
+    titled = {(r.get('project'), r.get('topic')): r['title'] for r in rows(load(home().parent / 'images.json', [])) if r.get('title') and r.get('lang', 'ar') == 'ar'}
+    # المالك يقرأ اسم العمل، لا مسار ملف تكليفه على جهاز العامل
+    held_as = lambda k, c: {'title': say(titled.get(tuple(k.split('/', 1))), 120), 'what': '' if re.search(r'/\S+\.\w+', str(c.get('what') or '')) else say(c.get('what'), 120)}
     for n, w in t['workers'].items():
         held = [(k, c) for k, c in t['claims'].items() if c['by'] == n]; job = lock.get(n)
         if w.get('left') and not held and not job: continue
         out.append({'id': say(n, 20), 'platform': say(w.get('platform'), 20), 'state': 'left' if w.get('left') else 'away' if together.gone(t, n) else 'here', 'at': say(w.get('at'), 40), 'done': sum(x['by'] == n for x in t['done']), **({'can': [k for k in equip.ABLE if k in w['can']]} if 'can' in w else {}),
                     **({'job': {'what': say(names.get(job['task'], job)['task'], 200), 'project': job.get('project', ''), 'since': say(job.get('since'), 40)}} if job else {}),
-                    'works': [{'project': k.split('/')[0], 'work': say(k.split('/', 1)[1], 80), 'what': say(c.get('what'), 120), 'since': say(c['at'], 40)} for k, c in held][:12]})
+                    'works': [{'project': k.split('/')[0], 'work': say(k.split('/', 1)[1], 80), **held_as(k, c), 'since': say(c['at'], 40)} for k, c in held][:12]})
     return out or None
 
 
